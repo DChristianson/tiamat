@@ -37,6 +37,12 @@ BROWN = $21
 SCANLINES = 262
 #endif
 
+; game control
+MODE_SELECT     = $00
+MODE_PLAYBACK   = $80
+MASK_WF         = $0f
+OPTIONS_TIATUNE = $00
+OPTIONS_TIUNA   = $10
 
 ; ----------------------------------
 ; vars
@@ -45,12 +51,23 @@ SCANLINES = 262
 
     ORG $80
 
-frame    ds 1
-paddle_0 ds 1
-paddle_1 ds 1
+time      ds 2
+time_lo
+time_hi
+
+options   ds 1
+pattern   ds 1
+
+keypad_0  ds 1
+paddle_0  ds 1
+paddle_1  ds 1
+
+user_amp  ds 1
+user_freq ds 2
+user_freq_lo
+user_freq_hi
 
 ZP_PLAY = .
-
 
 ; ----------------------------------
 ; code
@@ -80,43 +97,97 @@ _load_player_loop
 			sta Vol0
 
 ;--------------------
-; Visual
+; Program
 
-newFrame
+ProgramKernel
+			lda #$82
+			sta WSYNC
+			sta VSYNC
+			sta VBLANK
+			lda #$2C
+			sta TIM64T
+
+	        sta WSYNC         ; 1st line of vertical sync
+    	    sta WSYNC         ; 2nd line of vertical sync
+			lda #0
+			sta WSYNC         ; 3rd line of vertical sync
+			sta VSYNC         ; stop vertical sync, D1=0
+
+;
+; end vblank
+;
+        
+			ldx #0
+VblankWait
+			lda INTIM
+			bpl VblankWait
+			stx VBLANK
+
+			ldx #192
+_program_header_loop
+            sta WSYNC
+            dex
+            bne _program_header_loop
+
+			ldx #20
+_program_footer_loop
+            sta WSYNC
+            dex
+            bpl _program_footer_loop
+
+			jmp ProgramKernel
+
+;--------------------
+; Player
+
+PlayerKernel
 
     ; 3 scanlines of vertical sync signal to follow
 
-            ldx #%00000010
+            ldx #%10000010
             stx VSYNC               ; turn ON VSYNC bit 1
-            ldx #0
+			stx VBLANK
 
             sta WSYNC               ; wait a scanline
 			DRV
+			; increment time clock
+			clc
+			lda time_lo
+			adc #1
+			sta time_lo
+			lda time_hi
+			adc #0
+			sta time_hi
+
             sta WSYNC               ; another
 			DRV
             sta WSYNC               ; another = 3 lines total
 			DRV
-
-            stx VSYNC               ; turn OFF VSYNC bit 1
-			DRV
-
+            lda #0
+			sta VSYNC               ; turn OFF VSYNC bit 1
+                                    ; BUGBUG: does this have to be at WSYNC
     ; 37 scanlines of vertical blank to follow
 
-;--------------------
-; VBlank start
-
-            lda #%10000010
-            sta VBLANK
-
+			; p0 input
 			sta WSYNC
 			DRV
 			ldx paddle_0
 			lda BASE_FREQ_LO,x
-			sta Freq0L
+			sta user_freq_lo
 			lda BASE_FREQ_HI,x
-			sta Freq0H
+			sta user_freq_hi
 
-            ldx #34    ; vblank timer will land us ~ on scanline 34
+			; p1 input
+			sta WSYNC
+			DRV
+			lda paddle_1
+			lsr
+			lsr
+			lsr
+			lsr
+			sta user_amp
+
+            ldx #33    ; vblank timer will land us ~ on scanline 34
 _end_vblank_loop
 			sta WSYNC
 			DRV
@@ -125,8 +196,7 @@ _end_vblank_loop
 			sta WSYNC
             stx VBLANK
 			DRV
-			; stx paddle_0
-			; stx paddle_1
+
 
 ;
 ; end vblank
@@ -159,7 +229,13 @@ _footer_loop
 			lsr paddle_0
 			lsr paddle_0
 
-			jmp newFrame
+			jmp PlayerKernel
+
+
+;-----------------------------------------------------------------------------------
+; TIUNA driver
+;
+
 
 ;-----------------------------------------------------------------------------------
 ; TIATUNE driver

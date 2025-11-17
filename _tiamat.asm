@@ -49,11 +49,11 @@ P_3_END = . - SAMPLE_START
 SAMPLE_END = . - SAMPLE_START
 
 SCALE_AUDCX
-    byte 12
-    byte 12
-    byte 12
-    byte 12
     byte 4
+    byte 4
+    byte 4
+    byte 4
+    byte 12
 SCALE_AUDFX
     byte 22
     byte 25
@@ -81,10 +81,10 @@ SCALE_AUDFX
 
 
 init_demo
-    ldx SAMPLE_END
+    ldx #SAMPLE_END-1
 ._copy_pattern_loop
     lda SAMPLE_START,x
-    sta $80,x
+    sta heap,x
     dex
     bpl ._copy_pattern_loop
     lda #>BASE_CYCLE
@@ -101,6 +101,10 @@ init_demo
     rts
 
 
+._tm_subcycle_end
+    ldx #$7F
+    txs
+    bne ._tm_play_next 
 tiamat_play
     ldy #1
 ._tm_play
@@ -137,7 +141,6 @@ tiamat_play
     adc channel_cycle_0_lo,y
     sta channel_timer_0_lo,y
     lda channel_timer_0_hi,y
-    clc
     adc channel_cycle_0_hi,y
     sta channel_timer_0_hi,y
 ._tm_play_skip
@@ -147,10 +150,16 @@ tiamat_play
 
 ._tm_subcycle
     cmp #END
-    bne ._tm_play_next
-    ldx #$7F
-    txs
-    bne ._tm_play_next
+    beq ._tm_subcycle_end
+    cmp #SUBCYCLE
+    beq ._tm_subcycle_notes
+    cmp #SWITCH
+    bne ._tm_subcycle_speed
+    pla
+._tm_subcycle_notes
+    pla
+._tm_subcycle_speed
+    jmp ._tm_play_next
 
     ; [+ptr
 ;     tax

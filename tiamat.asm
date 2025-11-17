@@ -52,6 +52,8 @@ OPTIONS_TIUNA   = $10
 
     ORG $80
 
+heap ds 64
+
 channel_cycle_0_lo   ds 1
 channel_cycle_1_lo   ds 1
 channel_cycle_0_hi   ds 1
