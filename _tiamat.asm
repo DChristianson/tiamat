@@ -4,62 +4,137 @@
 
 ;[e5 [b4 c5] d5 [c5 b4]]
 ;[a4 [a4 c5] e5 [d5 c5]]
-BASE_CYCLE = $1000
-N_E5 = 0
-N_D5 = 1
-N_C5 = 2
-N_B4 = 3
-N_A4 = 4
+N___ = 0
+N_E5 = 1
+N_D5 = 2
+N_C5 = 3
+N_B4 = 4
+N_A4 = 5
 SUBCYCLE = $80
 SPEED = $90
 SWITCH = $c0
 END = $ff
 
+CYCLE_SPEED_01 = $1000
+CYCLE_SPEED_02 = $0800
+CYCLE_SPEED_03 = $0555
+CYCLE_SPEED_04 = $0400
+CYCLE_SPEED_05 = $0333
+CYCLE_SPEED_06 = $02aa
+CYCLE_SPEED_07 = $0249
+CYCLE_SPEED_08 = $0200
+CYCLE_SPEED_09 = $01c7
+CYCLE_SPEED_0A = $0199
+CYCLE_SPEED_0B = $0174
+CYCLE_SPEED_0C = $0155
+CYCLE_SPEED_0D = $013b
+CYCLE_SPEED_0E = $0124
+CYCLE_SPEED_0F = $0111
+CYCLE_SPEED_10 = $0100
+
+
+CYCLE_SPEEDS_LO
+    byte <CYCLE_SPEED_01
+    byte <CYCLE_SPEED_02
+    byte <CYCLE_SPEED_03
+    byte <CYCLE_SPEED_04
+    byte <CYCLE_SPEED_05
+    byte <CYCLE_SPEED_06
+    byte <CYCLE_SPEED_07
+    byte <CYCLE_SPEED_08
+    byte <CYCLE_SPEED_09
+    byte <CYCLE_SPEED_0A
+    byte <CYCLE_SPEED_0B
+    byte <CYCLE_SPEED_0C
+    byte <CYCLE_SPEED_0D
+    byte <CYCLE_SPEED_0E
+    byte <CYCLE_SPEED_0F
+CYCLE_SPEEDS_HI
+    byte >CYCLE_SPEED_01
+    byte >CYCLE_SPEED_02
+    byte >CYCLE_SPEED_03
+    byte >CYCLE_SPEED_04
+    byte >CYCLE_SPEED_05
+    byte >CYCLE_SPEED_06
+    byte <CYCLE_SPEED_07
+    byte >CYCLE_SPEED_08
+    byte >CYCLE_SPEED_09
+    byte >CYCLE_SPEED_0A
+    byte >CYCLE_SPEED_0B
+    byte >CYCLE_SPEED_0C
+    byte >CYCLE_SPEED_0D
+    byte >CYCLE_SPEED_0E
+    byte >CYCLE_SPEED_0F
+
 
 
 SAMPLE_START
         byte SWITCH, SAMPLE_END, 0
-        byte SUBCYCLE, $80 + P_0_END
+        byte SUBCYCLE, P_0_END
         byte N_E5
-        byte SUBCYCLE,$80 + P_1_END
+        byte SUBCYCLE, P_1_END
         byte N_B4, N_C5 
 P_1_END = . - SAMPLE_START
-        byte SPEED + 2
+        byte SPEED + 4
         byte N_D5
-        byte SUBCYCLE, $80 + P_2_END
+        byte SUBCYCLE, P_2_END
         byte N_C5, N_B4
 P_2_END = . - SAMPLE_START
-        byte SPEED + 2
-P_0_END = . - SAMPLE_START
         byte SPEED + 4
-        byte SUBCYCLE, $80 + P_3_END
+P_0_END = . - SAMPLE_START
+        byte SPEED + 3
+        byte SUBCYCLE, P_3_END
         byte N_A4
-        byte SUBCYCLE, $80 + P_4_END
+        byte SUBCYCLE, P_4_END
         byte N_A4, N_C5 
 P_4_END = . - SAMPLE_START
-        byte SPEED + 2
+        byte SPEED + 4
         byte N_E5
-        byte SUBCYCLE, $80 + P_5_END
+        byte SUBCYCLE, P_5_END
         byte N_D5, N_C5
 P_5_END = . - SAMPLE_START
-        byte SPEED + 2
-P_3_END = . - SAMPLE_START
         byte SPEED + 4
+P_3_END = . - SAMPLE_START
+        byte SPEED + 3
+
+        byte SUBCYCLE, P_6_END
+        byte N_B4
+        byte SUBCYCLE, P_7_END
+        byte N___, N_C5 
+P_7_END = . - SAMPLE_START
+        byte SPEED + 4
+        byte N_D5, N_E5
+P_6_END = . - SAMPLE_START
+        byte SPEED + 3
+        byte SUBCYCLE, P_8_END
+        byte N_C5, N_A4, N_A4, N___
+P_8_END = . - SAMPLE_START
+        byte SPEED + 3
         byte END
+
 SAMPLE_END = . - SAMPLE_START
 
 SCALE_AUDCX
+    byte 0
     byte 4
     byte 4
     byte 4
     byte 4
     byte 12
 SCALE_AUDFX
+    byte 0
     byte 22
     byte 25
     byte 28
     byte 31
     byte 11
+SCALE_AUDVX
+    byte 0
+    byte 15
+    byte 15
+    byte 15
+    byte 15
+    byte 15
 
 
 ; N_E+5 22, 12
@@ -87,17 +162,19 @@ init_demo
     sta heap,x
     dex
     bpl ._copy_pattern_loop
-    lda #>BASE_CYCLE
-    sta channel_cycle_0_hi
-    sta channel_cycle_1_hi
-    lda #<BASE_CYCLE
-    sta channel_cycle_0_lo
-    sta channel_cycle_1_lo
     ; stacks
     lda #$7F
     sta channel_stack_0
     lda #$00
     sta channel_stack_1
+    ; tempo
+    ;lda #0 already 0
+    sta channel_cycle_speed_0
+    sta channel_cycle_speed_1
+    sta channel_timer_0_lo
+    sta channel_timer_1_lo
+    sta channel_timer_0_hi
+    sta channel_timer_1_hi
     rts
 
 
@@ -109,13 +186,16 @@ tiamat_play
     ldy #1
 ._tm_play
     ; decrement timer
-    lda channel_timer_0_hi,y
+    lda channel_timer_lo,y
     sec
-    sbc #1
-    sta channel_timer_0_hi,y
+    sbc #$20
+    sta channel_timer_lo,y
+    lda channel_timer_hi,y
+    sbc #0
+    sta channel_timer_hi,y
     bpl ._tm_play_skip
     ; process next note
-    sty channel_ptr
+    sty tmp_channel_ptr
     ldx channel_stack,y
     beq ._tm_play_skip
     txs
@@ -124,24 +204,25 @@ tiamat_play
     bmi ._tm_subcycle
 ._tm_play_note
     ; a is note to play
-    ldy channel_ptr
+    ldy tmp_channel_ptr
     tax
     lda SCALE_AUDCX,x
     sta AUDC0,y
     lda SCALE_AUDFX,x
     sta AUDF0,y
-    lda #15
-    sta AUDV0,x
+    lda SCALE_AUDVX,x
+    sta AUDV0,y
     ; save stack
     tsx
     stx channel_stack,y
     ; update timer
+    ldx channel_cycle_speed,y
     lda channel_timer_0_lo,y
     clc
-    adc channel_cycle_0_lo,y
+    adc CYCLE_SPEEDS_LO,x
     sta channel_timer_0_lo,y
     lda channel_timer_0_hi,y
-    adc channel_cycle_0_hi,y
+    adc CYCLE_SPEEDS_HI,x
     sta channel_timer_0_hi,y
 ._tm_play_skip
     dey
@@ -156,9 +237,25 @@ tiamat_play
     cmp #SWITCH
     bne ._tm_subcycle_speed
     pla
+    pla
+    jmp ._tm_play_next
 ._tm_subcycle_notes
     pla
+    tax
+    lda heap,x  
+    and #$0f
+    clc
+    adc channel_cycle_speed,y
+    sta channel_cycle_speed,y
+    jmp ._tm_play_next
 ._tm_subcycle_speed
+    and #$0f
+    eor #$ff
+    clc
+    adc #1
+    clc
+    adc channel_cycle_speed,y
+    sta channel_cycle_speed,y
     jmp ._tm_play_next
 
     ; [+ptr

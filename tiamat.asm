@@ -54,19 +54,23 @@ OPTIONS_TIUNA   = $10
 
 heap ds 64
 
-channel_cycle_0_lo   ds 1
-channel_cycle_1_lo   ds 1
-channel_cycle_0_hi   ds 1
-channel_cycle_1_hi   ds 1
+channel_cycle_speed
+channel_cycle_speed_0 ds 1
+channel_cycle_speed_1 ds 1
+
+channel_timer_lo
 channel_timer_0_lo   ds 1
 channel_timer_1_lo   ds 1
+channel_timer_hi
 channel_timer_0_hi   ds 1
 channel_timer_1_hi   ds 1
 
-channel_ptr ds 1
 channel_stack
 channel_stack_0 ds 1
 channel_stack_1 ds 1
+
+tmp_channel_ptr ds 1
+
 
 ; ----------------------------------
 ; code
