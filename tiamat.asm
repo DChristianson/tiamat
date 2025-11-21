@@ -65,11 +65,23 @@ channel_timer_hi
 channel_timer_0_hi   ds 1
 channel_timer_1_hi   ds 1
 
+channel_playback_index
+channel_playback_index_0 ds 1
+channel_playback_index_1 ds 1
+
+channel_stack_frame
+channel_stack_frame_0 ds 1
+channel_stack_frame_1 ds 1
+
 channel_stack
-channel_stack_0 ds 1
-channel_stack_1 ds 1
+CHANNEL_STACK_BOTTOM = .
+channel_stack_0 ds 8
+CHANNEL_0_STACK_TOP = . - CHANNEL_STACK_BOTTOM
+channel_stack_1 ds 8
+CHANNEL_1_STACK_TOP = . - CHANNEL_STACK_BOTTOM
 
 tmp_channel_ptr ds 1
+tmp_operator    ds 1
 
 
 ; ----------------------------------
