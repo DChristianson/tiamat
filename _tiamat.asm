@@ -18,6 +18,8 @@ SWITCH = $c0
 OPERAND_MASK = $c0
 VALUE_MASK = $0f
 
+CHANNEL_STACK_HEIGHT = 8
+
 CYCLE_SPEED_01 = $1000
 CYCLE_SPEED_02 = $0800
 CYCLE_SPEED_03 = $0555
@@ -74,7 +76,7 @@ CYCLE_SPEEDS_HI = . - 1
     byte >CYCLE_SPEED_0F
 
 
-
+; Korobeiniki
 SAMPLE_START
         byte SWITCH + 8, 0
 
@@ -150,7 +152,7 @@ SCALE_AUDFX
     byte 22
     byte 25
     byte 28
-    byte 31
+    byte 30
     byte 11
 SCALE_AUDVX
     byte 0
@@ -162,6 +164,16 @@ SCALE_AUDVX
     byte 15
     byte 15
     byte 15
+SCALE_AUDFX_ALT
+    byte 0
+    byte 17
+    byte 19
+    byte 21
+    byte 23
+    byte 26
+    byte 29
+    byte 31
+    byte 11
 
 
 ; N_E+5 22, 12
@@ -238,7 +250,7 @@ tiamat_play
     lda channel_timer_hi,y
     sbc #0
     sta channel_timer_hi,y
-    bpl ._tm_play_skip
+    bpl ._tm_update_note
     ; process next note
 ._tm_play_stack_check_next
     ldx channel_stack_frame,y
@@ -263,26 +275,41 @@ tiamat_play
     pla
     bmi ._tm_subcycle
 ._tm_play_note
-    ; a is note to play
-    tax
-    lda SCALE_AUDCX,x
-    sta AUDC0,y
-    lda SCALE_AUDFX,x
-    sta AUDF0,y
-    lda SCALE_AUDVX,x
-    sta AUDV0,y
     ; save playback index
     tsx
     stx channel_playback_index,y
+    ; a is note to play
+    sta channel_note,y
     ; update note timer
     ldx channel_cycle_speed,y
-    lda channel_timer_0_lo,y
-    clc
-    adc CYCLE_SPEEDS_LO,x
+    lda CYCLE_SPEEDS_LO,x
     sta channel_timer_0_lo,y
-    lda channel_timer_0_hi,y
-    adc CYCLE_SPEEDS_HI,x
+    lda CYCLE_SPEEDS_HI,x
     sta channel_timer_0_hi,y
+._tm_update_note
+    lda channel_note,y
+    beq ._tm_play_rest
+    tax
+    lda SCALE_AUDCX,x
+    sta AUDC0,y
+    lda frame
+    lsr
+    bcc ._tm_update_freq
+    lda SCALE_AUDFX_ALT,x
+    bcs ._tm_save_freq
+._tm_update_freq
+    lda SCALE_AUDFX,x
+._tm_save_freq
+    sta AUDF0,y
+    lda channel_timer_lo,y
+    sec
+    sbc #$20
+    lda channel_timer_hi,y
+    sbc #0
+    bmi ._tm_play_rest
+    lda SCALE_AUDVX,x
+._tm_play_rest
+    sta AUDV0,y
 ._tm_play_skip
     dey
     bpl ._tm_play

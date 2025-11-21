@@ -54,6 +54,8 @@ OPTIONS_TIUNA   = $10
 
 heap ds 64
 
+frame ds 1
+
 channel_cycle_speed
 channel_cycle_speed_0 ds 1
 channel_cycle_speed_1 ds 1
@@ -65,6 +67,10 @@ channel_timer_hi
 channel_timer_0_hi   ds 1
 channel_timer_1_hi   ds 1
 
+channel_note
+channel_note_0 ds 1
+channel_note_1 ds 1
+
 channel_playback_index
 channel_playback_index_0 ds 1
 channel_playback_index_1 ds 1
@@ -75,9 +81,9 @@ channel_stack_frame_1 ds 1
 
 channel_stack
 CHANNEL_STACK_BOTTOM = .
-channel_stack_0 ds 8
+channel_stack_0 ds CHANNEL_STACK_HEIGHT
 CHANNEL_0_STACK_TOP = . - CHANNEL_STACK_BOTTOM
-channel_stack_1 ds 8
+channel_stack_1 ds CHANNEL_STACK_HEIGHT
 CHANNEL_1_STACK_TOP = . - CHANNEL_STACK_BOTTOM
 
 tmp_channel_ptr ds 1
@@ -97,7 +103,6 @@ CleanStart
 	; load player
 			jsr init_demo
 
-
 ;--------------------
 ; Program
 
@@ -114,6 +119,8 @@ ProgramKernel
 			lda #0
 			sta WSYNC         ; 3rd line of vertical sync
 			sta VSYNC         ; stop vertical sync, D1=0
+
+            inc frame
 
             jmp tiamat_play
 tiamat_play_return
