@@ -71,6 +71,10 @@ channel_note
 channel_note_0 ds 1
 channel_note_1 ds 1
 
+channel_tuning
+channel_tuning_0 ds 1
+channel_tuning_1 ds 1
+
 channel_playback_index
 channel_playback_index_0 ds 1
 channel_playback_index_1 ds 1
@@ -88,6 +92,7 @@ CHANNEL_1_STACK_TOP = . - CHANNEL_STACK_BOTTOM
 
 tmp_channel_ptr ds 1
 tmp_operator    ds 1
+tmp_save_stack  ds 1
 
 
 ; ----------------------------------
@@ -134,6 +139,7 @@ VblankWait
 			lda INTIM
 			bpl VblankWait
 			stx VBLANK
+            jsr tiamat_update
 
 			ldx #192
 _program_header_loop

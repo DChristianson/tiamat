@@ -240,6 +240,8 @@ init_demo
     stx channel_stack_frame,y
     bne ._tm_play_stack_check 
 tiamat_play
+    tsx
+    stx tmp_save_stack
     ldy #1
 ._tm_play
     ; decrement timer
@@ -250,7 +252,7 @@ tiamat_play
     lda channel_timer_hi,y
     sbc #0
     sta channel_timer_hi,y
-    bpl ._tm_update_note
+    bpl ._tm_play_skip
     ; process next note
 ._tm_play_stack_check_next
     ldx channel_stack_frame,y
@@ -286,34 +288,13 @@ tiamat_play
     sta channel_timer_0_lo,y
     lda CYCLE_SPEEDS_HI,x
     sta channel_timer_0_hi,y
-._tm_update_note
-    lda channel_note,y
-    beq ._tm_play_rest
-    tax
-    lda SCALE_AUDCX,x
-    sta AUDC0,y
-    lda frame
-    lsr
-    bcc ._tm_update_freq
-    lda SCALE_AUDFX_ALT,x
-    bcs ._tm_save_freq
-._tm_update_freq
-    lda SCALE_AUDFX,x
-._tm_save_freq
-    sta AUDF0,y
-    lda channel_timer_lo,y
-    sec
-    sbc #$20
-    lda channel_timer_hi,y
-    sbc #0
-    bmi ._tm_play_rest
-    lda SCALE_AUDVX,x
-._tm_play_rest
-    sta AUDV0,y
 ._tm_play_skip
     dey
     bpl ._tm_play
+    ldx tmp_save_stack
+    txs
     jmp tiamat_play_return
+
 
 ._tm_subcycle
     ; TEST is subcycle or switch
@@ -341,7 +322,6 @@ tiamat_play
     stx channel_stack_frame,y
     jmp ._tm_play_stack_check
 
-
 ._tm_subcycle_notes
     ; save playback index
     tsx
@@ -367,3 +347,58 @@ tiamat_play
     bne ._tm_speed_multiply
     sta channel_cycle_speed,y
     jmp ._tm_play_stack_check_next
+
+tiamat_update
+    ldx #1
+._tm_update_note
+    ldy channel_tuning,x
+    lda TUNING_FN_HI,y
+    pha
+    lda TUNING_FN_LO,y
+    pha
+    rts
+._tm_update_note_return
+    dex
+    bpl ._tm_update_note
+    rts
+
+standard_tuning
+    lda channel_note,x
+    beq ._tm_play_rest
+    tay
+    lda SCALE_AUDCX,y
+    sta AUDC0,x
+    jmp ._tm_update_freq
+
+ring_tuning
+    lda channel_note,x
+    beq ._tm_play_rest
+    tay
+    lda SCALE_AUDCX,y
+    sta AUDC0,x
+    lda frame
+    lsr
+    bcc ._tm_update_freq
+    lda SCALE_AUDFX_ALT,y
+    bcs ._tm_save_freq
+._tm_update_freq
+    lda SCALE_AUDFX,y
+._tm_save_freq
+    sta AUDF0,x
+    lda channel_timer_lo,x
+    sec
+    sbc #$20
+    lda channel_timer_hi,x
+    sbc #0
+    bmi ._tm_play_rest
+    lda SCALE_AUDVX,y
+._tm_play_rest
+    sta AUDV0,x
+    jmp ._tm_update_note_return
+
+TUNING_FN_LO
+    byte <(standard_tuning - 1)
+    byte <(ring_tuning - 1)
+TUNING_FN_HI
+    byte >(standard_tuning - 1)
+    byte >(ring_tuning - 1)
