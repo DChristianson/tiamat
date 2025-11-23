@@ -123,6 +123,26 @@ Pitch   NTSC    Note    Freq    Cent    PAL     Note    Freq    Cent
 
 # analysis
 
+notes
+
+bd = bass drum
+sd = snare drum
+rim = rimshot
+hh = hihat
+oh = open hihat
+lt = low tom
+mt = middle tom
+ht = high tom
+rd = ride cymbal
+cr = crash cymbal
+a1-6
+b1-6
+c1-6
+d1-6
+e1-6
+f1-6
+g1-6
+
 mini-notation
 
 Korobeiniki

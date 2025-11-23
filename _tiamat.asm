@@ -18,7 +18,7 @@ SWITCH = $c0
 OPERAND_MASK = $c0
 VALUE_MASK = $0f
 
-CHANNEL_STACK_HEIGHT = 8
+CHANNEL_STACK_DEPTH = 8
 
 CYCLE_SPEED_01 = $1000
 CYCLE_SPEED_02 = $0800
@@ -367,7 +367,7 @@ standard_tuning
     beq ._tm_play_rest
     tay
     lda SCALE_AUDCX,y
-    sta AUDC0,x
+    sta audcx,x
     jmp ._tm_update_freq
 
 ring_tuning
@@ -375,7 +375,7 @@ ring_tuning
     beq ._tm_play_rest
     tay
     lda SCALE_AUDCX,y
-    sta AUDC0,x
+    sta audcx,x
     lda frame
     lsr
     bcc ._tm_update_freq
@@ -384,7 +384,7 @@ ring_tuning
 ._tm_update_freq
     lda SCALE_AUDFX,y
 ._tm_save_freq
-    sta AUDF0,x
+    sta audfx,x
     lda channel_timer_lo,x
     sec
     sbc #$20
@@ -393,7 +393,7 @@ ring_tuning
     bmi ._tm_play_rest
     lda SCALE_AUDVX,y
 ._tm_play_rest
-    sta AUDV0,x
+    sta audvx,x
     jmp ._tm_update_note_return
 
 TUNING_FN_LO

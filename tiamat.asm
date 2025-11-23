@@ -85,15 +85,20 @@ channel_stack_frame_1 ds 1
 
 channel_stack
 CHANNEL_STACK_BOTTOM = .
-channel_stack_0 ds CHANNEL_STACK_HEIGHT
+channel_stack_0 ds CHANNEL_STACK_DEPTH
 CHANNEL_0_STACK_TOP = . - CHANNEL_STACK_BOTTOM
-channel_stack_1 ds CHANNEL_STACK_HEIGHT
+channel_stack_1 ds CHANNEL_STACK_DEPTH
 CHANNEL_1_STACK_TOP = . - CHANNEL_STACK_BOTTOM
+
+audcx ds 2
+audfx ds 2
+audvx ds 2
 
 tmp_channel_ptr ds 1
 tmp_operator    ds 1
 tmp_save_stack  ds 1
-
+tmp_blit_rows_count ds 1
+tmp_blit_count      ds 1
 
 ; ----------------------------------
 ; code
@@ -129,6 +134,7 @@ ProgramKernel
 
             jmp tiamat_play
 tiamat_play_return
+            jsr tiamat_update
 
 ;
 ; end vblank
@@ -139,9 +145,17 @@ VblankWait
 			lda INTIM
 			bpl VblankWait
 			stx VBLANK
-            jsr tiamat_update
+            ldx #5
+_update_audio_loop
+            ; unbuffer audio
+            lda audcx,x
+            sta AUDC0,x
+            dex
+            bpl _update_audio_loop
+            
+            DRAW_PROGRAM
 
-			ldx #192
+			ldx #(78)
 _program_header_loop
             sta WSYNC
             dex
@@ -157,7 +171,8 @@ _program_footer_loop
 
 
     #include "_tiamat.asm"
-
+    #include "_sprites.asm"
+    #include "_display.asm"
 
 
 ;-----------------------------------------------------------------------------------

@@ -1,0 +1,60 @@
+DONE
+ - test programs
+   - korobeiniki 
+ - sequence operators
+   - []
+ - frequency maps / wf driver
+   - 1977
+   - ring
+MVP
+ - display
+   - program kernel 
+   - show playback pointers
+   - show user cursor
+   - show global controls
+   - show inputs
+ - frequency maps / wf driver
+   - tiatune
+   - tiuna
+   - slocum
+   - tbd
+ - sequence operators
+   - <>
+   - *
+   - variable
+   - paddle
+   - all notes
+   - all numbers
+ - test programs
+   - 4 on floor
+   - tbd
+ - cycle kernels
+   - lo
+   - hi
+ - edit
+  - program edit
+    - display cursor
+    - move cursor
+    - add opcode
+    - del opcode
+  - wf editor
+    - rpn
+    - draw
+ - performance control
+  - base freq control
+  - wf select
+  - wf blend
+ - calibration
+  - autoplay mode export
+  - dump script
+  - compare script
+  - test song tiatune
+  - test song tiuna 
+  - voice sample
+  - guitar sample
+STRETCH
+ - 7800 version?
+ - ai bytebeat generator
+ - test get real hardware
+ - test on mister
+
