@@ -1,15 +1,10 @@
 
 
-blit_0 = $00
-blit_1 = $01
-blit_2 = $02
-blit_3 = $03
-blit_4 = $04
-blit_5 = $05
+
 
     MAC DRAW_PROGRAM
-        SET_X 0, 58
-        SET_X 1, 66
+        SET_X 0, 43
+        SET_X 1, 51
         sta WSYNC
         sta HMOVE
         lda #3
@@ -17,58 +12,121 @@ blit_5 = $05
         sta NUSIZ1
         sta VDELP0
         sta VDELP1
-        lda #11
-        sta COLUP0
 
         ; preserve
+
+        lda #1
+        sta tmp_channel_speed
+        lda #$ff
+        pha
+        ldx #$80
+._draw_board_rows_loop
+        ldy #11
+._draw_board_layout_loop
+        dec tmp_channel_speed
+        bpl ._draw_board_next_char
+        pla
+        bmi ._draw_board_stop_layout
+        sta tmp_channel_speed
+        lda #>FONT_0
+        sta display_address,y
+        dey
+        pla
+        sta display_address,y
+        dey
+        bmi ._draw_board_end_layout
+        bpl ._draw_board_layout_loop
+._draw_board_stop_layout
+        lda #>FONT_0
+        sta display_address,y
+        dey
+        lda #<BLANK
+        sta display_address,y
+        dey
+        bpl ._draw_board_stop_layout
+        bmi ._draw_board_end_layout
+
+._draw_board_next_char
+        lda #>FONT_0
+        sta display_address,y
+        dey
+        lda $00,x
+        bpl ._draw_board_literal
+        sta tmp_operator
+        and #$c0
+        cmp #SWITCH
+        bne ._draw_subcycle
+        lda #<ALTERNATE_END
+        pha
+        lda tmp_channel_speed
+        pha
+        lda tmp_operator
+        and #$3f
+        sta tmp_channel_speed
+        inx
+        lda #11
+        bpl ._draw_board_literal
+._draw_subcycle
+        lda #<SUBCYCLE_END
+        pha
+        lda tmp_channel_speed
+        pha
+        lda tmp_operator
+        and #$3f
+        sta tmp_channel_speed
+        lda #9
+._draw_board_literal
+        asl
+        asl
+        asl
+        sta display_address,y
+        inx
+        dey
+        bpl ._draw_board_layout_loop
+
+._draw_board_end_layout
+        stx tmp_blit_rows_count
+        ; protect stack
         tsx
         stx tmp_save_stack
 
-        lda #$80
-.draw_board_rows_loop
-        sta tmp_blit_rows_count
-        lda #7
-        sta tmp_blit_count
-.draw_board_blit_loop
-        ldx tmp_blit_rows_count
-        lda blit_0,x                ;4    7
-        sta WSYNC                   ;----
-        SLEEP 2
+        ldy #5
+._draw_board_blit_loop
+        lda FONT_GRADIENT,y
+        sta COLUP0
+        sta COLUP1
+        lda (display_address_0),y   ;5    7
+        sta WSYNC                   ;------
         sta GRP0                    ;3    3
-        lda blit_1,x              ;4    7
+        lda (display_address_1),y   ;5    7
         sta GRP1                    ;3   10
-        lda blit_2,x              ;4   14
+        lda (display_address_2),y   ;5   14
         sta GRP0                    ;3   17
-        ldy blit_3,x              ;4   21
-        lda blit_5,x              ;4   25
-        pha                         ;3   28
-        lda blit_4,x              ;4   32   
-        tax                         ;2   34
-        pla                         ;4   38
-
-        sty GRP1                    ;3   41
-        stx GRP0                    ;3   33
-        sta GRP1                    ;3   36
+        lax (display_address_5),y   ;5   21
+        txs
+        lax (display_address_3),y   ;5   25
+        lda (display_address_4),y   ;5   32   
+        stx GRP1                    ;3   41
+        tsx
+        sta GRP0                    ;3   33
+        stx GRP1                    ;3   36
         sta GRP0                    ;3   39
-        dec tmp_blit_count              ;5   44
-        bpl .draw_board_blit_loop   ;2*  46
+        dey                         ;5   44
+        bpl ._draw_board_blit_loop   ;2*  46
         sta WSYNC
         lda #0
         sta GRP0                    ;3   33
         sta GRP1                    ;3   36
         sta GRP0                    ;3   39
-        sta WSYNC
-        sta WSYNC
-        lda tmp_blit_rows_count     ;5   51
-        clc
-        adc #6
-        cmp #$c0
-        bcc .draw_board_rows_loop   ;2*  53
-
         ; restore stack
         ldx tmp_save_stack
         txs
-
+        ; next
+        ldx tmp_blit_rows_count
+        cpx #$c0
+        bcs ._draw_board_end  ;2*  53
+        jmp ._draw_board_rows_loop
+._draw_board_end
         lda #0
         sta VDELP0
         sta VDELP1

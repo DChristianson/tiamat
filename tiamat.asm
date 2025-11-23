@@ -94,6 +94,15 @@ audcx ds 2
 audfx ds 2
 audvx ds 2
 
+display_address
+display_address_5 ds 2
+display_address_4 ds 2
+display_address_3 ds 2
+display_address_2 ds 2
+display_address_1 ds 2
+display_address_0 ds 2
+
+tmp_channel_speed
 tmp_channel_ptr ds 1
 tmp_operator    ds 1
 tmp_save_stack  ds 1
@@ -155,13 +164,13 @@ _update_audio_loop
             
             DRAW_PROGRAM
 
-			ldx #(78)
-_program_header_loop
+			ldx #34
+_program_control_display_loop
             sta WSYNC
             dex
-            bne _program_header_loop
+            bpl _program_control_display_loop
 
-			ldx #20
+			ldx #30
 _program_footer_loop
             sta WSYNC
             dex
@@ -174,6 +183,9 @@ _program_footer_loop
     #include "_sprites.asm"
     #include "_display.asm"
 
+    .align 256
+
+    #include "_font.asm"
 
 ;-----------------------------------------------------------------------------------
 ; the CPU reset vectors

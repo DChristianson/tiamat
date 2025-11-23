@@ -6,18 +6,9 @@ DONE
  - frequency maps / wf driver
    - 1977
    - ring
-MVP
  - display
-   - program kernel 
-   - show playback pointers
-   - show user cursor
-   - show global controls
-   - show inputs
- - frequency maps / wf driver
-   - tiatune
-   - tiuna
-   - slocum
-   - tbd
+   - POC program kernel 
+MVP
  - sequence operators
    - <>
    - *
@@ -25,6 +16,17 @@ MVP
    - paddle
    - all notes
    - all numbers
+ - display
+   - show playback pointers
+   - show user cursor
+   - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
+   - show global controls
+   - show inputs
+ - frequency maps / wf driver
+   - tiatune
+   - tiuna
+   - slocum
+   - tbd
  - test programs
    - 4 on floor
    - tbd
@@ -52,6 +54,10 @@ MVP
   - test song tiuna 
   - voice sample
   - guitar sample
+ - inputs
+  - paddle
+  - keypad
+  - keyport?
 STRETCH
  - 7800 version?
  - ai bytebeat generator
