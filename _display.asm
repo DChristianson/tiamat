@@ -13,7 +13,8 @@
         sta VDELP0
         sta VDELP1
 
-        ; preserve
+        lda #13
+        sta tmp_blit_rows_left
 
         lda #1
         sta tmp_channel_speed
@@ -23,6 +24,8 @@
 ._draw_board_rows_loop
         ldy #11
 ._draw_board_layout_loop
+        lda tmp_channel_speed 
+        bmi ._draw_board_stop_layout
         dec tmp_channel_speed
         bpl ._draw_board_next_char
         pla
@@ -53,39 +56,64 @@
         lda $00,x
         bpl ._draw_board_literal
         sta tmp_operator
-        and #$c0
-        cmp #SWITCH
-        bne ._draw_subcycle
-        lda #<ALTERNATE_END
+        and #OPERAND_MASK
+        cmp #CHOOSE
+        bne ._draw_check_op
+        lda #<CHOOSE_END
         pha
         lda tmp_channel_speed
         pha
         lda tmp_operator
-        and #$3f
+        and #VALUE_MASK
         sta tmp_channel_speed
         inx
-        lda #11
-        bpl ._draw_board_literal
+        lda #CHOOSE_START_INDEX
+        bpl ._draw_board_shift
+._draw_check_op
+        cmp #MULTIPLY
+        bne ._draw_subcycle
+._draw_multiply
+        lda #<BLANK
+        pha
+        lda tmp_channel_speed
+        pha
+        lda #1
+        sta tmp_channel_speed
+        inx
+        lda tmp_operator
+        and #VALUE_MASK
+        clc 
+        adc #MULTIPLY_0_INDEX
+        bpl ._draw_board_shift
 ._draw_subcycle
         lda #<SUBCYCLE_END
         pha
         lda tmp_channel_speed
         pha
         lda tmp_operator
-        and #$3f
+        and #VALUE_MASK 
         sta tmp_channel_speed
-        lda #9
+        lda #SUBCYCLE_START_INDEX
 ._draw_board_literal
+        cpx channel_playback_index_0
+        beq ._draw_board_invert
+        cpx channel_playback_index_1
+        bne ._draw_board_shift
+._draw_board_invert
+        clc
+        adc #INV_OFFSET
+._draw_board_shift
         asl
         asl
         asl
         sta display_address,y
         inx
         dey
-        bpl ._draw_board_layout_loop
+        bmi ._draw_board_end_layout
+        jmp ._draw_board_layout_loop
 
 ._draw_board_end_layout
-        stx tmp_blit_rows_count
+        stx tmp_blit_rows_count ; BUGBUG: bad name
         ; protect stack
         tsx
         stx tmp_save_stack
@@ -123,8 +151,8 @@
         txs
         ; next
         ldx tmp_blit_rows_count
-        cpx #$c0
-        bcs ._draw_board_end  ;2*  53
+        dec tmp_blit_rows_left
+        bmi ._draw_board_end 
         jmp ._draw_board_rows_loop
 ._draw_board_end
         lda #0

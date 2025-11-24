@@ -2,8 +2,7 @@
 
 
 
-;[e5 [b4 c5] d5 [c5 b4]]
-;[a4 [a4 c5] e5 [d5 c5]]
+; basic set of notes
 N___ = 0
 N_A5 = 1
 N_G5 = 2
@@ -13,10 +12,15 @@ N_D5 = 5
 N_C5 = 6
 N_B4 = 7
 N_A4 = 8
-SUBCYCLE = $80
-SWITCH = $c0
-OPERAND_MASK = $c0
-VALUE_MASK = $0f
+N_KD = 9
+N_HH = 10
+N_SN = 11
+
+SUBCYCLE  = $80
+CHOOSE    = $c0
+MULTIPLY  = $e0
+OPERAND_MASK = $e0
+VALUE_MASK = $1f
 
 CHANNEL_STACK_DEPTH = 8
 
@@ -75,65 +79,6 @@ CYCLE_SPEEDS_HI = . - 1
     byte >CYCLE_SPEED_0E
     byte >CYCLE_SPEED_0F
 
-
-; Korobeiniki
-SAMPLE_START
-        byte SWITCH + 8, 0
-
-        byte SUBCYCLE + 4
-        byte N_E5
-        byte SUBCYCLE + 2
-        byte N_B4, N_C5 
-        byte N_D5
-        byte SUBCYCLE + 2
-        byte N_C5, N_B4
-
-        byte SUBCYCLE + 4
-        byte N_A4
-        byte SUBCYCLE + 2
-        byte N_A4, N_C5 
-        byte N_E5
-        byte SUBCYCLE + 2
-        byte N_D5, N_C5
-
-        byte SUBCYCLE + 4
-        byte N_B4
-        byte SUBCYCLE + 2
-        byte N___, N_C5 
-        byte N_D5, N_E5
-
-        byte SUBCYCLE + 4
-        byte N_C5, N_A4, N_A4, N___
-
-        byte SUBCYCLE + 4
-        byte SUBCYCLE + 2
-        byte N___, N_D5
-        byte SUBCYCLE + 2
-        byte N___, N_F5 
-        byte N_A5
-        byte SUBCYCLE + 2
-        byte N_G5, N_F5
-
-        byte SUBCYCLE + 4
-        byte N_E5
-        byte SUBCYCLE + 2
-        byte N___, N_C5 
-        byte N_E5
-        byte SUBCYCLE + 2
-        byte N_D5, N_C5
-
-        byte SUBCYCLE + 4
-        byte N_B4
-        byte SUBCYCLE + 2
-        byte N_B4, N_C5 
-        byte N_D5, N_E5
-
-        byte SUBCYCLE + 4
-        byte N_C5, N_A4
-        byte N_A4, N___
-
-SAMPLE_END = . - SAMPLE_START
-
 SCALE_AUDCX
     byte 0
     byte 4
@@ -144,6 +89,9 @@ SCALE_AUDCX
     byte 4
     byte 4
     byte 12
+    byte 15
+    byte 8
+    byte 8
 SCALE_AUDFX
     byte 0
     byte 17
@@ -154,8 +102,14 @@ SCALE_AUDFX
     byte 28
     byte 30
     byte 11
+    byte 30
+    byte 0
+    byte 8
 SCALE_AUDVX
     byte 0
+    byte 15
+    byte 15
+    byte 15
     byte 15
     byte 15
     byte 15
@@ -174,7 +128,9 @@ SCALE_AUDFX_ALT
     byte 29
     byte 31
     byte 11
-
+    byte 30
+    byte 0
+    byte 8
 
 ; N_E+5 22, 12
 ; N_E-5 23, 12
@@ -195,12 +151,7 @@ SCALE_AUDFX_ALT
 
 
 init_demo
-    ldx #SAMPLE_END-1
-._copy_pattern_loop
-    lda SAMPLE_START,x
-    sta heap,x
-    dex
-    bpl ._copy_pattern_loop
+    LOAD_EXAMPLE KOROBEINIKI; CHOOSE_BEAT; 4_ON_THE_FLOOR ; KOROBEINIKI
     ; playback indices
     ldy #0
     lda #$7F
@@ -302,10 +253,10 @@ tiamat_play
     and #OPERAND_MASK
     cmp #SUBCYCLE
     beq ._tm_subcycle_notes
-    ; assume switch
-
-._tm_subcycle_switch
-    ; TODO: implement switch angle operator
+    cmp #MULTIPLY
+    beq ._tm_subcycle_multiply
+._tm_subcycle_choose
+    ; TODO: implement choice operator
     pla
     ; save playback index
     tsx
@@ -316,11 +267,30 @@ tiamat_play
     dex  
     sta channel_stack,x
     lda tmp_operator
-    and #$03f
+    and #VALUE_MASK
     dex
     sta channel_stack,x
     stx channel_stack_frame,y
     jmp ._tm_play_stack_check
+
+._tm_subcycle_multiply
+    ; TODO: implement completion
+    pla
+    ; save playback index
+    tsx
+    stx channel_playback_index,y
+    ; save current context
+    ldx channel_stack_frame,y
+    lda channel_cycle_speed,y
+    dex  
+    sta channel_stack,x
+    dex
+    lda #1
+    sta channel_stack,x
+    stx channel_stack_frame,y
+    lda tmp_operator
+    and #VALUE_MASK
+    bpl ._tm_speed_multiply
 
 ._tm_subcycle_notes
     ; save playback index
@@ -332,19 +302,20 @@ tiamat_play
     dex  
     sta channel_stack,x
     lda tmp_operator
-    and #$03f
+    and #VALUE_MASK
     dex
     sta channel_stack,x
     stx channel_stack_frame,y
+._tm_speed_multiply
     ; calculate new speed
     lsr
     tax
     lda channel_cycle_speed,y
-._tm_speed_multiply
+.._tm_speed_multiply_loop
     ; TODO: handle non power of two
     asl
     dex
-    bne ._tm_speed_multiply
+    bne .._tm_speed_multiply_loop
     sta channel_cycle_speed,y
     jmp ._tm_play_stack_check_next
 

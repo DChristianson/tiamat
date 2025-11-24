@@ -1,38 +1,38 @@
 DONE
  - test programs
    - korobeiniki 
- - sequence operators
+   - 4 on floor
+   - choose beat
+ - pattern operators
    - []
  - frequency maps / wf driver
    - 1977
    - ring
  - display
    - POC program kernel 
+   - show playback pointers
 MVP
- - sequence operators
+ - frequency maps / wf driver
+   - tiatune
+   - tiuna
+   - slocum 1, 2, 3
+   - tbd
+ - pattern operators
    - <>
    - *
+   - second channel
    - variable
    - paddle
+   - tbd
    - all notes
    - all numbers
+ - test programs
+   - bytebeat
  - display
-   - show playback pointers
    - show user cursor
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
    - show global controls
    - show inputs
- - frequency maps / wf driver
-   - tiatune
-   - tiuna
-   - slocum
-   - tbd
- - test programs
-   - 4 on floor
-   - tbd
- - cycle kernels
-   - lo
-   - hi
  - edit
   - program edit
     - display cursor

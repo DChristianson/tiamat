@@ -107,8 +107,7 @@ tmp_channel_ptr ds 1
 tmp_operator    ds 1
 tmp_save_stack  ds 1
 tmp_blit_rows_count ds 1
-tmp_blit_count      ds 1
-
+tmp_blit_rows_left  ds 1
 ; ----------------------------------
 ; code
 
@@ -164,7 +163,7 @@ _update_audio_loop
             
             DRAW_PROGRAM
 
-			ldx #34
+			ldx #28
 _program_control_display_loop
             sta WSYNC
             dex
@@ -182,6 +181,7 @@ _program_footer_loop
     #include "_tiamat.asm"
     #include "_sprites.asm"
     #include "_display.asm"
+    #include "_examples.asm"
 
     .align 256
 
