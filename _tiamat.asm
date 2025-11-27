@@ -100,7 +100,7 @@ SCALE_AUDFX
     byte 22
     byte 25
     byte 28
-    byte 30
+    byte 31
     byte 11
     byte 30
     byte 0
@@ -126,7 +126,7 @@ SCALE_AUDFX_ALT
     byte 23
     byte 26
     byte 29
-    byte 31
+    byte 30
     byte 11
     byte 30
     byte 0

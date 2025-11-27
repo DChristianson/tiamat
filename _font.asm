@@ -1,3 +1,5 @@
+        align 256
+
 FONT_0
 SYMBOL_N___
     byte $0,$0,$f8,$0,$0,$0,$0,$0; 8
@@ -37,32 +39,40 @@ MULT_3
     byte $ae,$a2,$46,$a2,$ae,$0,$0,$0; 8
 MULT_4
     byte $a2,$a2,$4e,$aa,$aa,$0,$0,$0; 8
+CHANNEL
+    byte $80,$40,$20,$10,$8,$0,$0,$0; 8
+INV_SYMBOL_N___
+    byte $fe,$fe,$6,$fe,$fe,$fe,$fe,$fe; 8
+INV_SYMBOL_N_A5
+    byte $10,$5c,$10,$d6,$30,$fe,$fe,$fe; 8
+INV_SYMBOL_N_G5
+    byte $30,$dc,$10,$56,$10,$fe,$fe,$fe; 8
+INV_SYMBOL_N_F5
+    byte $70,$7c,$30,$76,$90,$fe,$fe,$fe; 8
+INV_SYMBOL_N_E5
+    byte $10,$7c,$10,$56,$10,$fe,$fe,$fe; 8
+INV_SYMBOL_N_D5
+    byte $10,$5c,$50,$16,$d0,$fe,$fe,$fe; 8
+INV_SYMBOL_N_C5
+    byte $10,$7c,$70,$16,$f0,$fe,$fe,$fe; 8
+INV_SYMBOL_N_B4
+    byte $1c,$5c,$50,$14,$74,$fe,$fe,$fe; 8
+INV_SYMBOL_N_A4
+    byte $1c,$5c,$10,$d4,$34,$fe,$fe,$fe; 8
+INV_SYMBOL_N_KD
+    byte $50,$54,$30,$5c,$7c,$fe,$fe,$fe; 8
+INV_SYMBOL_N_HH
+    byte $54,$54,$10,$76,$76,$fe,$fe,$fe; 8
+INV_SYMBOL_N_SN
+    byte $14,$d4,$14,$74,$12,$fe,$fe,$fe; 8
+
+    align 256
+
+FONT_1
 BLANK
     byte $0,$0,$0,$0,$0,$0,$0,$0; 8
-INV_SYMBOL_N___
-    byte $ff,$ff,$7,$ff,$ff,$ff,$ff,$ff; 8
-INV_SYMBOL_N_A5
-    byte $11,$5d,$11,$d7,$31,$ff,$ff,$ff; 8
-INV_SYMBOL_N_G5
-    byte $31,$dd,$11,$57,$11,$ff,$ff,$ff; 8
-INV_SYMBOL_N_F5
-    byte $71,$7d,$31,$77,$91,$ff,$ff,$ff; 8
-INV_SYMBOL_N_E5
-    byte $11,$7d,$11,$57,$11,$ff,$ff,$ff; 8
-INV_SYMBOL_N_D5
-    byte $11,$5d,$51,$17,$d1,$ff,$ff,$ff; 8
-INV_SYMBOL_N_C5
-    byte $11,$7d,$71,$17,$f1,$ff,$ff,$ff; 8
-INV_SYMBOL_N_B4
-    byte $1d,$5d,$51,$15,$75,$ff,$ff,$ff; 8
-INV_SYMBOL_N_A4
-    byte $1d,$5d,$11,$d5,$35,$ff,$ff,$ff; 8
-INV_SYMBOL_N_KD
-    byte $51,$55,$31,$5d,$7d,$ff,$ff,$ff; 8
-INV_SYMBOL_N_HH
-    byte $55,$55,$11,$77,$77,$ff,$ff,$ff; 8
-INV_SYMBOL_N_SN
-    byte $15,$d5,$15,$75,$13,$ff,$ff,$ff; 8
+
+
 
 SUBCYCLE_START_INDEX = (SUBCYCLE_START - FONT_0) / 8
 CHOOSE_START_INDEX = (CHOOSE_START - FONT_0) / 8

@@ -40,7 +40,7 @@
         bmi ._draw_board_end_layout
         bpl ._draw_board_layout_loop
 ._draw_board_stop_layout
-        lda #>FONT_0
+        lda #>FONT_1
         sta display_address,y
         dey
         lda #<BLANK
