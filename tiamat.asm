@@ -183,8 +183,6 @@ _program_footer_loop
     #include "_display.asm"
     #include "_examples.asm"
 
-    .align 256
-
     #include "_font.asm"
 
 ;-----------------------------------------------------------------------------------

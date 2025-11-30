@@ -4,14 +4,14 @@
 
 ; basic set of notes
 N___ = 0
-N_A5 = 1
-N_G5 = 2
-N_F5 = 3
-N_E5 = 4
-N_D5 = 5
-N_C5 = 6
-N_B4 = 7
-N_A4 = 8
+N_A5 = 1 ;4/17
+N_G5 = 2 ;4/19
+N_F5 = 3 ;4/21
+N_E5 = 4 ;4/23
+N_D5 = 5 ;4/26
+N_C5 = 6 ;4/29
+N_B4 = 7 ;4/31
+N_A4 = 8 ;12/11
 N_KD = 9
 N_HH = 10
 N_SN = 11
@@ -97,9 +97,9 @@ SCALE_AUDFX
     byte 17
     byte 19
     byte 21
-    byte 22
-    byte 25
-    byte 28
+    byte 23
+    byte 26
+    byte 29
     byte 31
     byte 11
     byte 30
