@@ -1,82 +1,129 @@
 
-; Korobeiniki
-EXAMPLE_KOROBEINIKI_START
+        align 256
+
+
+EXAMPLE_DATA
+
+; Korobeiniki aka "The Tetris Song"
+EXAMPLE_KOROBEINIKI_START = . - EXAMPLE_DATA
         byte CHOOSE + 8, 0
 
         byte SUBCYCLE + 4
-        byte N_E5
+        byte NOTE_E_5
         byte SUBCYCLE + 2
-        byte N_B4, N_C5 
-        byte N_D5
+        byte NOTE_B_4, NOTE_C_5 
+        byte NOTE_D_5
         byte SUBCYCLE + 2
-        byte N_C5, N_B4
+        byte NOTE_C_5, NOTE_B_4
 
         byte SUBCYCLE + 4
-        byte N_A4
+        byte NOTE_A_4
         byte SUBCYCLE + 2
-        byte N_A4, N_C5 
-        byte N_E5
+        byte NOTE_A_4, NOTE_C_5 
+        byte NOTE_E_5
         byte SUBCYCLE + 2
-        byte N_D5, N_C5
+        byte NOTE_D_5, NOTE_C_5
 
         byte SUBCYCLE + 4
-        byte N_B4
+        byte NOTE_B_4
         byte SUBCYCLE + 2
-        byte N___, N_C5 
-        byte N_D5, N_E5
+        byte NOTE____, NOTE_C_5 
+        byte NOTE_D_5, NOTE_E_5
 
         byte SUBCYCLE + 4
-        byte N_C5, N_A4, N_A4, N___
+        byte NOTE_C_5, NOTE_A_4, NOTE_A_4, NOTE____
 
         byte SUBCYCLE + 4
         byte SUBCYCLE + 2
-        byte N___, N_D5
+        byte NOTE____, NOTE_D_5
         byte SUBCYCLE + 2
-        byte N___, N_F5 
-        byte N_A5
+        byte NOTE____, NOTE_F_5 
+        byte NOTE_A_5
         byte SUBCYCLE + 2
-        byte N_G5, N_F5
+        byte NOTE_G_5, NOTE_F_5
 
         byte SUBCYCLE + 4
-        byte N_E5
+        byte NOTE_E_5
         byte SUBCYCLE + 2
-        byte N___, N_C5 
-        byte N_E5
+        byte NOTE____, NOTE_C_5 
+        byte NOTE_E_5
         byte SUBCYCLE + 2
-        byte N_D5, N_C5
+        byte NOTE_D_5, NOTE_C_5
 
         byte SUBCYCLE + 4
-        byte N_B4
+        byte NOTE_B_4
         byte SUBCYCLE + 2
-        byte N_B4, N_C5 
-        byte N_D5, N_E5
+        byte NOTE_B_4, NOTE_C_5 
+        byte NOTE_D_5, NOTE_E_5
 
         byte SUBCYCLE + 4
-        byte N_C5, N_A4
-        byte N_A4, N___
+        byte NOTE_C_5, NOTE_A_4
+        byte NOTE_A_4, NOTE____
+EXAMPLE_KOROBEINIKI_END = . - EXAMPLE_DATA - 1
 
-EXAMPLE_KOROBEINIKI_END = . - EXAMPLE_KOROBEINIKI_START
+
+; basic scale
+EXAMPLE_SCALE_START = . - EXAMPLE_DATA
+        byte CHOOSE + 6
+        byte SUBCYCLE + 8
+        byte NOTE_C_3, NOTE_Cs3, NOTE_D_3, NOTE_Ds3
+        byte NOTE_E_3, NOTE_F_3, NOTE_Fs3, NOTE_G_3
+        byte SUBCYCLE + 8
+        byte NOTE_Gs3, NOTE_A_3, NOTE_B_3, NOTE_C_4
+        byte NOTE_Cs4, NOTE_D_4, NOTE_Ds4, NOTE_E_4
+        byte SUBCYCLE + 8
+        byte NOTE_F_4, NOTE_Fs4, NOTE_G_4, NOTE_Gs4
+        byte NOTE_A_4, NOTE_B_4, NOTE_C_5, NOTE_Cs5
+        byte SUBCYCLE + 8
+        byte NOTE_D_5, NOTE_Ds5, NOTE_E_5, NOTE_F_5
+        byte NOTE_Fs5, NOTE_G_5, NOTE_Gs5, NOTE_A_5
+        byte SUBCYCLE + 8
+        byte NOTE_B_5, NOTE_C_6, NOTE_Cs6, NOTE_D_6
+        byte NOTE_Ds6, NOTE_E_6, NOTE_F_6, NOTE_Fs6
+        byte SUBCYCLE + 8
+        byte NOTE_G_6, NOTE_Gs6, NOTE_A_6, NOTE_B_6
+        byte NOTE_C_7, NOTE_C_7, NOTE_C_7, NOTE_C_7
+EXAMPLE_SCALE_END = . - EXAMPLE_DATA - 1
 
 ; 4 kicks
-EXAMPLE_4_ON_THE_FLOOR_START
+EXAMPLE_4_ON_THE_FLOOR_START = . - EXAMPLE_DATA
         byte MULTIPLY + 4, 0
-        byte N_KD
-EXAMPLE_4_ON_THE_FLOOR_END = . - EXAMPLE_4_ON_THE_FLOOR_START
+        byte NOTE_KICK
+EXAMPLE_4_ON_THE_FLOOR_END = . - EXAMPLE_DATA - 1
 
 ; simple pattern with alternator
-EXAMPLE_CHOOSE_BEAT_START
+EXAMPLE_CHOOSE_BEAT_START = . - EXAMPLE_DATA
         byte MULTIPLY + 4, 0
         byte SUBCYCLE + 2
-        byte N_KD
+        byte NOTE_KICK
         byte CHOOSE + 2, 0
-        byte N_HH, N_SN
-EXAMPLE_CHOOSE_BEAT_END = . - EXAMPLE_CHOOSE_BEAT_START
+        byte NOTE_HIHAT, NOTE_SNARE
+EXAMPLE_CHOOSE_BEAT_END = . - EXAMPLE_DATA - 1
 
-    MAC LOAD_EXAMPLE
-        ldx #(EXAMPLE_{1}_END-1)
+
+EXAMPLE_STARTS
+        byte EXAMPLE_KOROBEINIKI_START
+        byte EXAMPLE_SCALE_START
+        byte EXAMPLE_4_ON_THE_FLOOR_START
+        byte EXAMPLE_CHOOSE_BEAT_START
+        
+EXAMPLE_ENDS
+        byte EXAMPLE_KOROBEINIKI_END
+        byte EXAMPLE_SCALE_END
+        byte EXAMPLE_4_ON_THE_FLOOR_END
+        byte EXAMPLE_CHOOSE_BEAT_END
+        
+load_example
+        ldx example
+        lda EXAMPLE_ENDS,x
+        tay
+        sec
+        sbc EXAMPLE_STARTS,x
+        tax
 ._copy_pattern_loop
-        lda EXAMPLE_{1}_START,x
+        lda EXAMPLE_DATA,y
         sta heap,x
+        dey
         dex
         bpl ._copy_pattern_loop        
-    ENDM
+        rts

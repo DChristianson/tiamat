@@ -10,11 +10,6 @@ PAL60 = 1
 SYSTEM = NTSC
     ENDIF
 
-	MAC DRV
-			brk
-			nop
-	ENDM
-
 ; ----------------------------------
 ; constants
 
@@ -54,7 +49,10 @@ OPTIONS_TIUNA   = $10
 
 heap ds 64
 
-frame ds 1
+example ds 1
+cursor  ds 1
+player_input    ds 1 ; debounced input
+
 
 channel_cycle_speed
 channel_cycle_speed_0 ds 1
@@ -90,9 +88,13 @@ CHANNEL_0_STACK_TOP = . - CHANNEL_STACK_BOTTOM
 channel_stack_1 ds CHANNEL_STACK_DEPTH
 CHANNEL_1_STACK_TOP = . - CHANNEL_STACK_BOTTOM
 
-audcx ds 2
-audfx ds 2
-audvx ds 2
+audcx = AUDC0
+audfx = AUDF0
+audvx = AUDV0
+; audcx ds 2
+; audfx ds 2
+; audvx ds 2
+audqx ds 2
 
 display_address
 display_address_5 ds 2
@@ -102,12 +104,14 @@ display_address_2 ds 2
 display_address_1 ds 2
 display_address_0 ds 2
 
+tmp_player_input
 tmp_channel_speed
 tmp_channel_ptr ds 1
 tmp_operator    ds 1
 tmp_save_stack  ds 1
 tmp_blit_rows_count ds 1
 tmp_blit_rows_left  ds 1
+
 ; ----------------------------------
 ; code
 
@@ -138,8 +142,58 @@ ProgramKernel
 			sta WSYNC         ; 3rd line of vertical sync
 			sta VSYNC         ; stop vertical sync, D1=0
 
-            inc frame
+;; input
+jx_update
+            lda SWCHA
+            lsr
+            lsr
+            lsr
+            lsr
+_jx_update_loop
+            sta tmp_player_input
+            lda #$80
+            and INPT4
+            ora tmp_player_input
+            sta tmp_player_input
+            bmi ._jx_game_skip_push
+            eor player_input ; debounce
+            bpl ._jx_game_skip_push
+            lda cursor
+            bne ._jx_advance_tuning
+            jsr advance_example
+            jmp jx_on_move_return
+._jx_advance_tuning
+            ldx #0
+            jsr advance_tuning
+            jmp jx_on_move_return
+._jx_game_skip_push
+            lda tmp_player_input
+            and #$0f
+            eor #$0f
+            and player_input ; debounce
+            beq jx_on_move_return
+            lsr
+            lsr
+            ldx cursor
+            lsr
+            ; left
+            bcs ._jx_game_skip_left
+            dex
+._jx_game_skip_left
+            lsr
+            ; right
+            bcs ._jx_game_skip_right
+            inx
+._jx_game_skip_right
+            txa 
+            and #$01
+            sta cursor
+jx_on_move_return
+            lda tmp_player_input
+            sta player_input
 
+;
+;
             jmp tiamat_play
 tiamat_play_return
             jsr tiamat_update
@@ -153,27 +207,47 @@ VblankWait
 			lda INTIM
 			bpl VblankWait
 			stx VBLANK
-            ldx #5
-_update_audio_loop
-            ; unbuffer audio
-            lda audcx,x
-            sta AUDC0,x
-            dex
-            bpl _update_audio_loop
+
+           lda channel_tuning_0
+            cmp #3
+            bmi ._miss_quarter_tuning
+            jsr tiamat_update
+._miss_quarter_tuning
+
+; BUGBUG buffered audio
+;             ldx #5
+; _update_audio_loop
+;             ; unbuffer audio
+;             lda audcx,x
+;             sta AUDC0,x
+;             dex
+;             bpl _update_audio_loop
             
             DRAW_PROGRAM
 
-			ldx #28
-_program_control_display_loop
+            lda channel_tuning_0
+            cmp #2
+            bmi ._miss_half_tuning
+            jsr tiamat_update
+._miss_half_tuning
+
             sta WSYNC
-            dex
-            bpl _program_control_display_loop
+
+            DRAW_MENU
+
+            sta WSYNC
 
 			ldx #30
 _program_footer_loop
             sta WSYNC
             dex
             bpl _program_footer_loop
+
+           lda channel_tuning_0
+            cmp #3
+            bmi ._miss_end_tuning
+            jsr tiamat_update
+._miss_end_tuning
 
 			jmp ProgramKernel
 
@@ -183,7 +257,10 @@ _program_footer_loop
     #include "_display.asm"
     #include "_examples.asm"
 
+    #include "_tunings.asm"
+
     #include "_font.asm"
+    #include "_menu.asm"
 
 ;-----------------------------------------------------------------------------------
 ; the CPU reset vectors

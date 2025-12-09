@@ -5,43 +5,95 @@ DONE
    - choose beat
  - pattern operators
    - []
- - frequency maps / wf driver
+ - basic frequency maps / wf driver
    - 1977
    - ring
  - display
    - POC program kernel 
    - show playback pointers
-MVP
- - frequency maps / wf driver
-   - tiatune
-   - tiuna
-   - slocum 1, 2, 3
-   - tbd
- - pattern operators
-   - <>
-   - *
-   - second channel
-   - variable
-   - paddle
-   - tbd
-   - all notes
-   - all numbers
- - test programs
-   - bytebeat
+ - create poc driver architecture
+   - drivers play notes using voices
+   - there are different kinds of notes
+     - harmonic notes - a-g/s|f/0-9
+     - semi-harmonic notes - kd hh sn
+     - tiatonic notes - pure TIA register pitch 0-31
+   - drivers are associated with "tiunings" - pitch standards
+     - users select the tiuning they
+   - voices control the sound shape
+     - determine tia distortion control and volume register settings
+     - can interpolate frequency a la TIuna
+     - can do PCM a la Tiatune
+   - drivers can be whole frame or fractional
+ - experiments
+   - tiamat x-0 korobeiniki
+   - tiamat x-3 experiment with tiuna at different multiples
+     - 1x frame "ring driver"
+     - 2x 4x 8x etx
  - display
+   - show tiuning / voice
    - show user cursor
+ - tiuning tools
+   - create table of all frequencies for all HW / cx / fx with nearest note and cents error
+ - create tiunings
+    - hammersdev (tiuna 0)
+    - tiuna x1 x2 x4
+      - https://forums.atariage.com/topic/385712-playing-furnace-tracker-tunes-without-the-tiuna-software-pitch-driver/
+      - https://github.com/AYCEdemo/twin-tiuna
+MVP
+ - cartridge format
+   - use bank switch
+ - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
    - show global controls
    - show inputs
+ - display glitches
+   - frame rate not stable
+ - playback glitches
+   - example 2 doesn't play or display right
+   - example 3 is just low rumble
+   - example 4 doesn't display or play right
+ - experiments
+   - tiamat x-1 full tiuna w/graphics and computation
+     - start with a simple scale
+     - implement without super basic graphics
+     - attment
+   - tiamat x-2 program to force tia counter distortion experience
+   - tiamat x-4 bytebeat function experiment
+   - tiamat x-5 7800 driver
+   - tiamat x-6 ELF driver
+   - tiamat x-7 keyboard support
+   - tiamat x-8 keypad support
+ - tiuning tools
+   - be able to take a furnace file and create a tiamat cycle
+   - be able to take a music xml file and create a tiamat cycle
+   - be able to take a tiamat pattern and suggest a tiuning
+   - be able to take a sound and create a tia replica sample
+   - be able to take a register dump and create a tiamat cycle
+ - tiunings
+    - slocum 1,2,3 (note mapped)
+    - tia77 (pure tia)
+    - tbd (bytebeat)
+ - pattern operators
+   - change tiuning
+   - <> pick
+   - * repeat
+   - / second channel
+   - harmonic notes
+   - aharmonic notes
+   - tia register notes
+   - variable
+   - paddle
+   - numbers
+   - tbd
+ - example programs
+   - tabla
+   - bytebeat
  - edit
   - program edit
     - display cursor
     - move cursor
     - add opcode
     - del opcode
-  - wf editor
-    - rpn
-    - draw
  - performance control
   - base freq control
   - wf select
@@ -57,10 +109,17 @@ MVP
  - inputs
   - paddle
   - keypad
-  - keyport?
+  - keyboard
 STRETCH
  - 7800 version?
  - ai bytebeat generator
  - test get real hardware
  - test on mister
+ - drivers
+   - tiatune
+    - https://github.com/utz82/tiatune/blob/master/main.asm
+   - atarivox
+   - POKEY (7800)
+   - GM.. (7800)
+
 

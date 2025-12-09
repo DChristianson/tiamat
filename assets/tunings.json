@@ -1,0 +1,2492 @@
+{
+    "TIUNA": [
+        {
+            "audcx": "0x04",
+            "audfx": "0x007d",
+            "name": "E_9",
+            "index": "0x70"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0093",
+            "name": "D#9",
+            "index": "0x6f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x00ab",
+            "name": "D_9",
+            "index": "0x6e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x00c5",
+            "name": "C#9",
+            "index": "0x6d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x00e0",
+            "name": "C_9",
+            "index": "0x6c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x00fc",
+            "name": "B_8",
+            "index": "0x6b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x011a",
+            "name": "A#8",
+            "index": "0x6a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x013a",
+            "name": "A_8",
+            "index": "0x69"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x015c",
+            "name": "G#8",
+            "index": "0x68"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0180",
+            "name": "G_8",
+            "index": "0x67"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x01a6",
+            "name": "F#8",
+            "index": "0x66"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x01cf",
+            "name": "F_8",
+            "index": "0x65"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x01fa",
+            "name": "E_8",
+            "index": "0x64"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0227",
+            "name": "D#8",
+            "index": "0x63"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0257",
+            "name": "D_8",
+            "index": "0x62"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x028a",
+            "name": "C#8",
+            "index": "0x61"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x02c0",
+            "name": "C_8",
+            "index": "0x60"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x02f9",
+            "name": "B_7",
+            "index": "0x5f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0335",
+            "name": "A#7",
+            "index": "0x5e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0375",
+            "name": "A_7",
+            "index": "0x5d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x03b9",
+            "name": "G#7",
+            "index": "0x5c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0401",
+            "name": "G_7",
+            "index": "0x5b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x044d",
+            "name": "F#7",
+            "index": "0x5a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x049e",
+            "name": "F_7",
+            "index": "0x59"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x04f4",
+            "name": "E_7",
+            "index": "0x58"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x054e",
+            "name": "D#7",
+            "index": "0x57"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x05ae",
+            "name": "D_7",
+            "index": "0x56"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0614",
+            "name": "C#7",
+            "index": "0x55"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0680",
+            "name": "C_7",
+            "index": "0x54"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x06f2",
+            "name": "B_6",
+            "index": "0x53"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x076b",
+            "name": "A#6",
+            "index": "0x52"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x07eb",
+            "name": "A_6",
+            "index": "0x51"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0873",
+            "name": "G#6",
+            "index": "0x50"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0903",
+            "name": "G_6",
+            "index": "0x4f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x099b",
+            "name": "F#6",
+            "index": "0x4e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0a3d",
+            "name": "F_6",
+            "index": "0x4d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0ae8",
+            "name": "E_6",
+            "index": "0x4c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0b9d",
+            "name": "D#6",
+            "index": "0x4b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0c5d",
+            "name": "D_6",
+            "index": "0x4a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0d28",
+            "name": "C#6",
+            "index": "0x49"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0e00",
+            "name": "C_6",
+            "index": "0x48"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0ee4",
+            "name": "B_5",
+            "index": "0x47"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0fd6",
+            "name": "A#5",
+            "index": "0x46"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x10d7",
+            "name": "A_5",
+            "index": "0x45"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x11e6",
+            "name": "G#5",
+            "index": "0x44"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1306",
+            "name": "G_5",
+            "index": "0x43"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1437",
+            "name": "F#5",
+            "index": "0x42"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x157a",
+            "name": "F_5",
+            "index": "0x41"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x16d0",
+            "name": "E_5",
+            "index": "0x40"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x183a",
+            "name": "D#5",
+            "index": "0x3f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x19bb",
+            "name": "D_5",
+            "index": "0x3e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1b51",
+            "name": "C#5",
+            "index": "0x3d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1d01",
+            "name": "C_5",
+            "index": "0x3c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1ec9",
+            "name": "B_4",
+            "index": "0x3b"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0a39",
+            "name": "A#4",
+            "index": "0x3a"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0ae4",
+            "name": "A_4",
+            "index": "0x39"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0b99",
+            "name": "G#4",
+            "index": "0x38"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0c59",
+            "name": "G_4",
+            "index": "0x37"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0d24",
+            "name": "F#4",
+            "index": "0x36"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0dfc",
+            "name": "F_4",
+            "index": "0x35"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0ee0",
+            "name": "E_4",
+            "index": "0x34"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0fd1",
+            "name": "D#4",
+            "index": "0x33"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x10d2",
+            "name": "D_4",
+            "index": "0x32"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x11e1",
+            "name": "C#4",
+            "index": "0x31"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1300",
+            "name": "C_4",
+            "index": "0x30"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1431",
+            "name": "B_3",
+            "index": "0x2f"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1573",
+            "name": "A#3",
+            "index": "0x2e"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x16c9",
+            "name": "A_3",
+            "index": "0x2d"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1833",
+            "name": "G#3",
+            "index": "0x2c"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x19b3",
+            "name": "G_3",
+            "index": "0x2b"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1b49",
+            "name": "F#3",
+            "index": "0x2a"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1cf8",
+            "name": "F_3",
+            "index": "0x29"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1ec0",
+            "name": "E_3",
+            "index": "0x28"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0582",
+            "name": "D#3",
+            "index": "0x27"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x05e5",
+            "name": "D_3",
+            "index": "0x26"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x064e",
+            "name": "C#3",
+            "index": "0x25"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x06be",
+            "name": "C_3",
+            "index": "0x24"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0734",
+            "name": "B_2",
+            "index": "0x23"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x07b0",
+            "name": "A#2",
+            "index": "0x22"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0835",
+            "name": "A_2",
+            "index": "0x21"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x08c1",
+            "name": "G#2",
+            "index": "0x20"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0955",
+            "name": "G_2",
+            "index": "0x1f"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x09f3",
+            "name": "F#2",
+            "index": "0x1e"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0a99",
+            "name": "F_2",
+            "index": "0x1d"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0b4a",
+            "name": "E_2",
+            "index": "0x1c"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0c05",
+            "name": "D#2",
+            "index": "0x1b"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0ccb",
+            "name": "D_2",
+            "index": "0x1a"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0d9d",
+            "name": "C#2",
+            "index": "0x19"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0e7c",
+            "name": "C_2",
+            "index": "0x18"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0f68",
+            "name": "B_1",
+            "index": "0x17"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1061",
+            "name": "A#1",
+            "index": "0x16"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x116a",
+            "name": "A_1",
+            "index": "0x15"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1282",
+            "name": "G#1",
+            "index": "0x14"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x13ab",
+            "name": "G_1",
+            "index": "0x13"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x14e6",
+            "name": "F#1",
+            "index": "0x12"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1633",
+            "name": "F_1",
+            "index": "0x11"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1795",
+            "name": "E_1",
+            "index": "0x10"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x190b",
+            "name": "D#1",
+            "index": "0xf"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1a97",
+            "name": "D_1",
+            "index": "0xe"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1c3b",
+            "name": "C#1",
+            "index": "0xd"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1df8",
+            "name": "C_1",
+            "index": "0xc"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "B_0",
+            "index": "0xb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "A#0",
+            "index": "0xa"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "A_0",
+            "index": "0x9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "G#0",
+            "index": "0x8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "G_0",
+            "index": "0x7"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "F#0",
+            "index": "0x6"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "F_0",
+            "index": "0x5"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "E_0",
+            "index": "0x4"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "D#0",
+            "index": "0x3"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "D_0",
+            "index": "0x2"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "C#0",
+            "index": "0x1"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "C_0",
+            "index": "0x0"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "b_0",
+            "index": "0xffffffff"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a#0",
+            "index": "0xfffffffe"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a_0",
+            "index": "0xfffffffd"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g#0",
+            "index": "0xfffffffc"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g_0",
+            "index": "0xfffffffb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f#0",
+            "index": "0xfffffffa"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f_0",
+            "index": "0xfffffff9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "e_0",
+            "index": "0xfffffff8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d#0",
+            "index": "0xfffffff7"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d_0",
+            "index": "0xfffffff6"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c#0",
+            "index": "0xfffffff5"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_-1",
+            "index": "0xfffffff4"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "b_-1",
+            "index": "0xfffffff3"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a#-1",
+            "index": "0xfffffff2"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a_-1",
+            "index": "0xfffffff1"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g#-1",
+            "index": "0xfffffff0"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g_-1",
+            "index": "0xffffffef"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f#-1",
+            "index": "0xffffffee"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f_-1",
+            "index": "0xffffffed"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "e_-1",
+            "index": "0xffffffec"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d#-1",
+            "index": "0xffffffeb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d_-1",
+            "index": "0xffffffea"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c#-1",
+            "index": "0xffffffe9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_-2",
+            "index": "0xffffffe8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_-2",
+            "index": "0xffffffe8"
+        }
+    ],
+    "NOSD": [
+        {
+            "audcx": "0x04",
+            "audfx": "0x0000",
+            "name": "E_9",
+            "index": "0x70"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "D#9",
+            "index": "0x6f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "D_9",
+            "index": "0x6e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "C#9",
+            "index": "0x6d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "C_9",
+            "index": "0x6c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "B_8",
+            "index": "0x6b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "A#8",
+            "index": "0x6a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "A_8",
+            "index": "0x69"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "G#8",
+            "index": "0x68"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "G_8",
+            "index": "0x67"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "F#8",
+            "index": "0x66"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "F_8",
+            "index": "0x65"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "E_8",
+            "index": "0x64"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "D#8",
+            "index": "0x63"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "D_8",
+            "index": "0x62"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "C#8",
+            "index": "0x61"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "C_8",
+            "index": "0x60"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "B_7",
+            "index": "0x5f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "A#7",
+            "index": "0x5e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "A_7",
+            "index": "0x5d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "G#7",
+            "index": "0x5c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "G_7",
+            "index": "0x5b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "F#7",
+            "index": "0x5a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0500",
+            "name": "F_7",
+            "index": "0x59"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0500",
+            "name": "E_7",
+            "index": "0x58"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0500",
+            "name": "D#7",
+            "index": "0x57"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0600",
+            "name": "D_7",
+            "index": "0x56"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0600",
+            "name": "C#7",
+            "index": "0x55"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0700",
+            "name": "C_7",
+            "index": "0x54"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0700",
+            "name": "B_6",
+            "index": "0x53"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0700",
+            "name": "A#6",
+            "index": "0x52"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0800",
+            "name": "A_6",
+            "index": "0x51"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0800",
+            "name": "G#6",
+            "index": "0x50"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0900",
+            "name": "G_6",
+            "index": "0x4f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0a00",
+            "name": "F#6",
+            "index": "0x4e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0a00",
+            "name": "F_6",
+            "index": "0x4d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0b00",
+            "name": "E_6",
+            "index": "0x4c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0c00",
+            "name": "D#6",
+            "index": "0x4b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0c00",
+            "name": "D_6",
+            "index": "0x4a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0d00",
+            "name": "C#6",
+            "index": "0x49"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0e00",
+            "name": "C_6",
+            "index": "0x48"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0f00",
+            "name": "B_5",
+            "index": "0x47"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1000",
+            "name": "A#5",
+            "index": "0x46"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1100",
+            "name": "A_5",
+            "index": "0x45"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1200",
+            "name": "G#5",
+            "index": "0x44"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1300",
+            "name": "G_5",
+            "index": "0x43"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1400",
+            "name": "F#5",
+            "index": "0x42"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1500",
+            "name": "F_5",
+            "index": "0x41"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1700",
+            "name": "E_5",
+            "index": "0x40"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1800",
+            "name": "D#5",
+            "index": "0x3f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1a00",
+            "name": "D_5",
+            "index": "0x3e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1b00",
+            "name": "C#5",
+            "index": "0x3d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1d00",
+            "name": "C_5",
+            "index": "0x3c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1f00",
+            "name": "B_4",
+            "index": "0x3b"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0a00",
+            "name": "A#4",
+            "index": "0x3a"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0b00",
+            "name": "A_4",
+            "index": "0x39"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0c00",
+            "name": "G#4",
+            "index": "0x38"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0c00",
+            "name": "G_4",
+            "index": "0x37"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0d00",
+            "name": "F#4",
+            "index": "0x36"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0e00",
+            "name": "F_4",
+            "index": "0x35"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0f00",
+            "name": "E_4",
+            "index": "0x34"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1000",
+            "name": "D#4",
+            "index": "0x33"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1100",
+            "name": "D_4",
+            "index": "0x32"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1200",
+            "name": "C#4",
+            "index": "0x31"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1300",
+            "name": "C_4",
+            "index": "0x30"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1400",
+            "name": "B_3",
+            "index": "0x2f"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1500",
+            "name": "A#3",
+            "index": "0x2e"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1700",
+            "name": "A_3",
+            "index": "0x2d"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1800",
+            "name": "G#3",
+            "index": "0x2c"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1a00",
+            "name": "G_3",
+            "index": "0x2b"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1b00",
+            "name": "F#3",
+            "index": "0x2a"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1d00",
+            "name": "F_3",
+            "index": "0x29"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1f00",
+            "name": "E_3",
+            "index": "0x28"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0600",
+            "name": "D#3",
+            "index": "0x27"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0600",
+            "name": "D_3",
+            "index": "0x26"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0600",
+            "name": "C#3",
+            "index": "0x25"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0700",
+            "name": "C_3",
+            "index": "0x24"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0700",
+            "name": "B_2",
+            "index": "0x23"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0800",
+            "name": "A#2",
+            "index": "0x22"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0800",
+            "name": "A_2",
+            "index": "0x21"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0900",
+            "name": "G#2",
+            "index": "0x20"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0900",
+            "name": "G_2",
+            "index": "0x1f"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0a00",
+            "name": "F#2",
+            "index": "0x1e"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0b00",
+            "name": "F_2",
+            "index": "0x1d"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0b00",
+            "name": "E_2",
+            "index": "0x1c"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0c00",
+            "name": "D#2",
+            "index": "0x1b"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0d00",
+            "name": "D_2",
+            "index": "0x1a"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0e00",
+            "name": "C#2",
+            "index": "0x19"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0e00",
+            "name": "C_2",
+            "index": "0x18"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0f00",
+            "name": "B_1",
+            "index": "0x17"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1000",
+            "name": "A#1",
+            "index": "0x16"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1100",
+            "name": "A_1",
+            "index": "0x15"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1300",
+            "name": "G#1",
+            "index": "0x14"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1400",
+            "name": "G_1",
+            "index": "0x13"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1500",
+            "name": "F#1",
+            "index": "0x12"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1600",
+            "name": "F_1",
+            "index": "0x11"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1800",
+            "name": "E_1",
+            "index": "0x10"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1900",
+            "name": "D#1",
+            "index": "0xf"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1b00",
+            "name": "D_1",
+            "index": "0xe"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1c00",
+            "name": "C#1",
+            "index": "0xd"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1e00",
+            "name": "C_1",
+            "index": "0xc"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "B_0",
+            "index": "0xb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "A#0",
+            "index": "0xa"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "A_0",
+            "index": "0x9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "G#0",
+            "index": "0x8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "G_0",
+            "index": "0x7"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "F#0",
+            "index": "0x6"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "F_0",
+            "index": "0x5"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "E_0",
+            "index": "0x4"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "D#0",
+            "index": "0x3"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "D_0",
+            "index": "0x2"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "C#0",
+            "index": "0x1"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "C_0",
+            "index": "0x0"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "b_0",
+            "index": "0xffffffff"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a#0",
+            "index": "0xfffffffe"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a_0",
+            "index": "0xfffffffd"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g#0",
+            "index": "0xfffffffc"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g_0",
+            "index": "0xfffffffb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f#0",
+            "index": "0xfffffffa"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f_0",
+            "index": "0xfffffff9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "e_0",
+            "index": "0xfffffff8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d#0",
+            "index": "0xfffffff7"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d_0",
+            "index": "0xfffffff6"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c#0",
+            "index": "0xfffffff5"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_-1",
+            "index": "0xfffffff4"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "b_-1",
+            "index": "0xfffffff3"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a#-1",
+            "index": "0xfffffff2"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a_-1",
+            "index": "0xfffffff1"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g#-1",
+            "index": "0xfffffff0"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g_-1",
+            "index": "0xffffffef"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f#-1",
+            "index": "0xffffffee"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f_-1",
+            "index": "0xffffffed"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "e_-1",
+            "index": "0xffffffec"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d#-1",
+            "index": "0xffffffeb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d_-1",
+            "index": "0xffffffea"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c#-1",
+            "index": "0xffffffe9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_-2",
+            "index": "0xffffffe8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_-2",
+            "index": "0xffffffe8"
+        }
+    ],
+    "OPT": [
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "E_9",
+            "index": "0x70"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "D#9",
+            "index": "0x6f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "D_9",
+            "index": "0x6e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "C#9",
+            "index": "0x6d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "C_9",
+            "index": "0x6c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0100",
+            "name": "B_8",
+            "index": "0x6b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "A#8",
+            "index": "0x6a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "A_8",
+            "index": "0x69"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "G#8",
+            "index": "0x68"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "G_8",
+            "index": "0x67"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "F#8",
+            "index": "0x66"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "F_8",
+            "index": "0x65"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0200",
+            "name": "E_8",
+            "index": "0x64"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "D#8",
+            "index": "0x63"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "D_8",
+            "index": "0x62"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "C#8",
+            "index": "0x61"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "C_8",
+            "index": "0x60"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0300",
+            "name": "B_7",
+            "index": "0x5f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "A#7",
+            "index": "0x5e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "A_7",
+            "index": "0x5d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "G#7",
+            "index": "0x5c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0400",
+            "name": "G_7",
+            "index": "0x5b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0500",
+            "name": "F#7",
+            "index": "0x5a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0500",
+            "name": "F_7",
+            "index": "0x59"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0500",
+            "name": "E_7",
+            "index": "0x58"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0600",
+            "name": "D#7",
+            "index": "0x57"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0600",
+            "name": "D_7",
+            "index": "0x56"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0600",
+            "name": "C#7",
+            "index": "0x55"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0700",
+            "name": "C_7",
+            "index": "0x54"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0700",
+            "name": "B_6",
+            "index": "0x53"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0800",
+            "name": "A#6",
+            "index": "0x52"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0800",
+            "name": "A_6",
+            "index": "0x51"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0900",
+            "name": "G#6",
+            "index": "0x50"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0900",
+            "name": "G_6",
+            "index": "0x4f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0a00",
+            "name": "F#6",
+            "index": "0x4e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0b00",
+            "name": "F_6",
+            "index": "0x4d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0b00",
+            "name": "E_6",
+            "index": "0x4c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0c00",
+            "name": "D#6",
+            "index": "0x4b"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0d00",
+            "name": "D_6",
+            "index": "0x4a"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0d00",
+            "name": "C#6",
+            "index": "0x49"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0e00",
+            "name": "C_6",
+            "index": "0x48"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x0f00",
+            "name": "B_5",
+            "index": "0x47"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1000",
+            "name": "A#5",
+            "index": "0x46"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1100",
+            "name": "A_5",
+            "index": "0x45"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1200",
+            "name": "G#5",
+            "index": "0x44"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1300",
+            "name": "G_5",
+            "index": "0x43"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1400",
+            "name": "F#5",
+            "index": "0x42"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1600",
+            "name": "F_5",
+            "index": "0x41"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1700",
+            "name": "E_5",
+            "index": "0x40"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1800",
+            "name": "D#5",
+            "index": "0x3f"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1a00",
+            "name": "D_5",
+            "index": "0x3e"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1b00",
+            "name": "C#5",
+            "index": "0x3d"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1d00",
+            "name": "C_5",
+            "index": "0x3c"
+        },
+        {
+            "audcx": "0x04",
+            "audfx": "0x1f00",
+            "name": "B_4",
+            "index": "0x3b"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0a00",
+            "name": "A#4",
+            "index": "0x3a"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0b00",
+            "name": "A_4",
+            "index": "0x39"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0c00",
+            "name": "G#4",
+            "index": "0x38"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0c00",
+            "name": "G_4",
+            "index": "0x37"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0d00",
+            "name": "F#4",
+            "index": "0x36"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0e00",
+            "name": "F_4",
+            "index": "0x35"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x0f00",
+            "name": "E_4",
+            "index": "0x34"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1000",
+            "name": "D#4",
+            "index": "0x33"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1100",
+            "name": "D_4",
+            "index": "0x32"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1200",
+            "name": "C#4",
+            "index": "0x31"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1300",
+            "name": "C_4",
+            "index": "0x30"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1400",
+            "name": "B_3",
+            "index": "0x2f"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1500",
+            "name": "A#3",
+            "index": "0x2e"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1700",
+            "name": "A_3",
+            "index": "0x2d"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1800",
+            "name": "G#3",
+            "index": "0x2c"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1a00",
+            "name": "G_3",
+            "index": "0x2b"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1b00",
+            "name": "F#3",
+            "index": "0x2a"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1d00",
+            "name": "F_3",
+            "index": "0x29"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1f00",
+            "name": "E_3",
+            "index": "0x28"
+        },
+        {
+            "audcx": "0x0c",
+            "audfx": "0x1f00",
+            "name": "D#3",
+            "index": "0x27"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0600",
+            "name": "D_3",
+            "index": "0x26"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0700",
+            "name": "C#3",
+            "index": "0x25"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0700",
+            "name": "C_3",
+            "index": "0x24"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0800",
+            "name": "B_2",
+            "index": "0x23"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0800",
+            "name": "A#2",
+            "index": "0x22"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0900",
+            "name": "A_2",
+            "index": "0x21"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0900",
+            "name": "G#2",
+            "index": "0x20"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0a00",
+            "name": "G_2",
+            "index": "0x1f"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0a00",
+            "name": "F#2",
+            "index": "0x1e"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0b00",
+            "name": "F_2",
+            "index": "0x1d"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0c00",
+            "name": "E_2",
+            "index": "0x1c"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0c00",
+            "name": "D#2",
+            "index": "0x1b"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0d00",
+            "name": "D_2",
+            "index": "0x1a"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0e00",
+            "name": "C#2",
+            "index": "0x19"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x0f00",
+            "name": "C_2",
+            "index": "0x18"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1000",
+            "name": "B_1",
+            "index": "0x17"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1100",
+            "name": "A#1",
+            "index": "0x16"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1200",
+            "name": "A_1",
+            "index": "0x15"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1300",
+            "name": "G#1",
+            "index": "0x14"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1400",
+            "name": "G_1",
+            "index": "0x13"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1500",
+            "name": "F#1",
+            "index": "0x12"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1600",
+            "name": "F_1",
+            "index": "0x11"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1800",
+            "name": "E_1",
+            "index": "0x10"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1900",
+            "name": "D#1",
+            "index": "0xf"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1b00",
+            "name": "D_1",
+            "index": "0xe"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1c00",
+            "name": "C#1",
+            "index": "0xd"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1e00",
+            "name": "C_1",
+            "index": "0xc"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "B_0",
+            "index": "0xb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "A#0",
+            "index": "0xa"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "A_0",
+            "index": "0x9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "G#0",
+            "index": "0x8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "G_0",
+            "index": "0x7"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "F#0",
+            "index": "0x6"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "F_0",
+            "index": "0x5"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "E_0",
+            "index": "0x4"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "D#0",
+            "index": "0x3"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "D_0",
+            "index": "0x2"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "C#0",
+            "index": "0x1"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "C_0",
+            "index": "0x0"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "b_0",
+            "index": "0xffffffff"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a#0",
+            "index": "0xfffffffe"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a_0",
+            "index": "0xfffffffd"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g#0",
+            "index": "0xfffffffc"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g_0",
+            "index": "0xfffffffb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f#0",
+            "index": "0xfffffffa"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f_0",
+            "index": "0xfffffff9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "e_0",
+            "index": "0xfffffff8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d#0",
+            "index": "0xfffffff7"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d_0",
+            "index": "0xfffffff6"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c#0",
+            "index": "0xfffffff5"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_1",
+            "index": "0xfffffff4"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "b_1",
+            "index": "0xfffffff3"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a#1",
+            "index": "0xfffffff2"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "a_1",
+            "index": "0xfffffff1"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g#1",
+            "index": "0xfffffff0"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "g_-",
+            "index": "0xffffffef"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f#1",
+            "index": "0xffffffee"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "f_1",
+            "index": "0xffffffed"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "e_1",
+            "index": "0xffffffec"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d#1",
+            "index": "0xffffffeb"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "d_1",
+            "index": "0xffffffea"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c#1",
+            "index": "0xffffffe9"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_2",
+            "index": "0xffffffe8"
+        },
+        {
+            "audcx": "0x06",
+            "audfx": "0x1f00",
+            "name": "c_2",
+            "index": "0xffffffe8"
+        }
+    ]
+}

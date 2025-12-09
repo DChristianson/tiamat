@@ -5,58 +5,56 @@
     MAC DRAW_PROGRAM
         SET_X 0, 43
         SET_X 1, 51
-        sta WSYNC
-        sta HMOVE
-        lda #3
-        sta NUSIZ0
-        sta NUSIZ1
-        sta VDELP0
-        sta VDELP1
+        sta WSYNC                     ;-----
+        sta HMOVE                     ;3   3
+        lda #3                        ;2   5
+        sta NUSIZ0                    ;3   8
+        sta NUSIZ1                    ;3  11
+        sta VDELP0                    ;3  14
+        sta VDELP1                    ;3  17
 
-        lda #13
-        sta tmp_blit_rows_left
+        lda #13                       ;2  19
+        sta tmp_blit_rows_left        ;3  21
 
-        lda #1
-        sta tmp_channel_speed
-        lda #$ff
-        pha
-        ldx #$80
+        lda #1                        ;2  23
+        sta tmp_channel_speed         ;3  26
+        lda #$ff                      ;2  28
+        pha                           ;3  31
+        ldx #$80                      ;2  33
 ._draw_board_rows_loop
-        ldy #11
+        ; put check here
+        ldy #11                       ;2  35
 ._draw_board_layout_loop
-        lda tmp_channel_speed 
-        bmi ._draw_board_stop_layout
-        dec tmp_channel_speed
-        bpl ._draw_board_next_char
-        pla
-        bmi ._draw_board_stop_layout
-        sta tmp_channel_speed
-        lda #>FONT_0
-        sta display_address,y
-        dey
-        pla
-        sta display_address,y
-        dey
-        bmi ._draw_board_end_layout
-        bpl ._draw_board_layout_loop
+        lda tmp_channel_speed         ;3  38 
+        bmi ._draw_board_stop_layout  ;2  40
+        dec tmp_channel_speed         ;5  45
+        bpl ._draw_board_next_char    ;2  47
+        pla                           ;4  51
+        bmi ._draw_board_stop_layout  ;2  53
+        sta tmp_channel_speed         ;3  55
+        lda #>CHOOSE_END              ;2  57
+        sta display_address,y         ;5  62
+        dey                           ;2  64
+        pla                           ;4  68
+        sta display_address,y         ;5  73
+        dey                           ;2  75
+        bmi ._draw_board_end_layout   ;2  77
+        bpl ._draw_board_layout_loop  ;3  --
 ._draw_board_stop_layout
-        lda #>FONT_1
-        sta display_address,y
-        dey
-        lda #<BLANK
-        sta display_address,y
-        dey
-        bpl ._draw_board_stop_layout
-        bmi ._draw_board_end_layout
+        lda #>FONT_1                  ;2  43
+        sta display_address,y         ;5  48
+        dey                           ;2  50
+        lda #<BLANK                   ;2  52
+        sta display_address,y         ;5  57
+        dey                           ;2  59
+        bpl ._draw_board_stop_layout  ;2  61
+        bmi ._draw_board_end_layout   ;3  --
 
 ._draw_board_next_char
-        lda #>FONT_0
-        sta display_address,y
-        dey
-        lda $00,x
-        bpl ._draw_board_literal
-        sta tmp_operator
-        and #OPERAND_MASK
+        lda $00,x                     ;4  61
+        bpl ._draw_board_literal      ;2  63
+        sta tmp_operator              ;3  66
+        and #OPERAND_MASK             ;2  68
         cmp #CHOOSE
         bne ._draw_check_op
         lda #<CHOOSE_END
@@ -94,20 +92,28 @@
         and #VALUE_MASK 
         sta tmp_channel_speed
         lda #SUBCYCLE_START_INDEX
+        bpl ._draw_board_shift
 ._draw_board_literal
+        beq ._draw_board_skip_offset
+        sec 
+        sbc #NOTE_B_2
+._draw_board_skip_offset
         cpx channel_playback_index_0
         beq ._draw_board_invert
         cpx channel_playback_index_1
         bne ._draw_board_shift
 ._draw_board_invert
-        clc
-        adc #INV_OFFSET
+        lda #CURSOR_INDEX
 ._draw_board_shift
         asl
         asl
         asl
+        sta display_address-1,y
+        lda #>FONT_0 
+        adc #0
         sta display_address,y
         inx
+        dey
         dey
         bmi ._draw_board_end_layout
         jmp ._draw_board_layout_loop

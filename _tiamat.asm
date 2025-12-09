@@ -2,20 +2,6 @@
 
 
 
-; basic set of notes
-N___ = 0
-N_A5 = 1 ;4/17
-N_G5 = 2 ;4/19
-N_F5 = 3 ;4/21
-N_E5 = 4 ;4/23
-N_D5 = 5 ;4/26
-N_C5 = 6 ;4/29
-N_B4 = 7 ;4/31
-N_A4 = 8 ;12/11
-N_KD = 9
-N_HH = 10
-N_SN = 11
-
 SUBCYCLE  = $80
 CHOOSE    = $c0
 MULTIPLY  = $e0
@@ -79,59 +65,6 @@ CYCLE_SPEEDS_HI = . - 1
     byte >CYCLE_SPEED_0E
     byte >CYCLE_SPEED_0F
 
-SCALE_AUDCX
-    byte 0
-    byte 4
-    byte 4
-    byte 4
-    byte 4
-    byte 4
-    byte 4
-    byte 4
-    byte 12
-    byte 15
-    byte 8
-    byte 8
-SCALE_AUDFX
-    byte 0
-    byte 17
-    byte 19
-    byte 21
-    byte 23
-    byte 26
-    byte 29
-    byte 31
-    byte 11
-    byte 30
-    byte 0
-    byte 8
-SCALE_AUDVX
-    byte 0
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-    byte 15
-SCALE_AUDFX_ALT
-    byte 0
-    byte 17
-    byte 19
-    byte 21
-    byte 23
-    byte 26
-    byte 29
-    byte 30
-    byte 11
-    byte 30
-    byte 0
-    byte 8
-
 ; N_E+5 22, 12
 ; N_E-5 23, 12
 ; N_D+5 25, 12
@@ -150,8 +83,16 @@ SCALE_AUDFX_ALT
 ; note [               ]
 
 
+advance_example
+    lda example
+    clc
+    adc #1
+    and #$03
+    sta example
 init_demo
-    LOAD_EXAMPLE KOROBEINIKI; CHOOSE_BEAT; 4_ON_THE_FLOOR ; KOROBEINIKI
+    ; 
+    jsr load_example
+
     ; playback indices
     ldy #0
     lda #$7F
@@ -174,8 +115,14 @@ init_demo
     sta channel_timer_1_lo
     sta channel_timer_0_hi
     sta channel_timer_1_hi
-    rts
 
+advance_tuning
+    lda channel_tuning,x
+    clc
+    adc #1
+    and #$03
+    sta channel_tuning,x
+    rts
 
 ._tm_subcycle_end
     ; TODO: init channel
@@ -334,35 +281,26 @@ tiamat_update
     rts
 
 standard_tuning
-    lda channel_note,x
-    beq ._tm_play_rest
-    tay
-    lda SCALE_AUDCX,y
-    sta audcx,x
-    jmp ._tm_update_freq
-
+    ; force ring tuning to round up based on fraction
+    lda #128
+    sta audqx,x
 ring_tuning
     lda channel_note,x
     beq ._tm_play_rest
     tay
-    lda SCALE_AUDCX,y
+    lda SCALE_AUDCX_TIUNA,y
     sta audcx,x
-    lda frame
-    lsr
-    bcc ._tm_update_freq
-    lda SCALE_AUDFX_ALT,y
-    bcs ._tm_save_freq
+    lda audqx,x
+    clc
+    adc SCALE_FRAQ_TIUNA,y
+    sta audqx,x
+    lda #0    
 ._tm_update_freq
-    lda SCALE_AUDFX,y
+    adc SCALE_AUDFX_TIUNA,y
 ._tm_save_freq
     sta audfx,x
-    lda channel_timer_lo,x
-    sec
-    sbc #$20
-    lda channel_timer_hi,x
-    sbc #0
-    bmi ._tm_play_rest
-    lda SCALE_AUDVX,y
+    ; BUGBUG: TODO: volume wf?
+    lda #15
 ._tm_play_rest
     sta audvx,x
     jmp ._tm_update_note_return
@@ -370,6 +308,62 @@ ring_tuning
 TUNING_FN_LO
     byte <(standard_tuning - 1)
     byte <(ring_tuning - 1)
+    byte <(ring_tuning - 1)
+    byte <(ring_tuning - 1)
 TUNING_FN_HI
     byte >(standard_tuning - 1)
     byte >(ring_tuning - 1)
+    byte >(ring_tuning - 1)
+    byte >(ring_tuning - 1)
+
+
+;                 ; 35
+; end_line_0_     ; 41
+;     inc cnt0    ; 46
+; cmp0 = *+1-end_line_0_+end_line_0
+;     lda #0      ; 48
+; cnt0 = *+1-end_line_0_+end_line_0
+;     cmp #0      ; 50
+;     lda #0      ; 52
+;     bcs ++      ; 54
+;     sta cnt0    ; 57
+; freq0 = *+1-end_line_0_+end_line_0
+;     ldx #0      ; 59
+; acc0 = *+1-end_line_0_+end_line_0
+;     lda #0      ; 61
+; frac0 = *+1-end_line_0_+end_line_0
+;     adc #0      ; 63
+;     sta acc0    ; 66
+;     bcc +       ; 68
+;     inx         ; 70
+; +   stx cmp0    ; 73
+;     sta WSYNC   ; 76
+;     stx AUDF0   ; 3
+;     rts         ; 9
+; +               ; =35-9=26
+; -   sta WSYNC
+;     rts
+
+; end_line_1_
+;     inc cnt1
+; cmp1 = *+1-end_line_0_+end_line_0
+;     lda #0
+; cnt1 = *+1-end_line_0_+end_line_0
+;     cmp #0
+;     lda #0
+;     bcs -
+;     sta cnt1
+; freq1 = *+1-end_line_0_+end_line_0
+;     ldx #0
+; acc1 = *+1-end_line_0_+end_line_0
+;     lda #0
+; frac1 = *+1-end_line_0_+end_line_0
+;     adc #0
+;     sta acc1
+;     bcc +
+;     inx
+; +   stx cmp1
+;     sta WSYNC
+;     stx AUDF1
+;     rts
+; end_line_end

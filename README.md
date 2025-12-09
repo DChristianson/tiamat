@@ -154,7 +154,9 @@ note(`<
 [[~ d5] [~ f5] a5 [g5 f5]]
 [e5 [~ c5] e5 [d5 c5]]
 [b4 [b4 c5] d5 e5]
-[c5 a4 a4 ~]
+[c5 a4 a4 ~]>
+
+
 
 
 ,
@@ -201,3 +203,18 @@ $ s [bd bd bd bd] # bank tr909 # clip .5
 $ s oh*4 # press # bank tr909 # speed.8
 
 # dec (<.02 .05>*2 # add (saw/8 # range 0 1))
+
+
+38
+86
+134
+182
+228
+14
+62
+110
+158
+204
+252
+
+48 
