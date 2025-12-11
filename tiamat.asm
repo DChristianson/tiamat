@@ -2,6 +2,7 @@
   processor 6502
     include "vcs.h"
     include "macro.h"
+    include "bank_switch_f8.h"
 
 NTSC = 0
 PAL60 = 1
@@ -9,6 +10,8 @@ PAL60 = 1
     IFNCONST SYSTEM
 SYSTEM = NTSC
     ENDIF
+
+SUPERCHIP = 1
 
 ; ----------------------------------
 ; constants
@@ -48,6 +51,8 @@ OPTIONS_TIUNA   = $10
     ORG $80
 
 heap ds 64
+heap_read = heap
+heap_write = heap
 
 example ds 1
 cursor  ds 1
@@ -105,25 +110,41 @@ display_address_1 ds 2
 display_address_0 ds 2
 
 tmp_player_input
-tmp_channel_speed
+tmp_display_counter
 tmp_channel_ptr ds 1
 tmp_operator    ds 1
 tmp_save_stack  ds 1
 tmp_blit_rows_count ds 1
 tmp_blit_rows_left  ds 1
 
+   SEG.U SCRAM
+    
+    SC_START
+
+    SC_DS DISPLAY, 128
+
+display_read = SC_READ_DISPLAY
+display_write = SC_WRITE_DISPLAY
+
 ; ----------------------------------
 ; code
 
-  SEG
-    ORG $F000
+    SEG CODE
+
+    START_BANK 0
+
+
+    END_BANK
+
+
+    START_BANK 1
 
 Reset
 CleanStart
     ; do the clean start macro
             CLEAN_START
 	; load player
-			jsr init_demo
+			jsr init_demo  
 
 ;--------------------
 ; Program
@@ -198,6 +219,7 @@ jx_on_move_return
 tiamat_play_return
             jsr tiamat_update
 
+
 ;
 ; end vblank
 ;
@@ -262,13 +284,4 @@ _program_footer_loop
     #include "_font.asm"
     #include "_menu.asm"
 
-;-----------------------------------------------------------------------------------
-; the CPU reset vectors
-
-    ORG $FFFA
-
-    .word Reset          ; NMI
-    .word Reset          ; RESET
-    .word Reset          ; IRQ
-
-    END
+    END_BANK

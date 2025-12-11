@@ -39,19 +39,30 @@ DONE
     - tiuna x1 x2 x4
       - https://forums.atariage.com/topic/385712-playing-furnace-tracker-tunes-without-the-tiuna-software-pitch-driver/
       - https://github.com/AYCEdemo/twin-tiuna
-MVP
  - cartridge format
    - use bank switch
  - display
-   - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
    - show global controls
    - show inputs
- - display glitches
-   - frame rate not stable
+MVP
  - playback glitches
    - example 2 doesn't play or display right
    - example 3 is just low rumble
    - example 4 doesn't display or play right
+ - display glitches
+   - frame rate not stable
+ - pattern operators
+   - change tiuning
+   - <> pick
+   - * repeat
+   - / second channel
+   - harmonic notes
+   - aharmonic notes
+   - tia register notes
+   - variable
+   - paddle input
+   - numbers
+   - tbd
  - experiments
    - tiamat x-1 full tiuna w/graphics and computation
      - start with a simple scale
@@ -73,18 +84,8 @@ MVP
     - slocum 1,2,3 (note mapped)
     - tia77 (pure tia)
     - tbd (bytebeat)
- - pattern operators
-   - change tiuning
-   - <> pick
-   - * repeat
-   - / second channel
-   - harmonic notes
-   - aharmonic notes
-   - tia register notes
-   - variable
-   - paddle
-   - numbers
-   - tbd
+ - display
+   - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
  - example programs
    - tabla
    - bytebeat

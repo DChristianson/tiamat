@@ -1,6 +1,78 @@
 
 
+display_update
+        lda #1
+        sta tmp_display_counter 
+        lda #$ff
+        pha
 
+        ldx #0
+        ldy #0
+._display_prepare_loop
+        lda tmp_display_counter
+        bmi ._display_prepare_end
+        dec tmp_display_counter
+        bpl ._display_next_command
+        pla 
+        bmi ._display_prepare_end
+        sta tmp_display_counter
+        pla
+        sta display_write,y
+        iny
+        bpl ._display_prepare_loop
+        bmi ._display_prepare_end
+
+._display_next_command
+        lda heap_read,x 
+        beq ._display_rest
+        bpl ._display_note
+        ; handle a command
+        inx
+        sta tmp_operator
+        and #OPERAND_MASK 
+        cmp #CHOOSE
+        bne ._display_check_op
+        lda #CHOOSE_START_INDEX
+        sta display_write,y
+        iny
+        inx
+        lda #CHOOSE_END_INDEX
+        jmp .display_push_cycle
+._display_check_op
+        cmp #MULTIPLY
+        bne ._draw_subcycle
+._draw_multiply
+        ; BUGBUG: TODO: do multiplier
+        beq ._display_prepare_loop
+._draw_subcycle
+        lda #SUBCYCLE_START_INDEX
+        sta display_write,y
+        iny
+        lda #SUBCYCLE_END_INDEX
+.display_push_cycle
+        pha
+        lda tmp_display_counter
+        pha
+        lda tmp_operator
+        and #VALUE_MASK
+        sta tmp_display_counter
+        bpl ._display_prepare_loop
+        
+._display_note
+        ; display a note
+        sec
+        sbc #NOTE_B_2 ; currently only can show from C3
+._display_rest
+        sta display_write,y
+        iny
+        inx
+        bpl ._display_prepare_loop        
+
+._display_prepare_end
+        ; write -1 to display
+        lda #$ff
+        sta display_write,y
+        rts
 
     MAC DRAW_PROGRAM
         SET_X 0, 43
@@ -16,110 +88,40 @@
         lda #13                       ;2  19
         sta tmp_blit_rows_left        ;3  21
 
-        lda #1                        ;2  23
-        sta tmp_channel_speed         ;3  26
-        lda #$ff                      ;2  28
-        pha                           ;3  31
-        ldx #$80                      ;2  33
+        ldx #0                        ;2  33
 ._draw_board_rows_loop
         ; put check here
         ldy #11                       ;2  35
 ._draw_board_layout_loop
-        lda tmp_channel_speed         ;3  38 
-        bmi ._draw_board_stop_layout  ;2  40
-        dec tmp_channel_speed         ;5  45
-        bpl ._draw_board_next_char    ;2  47
-        pla                           ;4  51
-        bmi ._draw_board_stop_layout  ;2  53
-        sta tmp_channel_speed         ;3  55
-        lda #>CHOOSE_END              ;2  57
-        sta display_address,y         ;5  62
-        dey                           ;2  64
-        pla                           ;4  68
-        sta display_address,y         ;5  73
-        dey                           ;2  75
-        bmi ._draw_board_end_layout   ;2  77
-        bpl ._draw_board_layout_loop  ;3  --
-._draw_board_stop_layout
-        lda #>FONT_1                  ;2  43
-        sta display_address,y         ;5  48
-        dey                           ;2  50
-        lda #<BLANK                   ;2  52
-        sta display_address,y         ;5  57
-        dey                           ;2  59
-        bpl ._draw_board_stop_layout  ;2  61
-        bmi ._draw_board_end_layout   ;3  --
-
-._draw_board_next_char
-        lda $00,x                     ;4  61
-        bpl ._draw_board_literal      ;2  63
-        sta tmp_operator              ;3  66
-        and #OPERAND_MASK             ;2  68
-        cmp #CHOOSE
-        bne ._draw_check_op
-        lda #<CHOOSE_END
-        pha
-        lda tmp_channel_speed
-        pha
-        lda tmp_operator
-        and #VALUE_MASK
-        sta tmp_channel_speed
+        lda display_read,x
         inx
-        lda #CHOOSE_START_INDEX
-        bpl ._draw_board_shift
-._draw_check_op
-        cmp #MULTIPLY
-        bne ._draw_subcycle
-._draw_multiply
-        lda #<BLANK
-        pha
-        lda tmp_channel_speed
-        pha
-        lda #1
-        sta tmp_channel_speed
-        inx
-        lda tmp_operator
-        and #VALUE_MASK
-        clc 
-        adc #MULTIPLY_0_INDEX
-        bpl ._draw_board_shift
-._draw_subcycle
-        lda #<SUBCYCLE_END
-        pha
-        lda tmp_channel_speed
-        pha
-        lda tmp_operator
-        and #VALUE_MASK 
-        sta tmp_channel_speed
-        lda #SUBCYCLE_START_INDEX
-        bpl ._draw_board_shift
-._draw_board_literal
-        beq ._draw_board_skip_offset
-        sec 
-        sbc #NOTE_B_2
-._draw_board_skip_offset
-        cpx channel_playback_index_0
-        beq ._draw_board_invert
-        cpx channel_playback_index_1
-        bne ._draw_board_shift
-._draw_board_invert
-        lda #CURSOR_INDEX
-._draw_board_shift
+        cmp #$ff
+        beq ._draw_board_blank_layout
         asl
         asl
         asl
-        sta display_address-1,y
-        lda #>FONT_0 
+        sta display_address-1,y        
+        lda #>FONT_0
         adc #0
         sta display_address,y
-        inx
         dey
         dey
+        bpl ._draw_board_layout_loop
         bmi ._draw_board_end_layout
-        jmp ._draw_board_layout_loop
+
+._draw_board_blank_layout
+        lda #>BLANK
+        sta display_address,y
+        dey
+        lda #<BLANK
+        sta display_address,y
+        dey
+        bpl ._draw_board_blank_layout
 
 ._draw_board_end_layout
+
         stx tmp_blit_rows_count ; BUGBUG: bad name
+
         ; protect stack
         tsx
         stx tmp_save_stack

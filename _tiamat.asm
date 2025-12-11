@@ -92,10 +92,11 @@ advance_example
 init_demo
     ; 
     jsr load_example
+    jsr display_update
 
     ; playback indices
     ldy #0
-    lda #$7F
+    lda #$FF
     sta channel_playback_index,y
     ldx CHANNEL_STACK_TOP,y
     dex
@@ -116,6 +117,8 @@ init_demo
     sta channel_timer_0_hi
     sta channel_timer_1_hi
 
+    rts
+
 advance_tuning
     lda channel_tuning,x
     clc
@@ -126,7 +129,7 @@ advance_tuning
 
 ._tm_subcycle_end
     ; TODO: init channel
-    lda #$7F
+    lda #$FF
     sta channel_playback_index_0
     ldy #0
     ldx CHANNEL_STACK_TOP,y
@@ -138,8 +141,6 @@ advance_tuning
     stx channel_stack_frame,y
     bne ._tm_play_stack_check 
 tiamat_play
-    tsx
-    stx tmp_save_stack
     ldy #1
 ._tm_play
     ; decrement timer
@@ -170,13 +171,12 @@ tiamat_play
 ._tm_play_advance_note
     stx channel_stack_frame,y
     ldx channel_playback_index,y
-    txs
 ._tm_play_next
-    pla
+    inx
+    lda heap_read,x
     bmi ._tm_subcycle
 ._tm_play_note
     ; save playback index
-    tsx
     stx channel_playback_index,y
     ; a is note to play
     sta channel_note,y
@@ -189,8 +189,6 @@ tiamat_play
 ._tm_play_skip
     dey
     bpl ._tm_play
-    ldx tmp_save_stack
-    txs
     jmp tiamat_play_return
 
 
@@ -204,9 +202,9 @@ tiamat_play
     beq ._tm_subcycle_multiply
 ._tm_subcycle_choose
     ; TODO: implement choice operator
-    pla
+    inx
+    lda heap_read,x
     ; save playback index
-    tsx
     stx channel_playback_index,y
     ; save current context
     ldx channel_stack_frame,y
@@ -222,9 +220,9 @@ tiamat_play
 
 ._tm_subcycle_multiply
     ; TODO: implement completion
-    pla
+    inx
+    lda heap_read,x
     ; save playback index
-    tsx
     stx channel_playback_index,y
     ; save current context
     ldx channel_stack_frame,y
@@ -241,7 +239,6 @@ tiamat_play
 
 ._tm_subcycle_notes
     ; save playback index
-    tsx
     stx channel_playback_index,y
     ; save current context
     ldx channel_stack_frame,y

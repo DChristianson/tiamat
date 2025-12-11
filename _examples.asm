@@ -122,7 +122,7 @@ load_example
         tax
 ._copy_pattern_loop
         lda EXAMPLE_DATA,y
-        sta heap,x
+        sta heap_write,x
         dey
         dex
         bpl ._copy_pattern_loop        
