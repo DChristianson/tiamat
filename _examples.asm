@@ -64,25 +64,31 @@ EXAMPLE_KOROBEINIKI_END = . - EXAMPLE_DATA - 1
 
 ; basic scale
 EXAMPLE_SCALE_START = . - EXAMPLE_DATA
-        byte CHOOSE + 6
-        byte SUBCYCLE + 8
+        byte CHOOSE + 12, 0
+        byte SUBCYCLE + 4
         byte NOTE_C_3, NOTE_Cs3, NOTE_D_3, NOTE_Ds3
+        byte SUBCYCLE + 4
         byte NOTE_E_3, NOTE_F_3, NOTE_Fs3, NOTE_G_3
-        byte SUBCYCLE + 8
-        byte NOTE_Gs3, NOTE_A_3, NOTE_B_3, NOTE_C_4
-        byte NOTE_Cs4, NOTE_D_4, NOTE_Ds4, NOTE_E_4
-        byte SUBCYCLE + 8
-        byte NOTE_F_4, NOTE_Fs4, NOTE_G_4, NOTE_Gs4
-        byte NOTE_A_4, NOTE_B_4, NOTE_C_5, NOTE_Cs5
-        byte SUBCYCLE + 8
-        byte NOTE_D_5, NOTE_Ds5, NOTE_E_5, NOTE_F_5
-        byte NOTE_Fs5, NOTE_G_5, NOTE_Gs5, NOTE_A_5
-        byte SUBCYCLE + 8
-        byte NOTE_B_5, NOTE_C_6, NOTE_Cs6, NOTE_D_6
-        byte NOTE_Ds6, NOTE_E_6, NOTE_F_6, NOTE_Fs6
-        byte SUBCYCLE + 8
-        byte NOTE_G_6, NOTE_Gs6, NOTE_A_6, NOTE_B_6
-        byte NOTE_C_7, NOTE_C_7, NOTE_C_7, NOTE_C_7
+        byte SUBCYCLE + 4
+        byte NOTE_Gs3, NOTE_A_3, NOTE_As3, NOTE_B_3
+        byte SUBCYCLE + 4
+        byte NOTE_C_4, NOTE_Cs4, NOTE_D_4, NOTE_Ds4
+        byte SUBCYCLE + 4
+        byte NOTE_E_4, NOTE_F_4, NOTE_Fs4, NOTE_G_4
+        byte SUBCYCLE + 4
+        byte NOTE_Gs4, NOTE_A_4, NOTE_As4, NOTE_B_4
+        byte SUBCYCLE + 4
+        byte NOTE_C_5, NOTE_Cs5, NOTE_D_5, NOTE_Ds5
+        byte SUBCYCLE + 4
+        byte NOTE_E_5, NOTE_F_5, NOTE_Fs5, NOTE_G_5
+        byte SUBCYCLE + 4
+        byte NOTE_Gs5, NOTE_A_5, NOTE_As5, NOTE_B_5
+        byte SUBCYCLE + 4
+        byte NOTE_C_6, NOTE_Cs6, NOTE_D_6, NOTE_Ds6
+        byte SUBCYCLE + 4
+        byte NOTE_E_6, NOTE_F_6, NOTE_Fs6, NOTE_G_6
+        byte SUBCYCLE + 4
+        byte NOTE_Gs6, NOTE_A_6, NOTE_As6, NOTE_B_6
 EXAMPLE_SCALE_END = . - EXAMPLE_DATA - 1
 
 ; 4 kicks

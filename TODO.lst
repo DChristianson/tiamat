@@ -44,10 +44,11 @@ DONE
  - display
    - show global controls
    - show inputs
-MVP
  - playback glitches
    - example 2 doesn't play or display right
-   - example 3 is just low rumble
+MVP
+ - playback glitches
+   - example 3 doesn't display right is just low rumble
    - example 4 doesn't display or play right
  - display glitches
    - frame rate not stable
@@ -56,6 +57,7 @@ MVP
    - <> pick
    - * repeat
    - / second channel
+   - arpeggio
    - harmonic notes
    - aharmonic notes
    - tia register notes
@@ -63,6 +65,7 @@ MVP
    - paddle input
    - numbers
    - tbd
+   - "standard sounds"
  - experiments
    - tiamat x-1 full tiuna w/graphics and computation
      - start with a simple scale
@@ -89,6 +92,7 @@ MVP
  - example programs
    - tabla
    - bytebeat
+   - fugue
  - edit
   - program edit
     - display cursor

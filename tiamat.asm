@@ -54,10 +54,12 @@ heap ds 64
 heap_read = heap
 heap_write = heap
 
+; Ux controls
 example ds 1
 cursor  ds 1
 player_input    ds 1 ; debounced input
 
+; playback controls
 
 channel_cycle_speed
 channel_cycle_speed_0 ds 1
@@ -101,6 +103,17 @@ audvx = AUDV0
 ; audvx ds 2
 audqx ds 2
 
+
+local_overlay = .
+
+    ORG local_overlay ; update
+
+tmp_player_input    ds 1
+tmp_operator        ds 1
+tmp_display_counter ds 1
+
+    ORG local_overlay ; display
+
 display_address
 display_address_5 ds 2
 display_address_4 ds 2
@@ -108,12 +121,9 @@ display_address_3 ds 2
 display_address_2 ds 2
 display_address_1 ds 2
 display_address_0 ds 2
+display_address_stack = . - 1
 
-tmp_player_input
-tmp_display_counter
-tmp_channel_ptr ds 1
-tmp_operator    ds 1
-tmp_save_stack  ds 1
+tmp_save_stack      ds 1
 tmp_blit_rows_count ds 1
 tmp_blit_rows_left  ds 1
 
@@ -181,6 +191,7 @@ _jx_update_loop
             bpl ._jx_game_skip_push
             lda cursor
             bne ._jx_advance_tuning
+
             jsr advance_example
             jmp jx_on_move_return
 ._jx_advance_tuning

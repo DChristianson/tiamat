@@ -42,8 +42,13 @@ display_update
         cmp #MULTIPLY
         bne ._draw_subcycle
 ._draw_multiply
-        ; BUGBUG: TODO: do multiplier
-        beq ._display_prepare_loop
+        lda tmp_operator
+        and #VALUE_MASK
+        adc #MULTIPLY_0_INDEX
+        sta display_write,y
+        iny
+        inx
+        jmp ._display_next_command
 ._draw_subcycle
         lda #SUBCYCLE_START_INDEX
         sta display_write,y
@@ -70,13 +75,21 @@ display_update
 
 ._display_prepare_end
         ; write -1 to display
-        lda #$ff
+        lda #BLANK_INDEX
+._display_prepare_end_loop
         sta display_write,y
+        iny
+        bpl ._display_prepare_end_loop
         rts
 
     MAC DRAW_PROGRAM
         SET_X 0, 43
         SET_X 1, 51
+
+        ; protect stack
+        tsx
+        stx tmp_save_stack
+
         sta WSYNC                     ;-----
         sta HMOVE                     ;3   3
         lda #3                        ;2   5
@@ -95,8 +108,6 @@ display_update
 ._draw_board_layout_loop
         lda display_read,x
         inx
-        cmp #$ff
-        beq ._draw_board_blank_layout
         asl
         asl
         asl
@@ -107,26 +118,10 @@ display_update
         dey
         dey
         bpl ._draw_board_layout_loop
-        bmi ._draw_board_end_layout
-
-._draw_board_blank_layout
-        lda #>BLANK
-        sta display_address,y
-        dey
-        lda #<BLANK
-        sta display_address,y
-        dey
-        bpl ._draw_board_blank_layout
-
-._draw_board_end_layout
 
         stx tmp_blit_rows_count ; BUGBUG: bad name
 
-        ; protect stack
-        tsx
-        stx tmp_save_stack
-
-        ldy #5
+        ldy #8
 ._draw_board_blit_loop
         lda FONT_GRADIENT,y
         sta COLUP0
@@ -148,21 +143,21 @@ display_update
         stx GRP1                    ;3   36
         sta GRP0                    ;3   39
         dey                         ;5   44
-        bpl ._draw_board_blit_loop   ;2*  46
+        bpl ._draw_board_blit_loop  ;2*  46
         sta WSYNC
         lda #0
         sta GRP0                    ;3   33
         sta GRP1                    ;3   36
         sta GRP0                    ;3   39
-        ; restore stack
-        ldx tmp_save_stack
-        txs
         ; next
         ldx tmp_blit_rows_count
         dec tmp_blit_rows_left
         bmi ._draw_board_end 
         jmp ._draw_board_rows_loop
 ._draw_board_end
+        ; restore stack
+        ldx tmp_save_stack
+        txs
         lda #0
         sta VDELP0
         sta VDELP1

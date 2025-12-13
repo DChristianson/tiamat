@@ -125,12 +125,9 @@ CHANNEL
     byte $80,$40,$20,$10,$8,$0,$0,$0; 8
 CURSOR
     byte $fe,$fe,$fe,$fe,$fe,$fe,$fe,$0; 8
-
-    align 256
-
-FONT_1
 BLANK
     byte $0,$0,$0,$0,$0,$0,$0,$0; 8
+
 
 CURSOR_INDEX = (CURSOR - FONT_0) / 8
 CHOOSE_START_INDEX = (CHOOSE_START - FONT_0) / 8
@@ -138,6 +135,7 @@ CHOOSE_END_INDEX = (CHOOSE_END - FONT_0) / 8
 SUBCYCLE_START_INDEX = (SUBCYCLE_START - FONT_0) / 8
 SUBCYCLE_END_INDEX = (SUBCYCLE_END - FONT_0) / 8
 MULTIPLY_0_INDEX = (MULT_2 - FONT_0) / 8 - 2
+BLANK_INDEX = (BLANK - FONT_0) / 8
 
 FONT_GRADIENT
-    byte $9e,$9c,$9a,$98,$96,$94
+    byte $9e,$9c,$9a,$98,$96,$94,$92,$90
