@@ -1,86 +1,5 @@
 
 
-display_update
-        lda #1
-        sta tmp_display_counter 
-        lda #$ff
-        pha
-
-        ldx #0
-        ldy #0
-._display_prepare_loop
-        lda tmp_display_counter
-        bmi ._display_prepare_end
-        dec tmp_display_counter
-        bpl ._display_next_command
-        pla 
-        bmi ._display_prepare_end
-        sta tmp_display_counter
-        pla
-        sta display_write,y
-        iny
-        bpl ._display_prepare_loop
-        bmi ._display_prepare_end
-
-._display_next_command
-        lda heap_read,x 
-        beq ._display_rest
-        bpl ._display_note
-        ; handle a command
-        inx
-        sta tmp_operator
-        and #OPERAND_MASK 
-        cmp #CHOOSE
-        bne ._display_check_op
-        lda #CHOOSE_START_INDEX
-        sta display_write,y
-        iny
-        inx
-        lda #CHOOSE_END_INDEX
-        jmp .display_push_cycle
-._display_check_op
-        cmp #MULTIPLY
-        bne ._draw_subcycle
-._draw_multiply
-        lda tmp_operator
-        and #VALUE_MASK
-        adc #MULTIPLY_0_INDEX
-        sta display_write,y
-        iny
-        inx
-        jmp ._display_next_command
-._draw_subcycle
-        lda #SUBCYCLE_START_INDEX
-        sta display_write,y
-        iny
-        lda #SUBCYCLE_END_INDEX
-.display_push_cycle
-        pha
-        lda tmp_display_counter
-        pha
-        lda tmp_operator
-        and #VALUE_MASK
-        sta tmp_display_counter
-        bpl ._display_prepare_loop
-        
-._display_note
-        ; display a note
-        sec
-        sbc #NOTE_B_2 ; currently only can show from C3
-._display_rest
-        sta display_write,y
-        iny
-        inx
-        bpl ._display_prepare_loop        
-
-._display_prepare_end
-        ; write -1 to display
-        lda #BLANK_INDEX
-._display_prepare_end_loop
-        sta display_write,y
-        iny
-        bpl ._display_prepare_end_loop
-        rts
 
     MAC DRAW_PROGRAM
         SET_X 0, 43
@@ -107,6 +26,13 @@ display_update
         ldy #11                       ;2  35
 ._draw_board_layout_loop
         lda display_read,x
+        cpx channel_display_index_0
+        beq ._draw_board_cursor
+        cpx channel_display_index_1
+        bne ._draw_board_symbol
+._draw_board_cursor
+        lda #CURSOR_INDEX
+._draw_board_symbol
         inx
         asl
         asl

@@ -84,40 +84,166 @@ CYCLE_SPEEDS_HI = . - 1
 
 
 advance_example
-    lda example
-    clc
-    adc #1
-    and #$03
-    sta example
+        lda example
+        clc
+        adc #1
+        and #$03
+        sta example
 init_demo
-    ; 
-    jsr load_example
-    jsr display_update
+        ; load and compile
+        jsr load_example
+        jsr compile_program
+        ; playback indices
+        ldy #0
+        lda #$FF
+        sta channel_playback_index,y
+        ldx CHANNEL_STACK_TOP,y
+        dex
+        lda #1
+        sta channel_stack,x
+        dex
+        sta channel_stack,x
+        sta channel_cycle_speed_0
+        sta channel_cycle_speed_1
+        stx channel_stack_frame,y
+        lda #-1 ; suppress channel 1 for now
+        sta channel_stack_frame_1
+        sta channel_display_index_1
 
-    ; playback indices
-    ldy #0
-    lda #$FF
-    sta channel_playback_index,y
-    ldx CHANNEL_STACK_TOP,y
-    dex
-    lda #1
-    sta channel_stack,x
-    dex
-    sta channel_stack,x
-    sta channel_cycle_speed_0
-    sta channel_cycle_speed_1
-    stx channel_stack_frame,y
-    lda #-1
-    sta channel_stack_frame_1
+        ; tempo
+        lda #0 
+        sta channel_timer_0_lo
+        sta channel_timer_1_lo
+        sta channel_timer_0_hi
+        sta channel_timer_1_hi
 
-    ; tempo
-    lda #0 
-    sta channel_timer_0_lo
-    sta channel_timer_1_lo
-    sta channel_timer_0_hi
-    sta channel_timer_1_hi
+        rts
 
-    rts
+compile_program
+        lda #0
+        sta tmp_compile_counter
+        tax
+        tay
+._compile_next_token
+        lda display_read,y
+        beq ._compile_rest
+        cmp #OPERATIONS_INDEX
+        bmi ._compile_note
+        ; operation
+        iny
+        sty tmp_operator_index
+        sec
+        sbc #OPERATIONS_INDEX
+        tay
+        lda OPERATOR_TABLE_LO,y
+        sta tmp_operator_jump_lo
+        lda OPERATOR_TABLE_HI,y
+        sta tmp_operator_jump_hi
+        jmp (tmp_operator_jump)
+compile_operator_return
+        inc tmp_compile_counter
+compile_operator_return_noinc
+        ldy tmp_operator_index
+        jmp ._compile_next_token
+
+; ._compile_note
+;         clc
+;         adc #NOTE_B_2
+;         cmp #NOTE_KICK
+;         bmi ._compile_rest
+;         sec
+;         sbc #11
+; ._compile_rest
+;        sta heap,x
+._compile_note
+._compile_rest
+        sty heap,x ; storing ref to note instead of actual note
+        inx 
+        ; TODO: check end
+        iny
+        sty tmp_operator_index
+        inc tmp_compile_counter
+        jmp ._compile_next_token
+op_channel
+op_cursor
+op_blank
+._compile_end
+        rts       
+
+op_subcycle_start
+        lda tmp_compile_counter
+        pha
+        lda #SUBCYCLE
+        sta heap,x
+        txa
+        pha
+        inx 
+        lda #0
+        sta tmp_compile_counter
+        jmp compile_operator_return_noinc
+
+op_choose_start
+        lda tmp_compile_counter
+        pha
+        lda #CHOOSE
+        sta heap,x
+        txa
+        pha
+        inx 
+        ; extra space for counter var
+        inx 
+        lda #0
+        sta tmp_compile_counter
+        jmp compile_operator_return_noinc
+
+op_subcycle_end
+op_choose_end
+        pla 
+        tay
+        lda tmp_compile_counter
+        clc
+        adc heap,y
+        sta heap,y
+        pla
+        sta tmp_compile_counter
+        jmp compile_operator_return
+
+op_mult_2
+op_mult_3
+op_mult_4
+        tya
+        sec
+        sbc #2
+        clc ; bugbug: NEED?
+        adc #MULTIPLY
+        sta heap,x
+        jmp compile_operator_return_noinc
+
+
+OPERATOR_TABLE_LO
+    byte #<op_subcycle_start
+    byte #<op_subcycle_end
+    byte #<op_choose_start
+    byte #<op_choose_end
+    byte #<op_mult_2
+    byte #<op_mult_3
+    byte #<op_mult_4
+    byte #<op_channel
+    byte #<op_cursor
+    byte #<op_blank
+    
+OPERATOR_TABLE_HI
+    byte #>op_subcycle_start
+    byte #>op_subcycle_end
+    byte #>op_choose_start
+    byte #>op_choose_end
+    byte #>op_mult_2
+    byte #>op_mult_3
+    byte #>op_mult_4
+    byte #>op_channel
+    byte #>op_cursor
+    byte #>op_blank
+
 
 advance_tuning
     lda channel_tuning,x
@@ -178,7 +304,18 @@ tiamat_play
 ._tm_play_note
     ; save playback index
     stx channel_playback_index,y
-    ; a is note to play
+    ; a is location of note to play
+    tax
+    stx channel_display_index,y
+    lda display_read,x
+    beq ._tm_play_update_note
+    clc
+    adc #NOTE_B_2
+    cmp #NOTE_Cs7
+    bmi ._tm_play_update_note
+    clc
+    adc #11
+._tm_play_update_note
     sta channel_note,y
     ; update note timer
     ldx channel_cycle_speed,y
@@ -312,55 +449,3 @@ TUNING_FN_HI
     byte >(ring_tuning - 1)
     byte >(ring_tuning - 1)
     byte >(ring_tuning - 1)
-
-
-;                 ; 35
-; end_line_0_     ; 41
-;     inc cnt0    ; 46
-; cmp0 = *+1-end_line_0_+end_line_0
-;     lda #0      ; 48
-; cnt0 = *+1-end_line_0_+end_line_0
-;     cmp #0      ; 50
-;     lda #0      ; 52
-;     bcs ++      ; 54
-;     sta cnt0    ; 57
-; freq0 = *+1-end_line_0_+end_line_0
-;     ldx #0      ; 59
-; acc0 = *+1-end_line_0_+end_line_0
-;     lda #0      ; 61
-; frac0 = *+1-end_line_0_+end_line_0
-;     adc #0      ; 63
-;     sta acc0    ; 66
-;     bcc +       ; 68
-;     inx         ; 70
-; +   stx cmp0    ; 73
-;     sta WSYNC   ; 76
-;     stx AUDF0   ; 3
-;     rts         ; 9
-; +               ; =35-9=26
-; -   sta WSYNC
-;     rts
-
-; end_line_1_
-;     inc cnt1
-; cmp1 = *+1-end_line_0_+end_line_0
-;     lda #0
-; cnt1 = *+1-end_line_0_+end_line_0
-;     cmp #0
-;     lda #0
-;     bcs -
-;     sta cnt1
-; freq1 = *+1-end_line_0_+end_line_0
-;     ldx #0
-; acc1 = *+1-end_line_0_+end_line_0
-;     lda #0
-; frac1 = *+1-end_line_0_+end_line_0
-;     adc #0
-;     sta acc1
-;     bcc +
-;     inx
-; +   stx cmp1
-;     sta WSYNC
-;     stx AUDF1
-;     rts
-; end_line_end

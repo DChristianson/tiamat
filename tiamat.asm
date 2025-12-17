@@ -84,6 +84,10 @@ channel_playback_index
 channel_playback_index_0 ds 1
 channel_playback_index_1 ds 1
 
+channel_display_index
+channel_display_index_0 ds 1
+channel_display_index_1 ds 1
+
 channel_stack_frame
 channel_stack_frame_0 ds 1
 channel_stack_frame_1 ds 1
@@ -108,9 +112,13 @@ local_overlay = .
 
     ORG local_overlay ; update
 
-tmp_player_input    ds 1
-tmp_operator        ds 1
-tmp_display_counter ds 1
+tmp_player_input     ds 1
+tmp_operator_index   ds 1
+tmp_operator         ds 1
+tmp_operator_jump
+tmp_operator_jump_lo ds 1
+tmp_operator_jump_hi ds 1
+tmp_compile_counter  ds 1
 
     ORG local_overlay ; display
 
@@ -224,12 +232,14 @@ jx_on_move_return
             lda tmp_player_input
             sta player_input
 
-;
-;
+
+
             jmp tiamat_play
 tiamat_play_return
             jsr tiamat_update
 
+
+;TODO:            DISPLAY_UPDATE
 
 ;
 ; end vblank

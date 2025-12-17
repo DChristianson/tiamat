@@ -46,14 +46,19 @@ DONE
    - show inputs
  - playback glitches
    - example 2 doesn't play or display right
-MVP
- - playback glitches
-   - example 3 doesn't display right is just low rumble
-   - example 4 doesn't display or play right
  - display glitches
-   - frame rate not stable
+   - cursor not updating
+   - example 3 doesn't display right 
+   - example 4 doesn't display right
+MVP
+ - display glitches
+   - not at 262 lines
+   - frame rate not stable with tones
+ - playback glitches
+   - example 3 may not be right (multiply working right?)
+   - example 4 doesn't play right (choose not properly implemented)
  - pattern operators
-   - change tiuning
+   - change tiuning in song
    - <> pick
    - * repeat
    - / second channel

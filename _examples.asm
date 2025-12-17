@@ -6,106 +6,45 @@ EXAMPLE_DATA
 
 ; Korobeiniki aka "The Tetris Song"
 EXAMPLE_KOROBEINIKI_START = . - EXAMPLE_DATA
-        byte CHOOSE + 8, 0
-
-        byte SUBCYCLE + 4
-        byte NOTE_E_5
-        byte SUBCYCLE + 2
-        byte NOTE_B_4, NOTE_C_5 
-        byte NOTE_D_5
-        byte SUBCYCLE + 2
-        byte NOTE_C_5, NOTE_B_4
-
-        byte SUBCYCLE + 4
-        byte NOTE_A_4
-        byte SUBCYCLE + 2
-        byte NOTE_A_4, NOTE_C_5 
-        byte NOTE_E_5
-        byte SUBCYCLE + 2
-        byte NOTE_D_5, NOTE_C_5
-
-        byte SUBCYCLE + 4
-        byte NOTE_B_4
-        byte SUBCYCLE + 2
-        byte NOTE____, NOTE_C_5 
-        byte NOTE_D_5, NOTE_E_5
-
-        byte SUBCYCLE + 4
-        byte NOTE_C_5, NOTE_A_4, NOTE_A_4, NOTE____
-
-        byte SUBCYCLE + 4
-        byte SUBCYCLE + 2
-        byte NOTE____, NOTE_D_5
-        byte SUBCYCLE + 2
-        byte NOTE____, NOTE_F_5 
-        byte NOTE_A_5
-        byte SUBCYCLE + 2
-        byte NOTE_G_5, NOTE_F_5
-
-        byte SUBCYCLE + 4
-        byte NOTE_E_5
-        byte SUBCYCLE + 2
-        byte NOTE____, NOTE_C_5 
-        byte NOTE_E_5
-        byte SUBCYCLE + 2
-        byte NOTE_D_5, NOTE_C_5
-
-        byte SUBCYCLE + 4
-        byte NOTE_B_4
-        byte SUBCYCLE + 2
-        byte NOTE_B_4, NOTE_C_5 
-        byte NOTE_D_5, NOTE_E_5
-
-        byte SUBCYCLE + 4
-        byte NOTE_C_5, NOTE_A_4
-        byte NOTE_A_4, NOTE____
+    byte 55 ; <
+    byte 53, 29, 53, 24, 25, 54, 27, 53, 25, 24, 54, 54 ; [ e5 [ b4 c5 ] d5 [ c5 b4 ] ]
+    byte 53, 22, 53, 22, 25, 54, 29, 53, 27, 25, 54, 54 ; [ a4 [ a4 c5 ] e5 [ d5 c5 ] ]
+    byte 53, 24, 53, 0, 25, 54, 27, 29, 54 ; [ b4 [ ~ c5 ] d5 e5 ]
+    byte 53, 25, 22, 22, 0, 54 ; [ c5 a4 a4 ~ ]
+    byte 53, 53, 0, 27, 54, 53, 0, 30, 54, 34, 53, 32, 30, 54, 54 ; [ [ ~ d5 ] [ ~ f5 ] a5 [ g5 f5 ] ]
+    byte 53, 29, 53, 0, 25, 54, 29, 53, 27, 25, 54, 54 ; [ e5 [ ~ c5 ] e5 [ d5 c5 ] ]
+    byte 53, 24, 53, 24, 25, 54, 27, 29, 54 ; [ b4 [ b4 c5 ] d5 e5 ]
+    byte 53, 25, 22, 22, 0, 54 ; [ c5 a4 a4 ~ ]
+    byte 56 ; >
 EXAMPLE_KOROBEINIKI_END = . - EXAMPLE_DATA - 1
-
 
 ; basic scale
 EXAMPLE_SCALE_START = . - EXAMPLE_DATA
-        byte CHOOSE + 12, 0
-        byte SUBCYCLE + 4
-        byte NOTE_C_3, NOTE_Cs3, NOTE_D_3, NOTE_Ds3
-        byte SUBCYCLE + 4
-        byte NOTE_E_3, NOTE_F_3, NOTE_Fs3, NOTE_G_3
-        byte SUBCYCLE + 4
-        byte NOTE_Gs3, NOTE_A_3, NOTE_As3, NOTE_B_3
-        byte SUBCYCLE + 4
-        byte NOTE_C_4, NOTE_Cs4, NOTE_D_4, NOTE_Ds4
-        byte SUBCYCLE + 4
-        byte NOTE_E_4, NOTE_F_4, NOTE_Fs4, NOTE_G_4
-        byte SUBCYCLE + 4
-        byte NOTE_Gs4, NOTE_A_4, NOTE_As4, NOTE_B_4
-        byte SUBCYCLE + 4
-        byte NOTE_C_5, NOTE_Cs5, NOTE_D_5, NOTE_Ds5
-        byte SUBCYCLE + 4
-        byte NOTE_E_5, NOTE_F_5, NOTE_Fs5, NOTE_G_5
-        byte SUBCYCLE + 4
-        byte NOTE_Gs5, NOTE_A_5, NOTE_As5, NOTE_B_5
-        byte SUBCYCLE + 4
-        byte NOTE_C_6, NOTE_Cs6, NOTE_D_6, NOTE_Ds6
-        byte SUBCYCLE + 4
-        byte NOTE_E_6, NOTE_F_6, NOTE_Fs6, NOTE_G_6
-        byte SUBCYCLE + 4
-        byte NOTE_Gs6, NOTE_A_6, NOTE_As6, NOTE_B_6
+    byte 55 ; <
+    byte 53, 1, 2, 3, 4, 54 ; [ C3 Cs3 D3 Ds3 ]
+    byte 53, 5, 6, 7, 8, 54 ; [ E3 F3 Fs3 G3 ]
+    byte 53, 9, 10, 11, 12, 54 ; [ Gs3 A3 As3 B3 ]
+    byte 53, 13, 14, 15, 16, 54 ; [ C4 Cs4 D4 Ds4 ]
+    byte 53, 17, 18, 19, 20, 54 ; [ E4 F4 Fs4 G4 ]
+    byte 53, 21, 22, 23, 24, 54 ; [ Gs4 A4 As4 B4 ]
+    byte 53, 25, 26, 27, 28, 54 ; [ C5 Cs5 D5 Ds5 ]
+    byte 53, 29, 30, 31, 32, 54 ; [ E5 F5 Fs5 G5 ]
+    byte 53, 33, 34, 35, 36, 54 ; [ Gs5 A5 As5 B5 ]
+    byte 53, 37, 38, 39, 40, 54 ; [ C6 Cs6 D6 Ds6 ]
+    byte 53, 41, 42, 43, 44, 54 ; [ E6 F6 Fs6 G6 ]
+    byte 53, 45, 46, 47, 48, 54 ; [ Gs6 A6 As6 B6 ]
+    byte 56 ; >
 EXAMPLE_SCALE_END = . - EXAMPLE_DATA - 1
 
 ; 4 kicks
 EXAMPLE_4_ON_THE_FLOOR_START = . - EXAMPLE_DATA
-        byte MULTIPLY + 4, 0
-        byte NOTE_KICK
+    byte 59, 50 ; 4x kd
 EXAMPLE_4_ON_THE_FLOOR_END = . - EXAMPLE_DATA - 1
 
 ; simple pattern with alternator
 EXAMPLE_CHOOSE_BEAT_START = . - EXAMPLE_DATA
-        byte MULTIPLY + 4, 0
-        byte SUBCYCLE + 2
-        byte NOTE_KICK
-        byte CHOOSE + 2, 0
-        byte NOTE_HIHAT, NOTE_SNARE
+    byte 59, 53, 50, 55, 51, 52, 56, 54 ; 4x [ kd < hh sn > ]
 EXAMPLE_CHOOSE_BEAT_END = . - EXAMPLE_DATA - 1
-
 
 EXAMPLE_STARTS
         byte EXAMPLE_KOROBEINIKI_START
@@ -125,10 +64,18 @@ load_example
         tay
         sec
         sbc EXAMPLE_STARTS,x
-        tax
+        sta tmp_blit_rows_count
+
+        ldx #128
+        lda #BLANK_INDEX
+._copy_blank_loop
+        dex
+        cpx tmp_blit_rows_count
+        sta display_write,x
+        bne ._copy_blank_loop
 ._copy_pattern_loop
         lda EXAMPLE_DATA,y
-        sta heap_write,x
+        sta display_write,x
         dey
         dex
         bpl ._copy_pattern_loop        
