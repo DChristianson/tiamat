@@ -113,12 +113,13 @@ local_overlay = .
     ORG local_overlay ; update
 
 tmp_player_input     ds 1
-tmp_operator_index   ds 1
 tmp_operator         ds 1
 tmp_operator_jump
 tmp_operator_jump_lo ds 1
 tmp_operator_jump_hi ds 1
-tmp_compile_counter  ds 1
+compile_last_gate_index ds 1
+compile_event_counter ds 1
+compile_read_index ds 1
 
     ORG local_overlay ; display
 

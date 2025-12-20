@@ -2,11 +2,14 @@
 
 
 
-SUBCYCLE  = $80
-CHOOSE    = $c0
-MULTIPLY  = $e0
-OPERAND_MASK = $e0
-VALUE_MASK = $1f
+SKIP     = %10000000 ; 1000xxxx xxxxxxxx
+GATE0    = %10010000 ; 1001xxxx xxxxxxxx
+GATE1    = %10100000 ; 1010xxxx xxxxxxxx
+BCNE     = %10110000 ; 1011xxxx xxxxxxxx
+SUBCYCLE = %11000000 ; 11xxxxxx
+OPERAND_MASK = $f0
+VALUE_MASK = $0f
+
 
 CHANNEL_STACK_DEPTH = 8
 
@@ -95,7 +98,7 @@ init_demo
         jsr compile_program
         ; playback indices
         ldy #0
-        lda #$FF
+        lda #$ff
         sta channel_playback_index,y
         ldx CHANNEL_STACK_TOP,y
         dex
@@ -116,22 +119,19 @@ init_demo
         sta channel_timer_1_lo
         sta channel_timer_0_hi
         sta channel_timer_1_hi
-
+        ; done
         rts
 
 compile_program
-        lda #0
-        sta tmp_compile_counter
-        tax
-        tay
+        ldx #0
+        stx compile_read_index
 ._compile_next_token
+        ldy compile_read_index
         lda display_read,y
-        beq ._compile_rest
+        inc compile_read_index
         cmp #OPERATIONS_INDEX
         bmi ._compile_note
-        ; operation
-        iny
-        sty tmp_operator_index
+        ; execute operation
         sec
         sbc #OPERATIONS_INDEX
         tay
@@ -141,10 +141,15 @@ compile_program
         sta tmp_operator_jump_hi
         jmp (tmp_operator_jump)
 compile_operator_return
-        inc tmp_compile_counter
+compile_note_return
+        ldy compile_last_gate_index
+        bmi ._compile_increment_event_counter
+        lda heap,y
+        beq op_mult_end
+._compile_increment_event_counter
+        inc compile_event_counter
 compile_operator_return_noinc
-        ldy tmp_operator_index
-        jmp ._compile_next_token
+        jmp ._compile_next_token ; BUGBUG: need?
 
 ; ._compile_note
 ;         clc
@@ -157,68 +162,113 @@ compile_operator_return_noinc
 ;        sta heap,x
 ._compile_note
 ._compile_rest
-        sty heap,x ; storing ref to note instead of actual note
+        jsr op_check_gate
+        ; storing ref to note instead of actual note
+        ldy compile_read_index
+        dey
+        sty heap,x
         inx 
-        ; TODO: check end
-        iny
-        sty tmp_operator_index
-        inc tmp_compile_counter
-        jmp ._compile_next_token
+        jmp compile_note_return
 op_channel
 op_cursor
 op_blank
 ._compile_end
         rts       
 
-op_subcycle_start
-        lda tmp_compile_counter
-        pha
-        lda #SUBCYCLE
-        sta heap,x
-        txa
-        pha
-        inx 
-        lda #0
-        sta tmp_compile_counter
-        jmp compile_operator_return_noinc
-
-op_choose_start
-        lda tmp_compile_counter
-        pha
-        lda #CHOOSE
-        sta heap,x
-        txa
-        pha
-        inx 
-        ; extra space for counter var
-        inx 
-        lda #0
-        sta tmp_compile_counter
-        jmp compile_operator_return_noinc
-
-op_subcycle_end
-op_choose_end
-        pla 
-        tay
-        lda tmp_compile_counter
-        clc
-        adc heap,y
-        sta heap,y
-        pla
-        sta tmp_compile_counter
-        jmp compile_operator_return
-
 op_mult_2
 op_mult_3
 op_mult_4
-        tya
+        tya ; operation index
+        pha
+        jsr op_check_gate ; check if we are gate building
+        pla
         sec
-        sbc #2
-        clc ; bugbug: NEED?
-        adc #MULTIPLY
+        sbc #MULTIPLY_OFFSET
+        clc
+        adc #SUBCYCLE
         sta heap,x
+        jmp ._op_save_pc_for_gate
+op_subcycle_start
+        jsr op_check_gate
+        lda #SUBCYCLE
+        sta heap,x
+        ldy #$ff
+        bmi ._op_push_compile_stack
+op_choose_start
+        jsr op_check_gate
+        lda #GATE0
+        sta heap,x
+        inx ; increment 12 bit pointer 
+        lda #0
+        sta heap,x
+._op_save_pc_for_gate
+        txa ; move current PC to x
+        tay
+._op_push_compile_stack ; y is last gate index
+        lda compile_event_counter
+        pha
+        lda compile_last_gate_index
+        pha
+        txa ; last compiled operator index
+        pha
+        sty compile_last_gate_index
+        inx
+        lda #0
+        sta compile_event_counter
         jmp compile_operator_return_noinc
 
+op_mult_end
+        lda #BCNE
+        sta heap,x
+        inx
+        pla ; last operation index, point back to start of subcycle
+        clc
+        adc #1
+        sta heap,x
+        inx
+        bpl ._op_pop_compile_stack
+op_choose_end
+        ldy compile_last_gate_index
+        stx heap,y ; store pointer to this gate at previous gate
+        lda #SKIP ; add a skip backwards to end of gate sequence
+        sta heap,x
+        inx ; 12 bit pointer
+        pla ; last operation index, store in this gate
+        sta heap,x
+        inx
+        bpl ._op_pop_compile_stack
+op_subcycle_end
+        pla ; last operation index, add to last subcyle
+        tay
+        lda compile_event_counter
+        clc
+        adc heap,y
+        sta heap,y
+._op_pop_compile_stack
+        pla 
+        sta compile_last_gate_index
+        pla
+        sta compile_event_counter
+        jmp compile_operator_return
+
+op_check_gate
+        ; check if we are building a gate list
+        ldy compile_last_gate_index
+        bmi ._op_check_gate_return
+        txa ; get current write index
+        clc; intentional, want carry
+        sbc compile_last_gate_index
+        beq ._op_check_gate_return
+        stx heap,y ; store pointer to next gate at previous gte
+        lda #SKIP
+        sta heap,x
+        inx ; 12 bit pointer
+        lda #0
+        sta heap,x
+        stx compile_last_gate_index
+        inx 
+._op_check_gate_return
+        rts
 
 OPERATOR_TABLE_LO
     byte #<op_subcycle_start
@@ -279,6 +329,7 @@ tiamat_play
     sta channel_timer_hi,y
     bpl ._tm_play_skip
     ; process next note
+tm_operator_return
 ._tm_play_stack_check_next
     ldx channel_stack_frame,y
     bmi ._tm_play_skip
@@ -300,10 +351,10 @@ tiamat_play
 ._tm_play_next
     inx
     lda heap_read,x
-    bmi ._tm_subcycle
-._tm_play_note
     ; save playback index
     stx channel_playback_index,y
+    bmi ._tm_operator
+._tm_play_note
     ; a is location of note to play
     tax
     stx channel_display_index,y
@@ -329,54 +380,80 @@ tiamat_play
     jmp tiamat_play_return
 
 
-._tm_subcycle
-    ; TEST is subcycle or switch
+._tm_operator
     sta tmp_operator
-    and #OPERAND_MASK
-    cmp #SUBCYCLE
-    beq ._tm_subcycle_notes
-    cmp #MULTIPLY
-    beq ._tm_subcycle_multiply
-._tm_subcycle_choose
-    ; TODO: implement choice operator
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda TM_OPERATOR_TABLE_LO,x
+    sta tmp_operator_jump_lo
+    lda TM_OPERATOR_TABLE_HI,x
+    sta tmp_operator_jump_hi
+    jmp (tmp_operator_jump)
+
+tm_op_bcne
+    ; branch if not equal
+    ldx channel_stack_frame,y
+    lda channel_stack,x
+    bne tm_operator_return
+    ldx channel_playback_index,y
     inx
     lda heap_read,x
-    ; save playback index
-    stx channel_playback_index,y
-    ; save current context
-    ldx channel_stack_frame,y
-    lda channel_cycle_speed,y
-    dex  
-    sta channel_stack,x
-    lda tmp_operator
-    and #VALUE_MASK
-    dex
-    sta channel_stack,x
-    stx channel_stack_frame,y
-    jmp ._tm_play_stack_check
+    sta channel_playback_index,y
+    jmp tm_operator_return
 
-._tm_subcycle_multiply
-    ; TODO: implement completion
+tm_op_gate0
+    ldx channel_playback_index,y
+    lda #SKIP
+    sta heap_read,x ; convert current to skip
+    inx
+    lda heap_read,x ;
+    tax
+    lda #GATE1
+    sta heap_read,x 
+    ldx channel_playback_index,y
+    inx
+    inx
+    stx channel_playback_index,y
+    jmp tm_operator_return
+
+tm_op_gate1
+    ; flip to gate0 for next operation
+    ldx channel_playback_index,y
+    lda heap_read+1,x 
+    cmp channel_playback_index,y
+    bcc ._tm_op_gate1_backwards
+    sta channel_playback_index,y
+    lda #GATE0
+    sta heap_read,x ; convert current to gate0
+    jmp tm_operator_return
+._tm_op_gate1_backwards
+    tax
+    lda #GATE0
+    sta heap_read,x ; convert first to gate0
+    ldx channel_playback_index,y
+    lda #SKIP
+    sta heap_read,x ; convert current to SKIP
+    inx 
+    stx channel_playback_index,y
+    jmp tm_operator_return
+
+tm_op_skip
+    ; skip forward
+    ldx channel_playback_index,y
     inx
     lda heap_read,x
-    ; save playback index
-    stx channel_playback_index,y
-    ; save current context
-    ldx channel_stack_frame,y
-    lda channel_cycle_speed,y
-    dex  
-    sta channel_stack,x
-    dex
-    lda #1
-    sta channel_stack,x
-    stx channel_stack_frame,y
-    lda tmp_operator
-    and #VALUE_MASK
-    bpl ._tm_speed_multiply
+    cmp channel_playback_index,y
+    bcs ._tm_op_skip_end 
+    inx ; only skip forward
+    txa
+._tm_op_skip_end
+    sta channel_playback_index,y
+    jmp tm_operator_return
 
-._tm_subcycle_notes
-    ; save playback index
-    stx channel_playback_index,y
+tm_op_subcycle
     ; save current context
     ldx channel_stack_frame,y
     lda channel_cycle_speed,y
@@ -398,7 +475,7 @@ tiamat_play
     dex
     bne .._tm_speed_multiply_loop
     sta channel_cycle_speed,y
-    jmp ._tm_play_stack_check_next
+    jmp tm_operator_return
 
 tiamat_update
     ldx #1
@@ -449,3 +526,40 @@ TUNING_FN_HI
     byte >(ring_tuning - 1)
     byte >(ring_tuning - 1)
     byte >(ring_tuning - 1)
+
+
+TM_OPERATOR_TABLE_LO
+    byte #<tm_op_skip
+    byte #<tm_op_gate0
+    byte #<tm_op_gate1
+    byte #<tm_op_bcne
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    byte #<tm_op_subcycle
+    
+TM_OPERATOR_TABLE_HI
+    byte #>tm_op_skip
+    byte #>tm_op_gate0
+    byte #>tm_op_gate1
+    byte #>tm_op_bcne
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
+    byte #>tm_op_subcycle
