@@ -123,8 +123,11 @@ init_demo
         rts
 
 compile_program
-        ldx #0
+        ldx #$ff
+        stx compile_last_gate_index
+        inx ; should be -1
         stx compile_read_index
+        stx compile_event_counter
 ._compile_next_token
         ldy compile_read_index
         lda display_read,y

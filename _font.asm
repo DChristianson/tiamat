@@ -109,10 +109,10 @@ SYMBOL_N_SN
     byte $ea,$2a,$ea,$8a,$ec,$0,$0,$0; 8
 SUBCYCLE_START
     byte $38,$20,$20,$20,$38,$0,$0,$0; 8
-CHOOSE_START
-    byte $8,$10,$20,$10,$8,$0,$0,$0; 8
 SUBCYCLE_END
     byte $38,$8,$8,$8,$38,$0,$0,$0; 8
+CHOOSE_START
+    byte $8,$10,$20,$10,$8,$0,$0,$0; 8
 CHOOSE_END
     byte $10,$8,$4,$8,$10,$0,$0,$0; 8
 MULT_2

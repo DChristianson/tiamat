@@ -6,7 +6,6 @@ EXAMPLE_DATA
 
 ; Korobeiniki aka "The Tetris Song"
 EXAMPLE_KOROBEINIKI_START = . - EXAMPLE_DATA
-    byte 55 ; <
     byte 53, 29, 53, 24, 25, 54, 27, 53, 25, 24, 54, 54 ; [ e5 [ b4 c5 ] d5 [ c5 b4 ] ]
     byte 53, 22, 53, 22, 25, 54, 29, 53, 27, 25, 54, 54 ; [ a4 [ a4 c5 ] e5 [ d5 c5 ] ]
     byte 53, 24, 53, 0, 25, 54, 27, 29, 54 ; [ b4 [ ~ c5 ] d5 e5 ]
@@ -15,7 +14,6 @@ EXAMPLE_KOROBEINIKI_START = . - EXAMPLE_DATA
     byte 53, 29, 53, 0, 25, 54, 29, 53, 27, 25, 54, 54 ; [ e5 [ ~ c5 ] e5 [ d5 c5 ] ]
     byte 53, 24, 53, 24, 25, 54, 27, 29, 54 ; [ b4 [ b4 c5 ] d5 e5 ]
     byte 53, 25, 22, 22, 0, 54 ; [ c5 a4 a4 ~ ]
-    byte 56 ; >
 EXAMPLE_KOROBEINIKI_END = . - EXAMPLE_DATA - 1
 
 ; basic scale
