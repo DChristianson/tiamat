@@ -4,6 +4,7 @@ DONE
    - scale
    - 4 on floor
    - choose beat
+   - furnace export
  - pattern operators
    - []
  - basic frequency maps / wf driver
@@ -58,20 +59,25 @@ DONE
    - <> pick
    - * repeat
 MVP
+ - tiunings
+    - add "standard sounds"
+    - add volume WF
+    - slocum 1,2,3 (note mapped)
+ - playback glitches
+    - generally a bit too slow
  - display glitches
    - frame rate not stable with tones
  - pattern operators
+   - tbd
+   - variable
+   - paddle input
+   - numbers
+   - aharmonic notes
+   - tia register notes
    - change tiuning in song
    - / second channel
    - arpeggio
    - harmonic notes
-   - aharmonic notes
-   - tia register notes
-   - variable
-   - paddle input
-   - numbers
-   - tbd
-   - "standard sounds"
  - experiments
    - tiamat x-1 full tiuna w/graphics and computation
      - start with a simple scale
@@ -89,14 +95,9 @@ MVP
    - be able to take a tiamat pattern and suggest a tiuning
    - be able to take a sound and create a tia replica sample
    - be able to take a register dump and create a tiamat cycle
- - tiunings
-    - slocum 1,2,3 (note mapped)
-    - tia77 (pure tia)
-    - tbd (bytebeat)
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
  - example programs
-   - furnace export
    - tabla
    - bytebeat
    - fugue
@@ -127,6 +128,7 @@ STRETCH
  - ai bytebeat generator
  - test get real hardware
  - test on mister
+ - 3rd channel for sfx (2.5 channel)
  - drivers
    - tiatune
     - https://github.com/utz82/tiatune/blob/master/main.asm
