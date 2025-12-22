@@ -32,6 +32,17 @@ EXAMPLE_SCALE_START = . - EXAMPLE_DATA
     byte 53, 45, 46, 47, 48, 54 ; [ Gs6 A6 As6 B6 ]
 EXAMPLE_SCALE_END = . - EXAMPLE_DATA - 1
 
+EXAMPLE_ENTERTAINER_START = . - EXAMPLE_DATA
+    byte 53, 27, 29, 25, 22, 54 ; [ D5 E5 C5 A4 ]
+    byte 53, 22, 24, 20, 20, 54 ; [ A4 B4 G4 G4 ]
+    byte 53, 15, 17, 13, 10, 54 ; [ D4 E4 C4 A3 ]
+    byte 53, 10, 12, 8, 8, 54 ; [ A3 B3 G3 G3 ]
+    byte 53, 15, 17, 13, 10, 54 ; [ D4 E4 C4 A3 ]
+    byte 53, 10, 12, 10, 9, 54 ; [ A3 B3 A3 Gs3 ]
+    byte 53, 8, 8, 0, 0, 54 ; [ G3 G3 ~ ~ ]
+EXAMPLE_ENTERTAINER_END = . - EXAMPLE_DATA - 1
+    ; 42 bytes
+
 ; 4 kicks
 EXAMPLE_4_ON_THE_FLOOR_START = . - EXAMPLE_DATA
     byte 59, 50 ; 4x kd
@@ -44,13 +55,15 @@ EXAMPLE_CHOOSE_BEAT_END = . - EXAMPLE_DATA - 1
 
 EXAMPLE_STARTS
         byte EXAMPLE_KOROBEINIKI_START
-        byte EXAMPLE_SCALE_START
+        byte EXAMPLE_ENTERTAINER_START
+        ; byte EXAMPLE_SCALE_START
         byte EXAMPLE_4_ON_THE_FLOOR_START
         byte EXAMPLE_CHOOSE_BEAT_START
         
 EXAMPLE_ENDS
         byte EXAMPLE_KOROBEINIKI_END
-        byte EXAMPLE_SCALE_END
+        byte EXAMPLE_ENTERTAINER_END
+        ; byte EXAMPLE_SCALE_END
         byte EXAMPLE_4_ON_THE_FLOOR_END
         byte EXAMPLE_CHOOSE_BEAT_END
         
