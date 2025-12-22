@@ -1,5 +1,13 @@
 
-
+    MAC DRAW_CHARACTER
+        asl                           ;2
+        asl                           ;2
+        asl                           ;2
+        sta {1}                       ;3
+        lda #>FONT_0                  ;2
+        adc #0                        ;2
+        sta {1}+1                     ;3
+    ENDM
 
     MAC DRAW_PROGRAM
         SET_X 0, 43
@@ -21,31 +29,41 @@
         sta tmp_blit_rows_left        ;3  21
 
         ldx #0                        ;2  33
+        stx tmp_blit_rows_count 
 ._draw_board_rows_loop
         ; put check here
-        ldy #11                       ;2  35
-._draw_board_layout_loop
-        lda display_read,x
-        cpx channel_display_index_0
-        beq ._draw_board_cursor
-        cpx channel_display_index_1
-        bne ._draw_board_symbol
-._draw_board_cursor
-        lda #CURSOR_INDEX
-._draw_board_symbol
-        inx
-        asl
-        asl
-        asl
-        sta display_address-1,y        
-        lda #>FONT_0
-        adc #0
-        sta display_address,y
-        dey
-        dey
-        bpl ._draw_board_layout_loop
+        lda display_read,x            ;4   4
+        DRAW_CHARACTER display_address_0
+        lda display_read+1,x            ;4   4
+        DRAW_CHARACTER display_address_1
+        lda display_read+2,x            ;4   4
+        DRAW_CHARACTER display_address_2
+        lda display_read+3,x            ;4   4
+        DRAW_CHARACTER display_address_3
+        lda display_read+4,x            ;4   4
+        DRAW_CHARACTER display_address_4
+        lda display_read+5,x            ;4   4
+        DRAW_CHARACTER display_address_5
 
-        stx tmp_blit_rows_count ; BUGBUG: bad name
+        ; next row
+        txa
+        clc
+        adc #6
+        sta tmp_blit_rows_count
+
+        ; channel 0 cursor
+        sec
+        sbc channel_display_index_0
+        bmi ._draw_skip_cursor
+        cmp #7
+        bpl ._draw_skip_cursor
+        asl
+        tax
+        lda #<CURSOR
+        sta display_address-2,x
+        lda #>CURSOR
+        sta display_address-1,x
+._draw_skip_cursor      
 
         ldy #8
 ._draw_board_blit_loop

@@ -1,6 +1,7 @@
 DONE
  - test programs
    - korobeiniki 
+   - scale
    - 4 on floor
    - choose beat
  - pattern operators
@@ -46,21 +47,21 @@ DONE
    - show inputs
  - playback glitches
    - example 2 doesn't play or display right
+   - example 3 may not be right (multiply working right?)
+   - example 4 doesn't play right (choose not properly implemented)
  - display glitches
    - cursor not updating
    - example 3 doesn't display right 
    - example 4 doesn't display right
-MVP
- - display glitches
    - not at 262 lines
-   - frame rate not stable with tones
- - playback glitches
-   - example 3 may not be right (multiply working right?)
-   - example 4 doesn't play right (choose not properly implemented)
  - pattern operators
-   - change tiuning in song
    - <> pick
    - * repeat
+MVP
+ - display glitches
+   - frame rate not stable with tones
+ - pattern operators
+   - change tiuning in song
    - / second channel
    - arpeggio
    - harmonic notes
@@ -95,6 +96,7 @@ MVP
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
  - example programs
+   - furnace export
    - tabla
    - bytebeat
    - fugue

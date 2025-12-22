@@ -18,7 +18,6 @@ EXAMPLE_KOROBEINIKI_END = . - EXAMPLE_DATA - 1
 
 ; basic scale
 EXAMPLE_SCALE_START = . - EXAMPLE_DATA
-    byte 55 ; <
     byte 53, 1, 2, 3, 4, 54 ; [ C3 Cs3 D3 Ds3 ]
     byte 53, 5, 6, 7, 8, 54 ; [ E3 F3 Fs3 G3 ]
     byte 53, 9, 10, 11, 12, 54 ; [ Gs3 A3 As3 B3 ]
@@ -31,7 +30,6 @@ EXAMPLE_SCALE_START = . - EXAMPLE_DATA
     byte 53, 37, 38, 39, 40, 54 ; [ C6 Cs6 D6 Ds6 ]
     byte 53, 41, 42, 43, 44, 54 ; [ E6 F6 Fs6 G6 ]
     byte 53, 45, 46, 47, 48, 54 ; [ Gs6 A6 As6 B6 ]
-    byte 56 ; >
 EXAMPLE_SCALE_END = . - EXAMPLE_DATA - 1
 
 ; 4 kicks

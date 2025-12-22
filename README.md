@@ -1,4 +1,66 @@
-# TIATonal ByteBeat D
+# TIATonal ByteBeat Demo
+# TIAMAT Is A Music Automata Transpiler
+
+# TIAMAT 1 byte codes
+
+## Events 0-127
+      0: rest (no sound)
+   1-84: C1-B7
+ 85-127: Aharmonics
+
+## Codes
+   
+   1000xxxx xxxxxxxx SKIP  (x)
+     if X > PC, PC = X
+     else PC = PC + 1
+
+   1001xxxx xxxxxxxx GATE0 (x)
+     M[PC] = M[PC] - $10 ; GATE0 -> SKIP
+     if X > PC M[X] = M[X] + $20 ; SKIP -> GATE0
+     if X < PC M[X] = M[X] + $10 ; SKIP -> GATE1
+     PC = PC + 1
+   
+   1010xxxx xxxxxxxx GATE1 (x)
+     M[PC] = M[PC] - $10 ; GATE1 -> GATE0
+     PC = X
+   
+   1011xxxx xxxxxxxx BCNE  (x)
+     if counter != 0, PC = X
+
+   11000000
+     RESERVED (CYCLE-0)
+   
+   11000001
+     RESERVED (CYCLE-1)
+
+   11xxxxxx          CYCLE (x)
+     pha SPEED
+     pha COUNTER
+     SPEED = SPEED = SPEED / X
+     COUNTER = X
+
+   BUGBUG - WHAT IF COUNTER = 0  [<<c3 g3> <e3 b3>> <<d3 a3> <f3 c4>>]
+   BUGBUG - WHAT IF X = 1 [[<<c3>>]]
+
+
+# operators
+
+
+< a0 ... >
+
+CHOOSE(N) MATCH(0,N)
+
+
+< HH SN >
+
+     0        1   2       3  4 
+OPEN(a) BNE(3)   HH  BNE(5) SN 
+
+0: OPEN(a) -> COUNTER = a++ % len
+1: COND(x) -> dec COUNTER; bne -> skip x
+
+
+
 
 # proposed operators
 
@@ -155,9 +217,6 @@ note(`<
 [e5 [~ c5] e5 [d5 c5]]
 [b4 [b4 c5] d5 e5]
 [c5 a4 a4 ~]>
-
-
-
 
 ,
 [[e2 e3]*4]

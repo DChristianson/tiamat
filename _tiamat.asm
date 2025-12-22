@@ -148,7 +148,7 @@ compile_note_return
         ldy compile_last_gate_index
         bmi ._compile_increment_event_counter
         lda heap,y
-        beq op_mult_end
+        bne op_mult_end
 ._compile_increment_event_counter
         inc compile_event_counter
 compile_operator_return_noinc
@@ -176,6 +176,8 @@ op_channel
 op_cursor
 op_blank
 ._compile_end
+        lda #BCNE
+        sta heap,x
         rts       
 
 op_mult_2
@@ -225,18 +227,20 @@ op_mult_end
         sta heap,x
         inx
         pla ; last operation index, point back to start of subcycle
-        clc
-        adc #1
         sta heap,x
         inx
         bpl ._op_pop_compile_stack
 op_choose_end
         ldy compile_last_gate_index
+        dex
         stx heap,y ; store pointer to this gate at previous gate
+        inx
         lda #SKIP ; add a skip backwards to end of gate sequence
         sta heap,x
         inx ; 12 bit pointer
-        pla ; last operation index, store in this gate
+        pla    ; last operation index, store in this gate
+        sec    ; subtract two to get start of gate
+        sbc #2 ;
         sta heap,x
         inx
         bpl ._op_pop_compile_stack
@@ -262,7 +266,9 @@ op_check_gate
         clc; intentional, want carry
         sbc compile_last_gate_index
         beq ._op_check_gate_return
-        stx heap,y ; store pointer to next gate at previous gte
+        dex        ;
+        stx heap,y ; store pointer to next gate at previous gate
+        inx        ;
         lda #SKIP
         sta heap,x
         inx ; 12 bit pointer
@@ -307,10 +313,16 @@ advance_tuning
     rts
 
 ._tm_subcycle_end
-    ; TODO: init channel
+    ldx channel_playback_index,y
+    inx
+    bmi ._tm_subcycle_heap_overflow
+    lda heap_read,x
+    cmp #BCNE
+    bne ._tm_subcycle_end_continue
+._tm_subcycle_heap_overflow
     lda #$FF
-    sta channel_playback_index_0
-    ldy #0
+    sta channel_playback_index,y
+._tm_subcycle_end_continue
     ldx CHANNEL_STACK_TOP,y
     dex
     lda #1
@@ -350,6 +362,7 @@ tm_operator_return
     beq ._tm_subcycle_end
 ._tm_play_advance_note
     stx channel_stack_frame,y
+tm_operator_return_noinc
     ldx channel_playback_index,y
 ._tm_play_next
     inx
@@ -389,6 +402,7 @@ tm_operator_return
     lsr
     lsr
     lsr
+    and #$07
     tax
     lda TM_OPERATOR_TABLE_LO,x
     sta tmp_operator_jump_lo
@@ -400,11 +414,16 @@ tm_op_bcne
     ; branch if not equal
     ldx channel_stack_frame,y
     lda channel_stack,x
-    bne tm_operator_return
+    beq ._tm_op_bcne_next
     ldx channel_playback_index,y
     inx
     lda heap_read,x
     sta channel_playback_index,y
+    jmp tm_operator_return_noinc
+._tm_op_bcne_next
+    ldx channel_playback_index,y
+    inx
+    stx channel_playback_index,y
     jmp tm_operator_return
 
 tm_op_gate0
@@ -414,13 +433,13 @@ tm_op_gate0
     inx
     lda heap_read,x ;
     tax
+    inx
     lda #GATE1
     sta heap_read,x 
     ldx channel_playback_index,y
     inx
-    inx
     stx channel_playback_index,y
-    jmp tm_operator_return
+    jmp tm_operator_return_noinc
 
 tm_op_gate1
     ; flip to gate0 for next operation
@@ -431,17 +450,17 @@ tm_op_gate1
     sta channel_playback_index,y
     lda #GATE0
     sta heap_read,x ; convert current to gate0
-    jmp tm_operator_return
+    jmp tm_operator_return_noinc
 ._tm_op_gate1_backwards
     tax
     lda #GATE0
-    sta heap_read,x ; convert first to gate0
+    sta heap_read+1,x ; convert first to gate0
     ldx channel_playback_index,y
     lda #SKIP
     sta heap_read,x ; convert current to SKIP
     inx 
     stx channel_playback_index,y
-    jmp tm_operator_return
+    jmp tm_operator_return_noinc
 
 tm_op_skip
     ; skip forward
@@ -449,12 +468,11 @@ tm_op_skip
     inx
     lda heap_read,x
     cmp channel_playback_index,y
-    bcs ._tm_op_skip_end 
-    inx ; only skip forward
+    bcs ._tm_op_skip_end ; only skip forward
     txa
 ._tm_op_skip_end
     sta channel_playback_index,y
-    jmp tm_operator_return
+    jmp tm_operator_return_noinc
 
 tm_op_subcycle
     ; save current context
@@ -540,28 +558,12 @@ TM_OPERATOR_TABLE_LO
     byte #<tm_op_subcycle
     byte #<tm_op_subcycle
     byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
-    byte #<tm_op_subcycle
     
 TM_OPERATOR_TABLE_HI
     byte #>tm_op_skip
     byte #>tm_op_gate0
     byte #>tm_op_gate1
     byte #>tm_op_bcne
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
-    byte #>tm_op_subcycle
     byte #>tm_op_subcycle
     byte #>tm_op_subcycle
     byte #>tm_op_subcycle

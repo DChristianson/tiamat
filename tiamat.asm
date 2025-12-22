@@ -275,11 +275,7 @@ VblankWait
             jsr tiamat_update
 ._miss_half_tuning
 
-            sta WSYNC
-
             DRAW_MENU
-
-            sta WSYNC
 
 			ldx #30
 _program_footer_loop
