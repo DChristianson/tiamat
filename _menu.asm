@@ -7,6 +7,14 @@ MENU_02
     byte $0,$ee,$a8,$a8,$ae,$a2,$a2,$ee; 8
 MENU_03
     byte $0,$ee,$a2,$a2,$a6,$a2,$a2,$ee; 8
+MENU_04
+    byte $0,$e2,$a2,$a2,$ae,$aa,$aa,$ea; 8
+MENU_05
+    byte $0,$ee,$a2,$a2,$ae,$a8,$a8,$ee; 8
+MENU_06
+    byte $0,$ee,$aa,$aa,$ae,$a8,$a8,$ee; 8
+MENU_07
+    byte $0,$e2,$a2,$a2,$a2,$a2,$a2,$ee; 8
 MENU_SO__
     byte $0,$ee,$2a,$2a,$ea,$8a,$8a,$ee; 8
 MENU___NG
@@ -15,7 +23,6 @@ MENU_TO__
     byte $0,$4e,$4a,$4a,$4a,$4a,$4a,$ee; 8
 MENU___NE
     byte $0,$ae,$a8,$a8,$ae,$aa,$aa,$ee; 8
-
 
     MAC DRAW_MENU
             lda #28
@@ -52,8 +59,6 @@ MENU___NE
             sta GRP1
             dey
             bpl ._draw_menu_loop
-
-
 
             ; recolor
             lda #YELLOW

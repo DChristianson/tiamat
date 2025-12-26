@@ -86,9 +86,16 @@ NOTE_A_7 = 82
 NOTE_As7 = 83
 NOTE_B_7 = 84
 ; specials
+NOTE_SAMPLE = 85
 NOTE_KICK  = 85
 NOTE_HIHAT = 86
 NOTE_SNARE = 87
+NOTE_DHA = 88
+NOTE_DHIN = 89
+NOTE_NA = 90
+NOTE_TI = 91
+NOTE_TUN = 92
+NOTE_TE = 93
 
 SCALE_AUDCX_TIUNA = . - 1
     byte 6 ; C_1 (0)
@@ -360,3 +367,204 @@ SCALE_FRAQ_TIUNA = . - 1
     byte 0 ; kick
     byte 0 ; hihat
     byte 0 ; snare
+    byte 0 ; dha
+    byte 0 ; dhin
+    byte 0 ; na
+    byte 0 ; ti
+    byte 0 ; tun
+    byte 0 ; te
+
+SAMPLE_OFFSET_TABLE
+    byte SAMPLE_KICK
+    byte SAMPLE_HIHAT
+    byte SAMPLE_SNARE
+    byte SAMPLE_DHA
+    byte SAMPLE_DHIN
+    byte SAMPLE_NA
+    byte SAMPLE_TI
+    byte SAMPLE_TUN
+    byte SAMPLE_TE
+
+    align 256
+
+SAMPLE_FX_TABLE
+SAMPLE_KICK = . - SAMPLE_FX_TABLE
+    ; using BBSoundTest BASSBUMP
+    byte $1b
+    byte $0f
+    byte $07
+    byte $0f
+    byte $0f
+    byte $0f
+    byte $07
+    byte $0f
+    byte $1b
+    byte $0f
+    byte $0f
+    byte $07
+    byte $0f
+    byte $FF
+SAMPLE_HIHAT= . - SAMPLE_FX_TABLE
+    ; BBSoundTest POOF2
+    byte $0a
+    byte $12
+    byte $09
+    byte $11
+    byte $08
+    byte $10
+    byte $07
+    byte $0F
+    byte $06
+    byte $0E
+    byte $05
+    byte $0D
+    byte $FF
+SAMPLE_SNARE = . - SAMPLE_FX_TABLE
+     ; BBSoundTest POOF1
+    byte $07
+    byte $07
+    byte $07
+    byte $09
+    byte $0c
+    byte $09
+    byte $0c
+    byte $09
+    byte $0d
+    byte $0e
+    byte $09
+    byte $09
+    byte $FF
+SAMPLE_DHA = . - SAMPLE_FX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $12
+    byte $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $12
+    byte $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f, $0f
+    byte $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f
+    byte $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f
+    byte $0f,  $0f,  $0f,  $ff                  
+SAMPLE_DHIN = . - SAMPLE_FX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $03,  $0a,  $0f,  $0f,  $12,  $0f,  $0f,  $0f
+    byte $0f,  $0a,  $12,  $0a,  $0a,  $12,  $12,  $12
+    byte $12,  $12,  $12,  $12,  $12,  $12,  $12,  $0f
+    byte $12,  $12,  $0f,  $12,  $12,  $0f,  $12,  $12
+    byte $0f,  $12,  $12,  $0f,  $12,  $12,  $0f,  $0f
+    byte $12,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f,  $0f
+    byte $0f,  $0f,  $1e,  $ff
+SAMPLE_NA = . - SAMPLE_FX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $12,  $12,  $1e,  $12,  $12,  $0f,  $12,  $12
+    byte $12,  $12,  $12,  $12,  $12,  $12,  $12,  $12
+    byte $12,  $12,  $12,  $12,  $12,  $12,  $12,  $12
+    byte $12,  $0f,  $0f,  $12,  $0f,  $0f,  $12,  $0f
+    byte $1e,  $ff
+SAMPLE_TI = . - SAMPLE_FX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $1b,  $17,  $1e,  $1e,  $1e, $1e,  $1e,  $0f
+    byte $1e,  $1e,  $1e, $ff
+SAMPLE_TUN = . - SAMPLE_FX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $04,  $16,  $10,  $10,  $10,  $12,  $10,  $10
+    byte $10,  $10,  $0a,  $10,  $10,  $10,  $10,  $1c
+    byte $10,  $10,  $10,  $10,  $17,  $10,  $10,  $10
+    byte $10,  $10,  $10,  $ff
+SAMPLE_TE = . - SAMPLE_FX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $14,  $1f,  $ff
+
+SAMPLE_CXVX_TABLE
+SAMPLE_KICK_CXVX = . - SAMPLE_CXVX_TABLE
+    ; BBSoundTest BASSBUMP
+    byte $cf
+    byte $6c
+    byte $6e
+    byte $6f
+    byte $6f
+    byte $6f
+    byte $66
+    byte $6f
+    byte $c4
+    byte $65
+    byte $66
+    byte $61
+    byte $63
+    byte $FF
+SAMPLE_HIHAT_CXVX = . - SAMPLE_CXVX_TABLE
+    ; BBSoundTest POOF2
+    byte $84
+    byte $86
+    byte $88
+    byte $88
+    byte $8a
+    byte $8a
+    byte $8a
+    byte $8a
+    byte $88
+    byte $86
+    byte $84
+    byte $82
+    byte $FF
+SAMPLE_SNARE_CXVX = . - SAMPLE_CXVX_TABLE
+     ; BBSoundTest POOF1
+    byte $84
+    byte $86
+    byte $88
+    byte $88
+    byte $8a
+    byte $8a
+    byte $8a
+    byte $8a
+    byte $88
+    byte $86
+    byte $84
+    byte $82
+    byte $FF
+SAMPLE_DHA_CXVX = . - SAMPLE_CXVX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $6b,  $6f,  $6f,  $6f,  $6f,  $6f,  $6f,  $c4
+    byte $6f,  $6f,  $6d,  $65,  $6f,  $6f,  $6e,  $c1
+    byte $6c,  $6f,  $6c,  $61,  $68,  $6d,  $6c,  $66
+    byte $63,  $69,  $69,  $64,  $62,  $68,  $68,  $64
+    byte $60,  $64,  $65,  $62,  $62,  $65,  $65,  $62
+    byte $61,  $63,  $62,  $ff
+SAMPLE_DHIN_CXVX = . - SAMPLE_CXVX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $6f,  $6f,  $6f,  $6f,  $cf,  $6f,  $6f,  $6f
+    byte $6f,  $6f,  $cf,  $6b,  $69,  $cf,  $c6,  $c8
+    byte $cd,  $c3,  $c7,  $ca,  $c2,  $c6,  $c7,  $61
+    byte $c5,  $c5,  $61,  $c4,  $c4,  $61,  $c3,  $c3
+    byte $61,  $c2,  $c2,  $61,  $c1,  $c2,  $61,  $61
+    byte $c2,  $61,  $61,  $61,  $61,  $61,  $61,  $61
+    byte $61,  $61,  $61,  $ff
+SAMPLE_NA_CXVX = . - SAMPLE_CXVX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $cf,  $cf,  $6b,  $cf,  $cf,  $65,  $cf,  $cf
+    byte $c5,  $cf,  $cf,  $c9,  $cf,  $ca,  $c8,  $cf
+    byte $c7,  $c8,  $cd,  $c4,  $c6,  $c9,  $c3,  $c5
+    byte $c7,  $64,  $64,  $c5,  $64,  $63,  $c4,  $63
+    byte $61,  $ff
+SAMPLE_TI_CXVX = . - SAMPLE_CXVX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $cf,  $cf,  $63,  $6a,  $6c, $6a,  $66,  $60
+    byte $63,  $65,  $61,  $ff
+SAMPLE_TUN_CXVX = . - SAMPLE_CXVX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $7f,  $1f,  $cf,  $cf,  $cf,  $cf,  $cf,  $cf
+    byte $cf,  $cf,  $ff,  $cf,  $cf,  $cf,  $cf,  $7d
+    byte $cd,  $cd,  $cd,  $c6,  $76,  $c6,  $c6,  $c6
+    byte $c6,  $c6,  $c6,  $ff
+SAMPLE_TE_CXVX = . - SAMPLE_CXVX_TABLE
+    ; converted with sound2TIA
+    ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
+    byte $cf,  $1f,  $ff

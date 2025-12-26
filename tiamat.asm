@@ -61,10 +61,6 @@ player_input    ds 1 ; debounced input
 
 ; playback controls
 
-channel_cycle_speed
-channel_cycle_speed_0 ds 1
-channel_cycle_speed_1 ds 1
-
 channel_timer_lo
 channel_timer_0_lo   ds 1
 channel_timer_1_lo   ds 1

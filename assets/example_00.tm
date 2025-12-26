@@ -1,4 +1,5 @@
-; korobeiniki
+; Korobeiniki, aka "The Tetris Theme"
+; use of subcycles to create looping melody
 [e5 [b4 c5] d5 [c5 b4]]
 [a4 [a4 c5] e5 [d5 c5]]
 [b4 [~ c5] d5 e5]

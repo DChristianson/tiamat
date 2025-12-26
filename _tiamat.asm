@@ -90,7 +90,7 @@ advance_example
         lda example
         clc
         adc #1
-        and #$03
+        and #$07
         sta example
 init_demo
         ; load and compile
@@ -102,12 +102,11 @@ init_demo
         sta channel_playback_index,y
         ldx CHANNEL_STACK_TOP,y
         dex
-        lda #1
+        lda #1 ; initial speed
         sta channel_stack,x
         dex
+        lda #0 ; initial count
         sta channel_stack,x
-        sta channel_cycle_speed_0
-        sta channel_cycle_speed_1
         stx channel_stack_frame,y
         lda #-1 ; suppress channel 1 for now
         sta channel_stack_frame_1
@@ -125,9 +124,9 @@ init_demo
 compile_program
         ldx #$ff
         stx compile_last_gate_index
+        stx compile_event_counter
         inx ; should be -1
         stx compile_read_index
-        stx compile_event_counter
 ._compile_next_token
         ldy compile_read_index
         lda display_read,y
@@ -188,7 +187,7 @@ op_mult_4
         jsr op_check_gate ; check if we are gate building
         pla
         sec
-        sbc #MULTIPLY_OFFSET
+        sbc #(MULTIPLY_OFFSET + 1)
         clc
         adc #SUBCYCLE
         sta heap,x
@@ -218,7 +217,7 @@ op_choose_start
         pha
         sty compile_last_gate_index
         inx
-        lda #0
+        lda #$ff
         sta compile_event_counter
         jmp compile_operator_return_noinc
 
@@ -328,41 +327,28 @@ advance_tuning
     lda #1
     sta channel_stack,x
     dex
+    lda #0
     sta channel_stack,x
     stx channel_stack_frame,y
     bne ._tm_play_stack_check 
 tiamat_play
     ldy #1
 ._tm_play
+    lda channel_stack_frame,y
+    bmi ._tm_play_skip
+    cmp CHANNEL_STACK_TOP,y
+    beq ._tm_subcycle_end
     ; decrement timer
     lda channel_timer_lo,y
     sec
-    sbc #$20
+    sbc #$30
     sta channel_timer_lo,y
     lda channel_timer_hi,y
     sbc #0
     sta channel_timer_hi,y
     bpl ._tm_play_skip
     ; process next note
-tm_operator_return
-._tm_play_stack_check_next
-    ldx channel_stack_frame,y
-    bmi ._tm_play_skip
-._tm_play_stack_check
-    dec channel_stack,x
-    bpl ._tm_play_advance_note
-._tm_play_stack_pop
-    inx
-    lda channel_stack,x
-    sta channel_cycle_speed,y
-    inx
-    txa
-    cmp CHANNEL_STACK_TOP,y
-    bne ._tm_play_stack_check
-    beq ._tm_subcycle_end
-._tm_play_advance_note
-    stx channel_stack_frame,y
-tm_operator_return_noinc
+tm_operator_next_note
     ldx channel_playback_index,y
 ._tm_play_next
     inx
@@ -385,16 +371,32 @@ tm_operator_return_noinc
 ._tm_play_update_note
     sta channel_note,y
     ; update note timer
-    ldx channel_cycle_speed,y
+    ldx channel_stack_frame,y
+    lda channel_stack+1,x ; get current speed
+    tax
     lda CYCLE_SPEEDS_LO,x
-    sta channel_timer_0_lo,y
+    sta channel_timer_lo,y
     lda CYCLE_SPEEDS_HI,x
-    sta channel_timer_0_hi,y
+    sta channel_timer_hi,y
+    lda #0
+    sta audqx,y
+tm_operator_return
+    ldx channel_stack_frame,y
+._tm_play_stack_check
+    dec channel_stack,x
+    bpl ._tm_play_advance_note
+._tm_play_stack_pop
+    inx
+    inx
+    txa
+    cmp CHANNEL_STACK_TOP,y
+    bne ._tm_play_stack_check
+._tm_play_advance_note
+    stx channel_stack_frame,y
 ._tm_play_skip
     dey
     bpl ._tm_play
     jmp tiamat_play_return
-
 
 ._tm_operator
     sta tmp_operator
@@ -412,19 +414,28 @@ tm_operator_return_noinc
 
 tm_op_bcne
     ; branch if not equal
-    ldx channel_stack_frame,y
-    lda channel_stack,x
-    beq ._tm_op_bcne_next
+    lda tmp_operator
+    and #VALUE_MASK
+    sta tmp_operator
     ldx channel_playback_index,y
+    lda heap_read+1,x
+    tax
+    lda heap_read,x
+    and #VALUE_MASK
+    ldx channel_playback_index,y
+    cmp tmp_operator
+    beq ._tm_op_bcne_next
+    inc heap_read,x
     inx
     lda heap_read,x
     sta channel_playback_index,y
-    jmp tm_operator_return_noinc
+    jmp tm_operator_next_note
 ._tm_op_bcne_next
-    ldx channel_playback_index,y
+    lda #BCNE
+    sta heap_read,x
     inx
     stx channel_playback_index,y
-    jmp tm_operator_return
+    jmp tm_operator_return ; register this as a completed note
 
 tm_op_gate0
     ldx channel_playback_index,y
@@ -439,7 +450,7 @@ tm_op_gate0
     ldx channel_playback_index,y
     inx
     stx channel_playback_index,y
-    jmp tm_operator_return_noinc
+    jmp tm_operator_next_note
 
 tm_op_gate1
     ; flip to gate0 for next operation
@@ -450,7 +461,7 @@ tm_op_gate1
     sta channel_playback_index,y
     lda #GATE0
     sta heap_read,x ; convert current to gate0
-    jmp tm_operator_return_noinc
+    jmp tm_operator_next_note
 ._tm_op_gate1_backwards
     tax
     lda #GATE0
@@ -460,7 +471,7 @@ tm_op_gate1
     sta heap_read,x ; convert current to SKIP
     inx 
     stx channel_playback_index,y
-    jmp tm_operator_return_noinc
+    jmp tm_operator_next_note
 
 tm_op_skip
     ; skip forward
@@ -468,35 +479,30 @@ tm_op_skip
     inx
     lda heap_read,x
     cmp channel_playback_index,y
-    bcs ._tm_op_skip_end ; only skip forward
+    bcs ._tm_op_skip_next ; only skip forward
     txa
-._tm_op_skip_end
+._tm_op_skip_next
     sta channel_playback_index,y
-    jmp tm_operator_return_noinc
+    jmp tm_operator_next_note
 
 tm_op_subcycle
-    ; save current context
+    ; push new cycle context
     ldx channel_stack_frame,y
-    lda channel_cycle_speed,y
-    dex  
-    sta channel_stack,x
+    dex
+    dex
     lda tmp_operator
     and #VALUE_MASK
-    dex
+    sta tmp_operator
     sta channel_stack,x
+    lda #0
+    clc
+._tm_speed_multiply_loop
+    adc channel_stack+3,x ; get speed from enclosing cycle
+    dec tmp_operator ; BUGBUG: crude multiply
+    bpl ._tm_speed_multiply_loop
+    sta channel_stack+1,x ; write new speed
     stx channel_stack_frame,y
-._tm_speed_multiply
-    ; calculate new speed
-    lsr
-    tax
-    lda channel_cycle_speed,y
-.._tm_speed_multiply_loop
-    ; TODO: handle non power of two
-    asl
-    dex
-    bne .._tm_speed_multiply_loop
-    sta channel_cycle_speed,y
-    jmp tm_operator_return
+    jmp tm_operator_next_note
 
 tiamat_update
     ldx #1
@@ -512,26 +518,69 @@ tiamat_update
     bpl ._tm_update_note
     rts
 
+._play_sample
+    tay
+    lda SAMPLE_OFFSET_TABLE,y
+    clc
+    adc audqx,x
+    tay
+    lda SAMPLE_FX_TABLE,y
+    cmp #$ff
+    beq ._tm_play_sample_rest
+    sta audfx,x
+    lda SAMPLE_CXVX_TABLE,y
+    sta audvx,x
+    lsr
+    lsr
+    lsr
+    lsr
+    sta audcx,x
+    inc audqx,x
+    jmp ._tm_update_note_return
+._tm_play_sample_rest
+    lda #0
+    sta audvx,x
+    jmp ._tm_update_note_return
 standard_tuning
-    ; force ring tuning to round up based on fraction
+    lda channel_note,x
+    beq ._tm_play_rest
+    tay
+    sec
+    sbc #NOTE_SAMPLE
+    bpl ._play_sample
+    lda SCALE_AUDCX_TIUNA,y
+    sta audcx,x
+    ; force ring tuning to round freq based on fraction
     lda #128
-    sta audqx,x
+    clc
+    adc SCALE_FRAQ_TIUNA,y
+    jmp ._tm_update_freq  
 ring_tuning
     lda channel_note,x
     beq ._tm_play_rest
     tay
+    sec
+    sbc #NOTE_SAMPLE
+    bpl ._play_sample
     lda SCALE_AUDCX_TIUNA,y
     sta audcx,x
     lda audqx,x
     clc
     adc SCALE_FRAQ_TIUNA,y
     sta audqx,x
-    lda #0    
 ._tm_update_freq
+    lda #0    
     adc SCALE_AUDFX_TIUNA,y
 ._tm_save_freq
     sta audfx,x
-    ; BUGBUG: TODO: volume wf?
+    ; TODO: apply waveform?
+    ; lda channel_timer_lo,x
+    ; cmp #$30; BUGBUG Magic number
+    ; lda channel_timer_hi,x
+    ; sbc #0
+    ; lda #15
+    ; bcs ._tm_play_rest
+    ; lda #0
     lda #15
 ._tm_play_rest
     sta audvx,x

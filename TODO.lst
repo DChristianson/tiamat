@@ -5,6 +5,10 @@ DONE
    - 4 on floor
    - choose beat
    - furnace export
+   - basicp
+   - tabla
+   - arpeggio
+
  - pattern operators
    - []
  - basic frequency maps / wf driver
@@ -58,16 +62,20 @@ DONE
  - pattern operators
    - <> pick
    - * repeat
-MVP
  - tiunings
-    - add "standard sounds"
-    - add volume WF
-    - slocum 1,2,3 (note mapped)
+    - add some "standard sounds"
  - playback glitches
     - generally a bit too slow
- - display glitches
-   - frame rate not stable with tones
+MVP
+ - playback glitches
+   - same freq notes indistinct from each other when played together
+   - arpeggio example is wrong
+ - test programs
+   - second channel
+   - bytebeat
+   - fugue
  - pattern operators
+   - / second channel
    - tbd
    - variable
    - paddle input
@@ -75,9 +83,19 @@ MVP
    - aharmonic notes
    - tia register notes
    - change tiuning in song
-   - / second channel
    - arpeggio
    - harmonic notes
+ - display glitches
+   - frame rate not stable with tones
+ - tiuning tools
+   - be able to take a furnace file and create a tiamat cycle
+   - be able to take a music xml file and create a tiamat cycle
+   - be able to take a tiamat pattern and suggest a tiuning
+   - be able to take a sound and create a tia replica sample
+   - be able to take a register dump and create a tiamat cycle
+ - tiunings
+    - add volume WF
+    - slocum 1,2,3 (note mapped)
  - experiments
    - tiamat x-1 full tiuna w/graphics and computation
      - start with a simple scale
@@ -89,18 +107,8 @@ MVP
    - tiamat x-6 ELF driver
    - tiamat x-7 keyboard support
    - tiamat x-8 keypad support
- - tiuning tools
-   - be able to take a furnace file and create a tiamat cycle
-   - be able to take a music xml file and create a tiamat cycle
-   - be able to take a tiamat pattern and suggest a tiuning
-   - be able to take a sound and create a tia replica sample
-   - be able to take a register dump and create a tiamat cycle
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
- - example programs
-   - tabla
-   - bytebeat
-   - fugue
  - edit
   - program edit
     - display cursor

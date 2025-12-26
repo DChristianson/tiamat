@@ -107,6 +107,10 @@ SYMBOL_N_HH
     byte $aa,$aa,$ee,$88,$88,$0,$0,$0; 8
 SYMBOL_N_SN
     byte $ea,$2a,$ea,$8a,$ec,$0,$0,$0; 8
+SYMBOL_N_DHA
+    byte $14,$34,$54,$b4,$94,$be,$0,$0; 8
+SYMBOL_N_DHIN
+    byte $44,$4c,$54,$6c,$64,$ee,$0,$0; 8
 SUBCYCLE_START
     byte $38,$20,$20,$20,$38,$0,$0,$0; 8
 SUBCYCLE_END
