@@ -23,6 +23,7 @@ import json
  
 explicit_zero = False
 
+
 def pairwise(iterable):
     a, b = itertools.tee(iterable)
     next(b, None)
@@ -37,8 +38,9 @@ def aseprite_save_as(input, output):
     out = subprocess.run([f'aseprite', '-b', input, '--save-as', output])
     out.check_returncode()
 
-
 def is_black(pixel):
+    if isinstance(pixel, int):
+        return pixel == 0
     return (sum(pixel[0:2]) / 3.0) < 128 and (len(pixel) < 4 or pixel[3] < 10)
 
 def bit(pixel):
@@ -187,6 +189,15 @@ def asmfmt(name, vars, symbols, fp):
         value = ','.join([int2asm(word) for word in reversed(col)])
         fp.write(f'    byte {value}; {len(col)}\n')
 
+
+def a78fmt(name, vars, symbols, fp):
+    fp.write(f'{name.upper()}\n')
+    for i, col in enumerate(vars):
+        if symbols is not None:
+            fp.write(f'{symbols[i]}\n')
+        value = ','.join([int2asm(word) for word in col])
+        fp.write(f'    byte {value}; {len(col)}\n')
+
 def basfmt(name, vars, symbols, fp):
     fp.write(f'{name}:\n')
     for n, col in enumerate(vars):
@@ -240,6 +251,7 @@ def pngfmt(name, vars, symbols, fp):
 
 formats = {
     'asm': asmfmt,
+    'a78': a78fmt,
     'bas': basfmt,
     'url': urlfmt,
     'png': pngfmt,
@@ -337,12 +349,31 @@ def emit_varsprite8(varname, image, fp, reverse=False, mirror=False, fmt=asmfmt,
             fp.write(f'; {offset:03d}: {pad}{"".join([bitb(b) * scale for b in bits])}\n')
             cumulative_offset += offset
  
+# mode b color map
+mode_b_colors = [0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15]
+
+def pindex(data, depth, mode):
+    match mode:
+        case 'A':
+            for pixel in data:
+                bits = format(pixel, '#010b')[-depth:]
+                for bit in bits:
+                    yield int(bit)
+        case 'B':
+            for pair in chunker(data, 2):
+                left_bits = format(mode_b_colors[pair[0]], '#010b')[-depth:]
+                right_bits = format(mode_b_colors[pair[1]], '#010b')[-depth:]
+                # left:3276 right:1054
+                for bit in [left_bits[2], left_bits[3], right_bits[2], right_bits[3], left_bits[0], left_bits[1], right_bits[0], right_bits[1]]:
+                    yield int(bit)
+
 # multi-player sprite
-def emit_spriteMulti(varname, image, fp, bits=24, fmt=asmfmt, symbols=None):
-    width, height = image.size
-    if not image.mode == 'RGBA':
-        image = image.convert(mode='RGBA')
-    data = image.getdata()
+def emit_spriteMulti(varname, image, fp, bits=24, depth=1, fmt=asmfmt, symbols=None):
+    if depth > 1:
+        data = list(pindex(image.getdata(), depth, mode='A'))
+    else:
+        data = image.getdata()
+        
     cols = int(bits / 8)
     vars = []
     for i in range(0, cols):
@@ -354,11 +385,12 @@ def emit_spriteMulti(varname, image, fp, bits=24, fmt=asmfmt, symbols=None):
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description='Generate 6502 assembly for sprite graphics')
-    parser.add_argument('--format', type=str, choices=['asm', 'bas', 'url', 'png'], default='asm')
+    parser.add_argument('--format', type=str, choices=['asm', 'a78', 'bas', 'url', 'png'], default='asm')
     parser.add_argument('--reverse', type=bool, default=False)
     parser.add_argument('--mirror', type=bool, default=False)
     parser.add_argument('--debug', type=bool, default=False)
-    parser.add_argument('--bits', type=int, choices=[1] + list(range(8, 8 * 32 + 1, 8)), default=8)
+    parser.add_argument('--bits', type=int, choices=[1] + list(range(8, 8 * 32 * 4 + 1, 8)), default=8)
+    parser.add_argument('--depth', type=int, choices=[1,2,4], default=1)
     parser.add_argument('--tile_y', type=int, default=-1)
     parser.add_argument('--tile_x', type=int, default=-1)
     parser.add_argument('--symfile', type=str, default=None)
@@ -373,7 +405,7 @@ if __name__ == "__main__":
         aseprite_save_as(filename, f'data/{spritename}_001.png')
         sprites[spritename] = sorted(list(glob.glob(f'data/{spritename}_*.png')))
 
-    symbols = None
+    symbols = ['SPRITE']
     if args.symfile is not None:
         with open(args.symfile) as fp:
             symbols = list([line.strip() for line in fp.readlines()])
@@ -384,6 +416,10 @@ if __name__ == "__main__":
     for spritename, files in sprites.items():
         for i, filename in enumerate(files):
             with Image.open(filename, 'r') as base_image:
+                if not base_image.mode == 'RGBA':
+                    base_image = base_image.convert(mode='RGBA')
+                num_colors = 2 ** args.depth
+                base_image = base_image.convert('P', palette=Image.ADAPTIVE, colors=num_colors)
                 width, height = base_image.size
                 images = []
                 if args.tile_x > 0 or args.tile_y > 0:
@@ -395,18 +431,20 @@ if __name__ == "__main__":
                     for r in range(0, height, args.tile_y):
                         for s in range(0, width, args.tile_x):
                             box = (s, r, s + args.tile_x, r + args.tile_y)
-                            print(box, byteswide, len(symbols))
-                            i = base_image.crop(box)
-                            if args.tile_x < 8:
+                            print('tile dimensions', box, byteswide, len(symbols))
+                            image_cropped = base_image.crop(box)
+                            if args.bits < 8:
                                 args.bits = 8
                                 i_x = Image.new('RGBA', (8, args.tile_y), (0, 0, 0, 0))
-                                i_x.paste(i, (8 - args.tile_x, 0))
-                                i = i_x
-                            print(i.size, symbols[0:byteswide])
-                            images.append((i, symbols[0:byteswide]))
-                            symbols = symbols[byteswide:]
+                                i_x.paste(image_cropped, (8 - args.tile_x, 0))
+                                image_cropped = i_x
+                            print(image_cropped.size, symbols[0:byteswide])
+                            images.append((image_cropped, [symbols[0]]))
+                            symbols = symbols[1:]
                 else:
                     images.append((base_image, symbols))
+                if args.format == 'a78':
+                    images = reversed(images)
                 for image, symbols in images:
                     varname = f'{spritename}_{i}'
                     if len(symbols) == 1:
@@ -420,7 +458,7 @@ if __name__ == "__main__":
                         out.write(f'{varname} = {seen[digest]}\n')
                         continue
                     if args.bits >= 8:
-                        emit_spriteMulti(varname, image, out, bits=args.bits, fmt=fmt, symbols=symbols)
+                        emit_spriteMulti(varname, image, out, args.bits, fmt=fmt, depth=args.depth, symbols=symbols)
                     elif args.bits == 1:
                         emit_varmissile(varname, image, out, reverse=args.reverse, mirror=args.mirror, fmt=fmt, debug=args.debug)
                     else:

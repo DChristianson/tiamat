@@ -1,0 +1,5 @@
+;   Note <- Note + 5
+;   Note <- Note - 3
+;   Note <- Note + 8
+;   Note <- Note - 5
+[n+5 n-3 n n-5]

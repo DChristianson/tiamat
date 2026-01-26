@@ -1,5 +1,38 @@
-# TIATonal ByteBeat Demo
-# TIAMAT Is A Music Automata Transpiler
+# TIAMAT 
+
+TIAMAT is a music programming language for the Atari 2600. 
+
+Here is a basic musical scale in TIAMAT:
+
+```
+[c3 d3 e3 f3 g3 a3 b3 c4]
+```
+
+Here is a simple drum pattern consisting of a bass drum followed with alternating snare and hi hat
+
+```
+[bd <sn hh>]
+```
+
+# 
+
+# POC 
+
+The current REPL does not allow full editing of the program
+
+# TIAMAT Notation
+
+
+
+
+
+note                nx / nnx
+0xxxxxxx          - play sound 
+pattern ref         
+01111111 xxxxxxxx - pattern ref (symtab)
+
+
+
 
 # TIAMAT 1 byte codes
 
@@ -60,7 +93,14 @@ OPEN(a) BNE(3)   HH  BNE(5) SN
 1: COND(x) -> dec COUNTER; bne -> skip x
 
 
+# 7800 
 
+```
+ 1 2 3   c d e   [ ? ]   V  S T
+ 4 5 6   f g a   < @ >   .
+ 7 8 9   b ~ #   ! * /
+ +-0 *   +-~ *   , | *  
+```
 
 # proposed operators
 
