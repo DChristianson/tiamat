@@ -82,13 +82,16 @@ DONE
      - implement with super basic graphics
      - cursor controls up, down, left, right
      - update, play, refresh screen
+     - status bar shows what's going on / state
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
 MVP
  - experiments
    - tiamat x-1 full repl
      - be able to update while playing
-     - status bar shows what's going on / state
+     - be able to type capital letters at least in comments?
+     - handle del vs backspace, etc
+     - handle control chars?
      - L for load examples
    - tiamat x-2 program to force tia counter distortion experience
    - tiamat x-4 bytebeat function experiment

@@ -543,38 +543,6 @@ RAM_FUNC void vram_del_char_at(uint8_t col, uint8_t row){
     }
 }
 
-RAM_FUNC void next_row(){
-    cursor_col = 0;
-    cursor_row++;
-    if(cursor_row >= NUM_OF_ROWS){
-        cursor_row = NUM_OF_ROWS-1;
-        scroll_video_ram();
-    }
-}
-
-
-RAM_FUNC void put_char(char c){
-    if (c == '\n' || c == '\r' ) {
-        next_row();
-    } else if( c == 127 ) {
-        cursor_col--;
-        if (cursor_col == 0xff) {
-          if (cursor_row > 0) {
-            cursor_row--;
-            cursor_col = ROW_LENGTH - 1;
-          } else {
-            cursor_col = 0;
-          }
-        }
-        vram_del_char_at(cursor_col, cursor_row);
-    } else if (c >= ' ' && c <= '~') {
-        vram_write_char_at(cursor_col, cursor_row, c);
-        cursor_col++;
-        if (cursor_col >= ROW_LENGTH) {
-            next_row();
-        }
-    }
-}
 
 RAM_FUNC void vram_put_underscore(uint8_t col, uint8_t row) {
     // BUGBUG: Hacky
@@ -618,24 +586,19 @@ RAM_FUNC void vram_del_underscore(uint8_t col, uint8_t row) {
     }
 }
 
-RAM_FUNC void put_string(char *c) {
-    while (*c) {
-        put_char(*c++);
-    }
+
+RAM_FUNC void vram_write_uint16(uint8_t col, uint8_t row, uint16_t val) {
+    vram_write_char_at(col + 0, row, '0' + (val / 10000));
+    vram_write_char_at(col + 1, row, '0' + ((val / 1000) % 10));
+    vram_write_char_at(col + 2, row, '0' + ((val / 100) % 10));
+    vram_write_char_at(col + 3, row, '0' + ((val / 10) % 10));
+    vram_write_char_at(col + 4, row, '0' + (val % 10));
 }
 
-RAM_FUNC void put_uint16(uint16_t val) {
-    put_char('0' + (val / 10000));
-    put_char('0' + ((val / 1000) % 10));
-    put_char('0' + ((val / 100) % 10));
-    put_char('0' + ((val / 10) % 10));
-    put_char('0' + (val % 10));
-}
-
-RAM_FUNC void put_uint8(uint8_t val) {
-    put_char('0' + (val / 100));
-    put_char('0' + ((val / 10) % 10));
-    put_char('0' + (val % 10));
+RAM_FUNC void vram_write_uint8(uint8_t col, uint8_t row, uint8_t val) {
+    vram_write_char_at(col + 0, row, '0' + (val / 100));
+    vram_write_char_at(col + 1, row, '0' + ((val / 10) % 10));
+    vram_write_char_at(col + 2, row, '0' + (val % 10));
 }
 
 const uint8_t w_message[] = 
@@ -678,6 +641,40 @@ void refresh_source_display() {
     }
 } 
 
+void refresh_status_bar() {
+    uint8_t col = 0;
+    uint8_t row = NUM_OF_ROWS - 1;
+    for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
+        uint8_t note = channel_note[ch];
+        vram_write_char_at(col++, row, 'N');
+        vram_write_char_at(col++, row, '0' + ch);
+        vram_write_char_at(col++, row, ':');
+        if (note == 0) {
+            vram_write_char_at(col++, row, '.');
+            vram_write_char_at(col++, row, '.');
+        } else {
+            uint8_t nc = note % 12;
+            uint8_t no = note / 12;
+            vram_write_char_at(col++, row, _NOTES[nc]);
+            vram_write_char_at(col++, row, '0' + no);
+        }
+        col++;
+    }
+
+    vram_write_char_at(col++, row, 'P');
+    vram_write_char_at(col++, row, '0' + play);
+    vram_write_char_at(col++, row, playback_buffer > output_queue ? '>' : '<');
+    vram_write_char_at(col++, row, 'U');
+    vram_write_char_at(col++, row, '0' + update);
+    col++;
+    vram_write_char_at(col++, row, 'R');
+    vram_write_uint8(col++, row, output_queue_length);
+    col+=2;
+    vram_write_char_at(col++, row, 'E');
+    vram_write_uint8(col++, row, error_code);
+
+}
+
 int elf_main(uint32_t* args)
 {
 
@@ -717,20 +714,7 @@ int elf_main(uint32_t* args)
             if (state <= 0) {
                 update = 0;
                 reset_playback_state();
-                if (error_code != 0) {
-                    put_string(error);
-                } else {
-                    put_string("\n; Program loaded, ");
-                    put_uint16(output_queue_length);
-                    put_string(" bytes.\n; pb: ");
-                    put_uint8(*playback_buffer);
-                    put_string(" CPI: ");
-                    put_uint8(*(channel_playback_index[0]));
-                    put_string(" CPQ: ");
-                    put_uint8(*(channel_playback_queue[0]));
-                    put_string("\n; CS: ");
-                    put_uint16(state);
-                }
+                refresh_status_bar();
             }
 
         } else {
@@ -741,32 +725,6 @@ int elf_main(uint32_t* args)
         if (play) {
             // run program
             update_channels();
-            for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
-                const CycleFrame *frame = channel_cycle_frame[ch];
-                uint8_t note = channel_note[ch];
-                uint8_t col = ch * 15;
-                if (note == 0) {
-                    vram_write_char_at(col + 0, NUM_OF_ROWS - 1, '~');
-                    vram_write_char_at(col + 1, NUM_OF_ROWS - 1, ' ');
-                } else {
-                    uint8_t nc = note % 12;
-                    uint8_t no = note / 12;
-                    vram_write_char_at(col + 0, NUM_OF_ROWS - 1, _NOTES[nc]);
-                    vram_write_char_at(col + 1, NUM_OF_ROWS - 1, '0' + no);
-                }
-
-                vram_write_char_at(col + 4, NUM_OF_ROWS - 1, '$');
-                vram_write_char_at(col + 3, NUM_OF_ROWS - 1, '0' + ch);
-                vram_write_char_at(col + 4, NUM_OF_ROWS - 1, '+');
-                vram_write_char_at(col + 5, NUM_OF_ROWS - 1, '0' + mod10(frame->count));
-                vram_write_char_at(col + 6, NUM_OF_ROWS - 1, 'x');
-                vram_write_char_at(col + 7, NUM_OF_ROWS - 1, '0' + mod10(frame->speed));
-                vram_write_char_at(col + 8, NUM_OF_ROWS - 1, '?');
-                vram_write_char_at(col + 9, NUM_OF_ROWS - 1, '0' + mod10(frame->skip));
-                vram_write_char_at(col + 10, NUM_OF_ROWS - 1, 't');
-                vram_write_char_at(col + 11, NUM_OF_ROWS - 1, '0' + mod10(channel_timer[ch]));
-            }
-            vram_write_char_at(ROW_LENGTH - 1, NUM_OF_ROWS - 1, '0' + mod10(frameCount >> 5));
         }
 
         
@@ -776,6 +734,7 @@ int elf_main(uint32_t* args)
         vram_put_underscore(last_col, last_row);
 
         refresh_source_display();
+        refresh_status_bar();
 
 		vcsEndOverblank();
         update_audio();
