@@ -89,10 +89,11 @@ notes = ['a', 'as', 'b', 'c', 'cs', 'd', 'ds', 'e', 'f', 'fs', 'g', 'gs']
 class ILCodes(enum.Enum):
     CYCLE = 0x80
     ALTER = 0xc0
-    POP = 0xe0
+    BCNE = 0xe0
+    STOP = 0xff
 
 def is_cycle_end(evt):
-    return isinstance(evt, list) and evt[0] == ILCodes.POP
+    return isinstance(evt, list) and evt[0] == ILCodes.BCNE
     
 def il_alter(cycles_per_second, event_count, skip):
     return [ILCodes.ALTER, cycles_per_second, event_count, skip]
@@ -101,7 +102,7 @@ def il_cycle(cycles_per_second, event_count, skip):
     return [ILCodes.CYCLE, cycles_per_second, event_count, skip]
 
 def il_pop(address):
-    return [ILCodes.POP, address]
+    return [ILCodes.BCNE, address]
 
 def compile(tokens):
     """
@@ -126,7 +127,7 @@ def compile(tokens):
 
     def pop_event():
         nonlocal output_queue
-        if len(output_queue) >= 2 and output_queue[-2] == ILCodes.POP:
+        if len(output_queue) >= 2 and output_queue[-2] == ILCodes.BCNE:
             evt = output_queue[-2:]
             output_queue[-2:] = []
         else:

@@ -18,6 +18,26 @@
 
 #define OPERATOR_STACK_SIZE 1024
 #define CYCLE_STACK_SIZE 64
+#define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
+
+const uint8_t *token_src;
+int token_src_index;
+int token_src_next_line_index;
+int token_src_line_length;
+uint8_t *output_queue;
+uint8_t *playback_buffer;
+int output_queue_length;
+int output_queue_capacity;
+int error_code;
+char token[MAX_TOKEN_LEN];
+char error[MAX_ERROR_LEN];
+
+uint8_t *channel_playback_queue[MAX_CHANNELS];
+uint8_t *channel_playback_index[MAX_CHANNELS];
+CycleFrame *channel_cycle_frame[MAX_CHANNELS];
+
+uint8_t channel_note[MAX_CHANNELS];
+uint16_t channel_timer[MAX_CHANNELS];
 
 int8_t operator_stack[OPERATOR_STACK_SIZE];
 int operator_sp;
@@ -50,28 +70,56 @@ typedef struct {
 #define IL_CYCLE 0x80
 #define IL_ALTER 0xc0
 #define IL_BCNE  0xe0
+#define IL_STOP  0xff
 
-void reset_context(const char * src, uint8_t *dst, int out_queue_cap) {
+void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, int queue_cap, int line_length) {
     token_src = src;
-    output_queue = dst;
-    output_queue_length = 0;
-    output_queue_capacity = out_queue_cap;
+    output_queue = dst_r;
+    playback_buffer = dst_s;  
+    output_queue_capacity = queue_cap;
+    token_src_line_length = line_length;
+}
+
+void reset_compiler_state() {
     error_code = 0;
     event_count = 0;
     operator_sp = 0;
+    output_queue_length = 0;
     cycle_sp = 0;
+    token_src_index = 0;
+    token_src_next_line_index = token_src_line_length;
+}
+
+static uint8_t instr(const char *s, uint8_t c) {
+    while (*s) {
+        if (*s == c) return 1;
+        s++;
+    }
+    return 0;
 }
 
 /* Tokenize: returns length of token read */
 int read_token() {
 
-    char c = *token_src++;
+    while (token_src_line_length > 0 && token_src_next_line_index <= token_src_index) {
+        token_src_next_line_index += token_src_line_length;
+    }
+
+    char c = token_src[token_src_index++];
 
     /* comment: skip to end of line */
-    if (c == COMMENT_CHAR) {
-        do {
-            c = *token_src++;
-        } while (c != '\n' && c != '\0');
+    while (c == COMMENT_CHAR) {
+        if (token_src_line_length > 0) {
+            token_src_index = token_src_next_line_index;
+            token_src_next_line_index += token_src_line_length;
+            c = token_src[token_src_index++];
+            
+        } else {
+            do {
+                c = token_src[token_src_index++];
+            } while (c != '\n' && c != '\0');
+
+        }
     }
 
     if (c == 0) {
@@ -80,36 +128,36 @@ int read_token() {
     }
 
     /* open/close characters are standalone tokens */
-    if (strchr(OPEN_CLOSE, c)) {
+    if (instr(OPEN_CLOSE, c)) {
         token[0] = c;
         token[1] = '\0';
         return 1;
     }
 
-    if (strchr(WHITESPACE, c)) {
+    if (instr(WHITESPACE, c)) {
         do {
-            c = *token_src++;
-        } while (strchr(WHITESPACE, c));
-        --token_src; /* put back last read char */
+            c = token_src[token_src_index++];
+        } while (instr(WHITESPACE, c));
+        --token_src_index; /* put back last read char */
         token[0] = ' ';
         token[1] = '\0';
         return 1;
     }
 
-    if (strchr(OPERATORS, c)) {
+    if (instr(OPERATORS, c)) {
         token[0] = c;
         token[1] = '\0';
         return 1;
     }
 
     size_t tlen = 0;
-    while (c != 0 && !strchr(OPEN_CLOSE, c) && !strchr(WHITESPACE, c) && !strchr(OPERATORS, c)) {
+    while (c != 0 && !instr(OPEN_CLOSE, c) && !instr(WHITESPACE, c) && !instr(OPERATORS, c)) {
         if (tlen < MAX_TOKEN_LEN - 1) {
             token[tlen++] = c;
         }
-        c = *token_src++;
+        c = token_src[token_src_index++];
     }
-    --token_src;
+    --token_src_index; // back up
     token[tlen] = '\0';
     return tlen;
 }
@@ -285,6 +333,7 @@ int compile_token() {
                 return -1; // error
             } 
         }
+        output_queue[output_queue_length++] = IL_STOP;
         return 0; // end of input
     }
     
@@ -344,12 +393,12 @@ int compile_token() {
         return 1;
     }
 
-    if (strchr(" ,*@!-+|?", token[0]) && token[1] == '\0') {
+    if (instr(" ,*@!-+|?", token[0]) && token[1] == '\0') {
         // fprintf(stderr, "open operator '%c'", token[0]);
         int pre = precedence_of(token[0]);
         while (operator_sp > 0) {
             char last = operator_stack[operator_sp-1];
-            if (strchr(OPEN_CLOSE, last)) break;
+            if (instr(OPEN_CLOSE, last)) break;
             int lastp = precedence_of(last);
             if (lastp >= pre) {
                 --operator_sp;
@@ -369,43 +418,93 @@ int compile_token() {
 
 }
 
-const uint16_t BASE_CYCLE_FRACTION = 256;
+const uint16_t BASE_CPS = 60;
+const uint16_t BASE_CYCLE_FRACTION = 0x20;
+const CycleFrame cycle_activations[ACTIVATION_STACK_SIZE];
+
+void reset_playback_state() {
+    uint8_t *tmp = playback_buffer;
+    playback_buffer = output_queue;
+    output_queue = tmp;
+    // start engine
+    for (int i = 0; i < MAX_CHANNELS; i++) {
+        channel_playback_queue[i] = NULL;
+        CycleFrame *frame = (CycleFrame *)(cycle_activations + ACTIVATION_STACK_SIZE / MAX_CHANNELS * i);
+        frame->speed = 1;
+        frame->count = -1;
+        frame->skip = 0;
+        channel_cycle_frame[i] = frame;
+        channel_timer[i] = -1;
+
+    }
+    channel_playback_queue[0] = playback_buffer;
+    for (int i = 0; i < MAX_CHANNELS; i++) {
+        channel_playback_index[i] = channel_playback_queue[i];
+    }
+}
 
 void update_channels() {
     for (int i = 0; i < MAX_CHANNELS; i++) {
         if (channel_playback_queue[i] == NULL) {
             continue;
         }
-        channel_timer[i] -= BASE_CYCLE_FRACTION;
-        if (channel_timer[i] > BASE_CYCLE_FRACTION) {
+        if (channel_timer[i] < (UINT16_MAX - BASE_CYCLE_FRACTION)) {
+            channel_timer[i] -= BASE_CYCLE_FRACTION;
             continue;
         }
         // time to read next event
-        uint8_t event = *channel_playback_index[i]++;
-        if (event & 0x80) {
-            if (event == IL_CYCLE) {
-                int8_t speed = *channel_playback_index[i]++;
-                int8_t count = *channel_playback_index[i]++;
-                int8_t skip = *channel_playback_index[i]++;
-                channel_speed[i] = cycle_speed_mul(channel_speed[i], speed);
-                channel_cycle_count[i] = count;
-            } else if (event == IL_ALTER) {
-                int8_t speed = *channel_playback_index[i]++;
-                int8_t count = *channel_playback_index[i]++;
-                int8_t skip = *channel_playback_index[i]++;
-                channel_timer[i] = speed;
-            } else if (event == IL_BCNE) {
-                uint8_t cycle_start = *channel_playback_index[i]++;
-                // jump back to cycle start
-                channel_playback_index[i] = channel_playback_queue[i] + cycle_start;
+        uint8_t event;
+        CycleFrame *frame;
+        while (1) {
+            event = *(channel_playback_index[i]++);
+            frame = channel_cycle_frame[i];
+            if (event < 0x80) {
+                break; /* normal event */
             }
-            continue;
+            if (event == IL_CYCLE) {
+                // push new cycle frame
+                int8_t speed = *(channel_playback_index[i]++);
+                int8_t count = *(channel_playback_index[i]++);
+                int8_t skip = *(channel_playback_index[i]++);
+                CycleFrame *next = frame + 1;
+                next->speed = cycle_speed_mul(frame->speed, speed);
+                next->count = count;
+                next->skip = frame->skip + skip;
+                frame = next;
+            } else if (event == IL_ALTER) {
+                // push new cycle frame
+                int8_t speed = *(channel_playback_index[i]++);
+                int8_t count = *(channel_playback_index[i]++);
+                int8_t skip = *(channel_playback_index[i]++);
+                CycleFrame *next = frame + sizeof(CycleFrame);
+                next->speed = cycle_speed_mul(frame->speed, speed);
+                next->count = count;
+                next->skip = frame->skip + skip;
+                frame = next;
+            } else if (event == IL_BCNE) {
+                uint8_t cycle_start = *(channel_playback_index[i]++);
+                if (frame->count == 0) {
+                    // POP STACK
+                    frame = frame - 1;
+                    frame->count--;
+                } else if (frame->count > 0) {
+                    // jump back to cycle start
+                    channel_playback_index[i] = channel_playback_queue[i] + cycle_start;
+                }
+            } else if (event == IL_STOP) {
+                // end of playback
+                channel_playback_index[i] = channel_playback_queue[i];
+                frame = (CycleFrame *)(cycle_activations + ACTIVATION_STACK_SIZE / MAX_CHANNELS * i);
+                frame->speed = 1;
+                frame->count = -1;
+                frame->skip = 0;
+            }
+            channel_cycle_frame[i] = frame;
         }
         // normal event
-        if (event == 0) {
-            // rest
-        } else {
-            // play note event
-        }
-        channel_timer[i] = channel_speed[i];
+        channel_note[i] = event;
+        channel_timer[i] += (BASE_CPS * BASE_CYCLE_FRACTION) / frame->speed;
+        // TODO: check if still wrapped
+        frame->count--;
+    }
 }

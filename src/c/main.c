@@ -2,6 +2,9 @@
 #include <string.h>
 
 #include "vcsLib.h"
+#include "tiamat.h"
+#include "repl.h"
+#include "audio_driver.h"
 
 #define STR_HELPER(x) #x
 #define STR(x) STR_HELPER(x)
@@ -191,12 +194,16 @@ uint8_t gfxArray[108][TEXT_HEIGHT] = {
 };
 
 uint8_t videoRAM[(NUM_OF_ROWS * TEXT_HEIGHT * 20 ) + 20] __attribute__((aligned(4))) = { [0 ... ((NUM_OF_ROWS * TEXT_HEIGHT * 20 ) + 19)] = 0x00 };
+uint8_t progRAM0[MAX_PROGRAM_SIZE];
+uint8_t progRAM1[MAX_PROGRAM_SIZE];
+uint8_t active_key = '\0';
+uint8_t update = 0; // 0=edit; 1=update/compile;
+uint8_t play = 0; // 0=pause; 1=play;
 
 uint8_t bkColorRAM[NUM_OF_ROWS * (TEXT_HEIGHT + 1 )] = { [ 0 ... ( NUM_OF_ROWS * (TEXT_HEIGHT + 1 ) - 1)] = COL_BACKGROUND };
 
 uint8_t txtColorRAM[NUM_OF_ROWS] = {  [ 0 ... (NUM_OF_ROWS - 1) ] = TEXT_COLOR_0 };
 
-uint8_t cursor_col = 0, cursor_row = 0;
 
 __attribute__((optimize("O3","no-tree-loop-distribute-patterns")))
 RAM_FUNC void scroll_video_ram(){
@@ -492,13 +499,14 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
     vcsWrite5(VBLANK, 2); // enter blanking
 }
 
+const uint8_t uls[ROW_LENGTH / 2] = {3,4,5,4,5,4,5,5,5,5,5,5,5,4,5,4,5,4};
+const uint8_t lls[ROW_LENGTH / 2] = {1,0,1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,0};
+
 // write ASCII char at text cell position (col, row)
 RAM_FUNC void vram_write_char_at(uint8_t col, uint8_t row, char c){
     uint8_t pair = col >> 1;
     int rowBase = row * TEXT_HEIGHT * 20;
     for (uint8_t line = 0; line < TEXT_HEIGHT; line++) {
-        uint8_t uls[ROW_LENGTH / 2] = {3,4,5,4,5,4,5,5,5,5,5,5,5,4,5,4,5,4};
-        uint8_t lls[ROW_LENGTH / 2] = {1,0,1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,0};
         int vline = line * 20;
         if(col & 1){
             if(col == 1){
@@ -544,31 +552,94 @@ RAM_FUNC void next_row(){
     }
 }
 
+
 RAM_FUNC void put_char(char c){
-    if(c == '\n' || c == '\r' ){
+    if (c == '\n' || c == '\r' ) {
         next_row();
-    }else if( c == 127 ){
+    } else if( c == 127 ) {
         cursor_col--;
-        if(cursor_col == 0xff){
-          if(cursor_row > 0){
+        if (cursor_col == 0xff) {
+          if (cursor_row > 0) {
             cursor_row--;
             cursor_col = ROW_LENGTH - 1;
-          }else{
+          } else {
             cursor_col = 0;
           }
         }
         vram_del_char_at(cursor_col, cursor_row);
-    }else if(c >= ' ' && c <= '~'){
+    } else if (c >= ' ' && c <= '~') {
         vram_write_char_at(cursor_col, cursor_row, c);
         cursor_col++;
-        if(cursor_col >= ROW_LENGTH){
+        if (cursor_col >= ROW_LENGTH) {
             next_row();
         }
     }
 }
 
+RAM_FUNC void vram_put_underscore(uint8_t col, uint8_t row) {
+    // BUGBUG: Hacky
+    uint8_t pair = col >> 1;
+    int rowBase = row * TEXT_HEIGHT * 20;
+    uint8_t line = TEXT_HEIGHT - 1;
+    int vline = line * 20;
+    if(col & 1){
+        if(col == 1){
+            videoRAM[rowBase + vline + 19] = 0x02;
+            videoRAM[rowBase + vline] |= 0x0f >>lls[pair];
+        }else{
+            videoRAM[rowBase + vline + pair ] |= 0x0f <<lls[pair];
+        }
+    }else{
+        videoRAM[rowBase + vline + pair] = 0x0f <<uls[pair];
+    }
+    if(pair == 0 || pair == 2){
+        videoRAM[rowBase + vline + 18] = (videoRAM[rowBase + vline] & 0x07) | (videoRAM[rowBase + vline + 2] & 0xF8);
+    }
+}
 
-const uint8_t w_message[] = "; TIAMAT 0.1\n" 
+RAM_FUNC void vram_del_underscore(uint8_t col, uint8_t row) {
+    // BUGBUG: Hacky
+    uint8_t pair = col >> 1;
+    int rowBase = row * TEXT_HEIGHT * 20;
+    uint8_t line = TEXT_HEIGHT - 1;
+    int vline = line * 20;
+    if(col & 1){
+        if(col == 1){
+            videoRAM[rowBase + vline + 19] = 0x00;
+            videoRAM[rowBase + vline] &= 0xf0 >>lls[pair];
+        }else{
+            videoRAM[rowBase + vline + pair ] &= 0xf0 <<lls[pair];
+        }
+    }else{
+        videoRAM[rowBase + vline + pair] = 0x0;
+    }
+    if(pair == 0 || pair == 2){
+        videoRAM[rowBase + vline + 18] = 0;
+    }
+}
+
+RAM_FUNC void put_string(char *c) {
+    while (*c) {
+        put_char(*c++);
+    }
+}
+
+RAM_FUNC void put_uint16(uint16_t val) {
+    put_char('0' + (val / 10000));
+    put_char('0' + ((val / 1000) % 10));
+    put_char('0' + ((val / 100) % 10));
+    put_char('0' + ((val / 10) % 10));
+    put_char('0' + (val % 10));
+}
+
+RAM_FUNC void put_uint8(uint8_t val) {
+    put_char('0' + (val / 100));
+    put_char('0' + ((val / 10) % 10));
+    put_char('0' + (val % 10));
+}
+
+const uint8_t w_message[] = 
+    "; tiamat 0.1\n" 
 	"[e5 [b4 c5] d5 [c5 b4]]\n"
 	"[a4 [a4 c5] e5 [d5 c5]]\n"
 	"[b4 [~ c5] d5 e5]\n"
@@ -578,9 +649,37 @@ const uint8_t w_message[] = "; TIAMAT 0.1\n"
 	"[b4 [b4 c5] d5 e5]\n"
 	"[c5 a4 a4 ~]";
 
+const uint8_t _NOTES[] = {
+    'c', 'C', 'd', 'D', 'e', 'f', 'F', 'g', 'G', 'a', 'A', 'b'
+};
+
+const uint8_t mod10(uint8_t val) {
+    return (val%10 + 10)%10;
+}
+
+RAM_FUNC uint8_t get_key(){
+    char r = active_key;
+    active_key = '\0';
+    return r;
+}
+
+void refresh_source_display() {
+    for (uint8_t row = 0; row < NUM_OF_ROWS; row++) {
+        if (!row_status[row]) {
+            continue;
+        }
+        for (uint8_t col = 0; col < ROW_LENGTH; col++) {
+            char c = repl_get_char(row, col);
+            if (c == '\0') c = ' ';
+            vram_write_char_at(col, row, c);
+        }
+        row_status[row] = 0;
+        break;
+    }
+} 
+
 int elf_main(uint32_t* args)
 {
-
 
 	// Always reset PC first, cause it's going to be close to the end of the 6507 address space
 	vcsJmp3();
@@ -594,19 +693,110 @@ int elf_main(uint32_t* args)
     vcsCopyOverblankToRiotRam();
 
     vcsStartOverblank();
+
+    repl_init();
+    init_context(repl_storage, progRAM0, progRAM1, MAX_PROGRAM_SIZE, ROW_LENGTH);
+
+    // load starter message into sourceRAM and display
     for (uint8_t i = 0; i < sizeof(w_message) - 1; i++) {
-        put_char(w_message[i]);
+        repl_process_key(w_message[i]);
     }
 
-	uint8_t frameCount = 0;
+    //refresh_source_display();
+    int last_col = cursor_col;
+    int last_row = cursor_row;
 
-	while (1){
+    // run
+	uint16_t frameCount = 0;
+    bool key_restrainer = false;
+	while (1) {
+
+        if (update) {
+            // load program
+            int state = compile_token();
+            if (state <= 0) {
+                update = 0;
+                reset_playback_state();
+                if (error_code != 0) {
+                    put_string(error);
+                } else {
+                    put_string("\n; Program loaded, ");
+                    put_uint16(output_queue_length);
+                    put_string(" bytes.\n; pb: ");
+                    put_uint8(*playback_buffer);
+                    put_string(" CPI: ");
+                    put_uint8(*(channel_playback_index[0]));
+                    put_string(" CPQ: ");
+                    put_uint8(*(channel_playback_queue[0]));
+                    put_string("\n; CS: ");
+                    put_uint16(state);
+                }
+            }
+
+        } else {
+            uint8_t user_input = get_key();
+            repl_process_key(user_input);
+        }
+
+        if (play) {
+            // run program
+            update_channels();
+            for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
+                const CycleFrame *frame = channel_cycle_frame[ch];
+                uint8_t note = channel_note[ch];
+                uint8_t col = ch * 15;
+                if (note == 0) {
+                    vram_write_char_at(col + 0, NUM_OF_ROWS - 1, '~');
+                    vram_write_char_at(col + 1, NUM_OF_ROWS - 1, ' ');
+                } else {
+                    uint8_t nc = note % 12;
+                    uint8_t no = note / 12;
+                    vram_write_char_at(col + 0, NUM_OF_ROWS - 1, _NOTES[nc]);
+                    vram_write_char_at(col + 1, NUM_OF_ROWS - 1, '0' + no);
+                }
+
+                vram_write_char_at(col + 4, NUM_OF_ROWS - 1, '$');
+                vram_write_char_at(col + 3, NUM_OF_ROWS - 1, '0' + ch);
+                vram_write_char_at(col + 4, NUM_OF_ROWS - 1, '+');
+                vram_write_char_at(col + 5, NUM_OF_ROWS - 1, '0' + mod10(frame->count));
+                vram_write_char_at(col + 6, NUM_OF_ROWS - 1, 'x');
+                vram_write_char_at(col + 7, NUM_OF_ROWS - 1, '0' + mod10(frame->speed));
+                vram_write_char_at(col + 8, NUM_OF_ROWS - 1, '?');
+                vram_write_char_at(col + 9, NUM_OF_ROWS - 1, '0' + mod10(frame->skip));
+                vram_write_char_at(col + 10, NUM_OF_ROWS - 1, 't');
+                vram_write_char_at(col + 11, NUM_OF_ROWS - 1, '0' + mod10(channel_timer[ch]));
+            }
+            vram_write_char_at(ROW_LENGTH - 1, NUM_OF_ROWS - 1, '0' + mod10(frameCount >> 5));
+        }
+
+        
+        vram_del_underscore(last_col, last_row);
+        last_col = cursor_col;
+        last_row = cursor_row;
+        vram_put_underscore(last_col, last_row);
+
+        refresh_source_display();
+
 		vcsEndOverblank();
+        update_audio();
 
         renderDisplayFrame(frameCount & 1);
+
+        uint8_t SWCHA_val = vcsRead4(SWCHA);
 
         vcsStartOverblank();
         frameCount = frameCount + 1;
 
+        // process key press
+        if (SWCHA_val != 0b11111111 && !key_restrainer) {
+          active_key = SWCHA_val;
+          key_restrainer = true;
+
+        } else if(SWCHA_val == 0b11111111 ) {
+          key_restrainer = false;
+
+        }
+
   	}
 }
+

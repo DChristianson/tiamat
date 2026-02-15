@@ -5,29 +5,40 @@
 #include <stddef.h>
 
 #define MAX_TOKEN_LEN 4
-#define MAX_TOKENS 8192
 #define MAX_ERROR_LEN 32
 #define MAX_CHANNELS 2
+#define MAX_PROGRAM_SIZE 256
 
+typedef struct {
+    int8_t speed;
+    int8_t count;
+    int8_t skip;
+} CycleFrame;
 
-const char *token_src;
-uint8_t *output_queue;
-int output_queue_length;
-int output_queue_capacity;
-int error_code;
+extern const uint8_t *token_src;
+extern uint8_t *output_queue;
+extern int output_queue_length;
+extern int output_queue_capacity;
+extern int error_code;
+extern char token[MAX_TOKEN_LEN];
+extern char error[MAX_ERROR_LEN];
 
-char token[MAX_TOKEN_LEN];
-char error[MAX_ERROR_LEN];
+extern uint8_t *playback_buffer;
+extern uint8_t *channel_playback_queue[MAX_CHANNELS];
+extern uint8_t *channel_playback_index[MAX_CHANNELS];
+extern CycleFrame *channel_cycle_frame[MAX_CHANNELS];
 
-uint8_t *channel_playback_queue[MAX_CHANNELS];
-uint8_t *channel_playback_index[MAX_CHANNELS];
-uint16_t channel_timer[MAX_CHANNELS];
+extern uint8_t channel_note[MAX_CHANNELS];
+extern uint16_t channel_timer[MAX_CHANNELS];
 
-void reset_context(const char *src, uint8_t *out_queue, int out_queue_cap);
+void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, int queue_cap, int line_length);
+void reset_compiler_state();
+void reset_playback_state();    
 int read_token();
 uint8_t parse_token();
 int compile_token();
-    
+void update_channels();
+
 
 
 #endif /* TIAMAT_H */

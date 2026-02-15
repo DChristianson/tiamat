@@ -1,0 +1,236 @@
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+#include <stddef.h>
+
+#include "repl.h"
+
+
+void reset_compiler_state();
+void refresh_source_display();
+
+/* Contiguous storage and runtime pointers */
+uint8_t repl_storage[REPL_BUFFER_SIZE + 1]; /* +1 to ensure null termination for string ops */
+uint8_t row_status[REPL_DISPLAY_ROWS];
+/* Pointer to logical start of buffer (may be adjusted in future) */
+uint8_t *display_start;
+/* Pointer to start of current line */
+uint8_t *current_line;
+
+int cursor_row = 0;
+int cursor_col = 0;
+int editor_mode = 0;
+
+/* Initialize editor buffer (fills with spaces) */
+void repl_init(void)
+{
+    memset(repl_storage, ' ', (size_t)REPL_DISPLAY_ROWS * (size_t)REPL_DISPLAY_COLS + 1);
+    memset(row_status, 0, (size_t)REPL_DISPLAY_ROWS);
+    cursor_row = 0;
+    display_start = repl_storage;
+    current_line = repl_storage;
+    cursor_row = 0;
+    cursor_col = 0;
+    editor_mode = 0;
+}
+
+static inline int repl_display_index(int r, int c)
+{
+    return r * REPL_DISPLAY_COLS + c;
+}
+
+/* Return pointer to cell at row r, col c relative to logical buffer start */
+static inline uint8_t *repl_cell_ptr(int r, int c)
+{
+    return display_start + repl_display_index(r, c);
+}
+
+/* Get character at (r,c). Returns 0 if out of bounds. */
+uint8_t repl_get_char(int r, int c)
+{
+    if (r < 0 || r >= REPL_DISPLAY_ROWS || c < 0 || c >= REPL_DISPLAY_COLS) return 0;
+    return *repl_cell_ptr(r, c);
+}
+
+/* Set character at (r,c). No-op if out of bounds. */
+void repl_set_char(int r, int c, uint8_t ch)
+{
+    if (r < 0 || r >= REPL_DISPLAY_ROWS || c < 0 || c >= REPL_DISPLAY_COLS) return;
+    *repl_cell_ptr(r, c) = ch;
+    *(row_status + r) = 1; /* mark row as modified */
+}
+
+/* Move cursor; clamps to buffer. */
+void repl_set_cursor(int r, int c)
+{
+    if (r < 0) r = 0;
+    if (c < 0) c = 0;
+    if (r >= REPL_DISPLAY_ROWS) r = REPL_DISPLAY_ROWS - 1;
+    if (c >= REPL_DISPLAY_COLS) c = REPL_DISPLAY_COLS - 1;
+    cursor_row = r;
+    cursor_col = c;
+    /* update line pointer to start of the cursor's row */
+    current_line = display_start + repl_display_index(cursor_row, 0);
+}
+
+/* advance cursor right, wrapping to next line when needed. */
+void repl_advance_cursor(void)
+{
+    if (cursor_col < REPL_DISPLAY_COLS - 1) {
+        cursor_col++;
+    } else if (cursor_row < REPL_DISPLAY_ROWS - 1) {
+        cursor_col = 0;
+        cursor_row++;
+    }
+}
+
+/* Delete character at cursor: shift remainder of the row left and fill with space. */
+void repl_delete_at_cursor(void)
+{
+    // move characters left from cursor to end of row
+    // note this requires optimization turned off
+    uint8_t *startp = repl_cell_ptr(cursor_row, cursor_col);
+    int x = REPL_DISPLAY_COLS - cursor_col - 1;
+    while (x--) {
+        *startp = *(startp + 1);
+        startp++;
+    }
+    *startp = ' ';
+    *(row_status + cursor_row) = 1; /* mark row as modified */
+}
+
+/* Insert character at cursor: shift remainder of the row right (dropping last), place ch. */
+void repl_insert_at_cursor(uint8_t ch)
+{
+    // move characters right from cursor to end of row
+    // note this requires optimization turned off
+    uint8_t *endp = repl_cell_ptr(cursor_row, REPL_DISPLAY_COLS - 1);
+    int x = REPL_DISPLAY_COLS - cursor_col - 1;
+    while (x--) {
+        *endp = *(endp - 1);
+        endp--;
+    }
+    *endp = ch;
+    *(row_status + cursor_row) = 1; /* mark row as modified */
+}
+
+/* Handle inserting a linefeed at the cursor: split the current line.
+   Characters after the cursor (columns c+1..end) are moved to the start
+   of the next line. Lines below are shifted down to make room; the last
+   row is dropped if necessary.
+*/
+void repl_linefeed_at_cursor(void)
+{
+    int r = cursor_row;
+    int c = cursor_col;
+    if (r < 0 || r >= REPL_DISPLAY_ROWS || c < 0 || c >= REPL_DISPLAY_COLS) return;
+
+    int suffix_len = REPL_DISPLAY_COLS - (c + 1);
+
+    /* If not last row, shift rows down to make room for a new row at r+1 */
+    if (r < REPL_DISPLAY_ROWS - 1) {
+        /* move rows down: from bottom-1 down to r+1 */
+        for (int row = REPL_DISPLAY_ROWS - 2; row >= r + 1; --row) {
+            uint8_t *dst = repl_cell_ptr(row + 1, 0);
+            uint8_t *src = repl_cell_ptr(row, 0);
+            memcpy(dst, src, (size_t)REPL_DISPLAY_COLS);
+            *(row_status + row + 1) = 1; /* mark row as modified */
+        }
+        *(row_status + r + 1) = 1; /* mark row as modified */
+
+        /* fill new row r+1 with spaces, then copy suffix into it */
+        uint8_t *nextrow = repl_cell_ptr(r + 1, 0);
+        for (int i = 0; i < REPL_DISPLAY_COLS; ++i) nextrow[i] = ' ';
+        if (suffix_len > 0) {
+            uint8_t *srcsuffix = repl_cell_ptr(r, c + 1);
+            memcpy(nextrow, srcsuffix, (size_t)suffix_len);
+        }
+    }
+
+    /* Clear the suffix in the current row (positions c+1..end) */
+    uint8_t *currow = repl_cell_ptr(r, 0);
+
+    for (int i = c + 1; i < REPL_DISPLAY_COLS; ++i) currow[i] = ' ';
+    *(row_status + r) = 1; /* mark row as modified */
+
+    /* Move cursor to start of next line (or stay on last row if no room) */
+    if (r < REPL_DISPLAY_ROWS - 1) {
+        cursor_row = r + 1;
+        cursor_col = 0;
+    } else {
+        cursor_col = 0;
+    }
+}
+
+
+/* Process a single-byte keypress at current cursor location.
+   Behavior:
+   - If key is 8 (BS) or 127 (DEL): delete at cursor (shift left).
+   - Otherwise: if insert_mode true => insert; else overwrite.
+   After a normal character action the cursor advances one cell (wraps lines).
+*/
+void repl_process_key(uint8_t key)
+{
+    switch (key) {
+        case '\0':
+            return; /* no-op */
+
+        case 'W':
+            repl_set_cursor(cursor_row - 1, cursor_col);
+            return;
+
+        case 'A':
+            repl_set_cursor(cursor_row, cursor_col - 1);
+            return;
+
+        case 'S':
+            repl_set_cursor(cursor_row + 1, cursor_col);
+            return;
+
+        case 'D':
+            repl_set_cursor(cursor_row, cursor_col + 1);
+            return;
+
+        case 'I':
+            editor_mode = !editor_mode;
+            return;
+
+        case 'U':
+            // update
+            if (!update) {
+                // set up tiamat compile
+                reset_compiler_state();
+                update = 1;
+            }
+            return;
+
+        case 'P':
+            // play/pause
+            play = !play;
+            return;
+
+        case 'R':
+            // refresh display
+            refresh_source_display();
+            return;
+
+        case 127:
+            repl_delete_at_cursor();
+            return;
+
+        case 10: 
+            /* Linefeed: split current line */
+            repl_linefeed_at_cursor();
+            return;
+
+        default:
+            if (editor_mode) {
+                repl_insert_at_cursor(key);
+            } else {
+                repl_set_char(cursor_row, cursor_col, key);
+            }
+            break;
+    }
+
+    repl_advance_cursor();
+}
