@@ -318,5 +318,5 @@ for token in tokenize(sys.stdin):
 #     print(transpile(token_buffer))
 # print(f'    ; {len(all_tokens)} bytes')
 
-for _, code in enumerate(shunt(all_tokens)):
+for _, code in enumerate(compile(all_tokens)):
     print(code)

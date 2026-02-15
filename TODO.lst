@@ -8,7 +8,6 @@ DONE
    - basicp
    - tabla
    - arpeggio
-
  - pattern operators
    - []
  - basic frequency maps / wf driver
@@ -45,8 +44,9 @@ DONE
     - tiuna x1 x2 x4
       - https://forums.atariage.com/topic/385712-playing-furnace-tracker-tunes-without-the-tiuna-software-pitch-driver/
       - https://github.com/AYCEdemo/twin-tiuna
- - cartridge format
-   - use bank switch
+ - cartridge format(s)
+   - use bank switch 
+   - use ELF
  - display
    - show global controls
    - show inputs
@@ -66,8 +66,42 @@ DONE
     - add some "standard sounds"
  - playback glitches
     - generally a bit too slow
+ - edit
+  - ELF program edit
+    - display cursor
+    - move cursor
+    - add opcode
+    - del opcode
+ - inputs
+   - keyboard via KeyPortari
+ - experiments
+   - tiamat x-6 ELF driver
+   - tiamat x-7 keyboard support
+   - tiamat x-1 full repl
+     - start with a simple output
+     - implement with super basic graphics
+     - cursor controls up, down, left, right
+     - update, play, refresh screen
+ - display
+   - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
 MVP
- - playback glitches
+ - experiments
+   - tiamat x-1 full repl
+     - be able to update while playing
+     - status bar shows what's going on / state
+     - L for load examples
+   - tiamat x-2 program to force tia counter distortion experience
+   - tiamat x-4 bytebeat function experiment
+   - tiamat x-5 7800 version
+   - tiamat x-8 paddle / keypad support
+   - tiamat x-9 super repl
+     - advanced edits: clear program, clear lines, undo
+     - on screen viz
+   - tiamat x-N general 6502 support
+ - bugs
+   - ELF playback is not correct (slows down)
+   - need way to see encoded program
+   - need to sort out compiler opts
    - same freq notes indistinct from each other when played together
    - arpeggio example is wrong
  - test programs
@@ -96,41 +130,27 @@ MVP
  - tiunings
     - add volume WF
     - slocum 1,2,3 (note mapped)
- - experiments
-   - tiamat x-1 full tiuna w/graphics and computation
-     - start with a simple scale
-     - implement without super basic graphics
-     - attment
-   - tiamat x-2 program to force tia counter distortion experience
-   - tiamat x-4 bytebeat function experiment
-   - tiamat x-5 7800 driver
-   - tiamat x-6 ELF driver
-   - tiamat x-7 keyboard support
-   - tiamat x-8 keypad support
- - display
-   - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
- - edit
-  - program edit
-    - display cursor
-    - move cursor
-    - add opcode
-    - del opcode
  - performance control
-  - base freq control
-  - wf select
-  - wf blend
+   - base freq control
+   - wf select
+   - wf blend
  - calibration
-  - autoplay mode export
-  - dump script
-  - compare script
-  - test song tiatune
-  - test song tiuna 
-  - voice sample
-  - guitar sample
+   - autoplay mode export
+   - dump script
+   - compare script
+   - test song tiatune
+   - test song tiuna 
+   - voice sample
+   - guitar sample
  - inputs
-  - paddle
-  - keypad
-  - keyboard
+   - paddle
+   - keypad
+ - code
+  - decide makefile organization of different targets
+  - within ELF split compile / repl / audio responsibilities
+  - c code: look for space improvement use compile time macros
+  - c code: no warnings
+  - c code: cc65 compatibility
 STRETCH
  - 7800 version?
  - ai bytebeat generator
