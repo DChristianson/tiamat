@@ -48,14 +48,12 @@ static inline uint8_t *repl_cell_ptr(int r, int c)
 /* Get character at (r,c). Returns 0 if out of bounds. */
 uint8_t repl_get_char(int r, int c)
 {
-    if (r < 0 || r >= REPL_DISPLAY_ROWS || c < 0 || c >= REPL_DISPLAY_COLS) return 0;
     return *repl_cell_ptr(r, c);
 }
 
 /* Set character at (r,c). No-op if out of bounds. */
 void repl_set_char(int r, int c, uint8_t ch)
 {
-    if (r < 0 || r >= REPL_DISPLAY_ROWS || c < 0 || c >= REPL_DISPLAY_COLS) return;
     *repl_cell_ptr(r, c) = ch;
     *(row_status + r) = 1; /* mark row as modified */
 }
@@ -156,10 +154,9 @@ void repl_linefeed_at_cursor(void)
     /* Move cursor to start of next line (or stay on last row if no room) */
     if (r < REPL_DISPLAY_ROWS - 1) {
         cursor_row = r + 1;
-        cursor_col = 0;
-    } else {
-        cursor_col = 0;
     }
+    cursor_col = 0;
+    
 }
 
 

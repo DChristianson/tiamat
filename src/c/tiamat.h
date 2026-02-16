@@ -9,7 +9,7 @@
 #define MAX_CHANNELS 2
 #define MAX_PROGRAM_SIZE 256
 
-typedef struct {
+typedef struct __attribute__((packed)) {
     int8_t speed;
     int8_t count;
     int8_t skip;
