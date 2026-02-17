@@ -23,6 +23,13 @@ extern int error_code;
 extern char token[MAX_TOKEN_LEN];
 extern char error[MAX_ERROR_LEN];
 
+// test counters
+extern uint8_t tc0; 
+extern uint8_t tc0_latch; 
+extern uint8_t tc1;
+extern uint8_t tc1_latch;
+extern uint8_t tc2;
+
 extern uint8_t *playback_buffer;
 extern uint8_t *channel_playback_queue[MAX_CHANNELS];
 extern uint8_t *channel_playback_index[MAX_CHANNELS];
@@ -33,11 +40,12 @@ extern uint16_t channel_timer[MAX_CHANNELS];
 
 void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, int queue_cap, int line_length);
 void reset_compiler_state();
+void swap_code_buffers();    
 void reset_playback_state();    
 int read_token();
 uint8_t parse_token();
 int compile_token();
-void update_channels();
+int update_channels();
 
 
 

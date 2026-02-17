@@ -55,6 +55,8 @@ DONE
    - example 3 may not be right (multiply working right?)
    - example 4 doesn't play right (choose not properly implemented)
    - ELF playback is not correct (slows down)
+   - runs super fast in gopher
+   - some notes seem off
  - display glitches
    - cursor not updating
    - example 3 doesn't display right 
@@ -85,16 +87,19 @@ DONE
      - update, play, refresh screen
      - status bar shows what's going on / state
      - be able to update while playing
+     - update should restarts on cycle end
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
 MVP
+ - glitches
+   - same freq notes indistinct from each other when played together
+   - arpeggio example is wrong
  - experiments
    - tiamat x-1 full repl
-     - update should restarts on cycle end
      - be able to type capital letters at least in comments?
      - handle del vs backspace, etc
      - handle control chars?
-     - L for load examples
+     - load examples?
    - tiamat x-2 program to force tia counter distortion experience
    - tiamat x-4 bytebeat function experiment
    - tiamat x-5 7800 version
@@ -103,10 +108,6 @@ MVP
      - advanced edits: clear program, clear lines, undo
      - on screen viz
    - tiamat x-N general 6502 support
- - glitches
-   - some notes seem off
-   - same freq notes indistinct from each other when played together
-   - arpeggio example is wrong
  - test programs
    - second channel
    - bytebeat

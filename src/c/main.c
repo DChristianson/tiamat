@@ -656,7 +656,7 @@ void refresh_status_bar() {
             uint8_t nc = note % 12;
             uint8_t no = note / 12;
             vram_write_char_at(col++, row, _NOTES[nc]);
-            vram_write_char_at(col++, row, '0' + no);
+            vram_write_char_at(col++, row, '1' + no);
         }
         col++;
     }
@@ -667,11 +667,20 @@ void refresh_status_bar() {
     vram_write_char_at(col++, row, 'U');
     vram_write_char_at(col++, row, '0' + update);
     col++;
-    vram_write_char_at(col++, row, 'R');
-    vram_write_uint8(col++, row, output_queue_length);
-    col+=2;
-    vram_write_char_at(col++, row, 'E');
-    vram_write_uint8(col++, row, error_code);
+    // vram_write_char_at(col++, row, 'R');
+    // vram_write_uint8(col++, row, output_queue_length);
+    // col+=3;
+    // vram_write_char_at(col++, row, 'E');
+    // vram_write_uint8(col++, row, error_code);
+
+    col+=3;
+    vram_write_uint8(col++, row, tc0_latch);
+
+    col+=3;
+    vram_write_uint8(col++, row, tc1_latch);
+
+    col+=3;
+    vram_write_uint8(col++, row, tc2);
 
 }
 
@@ -708,13 +717,11 @@ int elf_main(uint32_t* args)
     bool key_restrainer = false;
 	while (1) {
 
-        if (update) {
+        if (update == 1) {
             // load program
             int state = compile_token();
             if (state <= 0) {
-                update = 0;
-                reset_playback_state();
-                refresh_status_bar();
+                update = 2;
             }
 
         } else {
@@ -724,10 +731,20 @@ int elf_main(uint32_t* args)
 
         if (play) {
             // run program
-            update_channels();
+            int state = update_channels();
+            if (state <= 0) {
+                if (update == 2) {
+                    update = 0;
+                    swap_code_buffers();
+                }
+                reset_playback_state();
+            }
+        } else if (update == 2) {
+            update = 0;
+            swap_code_buffers();
+            reset_playback_state();
         }
 
-        
         vram_del_underscore(last_col, last_row);
         last_col = cursor_col;
         last_row = cursor_row;
