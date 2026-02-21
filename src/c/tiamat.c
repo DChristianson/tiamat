@@ -564,7 +564,7 @@ int update_channels() {
                 }
                 CycleFrame *next = frame + 1;
                 next->speed = cycle_speed_mul(frame->speed, speed);
-                next->count = *index_ptr++;
+                next->count = (*index_ptr)++;
                 next->skip = frame->skip + skip;
                 frame = next;
             } else if (event == IL_BCNE) {
