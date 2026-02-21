@@ -9,6 +9,13 @@
 #define MAX_CHANNELS 2
 #define MAX_PROGRAM_SIZE 256
 
+/* IL code values */
+#define IL_CYCLE 0x80
+#define IL_ALTER 0xc0
+#define IL_DBCNE 0xd0
+#define IL_BCNE  0xe0
+#define IL_STOP  0xff
+
 typedef struct __attribute__((packed)) {
     int8_t speed;
     int8_t count;

@@ -62,15 +62,22 @@ typedef struct __attribute__((packed)) {
 
 typedef struct __attribute__((packed)) {
     int8_t il_code;
+    int8_t speed;
+    int8_t count;
+    int8_t skip;
+    int8_t index;
+} Alter;
+
+typedef struct __attribute__((packed)) {
+    int8_t il_code;
+    int8_t offset;
+} DBCNE;
+
+typedef struct __attribute__((packed)) {
+    int8_t il_code;
     int8_t offset;
 } BCNE;
 
-
-/* IL code values matching the Python enum */
-#define IL_CYCLE 0x80
-#define IL_ALTER 0xc0
-#define IL_BCNE  0xe0
-#define IL_STOP  0xff
 
 void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, int queue_cap, int line_length) {
     token_src = src;
@@ -213,7 +220,16 @@ uint8_t parse_token() {
         }
         return n;
     }
-    return 0;
+
+    if (token[0] == 'k' && token[1] == 'd') {
+        return 84; // kick
+    } else if (token[0] == 'h' && token[1] == 'h') {
+        return 85; // hihat
+    } else if (token[0] == 's' && token[1] == 'n') {
+        return 86; // snare
+    }
+
+    return 0; // unrecognized token
 }
 
 static int8_t cycle_speed_div(int8_t speed, int8_t divisor) {
@@ -230,6 +246,8 @@ static int apply_operator(int8_t op) {
     }
 
     if (op == '@') {
+        /* slow down */
+        /* TODO: needs to trickle up? */
         int8_t multiplier = output_queue[--output_queue_length];
         if (output_queue[output_queue_length-2] == IL_BCNE) {
             uint8_t cycle_start = output_queue[output_queue_length-1];
@@ -252,6 +270,8 @@ static int apply_operator(int8_t op) {
     }
 
     if (op == '!') {
+        /* repeat */
+        /* TODO: needs to trickle up?*/
         int8_t multiplier = output_queue[--output_queue_length];
         if (output_queue[output_queue_length-2] == IL_BCNE) {
             uint8_t cycle_start = output_queue[output_queue_length-1];
@@ -274,6 +294,7 @@ static int apply_operator(int8_t op) {
     }
 
     if (op == '*') {
+        /* multiply */
         int8_t multiplier = output_queue[--output_queue_length];
         if (output_queue[output_queue_length-2] == IL_BCNE) {
             int cycle_start = output_queue[output_queue_length-1];
@@ -297,6 +318,7 @@ static int apply_operator(int8_t op) {
     }
 
     if (op == '?') {
+        /* random skip */
         if (output_queue[output_queue_length-2] == IL_BCNE) {
             uint8_t cycle_start = output_queue[output_queue_length-1];
             /* existing cycle, increase speed and number of repetitions */
@@ -319,7 +341,7 @@ static int apply_operator(int8_t op) {
 
     // error
     error_code = -1;
-    sprintf(error, "Invalid operator: %d", op);
+    sprintf(error, "Invalid operator: %d (%c) at %d", op, op, token_src_index);
     return -1;
 }
 
@@ -338,15 +360,18 @@ int compile_token() {
     }
     
     if (token[0] == NEWLINE_TOKEN && token[1] == '\0') {
-        // fprintf(stderr, "newline");
+        //fprintf(stderr, "newline\n");
         return 1;
     }
+
+    //fprintf(stderr, "token '%s'\n", token);
 
     if ((token[0] == '>' || token[0] == ']') && token[1] == '\0') {
         uint8_t last_token = 0;
         uint8_t open_token = (token[0] == '>') ? '<' : '[';
         while (operator_sp > 0) {
             last_token = operator_stack[--operator_sp];
+            //fprintf(stderr, "ending cycle at %d with operator '%c'\n", token_src_index, last_token);
             if (last_token == open_token) break;
             if (apply_operator(last_token) < 0) {
                 return -1;
@@ -354,22 +379,62 @@ int compile_token() {
         }
         if (cycle_sp < 2) return -1; // error
         uint8_t cycle_start = cycle_stack[--cycle_sp];
-        int8_t prev_event_count = cycle_stack[--cycle_sp];
         //fprintf(stderr, "pop cycle at %d from %d with %d events\n", output_queue_length, cycle_start, event_count);
         Cycle *cycle = (Cycle *)(output_queue + cycle_start);
         if (token[0] == ']') {
             cycle->speed = event_count;
+        } else {
+            // for <> read prior branch offset from stack
+            uint8_t last_branch_offset = cycle_stack[--cycle_sp];
+            if (last_branch_offset != cycle_start) {
+                output_queue[last_branch_offset] = output_queue_length;
+            }
         }
         cycle->count = event_count;
-        event_count = prev_event_count + 1;
+        event_count = cycle_stack[--cycle_sp] + 1;
         output_queue[output_queue_length++] = IL_BCNE;
         output_queue[output_queue_length++] = cycle_start;
         return 1;
     }
 
+    if (instr(" ,*@!-+|?", token[0]) && token[1] == '\0') {
+        //fprintf(stderr, "open operator '%c'", token[0]);
+        int pre = precedence_of(token[0]);
+        while (operator_sp > 0) {
+            char last = operator_stack[operator_sp-1];
+            if (instr(OPEN_CLOSE, last)) break;
+            int lastp = precedence_of(last);
+            if (lastp >= pre) {
+                --operator_sp;
+                if (apply_operator(last) < 0) {
+                   return -1;
+                }
+            } else break;
+        }
+        if (token[0] != ' ') {
+            operator_stack[operator_sp++] = token[0];
+        }
+        return 1;
+    }
+
+    // from here on there *will* be an event emitted
+    // so check if we are computing an event chain
+    //fprintf(stderr, "output at %d for '%c' top of stack '%c'\n", output_queue_length, token[0], operator_stack[operator_sp-1]);
+    if (operator_sp > 0 && operator_stack[operator_sp-1] == '<') {
+        uint8_t cycle_start = cycle_stack[cycle_sp-1];
+        uint8_t last_branch_offset = cycle_stack[cycle_sp-2];
+        if (last_branch_offset != cycle_start) {
+            output_queue[last_branch_offset] = output_queue_length;
+        }
+        output_queue[output_queue_length++] = IL_DBCNE;
+        cycle_stack[cycle_sp-2] = output_queue_length;
+        output_queue[output_queue_length++] = 0;
+    }
+
     if (token[0] == '<' && token[1] == '\0') {
         // fprintf(stderr, "open alternate");
         cycle_stack[cycle_sp++] = event_count;
+        cycle_stack[cycle_sp++] = output_queue_length;
         cycle_stack[cycle_sp++] = output_queue_length;
         if (cycle_sp >= CYCLE_STACK_SIZE) {
             error_code = -1;
@@ -377,6 +442,7 @@ int compile_token() {
             return -1;
         }
         output_queue[output_queue_length++] = IL_ALTER;
+        output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
@@ -399,6 +465,7 @@ int compile_token() {
             sprintf(error, "Cycle");
             return -1;
         }
+        // emit event
         output_queue[output_queue_length++] = IL_CYCLE;
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
@@ -410,24 +477,6 @@ int compile_token() {
         }
         operator_stack[operator_sp++] = token[0];
         event_count = 0;
-        return 1;
-    }
-
-    if (instr(" ,*@!-+|?", token[0]) && token[1] == '\0') {
-        // fprintf(stderr, "open operator '%c'", token[0]);
-        int pre = precedence_of(token[0]);
-        while (operator_sp > 0) {
-            char last = operator_stack[operator_sp-1];
-            if (instr(OPEN_CLOSE, last)) break;
-            int lastp = precedence_of(last);
-            if (lastp >= pre) {
-                --operator_sp;
-                if (apply_operator(last) < 0) {
-                   return -1;
-                }
-            } else break;
-        }
-        operator_stack[operator_sp++] = token[0];
         return 1;
     }
 
@@ -509,14 +558,19 @@ int update_channels() {
                 int8_t speed = *(channel_playback_index[i]++);
                 int8_t count = *(channel_playback_index[i]++);
                 int8_t skip = *(channel_playback_index[i]++);
+                uint8_t *index_ptr = channel_playback_index[i]++;
+                if (*index_ptr == count) {
+                    *index_ptr = 0;
+                }
                 CycleFrame *next = frame + 1;
                 next->speed = cycle_speed_mul(frame->speed, speed);
-                next->count = count;
+                next->count = *index_ptr++;
                 next->skip = frame->skip + skip;
                 frame = next;
             } else if (event == IL_BCNE) {
+                // if count > 0, jump to cycle start 
                 uint8_t cycle_start = *(channel_playback_index[i]++);
-                if (frame->count == 0) {
+                if (frame->count <= 0) {
                     // POP STACK
                     frame = frame - 1;
                     frame->count--;
@@ -524,6 +578,14 @@ int update_channels() {
                     // jump back to cycle start
                     channel_playback_index[i] = channel_playback_queue[i] + cycle_start;
                 }
+            } else if (event == IL_DBCNE) {
+                uint8_t cycle_skip = *(channel_playback_index[i]++);
+                if (frame->count != 0) {
+                    // consume one event and skip ahead
+                    frame->count--;
+                    channel_playback_index[i] = channel_playback_queue[i] + cycle_skip;
+                } 
+
             } else if (event == IL_STOP) {
                 // end of playback, stop this channel
                 channel_playback_queue[i] = NULL;

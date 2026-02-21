@@ -31,13 +31,17 @@ uint8_t *read_source_file(const char *filename, size_t *out_len) {
         free(buf);
         return NULL;
     }
-    buf[fsize-1] = '\0'; // ensure null termination, overwrite eof
+    buf[fsize] = '\0'; // ensure null termination, overwrite eof
     if (out_len) *out_len = (size_t)fsize;
     return buf;
 }
 
 const char* _NOTES[] = {
     "c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"
+};
+
+const char* _SAMPLES[] = {
+    "kd", "hh", "sn"
 };
 
 static struct option longopts[] = { {"playback-cycles", required_argument, NULL, 'n'}, {0} };
@@ -61,12 +65,21 @@ int main(int argc, char *argv[]) {
     }
 
     uint8_t out[MAX_OUT_BYTES];
-    init_context(src, out, out, MAX_PROGRAM_SIZE, 0);
+    uint8_t backup[MAX_OUT_BYTES];
+    memset(out, 0, sizeof(out));
+    memset(backup, 0, sizeof(backup));
+    init_context(src, out, backup, MAX_PROGRAM_SIZE, 0);
     reset_compiler_state();
     
-
     // compile
-    while (compile_token() > 0);
+    while (compile_token() > 0) {
+        // check for overflow into backup area
+        for (size_t i = 0; i < sizeof(backup); i++) {
+            if (backup[i] != 0) {
+                printf("Backup[%zu] = %d at token %s, output_queue_length=%d\n", i, backup[i], token, output_queue_length);
+            }
+        }
+    }
     free(src);
     if (error_code != 0) {
         fprintf(stderr, "Error: %s\n", error);
@@ -74,27 +87,35 @@ int main(int argc, char *argv[]) {
     }
 
     printf("Compiled output (%d bytes):\n", output_queue_length);
-    for (size_t i = 0; i < output_queue_length;) {
+    for (int i = 0; i < output_queue_length;) {
+        printf("%03d: ", i);
         uint8_t c = output_queue[i++];
         if (c & 0x80) {
-            if (c == 0x80) {
+            if (c == IL_CYCLE) {
                 int8_t speed = output_queue[i++];
                 int8_t count = output_queue[i++];
                 int8_t skip = output_queue[i++];
                 printf("IL_CYCLE speed: %d, count: %d, skip: %d\n", speed, count, skip);
-            } else if (c == 0xc0) {
+            } else if (c == IL_ALTER) {
                 int8_t speed = output_queue[i++];
                 int8_t count = output_queue[i++];
                 int8_t skip = output_queue[i++];
-                printf("IL_ALTER speed: %d, count: %d, skip: %d\n", speed, count, skip);
-            } else if (c == 0xe0) {
-                int8_t offset = output_queue[i++];
-                printf("IL_POP offset: %d\n", offset);
-            } else if (c == 0xff) {
+                int8_t index = output_queue[i++];
+                printf("IL_ALTER speed: %d, count: %d, skip: %d, index: %d\n", speed, count, skip, index);
+            } else if (c == IL_DBCNE) {
+                uint8_t offset = output_queue[i++];
+                printf("IL_DBCNE offset: %d\n", offset);
+            } else if (c == IL_BCNE) {
+                uint8_t offset = output_queue[i++];
+                printf("IL_BCNE offset: %d\n", offset);
+            } else if (c == IL_STOP) {
                 printf("IL_STOP\n");
             }
         } else if (c == 0) {
             printf("EVENT code: 0 = ~\n");
+        } else if (c >= 84) {
+            const char *sample_char = _SAMPLES[c - 84];
+            printf("EVENT code: %d = %s\n", c, sample_char);
         } else {
             int n = c - 1;
             int octave = (n / 12) + 1;
@@ -105,6 +126,7 @@ int main(int argc, char *argv[]) {
     }
 
     printf("\nTest playback (cycles=%d):\n", playback_cycles);
+    swap_code_buffers();
     reset_playback_state();
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
         // iterate playback engine
