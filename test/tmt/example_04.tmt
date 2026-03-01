@@ -1,7 +1,13 @@
 ; The Entertainer
 ; test extraction from Furnace
 ; arrangement by Karri
-[D5 E5 C5 A4 A4 B4 G4 G4]
-[D4 E4 C4 A3 A3 B3 G3 G3]
-[D4 E4 C4 A3 A3 B3 A3 Gs3]
-[G3 G3 ~ ~]
+ch0:
+[d5 e5 c5 a4 a4 b4 g4 g4]
+[d4 e4 c4 a3 a3 b3 g3 g3]
+[d4 e4 c4 a3 a3 b3 a3 gs3]
+[g3 g3 ~ ~]
+ch1:
+~
+~
+[fs4 gs4 e4 cs4 ~ ds4 cs4 ~]
+[b3 ~ ~ ~]

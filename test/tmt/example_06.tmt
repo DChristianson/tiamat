@@ -1,4 +1,4 @@
 ; quick arpeggiation
 ; Bach or ??? https://in-thread.sonic-pi.net/t/is-this-bach-in-the-daft-punk-work/3693/4
-[D4 <Fs3 Gs3> B3 <Fs3 Gs3>]*2
-[ G4 B3 E4 B3 E4 A3 Cs4 A3]
+[d4 <fs3 gs3> b3 <fs3 gs3>]*2
+[ g4 b3 e4 b3 e4 a3 cs4 a3]

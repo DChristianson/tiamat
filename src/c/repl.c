@@ -5,9 +5,8 @@
 
 #include "repl.h"
 
-
-void reset_compiler_state();
-void refresh_source_display();
+extern void reset_compiler_state();
+extern void refresh_source_display();
 
 /* Contiguous storage and runtime pointers */
 uint8_t repl_storage[REPL_BUFFER_SIZE + 1]; /* +1 to ensure null termination for string ops */
@@ -156,7 +155,7 @@ void repl_linefeed_at_cursor(void)
         cursor_row = r + 1;
     }
     cursor_col = 0;
-    
+
 }
 
 

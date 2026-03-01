@@ -56,7 +56,7 @@ int main(int argc, char *argv[]) {
     if (optind >= argc) { fprintf(stderr, "Compile and test tiamat source.\nUsage: %s [-n|--playback-cycles N] filename\n", argv[0]); return 1; }
     const char *filename = argv[optind];
 
-    // read soruce file
+    // read source file
     size_t src_len;
     uint8_t *src = read_source_file(filename, &src_len);
     if (!src) {
@@ -128,6 +128,8 @@ int main(int argc, char *argv[]) {
     printf("\nTest playback (cycles=%d):\n", playback_cycles);
     swap_code_buffers();
     reset_playback_state();
+    printf("Channel 0: %p\n", channel_playback_queue[0]);
+    printf("Channel 1: %p\n", channel_playback_queue[1]);
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
         // iterate playback engine
         update_channels();
@@ -143,8 +145,6 @@ int main(int argc, char *argv[]) {
                 const char *note_char = _NOTES[note_idx];
                 printf("Cycle %2d: Ch%d: %s%d Co: %d Sp:%d Ti:%d %p\n", cycle, ch, note_char, octave, frame->count, frame->speed, channel_timer[ch], frame);
             }
-            // TODO: multi-channel support
-            break;
         }
     }
 

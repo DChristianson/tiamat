@@ -653,6 +653,7 @@ void refresh_status_bar() {
             vram_write_char_at(col++, row, '.');
             vram_write_char_at(col++, row, '.');
         } else {
+            note -= 1; // make it 0 indexed
             uint8_t nc = note % 12;
             uint8_t no = note / 12;
             vram_write_char_at(col++, row, _NOTES[nc]);

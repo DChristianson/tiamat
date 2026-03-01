@@ -10,11 +10,18 @@
 #define MAX_PROGRAM_SIZE 256
 
 /* IL code values */
-#define IL_CYCLE 0x80
-#define IL_ALTER 0xc0
-#define IL_DBCNE 0xd0
-#define IL_BCNE  0xe0
-#define IL_STOP  0xff
+#define IL_CYCLE  0x80
+#define IL_NOTE   0x90
+#define IL_OP     0xa0
+#define IL_ALTER  0xc0
+#define IL_DBCNE  0xd0
+#define IL_BCNE   0xe0
+#define IL_STOP   0xff
+
+#define ILF_ADD   0x02
+#define ILF_SUB   0x03
+#define IL_OP_ADD IL_OP | ILF_ADD
+#define IL_OP_SUB IL_OP | ILF_SUB
 
 typedef struct __attribute__((packed)) {
     int8_t speed;
