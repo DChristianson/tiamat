@@ -1,7 +1,3 @@
-#include <stdint.h>
-#include <stdbool.h>
-#include <string.h>
-#include <stddef.h>
 
 #include "repl.h"
 
@@ -18,14 +14,14 @@ uint8_t *current_line;
 
 int cursor_row = 0;
 int cursor_col = 0;
-int editor_mode = 0;
+
+uint8_t editor_mode = 0;
 
 /* Initialize editor buffer (fills with spaces) */
 void repl_init(void)
 {
     memset(repl_storage, ' ', (size_t)REPL_DISPLAY_ROWS * (size_t)REPL_DISPLAY_COLS + 1);
     memset(row_status, 0, (size_t)REPL_DISPLAY_ROWS);
-    cursor_row = 0;
     display_start = repl_storage;
     current_line = repl_storage;
     cursor_row = 0;
@@ -118,46 +114,65 @@ void repl_insert_at_cursor(uint8_t ch)
 */
 void repl_linefeed_at_cursor(void)
 {
-    int r = cursor_row;
-    int c = cursor_col;
-    if (r < 0 || r >= REPL_DISPLAY_ROWS || c < 0 || c >= REPL_DISPLAY_COLS) return;
+    if (cursor_row < 0 || cursor_row >= REPL_DISPLAY_ROWS || cursor_col < 0 || cursor_col >= REPL_DISPLAY_COLS) return;
 
-    int suffix_len = REPL_DISPLAY_COLS - (c + 1);
+    int suffix_len = REPL_DISPLAY_COLS - (cursor_col + 1);
 
     /* If not last row, shift rows down to make room for a new row at r+1 */
-    if (r < REPL_DISPLAY_ROWS - 1) {
+    if (cursor_row < REPL_DISPLAY_ROWS - 1) {
         /* move rows down: from bottom-1 down to r+1 */
-        for (int row = REPL_DISPLAY_ROWS - 2; row >= r + 1; --row) {
+        for (int row = REPL_DISPLAY_ROWS - 2; row >= cursor_row + 1; --row) {
             uint8_t *dst = repl_cell_ptr(row + 1, 0);
             uint8_t *src = repl_cell_ptr(row, 0);
             memcpy(dst, src, (size_t)REPL_DISPLAY_COLS);
             *(row_status + row + 1) = 1; /* mark row as modified */
         }
-        *(row_status + r + 1) = 1; /* mark row as modified */
+        *(row_status + cursor_row + 1) = 1; /* mark row as modified */
 
         /* fill new row r+1 with spaces, then copy suffix into it */
-        uint8_t *nextrow = repl_cell_ptr(r + 1, 0);
+        uint8_t *nextrow = repl_cell_ptr(cursor_row + 1, 0);
         for (int i = 0; i < REPL_DISPLAY_COLS; ++i) nextrow[i] = ' ';
         if (suffix_len > 0) {
-            uint8_t *srcsuffix = repl_cell_ptr(r, c + 1);
+            uint8_t *srcsuffix = repl_cell_ptr(cursor_row, cursor_col + 1);
             memcpy(nextrow, srcsuffix, (size_t)suffix_len);
         }
     }
 
     /* Clear the suffix in the current row (positions c+1..end) */
-    uint8_t *currow = repl_cell_ptr(r, 0);
+    uint8_t *currow = repl_cell_ptr(cursor_row, 0);
 
-    for (int i = c + 1; i < REPL_DISPLAY_COLS; ++i) currow[i] = ' ';
-    *(row_status + r) = 1; /* mark row as modified */
+    for (int i = cursor_col + 1; i < REPL_DISPLAY_COLS; ++i) currow[i] = ' ';
+    *(row_status + cursor_row) = 1; /* mark row as modified */
 
     /* Move cursor to start of next line (or stay on last row if no room) */
-    if (r < REPL_DISPLAY_ROWS - 1) {
-        cursor_row = r + 1;
+    if (cursor_row < REPL_DISPLAY_ROWS - 1) {
+        cursor_row = cursor_row + 1;
     }
     cursor_col = 0;
 
 }
 
+/* Handle deleting the current line.
+*/
+void repl_delete_line(void)
+{
+
+    /* If not last row, shift rows up */
+    if (cursor_row < REPL_DISPLAY_ROWS - 1) {
+        /* move rows up: from next to current */
+        for (int row = cursor_row; row < REPL_DISPLAY_ROWS - 1; row++) {
+            uint8_t *dst = repl_cell_ptr(row, 0);
+            uint8_t *src = repl_cell_ptr(row + 1, 0);
+            memcpy(dst, src, (size_t)REPL_DISPLAY_COLS);
+            *(row_status + row + 1) = 1; /* mark row as modified */
+        }
+        *(row_status + cursor_row + 1) = 1; /* mark row as modified */
+    }
+    /* fill last row with spaces */
+    uint8_t *lastrow = repl_cell_ptr(REPL_DISPLAY_ROWS - 1, 0);
+    for (int i = 0; i < REPL_DISPLAY_COLS; ++i) lastrow[i] = ' ';
+    *(row_status + REPL_DISPLAY_ROWS - 1) = 1; /* mark last row as modified */
+}
 
 /* Process a single-byte keypress at current cursor location.
    Behavior:
@@ -167,54 +182,93 @@ void repl_linefeed_at_cursor(void)
 */
 void repl_process_key(uint8_t key)
 {
-    switch (key) {
-        case '\0':
-            return; /* no-op */
+    if (key == 0) return; /* no-op */
+    if (test_mode(MF_LOAD)) {
+        clear_mode(MF_LOAD); 
+        if (key >= '0' && key <= '9') {
+            int index = key - '0';
+            repl_init();
+            repl_load_data(example_library[index]);
+        }
+        return;
+    }
+    
+    if (test_mode(MF_ESCAPE)) {
+        /* In escape mode, keys are commands. */
+        clear_mode(MF_ESCAPE); /* turn off escape mode after processing one command */
+        switch (key) {
+            case 'U':
+            case 'u':
+                // update
+                if (!test_mode(MF_UPDATE)) {
+                    // set up tiamat compile
+                    reset_compiler_state();
+                    clear_mode(MF_SWAP);
+                    set_mode(MF_UPDATE);
+                }
+                return;
 
-        case 'W':
+            case 'P':
+            case 'p':
+                // play/pause
+                toggle_mode(MF_PLAY);
+                return;
+
+            case 'R':
+            case 'r':
+                // refresh display
+                refresh_source_display();
+                return;
+
+            case 'I':
+            case 'i':
+                // toggle insert mode
+                toggle_mode(MF_INSERT);
+                return;
+
+            case 'D':
+            case 'd':
+                // delete current line
+                repl_delete_line();
+                return;
+
+            case 'L':
+            case 'l':
+                // read library entry
+                set_mode(MF_LOAD);
+                return;
+
+            default:
+                return; /* unrecognized command: no-op */
+        }
+    }
+
+    switch (key) {
+        case KEY_UPARROW:
             repl_set_cursor(cursor_row - 1, cursor_col);
             return;
 
-        case 'A':
+        case KEY_LEFTARROW:
             repl_set_cursor(cursor_row, cursor_col - 1);
             return;
 
-        case 'S':
+        case KEY_DOWNARROW:
             repl_set_cursor(cursor_row + 1, cursor_col);
             return;
 
-        case 'D':
+        case KEY_RIGHTARROW:
             repl_set_cursor(cursor_row, cursor_col + 1);
             return;
 
-        case 'I':
-            editor_mode = !editor_mode;
+        case KEY_ESCAPE:
+            set_mode(MF_ESCAPE);
             return;
 
-        case 'U':
-            // update
-            if (!update) {
-                // set up tiamat compile
-                reset_compiler_state();
-                update = 1;
-            }
-            return;
-
-        case 'P':
-            // play/pause
-            play = !play;
-            return;
-
-        case 'R':
-            // refresh display
-            refresh_source_display();
-            return;
-
-        case 127:
+        case KEY_DELETE:
             repl_delete_at_cursor();
             return;
 
-        case 10: 
+        case KEY_RETURN: 
             /* Linefeed: split current line */
             repl_linefeed_at_cursor();
             return;
@@ -229,4 +283,15 @@ void repl_process_key(uint8_t key)
     }
 
     repl_advance_cursor();
+}
+
+void repl_load_data(const uint8_t *data) {
+    // load starter message into sourceRAM and display
+    while (1) {
+        uint8_t key = *(data++);
+        if (key == 0) {
+            break;
+        }
+        repl_process_key(key);
+    }
 }

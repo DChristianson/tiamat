@@ -278,14 +278,13 @@ const uint8_t SCALE_FRAQ_TIUNA[] = {
     0  // snare
 };
 
-extern uint8_t play;
 uint8_t audio_fraq[MAX_CHANNELS] = {0};
 
 void update_audio() {
     for (int ch = 0; ch < MAX_CHANNELS; ch++) {
         // set audio registers based on current note
         uint8_t note = channel_note[ch];
-        if (note == 0 || play == 0) {
+        if (note == 0) {
             // rest or out of range: disable sound
             vcsLda2(0);
             vcsSta3(AUDV0 + ch);
@@ -308,4 +307,11 @@ void update_audio() {
         vcsLda2(15); // example volume
         vcsSta3(AUDV0 + ch);
     }
+}
+
+void clear_audio() {
+    // rest or out of range: disable sound
+    vcsLda2(0);
+    vcsSta3(AUDV0);
+    vcsSta3(AUDV1);
 }

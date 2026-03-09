@@ -197,8 +197,6 @@ uint8_t videoRAM[(NUM_OF_ROWS * TEXT_HEIGHT * 20 ) + 20] __attribute__((aligned(
 uint8_t progRAM0[MAX_PROGRAM_SIZE];
 uint8_t progRAM1[MAX_PROGRAM_SIZE];
 uint8_t active_key = '\0';
-uint8_t update = 0; // 0=edit; 1=update/compile;
-uint8_t play = 0; // 0=pause; 1=play;
 
 uint8_t bkColorRAM[NUM_OF_ROWS * (TEXT_HEIGHT + 1 )] = { [ 0 ... ( NUM_OF_ROWS * (TEXT_HEIGHT + 1 ) - 1)] = COL_BACKGROUND };
 
@@ -601,16 +599,16 @@ RAM_FUNC void vram_write_uint8(uint8_t col, uint8_t row, uint8_t val) {
     vram_write_char_at(col + 2, row, '0' + (val % 10));
 }
 
-const uint8_t w_message[] = 
-    "; tiamat 0.1\n" 
-	"[e5 [b4 c5] d5 [c5 b4]]\n"
-	"[a4 [a4 c5] e5 [d5 c5]]\n"
-	"[b4 [~ c5] d5 e5]\n"
-	"[c5 a4 a4 ~]\n"
-	"[[~ d5] [~ f5] a5 [g5 f5]]\n"
-	"[e5 [~ c5] e5 [d5 c5]]\n"
-	"[b4 [b4 c5] d5 e5]\n"
-	"[c5 a4 a4 ~]";
+RAM_FUNC uint8_t vram_write_str_at(uint8_t col, uint8_t row, const char *str) {
+    while (col < ROW_LENGTH) {
+        const char c = *(str++);
+        if (c == '\0') {
+            break;
+        }
+        vram_write_char_at(col++, row, c);
+    }
+    return col;
+}
 
 const uint8_t _NOTES[] = {
     'c', 'C', 'd', 'D', 'e', 'f', 'F', 'g', 'G', 'a', 'A', 'b'
@@ -620,6 +618,10 @@ const uint8_t mod10(uint8_t val) {
     return (val%10 + 10)%10;
 }
 
+// this code can be used by emulators to autodetect KeyPortari
+const uint8_t _AUTODETECT_[] = "KEYPORTARI"; // autodetect code
+
+// get the currently active key and reset it.
 RAM_FUNC uint8_t get_key(){
     char r = active_key;
     active_key = '\0';
@@ -644,6 +646,14 @@ void refresh_source_display() {
 void refresh_status_bar() {
     uint8_t col = 0;
     uint8_t row = NUM_OF_ROWS - 1;
+
+    if (test_mode(MF_ESCAPE)) {
+        col = vram_write_str_at(col, row, "(U)pdate (P)");
+        col = vram_write_str_at(col, row, test_mode(MF_PLAY) ? "ause" : "lay ");
+        col = vram_write_str_at(col, row, " (L)ibrary (I)ns");
+        return;
+    }
+
     for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
         uint8_t note = channel_note[ch];
         vram_write_char_at(col++, row, 'N');
@@ -659,29 +669,24 @@ void refresh_status_bar() {
             vram_write_char_at(col++, row, _NOTES[nc]);
             vram_write_char_at(col++, row, '1' + no);
         }
-        col++;
     }
 
-    vram_write_char_at(col++, row, 'P');
-    vram_write_char_at(col++, row, '0' + play);
-    vram_write_char_at(col++, row, playback_buffer > output_queue ? '>' : '<');
-    vram_write_char_at(col++, row, 'U');
-    vram_write_char_at(col++, row, '0' + update);
-    col++;
-    // vram_write_char_at(col++, row, 'R');
-    // vram_write_uint8(col++, row, output_queue_length);
-    // col+=3;
-    // vram_write_char_at(col++, row, 'E');
-    // vram_write_uint8(col++, row, error_code);
-
-    col+=3;
-    vram_write_uint8(col++, row, tc0_latch);
-
-    col+=3;
-    vram_write_uint8(col++, row, tc1_latch);
-
-    col+=3;
-    vram_write_uint8(col++, row, tc2);
+    vram_write_char_at(col++, row, ' ');
+    vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
+    vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
+    vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
+    vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
+    vram_write_char_at(col++, row, ' ');
+    vram_write_char_at(col++, row, 'M');
+    vram_write_uint8(col++, row, output_queue_length);
+    col += 2;
+    vram_write_char_at(col++, row, ' ');
+    if (error_code > 0) {
+        vram_write_char_at(col++, row, 'E');
+        vram_write_uint8(col++, row, error_code);
+    } else {
+        vram_write_str_at(col, row, "    ");
+    }
 
 }
 
@@ -703,11 +708,10 @@ int elf_main(uint32_t* args)
 
     repl_init();
     init_context(repl_storage, progRAM0, progRAM1, MAX_PROGRAM_SIZE, ROW_LENGTH);
+    reset_compiler_state();
+    reset_playback_state();
 
-    // load starter message into sourceRAM and display
-    for (uint8_t i = 0; i < sizeof(w_message) - 1; i++) {
-        repl_process_key(w_message[i]);
-    }
+    repl_load_data(example_library[0]);
 
     //refresh_source_display();
     int last_col = cursor_col;
@@ -718,11 +722,12 @@ int elf_main(uint32_t* args)
     bool key_restrainer = false;
 	while (1) {
 
-        if (update == 1) {
+        if (test_mode(MF_UPDATE)) {
             // load program
             int state = compile_token();
             if (state <= 0) {
-                update = 2;
+                clear_mode(MF_UPDATE);
+                set_mode(MF_SWAP);
             }
 
         } else {
@@ -730,18 +735,18 @@ int elf_main(uint32_t* args)
             repl_process_key(user_input);
         }
 
-        if (play) {
+        if (test_mode(MF_PLAY)) {
             // run program
             int state = update_channels();
             if (state <= 0) {
-                if (update == 2) {
-                    update = 0;
+                if (test_mode(MF_SWAP)) {
+                    clear_mode(MF_SWAP);
                     swap_code_buffers();
                 }
                 reset_playback_state();
             }
-        } else if (update == 2) {
-            update = 0;
+        } else if (test_mode(MF_SWAP)) {
+            clear_mode(MF_SWAP);
             swap_code_buffers();
             reset_playback_state();
         }
@@ -755,7 +760,11 @@ int elf_main(uint32_t* args)
         refresh_status_bar();
 
 		vcsEndOverblank();
-        update_audio();
+        if (test_mode(MF_PLAY)) {
+            update_audio();
+        } else {
+            clear_audio();
+        }
 
         renderDisplayFrame(frameCount & 1);
 

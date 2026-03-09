@@ -1,8 +1,7 @@
 #ifndef TIAMAT_H
 #define TIAMAT_H
 
-#include <stdint.h>
-#include <stddef.h>
+#include "platform.h"
 
 #define MAX_TOKEN_LEN 4
 #define MAX_ERROR_LEN 32
@@ -18,10 +17,18 @@
 #define IL_BCNE   0xe0
 #define IL_STOP   0xff
 
+/* IL flags */
 #define ILF_ADD   0x02
 #define ILF_SUB   0x03
 #define IL_OP_ADD IL_OP | ILF_ADD
 #define IL_OP_SUB IL_OP | ILF_SUB
+
+/* Error codes */
+#define ERROR_UNEXPECTED_OPERATOR 1
+#define ERROR_CHANNEL_ASSIGNMENT_OUT_OF_BOUNDS 2
+#define ERROR_UNSUPPORTED_OPERATOR 3
+#define ERROR_CYCLE_STACK_OVERFLOW 4
+#define ERROR_OPERATOR_STACK_OVERFLOW 5
 
 typedef struct __attribute__((packed)) {
     int8_t speed;
@@ -33,9 +40,11 @@ extern const uint8_t *token_src;
 extern uint8_t *output_queue;
 extern int output_queue_length;
 extern int output_queue_capacity;
-extern int error_code;
 extern char token[MAX_TOKEN_LEN];
-extern char error[MAX_ERROR_LEN];
+
+extern uint8_t error_code;
+extern uint8_t error_op;
+extern int     error_index;
 
 // test counters
 extern uint8_t tc0; 

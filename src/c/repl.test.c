@@ -1,9 +1,5 @@
-#include <stdio.h>
-#include <stdint.h>
-#include "repl.h"
 
-uint8_t update = 0; // 0=edit; 1=update/compile;
-uint8_t play = 0; // 0=pause; 1=play;
+#include "repl.h"
 
 static void print_screen()
 {
@@ -33,14 +29,14 @@ int main(void)
 
     /* split after column 5 */
     repl_set_cursor(0, 5);
-    repl_process_key(10); /* LF */
+    repl_process_key(KEY_RETURN); /* CR */
 
-    printf("After linefeed at col 5:\n");
+    printf("After carriage return at col 5:\n");
     print_screen();
 
     /* delete at start of row 1 */
     repl_set_cursor(1, 0);
-    repl_process_key(127); /* DEL */
+    repl_process_key(KEY_DELETE); /* DEL */
     printf("After delete at start of row1:\n");
     print_screen();
 
@@ -59,19 +55,31 @@ int main(void)
     printf("Fill with X:\n");
     print_screen();
 
-    repl_process_key(127);
-    repl_process_key(127);
-    printf("delete:\n");
+    repl_process_key(KEY_DELETE);
+    repl_process_key(KEY_DELETE);
+    printf("delete last char:\n");
+    print_screen();
+
+    repl_set_cursor(0, 0);
+    repl_process_key(KEY_DELETE);
+    repl_process_key(KEY_DELETE);
+    printf("delete first two char:\n");
+    print_screen();
+
+    repl_set_cursor(0, 0);
+    repl_process_key(KEY_ESCAPE);
+    repl_process_key('d');
+    printf("delete one line:\n");
     print_screen();
 
     repl_set_cursor(0, 0);
     for (int r = 0; r < REPL_DISPLAY_ROWS; ++r) {
-        for (int c = 0; c < REPL_DISPLAY_COLS; ++c) {
-            repl_process_key(127);
-       }
+        repl_process_key(KEY_ESCAPE);
+        repl_process_key('d');
     }
-    printf("delete all:\n");
+    printf("delete all lines line:\n");
     print_screen();
+
 
     return 0;
 }

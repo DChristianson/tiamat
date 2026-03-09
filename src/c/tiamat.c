@@ -8,12 +8,6 @@
  * - IL events are encoded as: 1 byte IL code, then N 32-bit little-endian params.
  */
 
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdio.h>
-#include <limits.h>
-
 #include "tiamat.h"
 
 #define OPERATOR_STACK_SIZE 1024
@@ -28,9 +22,11 @@ uint8_t *output_queue;
 uint8_t *playback_buffer;
 int output_queue_length;
 int output_queue_capacity;
-int error_code;
 char token[MAX_TOKEN_LEN];
-char error[MAX_ERROR_LEN];
+
+uint8_t error_code;
+uint8_t error_op;
+int     error_index;
 
 int channel_compile_index[MAX_CHANNELS];
 
@@ -80,6 +76,12 @@ typedef struct __attribute__((packed)) {
     int8_t offset;
 } BCNE;
 
+
+inline void error(uint8_t code, char op, int index) {
+    error_code = code;
+    error_op = op;
+    error_index = token_src_index;
+}
 
 void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, int queue_cap, int line_length) {
     token_src = src;
@@ -197,8 +199,16 @@ uint8_t parse_token() {
     }
 
     if (c >= '0' && c <= '9') {
-        long v = strtol(token, NULL, 0);
-        return (int8_t)v;
+        uint8_t v = c - '0';
+        for (size_t i = 1; token[i] != '\0'; i++) {
+            c = token[i];
+            if (c >= '0' && c <= '9') {
+                v = v * 10 + (c - '0');
+            } else {
+                return 0; // invalid character in number
+            }
+        }
+        return v;
     }
 
     if (c == 'n' && token[1] == '\0') {
@@ -338,8 +348,7 @@ static int apply_operator(int8_t op) {
         if (event_count == 0) {
             /* start of cycle, check if we are in a <? */
             if (operator_sp == 0 || operator_stack[operator_sp-1] != '<') {
-                error_code = -1;
-                sprintf(error, "Invalid randomize operator: %c", op);
+                error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
                 return -1;
             }
             uint8_t cycle_start = cycle_stack[cycle_sp-1];
@@ -372,8 +381,7 @@ static int apply_operator(int8_t op) {
         /* channel assignment */
         uint8_t ch = output_queue_length > 0 ? output_queue[output_queue_length-1] - 87 : -1; // channel sample tokens are 87 and 88
         if (ch >= MAX_CHANNELS) {
-            error_code = -1;
-            sprintf(error, "Invalid channel: %d", ch);
+            error(ERROR_CHANNEL_ASSIGNMENT_OUT_OF_BOUNDS, op, token_src_index);
             return -1;
         }
         if (output_queue_length == 1) {
@@ -390,8 +398,7 @@ static int apply_operator(int8_t op) {
 
     if (op == '+' || op == '-') {
         if (event_count == 0) {
-            error_code = -1;
-            sprintf(error, "Invalid operator: %c", op);
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;            
         } 
         uint8_t prior = output_queue[output_queue_length-1];
@@ -406,15 +413,13 @@ static int apply_operator(int8_t op) {
             return 1;
 
         } else {
-            error_code = -1;
-            sprintf(error, "Invalid operator: %c", op);
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
     }
 
     // error
-    error_code = -1;
-    sprintf(error, "Invalid operator: %d (%c) at %d", op, op, token_src_index);
+    error(ERROR_UNSUPPORTED_OPERATOR, op, token_src_index);
     return -1;
 }
 
@@ -444,7 +449,6 @@ int compile_token() {
         uint8_t open_token = (token[0] == '>') ? '<' : '[';
         while (operator_sp > 0) {
             last_token = operator_stack[--operator_sp];
-            //fprintf(stderr, "ending cycle at %d with operator '%c'\n", token_src_index, last_token);
             if (last_token == open_token) break;
             if (apply_operator(last_token) < 0) {
                 return -1;
@@ -452,12 +456,10 @@ int compile_token() {
         }
         if (cycle_sp < 2) return -1; // error
         uint8_t cycle_start = cycle_stack[--cycle_sp];
-        //fprintf(stderr, "pop cycle at %d from %d with %d events\n", output_queue_length, cycle_start, event_count);
         Cycle *cycle = (Cycle *)(output_queue + cycle_start);
         if (token[0] == ']') {
             cycle->speed = event_count;
         } else {
-            // for <> read prior branch offset from stack
             uint8_t last_branch_offset = cycle_stack[--cycle_sp];
             if (last_branch_offset != cycle_start) {
                 output_queue[last_branch_offset] = output_queue_length;
@@ -471,7 +473,6 @@ int compile_token() {
     }
 
     if (instr(" :*@!-+?", token[0]) && token[1] == '\0') {
-        //fprintf(stderr, "open operator '%c'", token[0]);
         int pre = precedence_of(token[0]);
         while (operator_sp > 0) {
             char last = operator_stack[operator_sp-1];
@@ -492,7 +493,6 @@ int compile_token() {
 
     // from here on there *will* be an event emitted
     // so check if we are computing an event chain
-    //fprintf(stderr, "output at %d for '%c' top of stack '%c'\n", output_queue_length, token[0], operator_stack[operator_sp-1]);
     if (operator_sp > 0 && operator_stack[operator_sp-1] == '<') {
         uint8_t cycle_start = cycle_stack[cycle_sp-1];
         uint8_t last_branch_offset = cycle_stack[cycle_sp-2];
@@ -510,8 +510,7 @@ int compile_token() {
         cycle_stack[cycle_sp++] = output_queue_length;
         cycle_stack[cycle_sp++] = output_queue_length;
         if (cycle_sp >= CYCLE_STACK_SIZE) {
-            error_code = -1;
-            sprintf(error, "Cycle");
+            error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
             return -1;
         }
         output_queue[output_queue_length++] = IL_ALTER;
@@ -521,8 +520,7 @@ int compile_token() {
         output_queue[output_queue_length++] = 0;
         operator_stack[operator_sp++] = token[0];
         if (operator_sp >= OPERATOR_STACK_SIZE) {
-            error_code = -1;
-            sprintf(error, "Operator");
+            error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
             return -1;
         }
         event_count = 0;
@@ -530,12 +528,10 @@ int compile_token() {
     }
 
     if (token[0] == '[' && token[1] == '\0') {
-        //fprintf(stderr, "open cycle at %d", output_queue_length);
         cycle_stack[cycle_sp++] = event_count;
         cycle_stack[cycle_sp++] = output_queue_length;
         if (cycle_sp >= CYCLE_STACK_SIZE) {
-            error_code = -1;
-            sprintf(error, "Cycle");
+            error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
             return -1;
         }
         // emit event
@@ -544,8 +540,7 @@ int compile_token() {
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
         if (operator_sp >= OPERATOR_STACK_SIZE) {
-            error_code = -1;
-            sprintf(error, "Operator");
+            error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
             return -1;
         }
         operator_stack[operator_sp++] = token[0];
@@ -674,7 +669,7 @@ int update_channels() {
                 next->speed = cycle_speed_mul(frame->speed, speed);
                 if (*index_ptr == 0xff) {
                     // random switch, pick a random branch
-                    next->count = rand() % count;
+                    next->count = randint() % count;
                 } else {
                     next->count = (*index_ptr)++;
                 }

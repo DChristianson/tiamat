@@ -1,7 +1,4 @@
-#include <stdio.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
+
 #include <assert.h>
 #include <getopt.h>
 #include "tiamat.h"
@@ -9,6 +6,10 @@
 static const int MAX_OUT_BYTES = 256;
 static const int CYCLES_PER_SECOND = 60;
 static const int DEFAULT_PLAYBACK_CYCLES = CYCLES_PER_SECOND * 10; // 10 seconds at 60Hz
+
+int randint() {
+    return rand();
+}
 
 uint8_t *read_source_file(const char *filename, size_t *out_len) {
     FILE *f = fopen(filename, "rb");
@@ -82,7 +83,7 @@ int main(int argc, char *argv[]) {
     }
     free(src);
     if (error_code != 0) {
-        fprintf(stderr, "Error: %s\n", error);
+        fprintf(stderr, "Error: %d (%c) at index %d\n", error_code, error_op, error_index);
         return 1;
     }
 

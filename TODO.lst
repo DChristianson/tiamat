@@ -92,8 +92,33 @@ DONE
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
 MVP
  - glitches
+   - in elf driver, loading of sample programs w capital letters can trigger events
+   - samples not implemented? for elf driver
+   - elf driver note display is wrong for e (shows f)
    - same freq notes indistinct from each other when played together
    - arpeggio example is wrong
+   - fry command in stella crashes game
+   - in .a26 demo frame rate not stable with tones
+ - testing gauntlet
+   - test programs
+     - second channel
+     - bytebeat
+     - volume change
+     - tuning change
+     - wf control
+   - tests for all language capabilities
+     - cycle
+     - alter
+     - *
+     - @
+     - !
+     - +/-
+     - notes
+     - samples
+     - channel 
+ - emulator support
+   - scroll lock in stella
+   - fry is too close to delete
  - experiments
    - tiamat x-1 full repl
      - be able to type capital letters at least in comments?
@@ -108,51 +133,52 @@ MVP
      - advanced edits: clear program, clear lines, undo
      - on screen viz
    - tiamat x-N general 6502 support
- - test programs
-   - second channel
+ - define pattern operators
+   - : second channel
    - bytebeat
-   - fugue
- - pattern operators
-   - / second channel
-   - tbd
    - variable
    - paddle input
    - numbers
+   - last note
    - aharmonic notes
-   - tia register notes
-   - change tiuning in song
-   - arpeggio
+   - tiuning contrl
+    - direct tia play
+    - define tia wr
+    - define WF
+    - select WF
+    - blend WF
+    - slocum 1,2,3 (note mapped)
+   - arpeggiate
    - harmonic notes
- - display glitches
-   - frame rate not stable with tones
- - tiuning tools
+   - call named seq
+   - samples
+    - standard atari noises
+    - voice sample
+    - guitar sample
+ - tools
    - be able to take a furnace file and create a tiamat cycle
    - be able to take a music xml file and create a tiamat cycle
    - be able to take a tiamat pattern and suggest a tiuning
    - be able to take a sound and create a tia replica sample
    - be able to take a register dump and create a tiamat cycle
- - tiunings
-    - add volume WF
-    - slocum 1,2,3 (note mapped)
- - performance control
-   - base freq control
-   - wf select
-   - wf blend
  - calibration
-   - autoplay mode export
-   - dump script
-   - compare script
    - test song tiatune
    - test song tiuna 
-   - voice sample
-   - guitar sample
  - inputs
    - paddle
    - keypad
  - debugging
    - need way to see encoded program
+   - autoplay mode export
+   - dump script
+   - compare script
    - need to sort out compiler opts
  - code
+   - make of a26 app not using lib correctly
+   - c code: linking of a26 missing some stdlib functions
+   - c code: hook up rand
+   - c code: proper test runner
+   - c code: top level make file
    - decide makefile organization of different targets
    - within ELF split compile / repl / audio responsibilities
    - c code: look for space improvement use compile time macros
