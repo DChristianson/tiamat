@@ -30,6 +30,9 @@
 #define ERROR_CYCLE_STACK_OVERFLOW 4
 #define ERROR_OPERATOR_STACK_OVERFLOW 5
 
+#define BASE_CPS 60
+#define BASE_CYCLE_FRACTION 0x20
+
 typedef struct __attribute__((packed)) {
     int8_t speed;
     int8_t count;

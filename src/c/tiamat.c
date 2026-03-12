@@ -555,8 +555,6 @@ int compile_token() {
 
 }
 
-const uint16_t BASE_CPS = 60;
-const uint16_t BASE_CYCLE_FRACTION = 0x20;
 CycleFrame cycle_activations[ACTIVATION_STACK_SIZE];
 
 void swap_code_buffers() {

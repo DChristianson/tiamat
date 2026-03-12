@@ -14,6 +14,9 @@ static void print_screen()
     }
 }
 
+
+const uint8_t *example_library[] = {};
+
 void reset_compiler_state() {}
 void refresh_source_display() {}
 
