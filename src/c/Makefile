@@ -15,17 +15,17 @@ OUTDIR := $(BUILD_DIR)/$(TARGET)
 
 
 ifeq ($(TARGET),a78_6502)
-  CC := cc65
-  LINK := cl65
-  CFLAGS := -O -t atari -I.
-  LFLAGS := -O -t atari -I.
+  CC := ../../../cc65/bin/cl65
+  LINK := ../../../cc65/bin/ar65
+  CFLAGS := -c -O -t atari7800 -I .
+  LFLAGS := r
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build
 
 else ifeq ($(TARGET),a26_elf)
   CC := arm-none-eabi-gcc
   LINK := arm-none-eabi-ar
-  CFLAGS := -r -mlong-calls -fno-exceptions -march=armv6-m -I. -Wextra -O1 -Wall 
+  CFLAGS := -c -r -mlong-calls -fno-exceptions -march=armv6-m -I. -Wextra -O1 -Wall 
   LFLAGS := rc
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build
@@ -33,8 +33,9 @@ else ifeq ($(TARGET),a26_elf)
 else
   CC := gcc
   LINK := ar
-  CFLAGS := -I. -Wall -Wextra -O2
+  CFLAGS := -c -I. -Wall -Wextra -O2
   LFLAGS := rcs
+  TFLAGS := -I. -Wall -Wextra -O2
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build test
 
@@ -51,14 +52,14 @@ all: $(OUTPUTS)
 
 $(OUTDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) -c $(CFLAGS) $< -o $@
+	$(CC) $(CFLAGS) -o $@ $< 
 
 $(LIB): $(OBJS) 
 	@mkdir -p $(dir $(LIB))
 	$(LINK) $(LFLAGS) $(LIB) $^
 
 $(OUTDIR)/%_test: %.test.o $(LIB)
-	$(CC) $(CFLAGS) -L$(OUTDIR) -ltiamat $< -o $@
+	$(CC) $(TFLAGS) -L$(OUTDIR) -ltiamat $< -o $@
 
 test: $(TESTS)
 

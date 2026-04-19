@@ -33,7 +33,8 @@
 #define BASE_CPS 60
 #define BASE_CYCLE_FRACTION 0x20
 
-typedef struct __attribute__((packed)) {
+
+typedef struct __PACKED__ {
     int8_t speed;
     int8_t count;
     int8_t skip;

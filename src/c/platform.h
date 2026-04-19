@@ -9,7 +9,13 @@
 #include <stdio.h>
 #include <limits.h>
 
-
 extern int randint();
+
+
+#ifdef __CC65__ 
+#define __PACKED__
+#else
+#define __PACKED__ __attribute__((packed))
+#endif
 
 #endif

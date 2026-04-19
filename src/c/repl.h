@@ -47,6 +47,15 @@ extern uint8_t editor_mode;
 #define MF_INSERT  0x01
 
 
+#ifdef __CC65__
+
+#define toggle_mode(flag)   editor_mode = editor_mode ^ flag
+#define set_mode(flag)      editor_mode = editor_mode | flag
+#define clear_mode(flag)    editor_mode = editor_mode & ~flag
+#define test_mode(flag)     (editor_mode & flag)
+
+#else
+
 inline uint8_t toggle_mode(uint8_t flag) {
     return editor_mode = editor_mode ^ flag;
 }
@@ -62,6 +71,8 @@ inline uint8_t clear_mode(uint8_t flag) {
 inline uint8_t test_mode(uint8_t flag) {
     return editor_mode & flag;
 }
+
+#endif
 
 extern uint8_t repl_storage[REPL_BUFFER_SIZE + 1];
 extern uint8_t row_status[REPL_DISPLAY_ROWS];
