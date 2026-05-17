@@ -18,6 +18,7 @@ ifeq ($(TARGET),a78_6502)
   CC := ../../../cc65/bin/cl65
   LINK := ../../../cc65/bin/ar65
   CFLAGS := -c -O -t atari7800 -I .
+  DFLAGS := -D REPL_DISPLAY_COLS=40 -D REPL_DISPLAY_ROWS=24
   LFLAGS := r
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build
@@ -52,7 +53,7 @@ all: $(OUTPUTS)
 
 $(OUTDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -o $@ $< 
+	$(CC) $(CFLAGS) $(DFLAGS) -o $@ $< 
 
 $(LIB): $(OBJS) 
 	@mkdir -p $(dir $(LIB))

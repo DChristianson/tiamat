@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiamat 7800</title>
+    <meta name="description" content="Launch the Tiamat Atari 7800 build in a JavaScript emulator.">
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #111827;
+            --panel: #1f2937;
+            --text: #f9fafb;
+            --muted: #9ca3af;
+            --accent: #60a5fa;
+            --border: #374151;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .page {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 1.8rem;
+        }
+
+        p {
+            margin: 0 0 10px;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+
+        .row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        a.button,
+        button {
+            appearance: none;
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: #08111f;
+            font-weight: 700;
+            text-decoration: none;
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        a.secondary {
+            background: transparent;
+            color: var(--text);
+            border-color: var(--border);
+        }
+
+        .emulator-shell {
+            background: #0b1220;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        #js7800__target {
+            min-height: 560px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-top: 16px;
+        }
+
+        .cartselect select {
+            min-width: 280px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #111827;
+            color: var(--text);
+        }
+
+        code {
+            color: #bfdbfe;
+        }
+
+        .warning {
+            color: #fcd34d;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+        <div class="panel">
+            <h1>Tiamat 7800</h1>
+            <p>This page launches the Atari 7800 ROM from src/a78/main.a78 using the JS7800 JavaScript emulator.</p>
+            <p id="status">Preparing emulator…</p>
+        </div>
+
+        <div class="emulator-shell">
+            <div id="content">
+                <div class="drop__div"></div>
+                <div id="js7800__target"></div>
+                <div class="controls">
+                    <div class="cartselect">
+                        <select id="cartselect__select"></select>
+                    </div>
+                    <div id="select-local-file"></div>
+                    <div id="select-remote-file"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/js7800.min.js"></script>
+    <script>
+        const romPath = './build/a78_6502/tiamat.a78';
+        const romUrl = new URL(romPath, window.location.href).href;
+        const status = document.getElementById('status');
+        const showMessage = function (message, timeout) {
+            status.textContent = message;
+            if (timeout) {
+                setTimeout(function () { status.textContent = ''; }, timeout);
+            }
+        };
+        const errorHandler = function (error, logToConsole) {
+            if (logToConsole == undefined) {
+                logToConsole = true;
+            }
+            if (logToConsole) {
+                console.error(error);
+            }
+        };
+
+        function startEmulation(blob) {
+            var reader = new FileReader();
+            reader.readAsBinaryString(blob);
+            reader.onloadend = function () {
+                var result = reader.result;
+                var len = result.length;
+                var cart = new Array(len);
+                for (var i = 0; i < len; i++) {
+                    cart[i] = result.charCodeAt(i);
+                }
+                js7800.Main.startEmulation(cart);
+            };
+        }
+        var onEmulationStartedCb = null;
+        function loadFromUrl(url) {
+
+            if (!onEmulationStartedCb) {
+                onEmulationStartedCb = new js7800.Events.Listener(
+                    "onEmulationStarted",
+                    function () { showMessage("Emulation started", 3000); }
+                );
+                js7800.Events.addListener(onEmulationStartedCb);
+            }
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', url);
+            xhr.responseType = 'blob';
+            xhr.onload = function () {
+                try {
+                    startEmulation(xhr.response);
+                } catch (e) {
+                    errorHandler(url + " (" + e + ")");
+                }
+            }
+            xhr.onerror = function () {
+                console.log("Failed to load " + url);
+            };
+            xhr.send();
+        }
+
+        const siteInit = function (in7800) {
+            js7800 = in7800;
+            var main = js7800.Main;
+            var cbar = js7800.ControlsBar;
+            var debug = false;
+            //js7800.Events.setParentEvents(main.Events);
+
+            // Configure and init js7800 module
+            main.setErrorHandler(errorHandler);
+            main.init('js7800__target', { debug: debug });
+
+            // js7800 parent element
+            var parent = document.getElementById('js7800__fullscreen-container');
+
+            // Listen for full screen change events
+            js7800.Events.addListener(
+                new js7800.Events.Listener("fullscreen",
+                    function (isFullscreen) {
+                        lbBUtton.getElement().style.display =
+                            isFullscreen ? "none" : "block";
+                        fsSelect.parentElement.style.display =
+                            isFullscreen ? "flex" : "none";
+                    }));
+
+            // Show error event listener
+            js7800.Events.addListener(new js7800.Events.Listener("showError",
+                function (message) { errorHandler(message); }));
+
+        };
+        (function () {
+            if (typeof js7800 !== 'undefined') {
+                siteInit(js7800);
+                loadFromUrl(romUrl);
+            } else {
+                status.textContent = 'Unable to load JS7800 assets.';
+            }
+        }());
+    </script>
+</body>
+
+</html>

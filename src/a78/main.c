@@ -1,67 +1,171 @@
 #include <atari7800.h>
+
+#include "audio_driver.h"
 #include "repl.h"
+#include "tiamat.h"
+
+#define ROW_LENGTH         40     // 40 characters per row
+#define NUM_OF_ROWS        24     // 24 rows
+#define MAX_PROGRAM_SIZE   256
 
 // define basic types for convenience
 typedef unsigned char byte;	// 8-bit unsigned
 typedef signed char sbyte;	// 8-bit signed
 typedef unsigned short word;	// 16-bit signed
 
-// https://8bitworkshop.com/v3.12.0/?platform=atari7800&file=wsync.c
-#define STROBE(addr)	__asm__ ("sta %w", addr)
-#define WSYNC()		STROBE(0x24)
 #define MSTAT_VBLANK	0x80
-#define SWCHA  280
 
-// https://forums.atariage.com/topic/332834-atari7800-target-is-now-officially-in-cc65/
-void main() {
-    //
-    // set up dll
-    //
+extern void refresh_source_display();
 
-    // STEPS: call asm to build simple dll
-
-
-            jsr s_build_terminal_dll
-        jsr s_init_terminal // load sample data
-        
-//     bit MSTAT  ;Wait for VBLANK
-//     bpl mainloop
-    
-//     inc frame
-// ;
-// ; DO NOTHING
-// ;
-    
-// vbloop
-//         bit MSTAT  ;Wait for VBLANK to end
-//         bmi vbloop
-        
-//         jmp mainloop ;Loop
-
-
-  byte y1 = 110;	// Y start of bar
-  byte y2 = 10;		// height of bar
-  byte i;
-  while (1) {
-    // wait for end of frame / start of vblank
-    // vbloop
-    //     bit MSTAT  ;Wait for VBLANK to end
-    //     bmi vbloop
-    while ((MARIA.mstat & MSTAT_VBLANK) == 0) ;
-    // wait for end of vblank / start of frame
-    while ((MARIA.mstat & MSTAT_VBLANK) != 0) ;
-    // skip scanlines until at top of bar
-    for (i=0; i<y1; i++) {
-      WSYNC();
-    }
-    // set the background color on each scanline
-    for (i=0; i<y2; i++) {
-      MARIA.bkgrnd = SWCHA - i;
-      WSYNC();
-    }
-    // clear the background after the final scanline
-    MARIA.bkgrnd = 0;
-    // move bar slowly downward
-    y1++;
-  }
+int randint() {
+    return rand();
 }
+
+
+extern const uint8_t *example_library[];
+extern uint8_t *progRAM0;
+extern uint8_t *progRAM1;
+
+extern uint8_t get_key();
+uint8_t input_code;
+
+const uint8_t _NOTES[] = {
+    'c', 'C', 'd', 'D', 'e', 'f', 'F', 'g', 'G', 'a', 'A', 'b'
+};
+
+static void vram_write_char_at(uint8_t col, uint8_t row, char c) {
+    if (row < NUM_OF_ROWS && col < ROW_LENGTH) {
+        repl_storage[row * ROW_LENGTH + col] = (uint8_t)c;
+    }
+}
+
+static uint8_t vram_write_uint8(uint8_t col, uint8_t row, uint8_t val) {
+    vram_write_char_at(col + 0, row, '0' + (val / 100));
+    vram_write_char_at(col + 1, row, '0' + ((val / 10) % 10));
+    vram_write_char_at(col + 2, row, '0' + (val % 10));
+    return col + 3;
+}
+
+static uint8_t vram_write_str_at(uint8_t col, uint8_t row, const char *str) {
+    while (col < ROW_LENGTH) {
+        const char c = *(str++);
+        if (c == '\0') {
+            break;
+        }
+        vram_write_char_at(col++, row, c);
+    }
+    return col;
+}
+
+void refresh_status_bar() {
+    uint8_t col = 0;
+    uint8_t row = NUM_OF_ROWS - 1;
+    uint8_t ch;
+    uint8_t note;
+    uint8_t nc;
+    uint8_t no;
+
+    if (test_mode(MF_ESCAPE)) {
+        col = vram_write_str_at(col, row, "(U)pdate (P)");
+        col = vram_write_str_at(col, row, test_mode(MF_PLAY) ? "ause" : "lay ");
+        col = vram_write_str_at(col, row, " (L)ibrary (I)ns");
+        return;
+    }
+
+    for (ch = 0; ch < MAX_CHANNELS; ch++) {
+        note = channel_note[ch];
+        vram_write_char_at(col++, row, 'N');
+        vram_write_char_at(col++, row, '0' + ch);
+        vram_write_char_at(col++, row, ':');
+        if (note == 0) {
+            vram_write_char_at(col++, row, '.');
+            vram_write_char_at(col++, row, '.');
+        } else {
+            note -= 1; // make it 0 indexed
+            nc = note % 12;
+            no = note / 12;
+            vram_write_char_at(col++, row, _NOTES[nc]);
+            vram_write_char_at(col++, row, '1' + no);
+        }
+    }
+
+    vram_write_char_at(col++, row, ' ');
+    vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
+    vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
+    vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
+    vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
+    vram_write_char_at(col++, row, ' ');
+    vram_write_char_at(col++, row, 'M');
+    vram_write_uint8(col++, row, output_queue_length);
+    col += 2;
+    vram_write_char_at(col++, row, ' ');
+    if (error_code > 0) {
+        vram_write_char_at(col++, row, 'E');
+        vram_write_uint8(col++, row, error_code);
+    } else {
+        vram_write_str_at(col, row, "    ");
+    }
+
+}
+
+
+void main()
+{
+    repl_init();
+    init_context(repl_storage, progRAM0, progRAM1, MAX_PROGRAM_SIZE, ROW_LENGTH);
+    reset_compiler_state();
+    reset_playback_state();
+
+    repl_load_data(example_library[0]);
+
+    // run
+  	while (1) {
+        if (test_mode(MF_UPDATE)) {
+            // load program
+            int state = compile_token();
+            if (state <= 0) {
+                clear_mode(MF_UPDATE);
+                set_mode(MF_SWAP);
+            }
+
+        } else {
+          input_code = get_key();
+          if (input_code != 255) { // A or B 
+            repl_process_key(input_code);
+          }
+        }
+
+        if (test_mode(MF_PLAY)) {
+            // run program
+            if (update_channels() <= 0) {
+                if (test_mode(MF_SWAP)) {
+                    clear_mode(MF_SWAP);
+                    swap_code_buffers();
+                }
+                reset_playback_state();
+            }
+        } else if (test_mode(MF_SWAP)) {
+            clear_mode(MF_SWAP);
+            swap_code_buffers();
+            reset_playback_state();
+        }
+
+
+        refresh_source_display();
+        refresh_status_bar();
+        
+        if (test_mode(MF_PLAY)) {
+            update_audio();
+        } else {
+            clear_audio();
+        }
+
+        // wait for vblank to end
+        while ((MARIA.mstat & MSTAT_VBLANK) != 0) ;
+
+        // wait for vblank to start
+        while ((MARIA.mstat & MSTAT_VBLANK) == 0) ;
+
+  	}
+
+  }

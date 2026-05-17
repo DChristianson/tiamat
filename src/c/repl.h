@@ -15,9 +15,6 @@
 #define REPL_BUFFER_SIZE REPL_DISPLAY_COLS * REPL_DISPLAY_ROWS
 #endif
 
-#define REPL_LIBRARY_SIZE 10
-extern const uint8_t* example_library[REPL_LIBRARY_SIZE];
-
 /* Stella+KeyPortari key codes */
 #define KEY_TAB              9
 #define KEY_RETURN          13

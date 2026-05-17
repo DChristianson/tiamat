@@ -690,6 +690,8 @@ void refresh_status_bar() {
 
 }
 
+extern const uint8_t *example_library[];
+
 int elf_main(uint32_t* args)
 {
 
