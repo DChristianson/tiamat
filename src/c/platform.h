@@ -18,4 +18,16 @@ extern int randint();
 #define __PACKED__ __attribute__((packed))
 #endif
 
+
+/* Configurable buffer size; can be overridden via compiler -D flags */
+#ifndef REPL_DISPLAY_ROWS
+#define REPL_DISPLAY_ROWS 14
+#endif
+#ifndef REPL_DISPLAY_COLS
+#define REPL_DISPLAY_COLS 36
+#endif
+#ifndef REPL_BUFFER_SIZE
+#define REPL_BUFFER_SIZE REPL_DISPLAY_COLS * REPL_DISPLAY_ROWS
+#endif
+
 #endif

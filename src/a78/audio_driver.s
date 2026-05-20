@@ -62,7 +62,7 @@ _tm_play_sample_rest:
     sta audvx,x
     jmp _tm_update_note_return
 standard_tuning:
-    lda #10;_channel_note,x
+    lda _channel_note,x
     beq _tm_play_rest
     tay
     sec

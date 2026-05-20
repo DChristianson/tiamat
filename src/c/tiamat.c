@@ -122,6 +122,9 @@ int read_token() {
         token_src_next_line_index += token_src_line_length;
     }
 
+    if (token_src_index >= (REPL_BUFFER_SIZE - REPL_DISPLAY_COLS)) {
+        return 0; // end of input
+    }
     c = token_src[token_src_index++];
 
     /* comment: skip to end of line */
@@ -196,14 +199,15 @@ static int precedence_of(char op) {
 /* Helper to parse integer tokens (returns 0 on failure) */
 uint8_t parse_token() {
     char c;
+    int octave;
     uint8_t i;
+    uint8_t v;
     c = token[0];
     if (c == '~') {
         return 0;
     }
 
     if (c >= '0' && c <= '9') {
-        uint8_t v;
         v = c - '0';
         for (i = 1; token[i] != '\0'; i++) {
             c = token[i];
@@ -227,40 +231,36 @@ uint8_t parse_token() {
     } else if (token[0] == 's' && token[1] == 'n') {
         return 86; // snare
     } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] <= '9') {
-        int ch;
-        ch = token[2] - '0';
-        if (ch >= 0 && ch < MAX_CHANNELS) {
-            return 87 + ch; // channel sample
+        v = token[2] - '0';
+        if (v < MAX_CHANNELS) {
+            return 87 + v; // channel sample
         }
     }
 
     if (c >= 'a' && c <= 'g') {
-        int n;
-        char d;
-        int octave;
         switch (c) {
-            case 'c': n = 1; break;
-            case 'd': n = 3; break;
-            case 'e': n = 5; break;
-            case 'f': n = 7; break;
-            case 'g': n = 8; break;
-            case 'a': n = 10; break;
-            case 'b': n = 12; break;
+            case 'c': v = 1; break;
+            case 'd': v = 3; break;
+            case 'e': v = 5; break;
+            case 'f': v = 7; break;
+            case 'g': v = 8; break;
+            case 'a': v = 10; break;
+            case 'b': v = 12; break;
         }
-        d = token[1];
-        if (d == 's' || d == '#') {
-            n += 1;   
-            d = token[2];
+        c = token[1];
+        if (c == 's' || c == '#') {
+            v += 1;   
+            c = token[2];
         }
         octave = 4; // default octave
-        if (d >= '0' && d <= '9') {
-            octave = d - '0' - 1;
+        if (c >= '0' && c <= '9') {
+            octave = c - '0' - 1;
         }
-        n += octave * 12;
-        if (n < 1 || n > 84) {
+        v += octave * 12;
+        if (v < 1 || v > 84) {
             return 0; // out of range
         }
-        return n;
+        return v;
     }
 
     return 0; // unrecognized token

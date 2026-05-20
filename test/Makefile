@@ -12,11 +12,11 @@ debug: $(BINS)
 release: CFLAGS = -std=c11 -O2 -DNDEBUG $(INCLUDES)
 release: $(BINS)
 
-test_tiamat: c/test_tiamat.c ../src/c/tiamat.c
-	$(CC) $(CFLAGS) c/test_tiamat.c ../src/c/tiamat.c -o test_tiamat
+test_tiamat: ../src/c/test_tiamat.c ../src/c/tiamat.c
+	$(CC) $(CFLAGS) ../src/c/test_tiamat.c ../src/c/tiamat.c -o test_tiamat
 
-repl_test: c/test_repl.c ../src/c/repl.c
-	$(CC) $(CFLAGS) c/test_repl.c ../src/c/repl.c -o repl_test
+repl_test: ../src/c/test_repl.c ../src/c/repl.c
+	$(CC) $(CFLAGS) ../src/c/test_repl.c ../src/c/repl.c -o repl_test
 
 
 clean:

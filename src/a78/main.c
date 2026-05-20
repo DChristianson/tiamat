@@ -23,8 +23,8 @@ int randint() {
 
 
 extern const uint8_t *example_library[];
-extern uint8_t *progRAM0;
-extern uint8_t *progRAM1;
+extern uint8_t progRAM0[MAX_PROGRAM_SIZE];
+extern uint8_t progRAM1[MAX_PROGRAM_SIZE];
 
 extern uint8_t get_key();
 uint8_t input_code;
@@ -149,7 +149,6 @@ void main()
             swap_code_buffers();
             reset_playback_state();
         }
-
 
         refresh_source_display();
         refresh_status_bar();
