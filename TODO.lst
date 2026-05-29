@@ -51,6 +51,8 @@ DONE
    - show global controls
    - show inputs
  - glitches
+   - in elf driver, loading of sample programs w capital letters can trigger events
+   - in 7800, lower and upper case letters indistinguishable
    - example 2 doesn't play or display right
    - example 3 may not be right (multiply working right?)
    - example 4 doesn't play right (choose not properly implemented)
@@ -88,25 +90,41 @@ DONE
      - status bar shows what's going on / state
      - be able to update while playing
      - update should restarts on cycle end
+     - be able to type capital letters at least in comments?
+     - load examples?
+   - tiamat x-5 7800 version
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
+ - 7800 version
+   - lowercase font
 MVP
+ - 7800 version
+   - in 7800, status area is part of repl, needs to be separate
+   - in 7800, bottom of screen shows random memory stuff
+   - choose colors
+   - figure out ideal screen size
+   - be able to set ring tuning
+   - set up online test site
+   - POKEY support
+   - YM2151 support
  - glitches
-   - in elf driver, loading of sample programs w capital letters can trigger events
-   - samples not implemented? for elf driver
    - elf driver note display is wrong for e (shows f)
-   - same freq notes indistinct from each other when played together
+   - elf driver unstable? does not always start up
    - arpeggio example is wrong
+   - samples not implemented? for elf driver
+   - need minimal ADSR, same freq notes indistinct from each other when played together
    - fry command in stella crashes game
    - in .a26 demo frame rate not stable with tones
+ - emulator support
+   - scroll lock in stella
+   - fry is too close to delete
  - testing gauntlet
    - test programs
      - second channel
      - bytebeat
-     - volume change
      - tuning change
+     - volume change
      - wf control
-   - tests for all language capabilities
      - cycle
      - alter
      - *
@@ -116,18 +134,12 @@ MVP
      - notes
      - samples
      - channel 
- - emulator support
-   - scroll lock in stella
-   - fry is too close to delete
  - experiments
    - tiamat x-1 full repl
-     - be able to type capital letters at least in comments?
      - handle del vs backspace, etc
      - handle control chars?
-     - load examples?
    - tiamat x-2 program to force tia counter distortion experience
    - tiamat x-4 bytebeat function experiment
-   - tiamat x-5 7800 version
    - tiamat x-8 paddle / keypad support
    - tiamat x-9 super repl
      - advanced edits: clear program, clear lines, undo
@@ -185,7 +197,6 @@ MVP
    - c code: no warnings
    - c code: cc65 compatibility
 STRETCH
- - 7800 version?
  - ai bytebeat generator
  - test get real hardware
  - test on mister
@@ -194,7 +205,3 @@ STRETCH
    - tiatune
     - https://github.com/utz82/tiatune/blob/master/main.asm
    - atarivox
-   - POKEY (7800)
-   - GM.. (7800)
-
-
