@@ -97,17 +97,45 @@ DONE
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
  - 7800 version
    - lowercase font
-MVP
- - 7800 version
    - in 7800, status area is part of repl, needs to be separate
    - in 7800, bottom of screen shows random memory stuff
-   - choose colors
-   - figure out ideal screen size
-   - be able to set ring tuning
-   - set up online test site
+   - figure out ideal screen size ...think we are okay NTSC
+   - be able to use ring tuning
+    - experiment 1: self modifying scale play with interrupt
+    - experiment 3: two channel sound
+MVP
+ - code
+   - c code: need to make sure vars are typed and sized properly
+     - make sure no int 
+     - use a Hungarian notation to split up addresses, indexes, bytes, etc?
+   - make of a26 app not using lib correctly
+   - c code: linking of a26 missing some stdlib functions
+   - c code: hook up rand
+   - c code: proper test runner
+   - c code: top level make file
+   - decide makefile organization of different targets
+   - within ELF split compile / repl / audio responsibilities
+   - c code: look for space improvement use compile time macros
+   - c code: no warnings
+   - c code: cc65 compatibility
+ - 7800 version
+   - all examples run
+    - * not working
+    - too long example not working
+    - samples not tested
    - POKEY support
+    - experiment 1: add new channels for POKEY
+    - experiment 2: add POKEY driver
+   - can it run in 8-bit workshop?
+   - be able to use ring tuning
+    - experiment 4: extend syntax to set option?
+    - experiment 5: document and cleanup
    - YM2151 support
- - glitches
+   - set up online test site
+    - custom controls
+    - save/load songs 
+   - choose colors
+ - a26_elf version glitches
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up
    - arpeggio example is wrong
@@ -115,11 +143,11 @@ MVP
    - need minimal ADSR, same freq notes indistinct from each other when played together
    - fry command in stella crashes game
    - in .a26 demo frame rate not stable with tones
- - emulator support
+ - stella emulator support
    - scroll lock in stella
    - fry is too close to delete
- - testing gauntlet
-   - test programs
+ - testing gauntlet 
+   - build gold standard tests for note generation
      - second channel
      - bytebeat
      - tuning change
@@ -140,6 +168,7 @@ MVP
      - handle control chars?
    - tiamat x-2 program to force tia counter distortion experience
    - tiamat x-4 bytebeat function experiment
+   - tiamat x-5 adsr
    - tiamat x-8 paddle / keypad support
    - tiamat x-9 super repl
      - advanced edits: clear program, clear lines, undo
@@ -185,17 +214,6 @@ MVP
    - dump script
    - compare script
    - need to sort out compiler opts
- - code
-   - make of a26 app not using lib correctly
-   - c code: linking of a26 missing some stdlib functions
-   - c code: hook up rand
-   - c code: proper test runner
-   - c code: top level make file
-   - decide makefile organization of different targets
-   - within ELF split compile / repl / audio responsibilities
-   - c code: look for space improvement use compile time macros
-   - c code: no warnings
-   - c code: cc65 compatibility
 STRETCH
  - ai bytebeat generator
  - test get real hardware

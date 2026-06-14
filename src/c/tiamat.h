@@ -3,11 +3,6 @@
 
 #include "platform.h"
 
-#define MAX_TOKEN_LEN 4
-#define MAX_ERROR_LEN 32
-#define MAX_CHANNELS 2
-#define MAX_PROGRAM_SIZE 256
-
 /* IL code values */
 #define IL_CYCLE  0x80
 #define IL_NOTE   0x90

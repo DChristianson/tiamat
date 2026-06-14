@@ -23,6 +23,7 @@ extern int cursor_row;
 extern int cursor_col;
 
 extern uint8_t editor_mode;
+extern uint8_t editor_command;
 
 #define MF_ESCAPE  0x80
 #define MF_UPDATE  0x40

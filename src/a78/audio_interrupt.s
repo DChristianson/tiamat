@@ -1,0 +1,55 @@
+
+        .include "atari7800.inc"
+
+        .export         NMIHandler
+        .export _audq0 := _audq0_lda + 1
+        .export _audq1 := _audq1_lda + 1
+        .export _audfq0 := _audfq0_adc + 1
+        .export _audfq1 := _audfq1_adc + 1
+        .export _audf0 := _audf0_lda + 1
+        .export _audf1 := _audf1_lda + 1
+
+
+    .zeropage
+
+_shadow_a:
+    .res 1
+_shadow_x:
+    .res 1
+_shadow_y:
+    .res 1
+
+        .data
+
+NMIHandler:
+
+    sta _shadow_a
+    stx _shadow_x
+    sty _shadow_y
+; write audf0
+_audq0_lda:
+    lda #0            ; 2  2     
+    clc               ; 2  4
+_audfq0_adc:
+    adc #0            ; 2  6         
+    sta _audq0        ; 3  9
+_audf0_lda:
+    lda #0            ; 2 11   
+    adc #0            ; 2 13
+    sta AUDF0         ; 3 16
+; write audf1
+_audq1_lda:
+    lda #0            ; 2 18     
+    clc               ; 2 20
+_audfq1_adc:
+    adc #0            ; 2 22         
+    sta _audq1        ; 3 25
+_audf1_lda:
+    lda #0            ; 2 27 
+    adc #0            ; 2 29
+    sta AUDF1         ; 3 32
+    lda _shadow_a
+    ldx _shadow_x
+    ldy _shadow_y
+    rti               ;
+

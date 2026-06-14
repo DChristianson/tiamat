@@ -12,6 +12,7 @@
 
 
 TERMINAL_BUFFER_ROWS = 24
+STATUS_ROW = TERMINAL_BUFFER_ROWS
 TERMINAL_BUFFER_COLS = 40
 MAX_PROGRAM_SIZE = 256
 
@@ -26,6 +27,9 @@ _zone_addr_hi:
 
 _repl_storage:
         .res TERMINAL_BUFFER_ROWS * TERMINAL_BUFFER_COLS
+_repl_last_row = (_repl_storage + (TERMINAL_BUFFER_ROWS -1) * TERMINAL_BUFFER_COLS)
+_status_row:
+        .res TERMINAL_BUFFER_COLS
 _progRAM0:
         .res MAX_PROGRAM_SIZE
 _progRAM1:
@@ -238,57 +242,62 @@ zone23: TextZone 23
         NullHeader 0, 0
 zone24: TextZone 24
         NullHeader 0, 0
-zone25: TextZone 25
-        NullHeader 0, 0
-zone26: TextZone 26
-        NullHeader 0, 0
-zone27: TextZone 27
-        NullHeader 0, 0
+; zone25: TextZone 25
+;         NullHeader 0, 0
+; zone26: TextZone 26
+;         NullHeader 0, 0
+; zone27: TextZone 27
+;         NullHeader 0, 0
 
 _dll:
 Topscanlines:                           ; 9 lines
-        DLLentry 8, nh
+        DLLentry $80 + 8, nh
 
 Displaylines:
-        DLLentry DLL_HEADER_LINES_8, zone0           ; NMI interrupt from end of prev zone
-        DLLentry DLL_HEADER_LINES_8, zone1
-        DLLentry DLL_HEADER_LINES_8, zone2
-        DLLentry DLL_HEADER_LINES_8, zone3
-        DLLentry DLL_HEADER_LINES_8, zone4
-        DLLentry DLL_HEADER_LINES_8, zone5
-        DLLentry DLL_HEADER_LINES_8, zone6
-        DLLentry DLL_HEADER_LINES_8, zone7
-        DLLentry DLL_HEADER_LINES_8, zone8
-        DLLentry DLL_HEADER_LINES_8, zone9
-        DLLentry DLL_HEADER_LINES_8, zone10
-        DLLentry DLL_HEADER_LINES_8, zone11
-        DLLentry DLL_HEADER_LINES_8, zone12
-        DLLentry DLL_HEADER_LINES_8, zone13
-        DLLentry DLL_HEADER_LINES_8, zone14
-        DLLentry DLL_HEADER_LINES_8, zone15
-        DLLentry DLL_HEADER_LINES_8, zone16
-        DLLentry DLL_HEADER_LINES_8, zone17
-        DLLentry DLL_HEADER_LINES_8, zone18
-        DLLentry DLL_HEADER_LINES_8, zone19
-        DLLentry DLL_HEADER_LINES_8, zone20
-        DLLentry DLL_HEADER_LINES_8, zone21
-        DLLentry DLL_HEADER_LINES_8, zone22
-        DLLentry DLL_HEADER_LINES_8, zone23
-        DLLentry DLL_HEADER_LINES_8, zone24
-        DLLentry DLL_HEADER_LINES_8, zone25
-        DLLentry DLL_HEADER_LINES_8, zone26
-        DLLentry DLL_HEADER_LINES_8, zone27
+        DLLentry $80 + DLL_HEADER_LINES_8, zone0 
+        DLLentry $80 + DLL_HEADER_LINES_8, zone1
+        DLLentry $80 + DLL_HEADER_LINES_8, zone2
+        DLLentry $80 + DLL_HEADER_LINES_8, zone3
+        DLLentry $80 + DLL_HEADER_LINES_8, zone4
+        DLLentry $80 + DLL_HEADER_LINES_8, zone5
+        DLLentry $80 + DLL_HEADER_LINES_8, zone6
+        DLLentry $80 + DLL_HEADER_LINES_8, zone7
+        DLLentry $80 + DLL_HEADER_LINES_8, zone8
+        DLLentry $80 + DLL_HEADER_LINES_8, zone9
+        DLLentry $80 + DLL_HEADER_LINES_8, zone10
+        DLLentry $80 + DLL_HEADER_LINES_8, zone11
+        DLLentry $80 + DLL_HEADER_LINES_8, zone12
+        DLLentry $80 + DLL_HEADER_LINES_8, zone13
+        DLLentry $80 + DLL_HEADER_LINES_8, zone14
+        DLLentry $80 + DLL_HEADER_LINES_8, zone15
+        DLLentry $80 + DLL_HEADER_LINES_8, zone16
+        DLLentry $80 + DLL_HEADER_LINES_8, zone17
+        DLLentry $80 + DLL_HEADER_LINES_8, zone18
+        DLLentry $80 + DLL_HEADER_LINES_8, zone19
+        DLLentry $80 + DLL_HEADER_LINES_8, zone20
+        DLLentry $80 + DLL_HEADER_LINES_8, zone21
+        DLLentry $80 + DLL_HEADER_LINES_8, zone22
+        DLLentry $80 + DLL_HEADER_LINES_8, zone23
+;        DLLentry DLL_HEADER_LINES_8, zone24
+        ; DLLentry DLL_HEADER_LINES_8, zone25
+        ; DLLentry DLL_HEADER_LINES_8, zone26
+        ; DLLentry DLL_HEADER_LINES_8, zone27
 
 Bottomscanlines:
-        DLLentry $80+15, nh             ; NMI interrupt at end of display
-        DLLentry 9, nh
-        DLLentry 15, nh
-        DLLentry 8, nh
+        DLLentry $80 + 15, nh 
+        DLLentry $80 + 9, nh
+        DLLentry $80 + 15, nh
+        DLLentry $80 + 8, nh
 
         .rodata
 
+TEXT_ZONE_ADDRESS_A_OFFSET_LO = 0
+TEXT_ZONE_ADDRESS_A_OFFSET_HI = 2
+TEXT_ZONE_ADDRESS_B_OFFSET_LO = 5
+TEXT_ZONE_ADDRESS_B_OFFSET_HI = 7
 CURSOR_DLL_WIDTH_OFFSET = 11
 CURSOR_DLL_HPOS_OFFSET = 13
+
 
 _zones_lo:
         .byte <zone0
@@ -344,6 +353,7 @@ _zones_hi:
 
         .proc _refresh_source_display
 
+; update cursor
         ldy #CURSOR_DLL_WIDTH_OFFSET
         lda #0
         sta (_zone_addr),y
@@ -359,6 +369,28 @@ _zones_hi:
         asl
         ldy #CURSOR_DLL_HPOS_OFFSET
         sta (_zone_addr),y
+; update status
+        lda _cursor_row
+        cmp #TERMINAL_BUFFER_ROWS-1
+        bne _status_display
+        lda #<_repl_last_row
+        sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_LO
+        lda #>_repl_last_row
+        sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_HI
+        lda #<(_repl_last_row + TERMINAL_BUFFER_COLS / 2)
+        sta zone23 + TEXT_ZONE_ADDRESS_B_OFFSET_LO
+        lda #>(_repl_last_row + TERMINAL_BUFFER_COLS / 2)
+        sta zone23 + TEXT_ZONE_ADDRESS_B_OFFSET_HI
+        rts
+_status_display:
+        lda #<_status_row
+        sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_LO
+        lda #>_status_row
+        sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_HI
+        lda #<(_status_row + TERMINAL_BUFFER_COLS / 2)
+        sta zone23 + TEXT_ZONE_ADDRESS_B_OFFSET_LO
+        lda #>(_status_row + TERMINAL_BUFFER_COLS / 2)
+        sta zone23 + TEXT_ZONE_ADDRESS_B_OFFSET_HI
         rts
 
         .endproc

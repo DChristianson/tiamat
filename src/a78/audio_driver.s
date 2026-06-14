@@ -5,14 +5,22 @@
         .export         _clear_audio
         .export         _channel_tuning
         .import         _channel_note
+        .import         _audq0
+        .import         _audq1
+        .import         _audfq0
+        .import         _audfq1
+        .import         _audf0
+        .import         _audf1
 
         .zeropage
 
+; TODO: remove
 audcx = AUDC0
-audfx = AUDF0
 audvx = AUDV0
-audqx:
+audfx = AUDF0
+audtx:
     .res 2
+
 _channel_tuning:
     .res 2
 
@@ -25,97 +33,120 @@ _clear_audio:
     rts
 
 _update_audio:
-    ldx #1
-_tm_update_note:
-    ldy _channel_tuning,x
-    lda TUNING_FN_HI,y
-    pha
-    lda TUNING_FN_LO,y
-    pha
-    rts
-_tm_update_note_return:
-    dex
-    bpl _tm_update_note
+; tia channel1
+    ldy _channel_note+1
+    beq _tm_play_rest_1
+    cpy #NOTE_SAMPLE
+    bpl _tm_play_sample_1
+    lda SCALE_AUDCX_TIUNA,y
+    sta audcx+1
+    ; TODO: allow change of tuning
+    jmp _tm_ring_tuning_1
+_tm_play_rest_1:
+    sty audvx+1
+_tm_update_note_0:
+    ldy _channel_note
+    beq _tm_play_rest_0
+    cpy #NOTE_SAMPLE
+    bpl _tm_play_sample_0
+    lda SCALE_AUDCX_TIUNA,y
+    sta audcx
+    ; TODO: allow change of tuning
+    jmp _tm_ring_tuning_0
+_tm_play_rest_0:
+    sty audvx
     rts
 
-_play_sample:
-    tay
+_tm_play_sample_1:
+    ; TODO: need a countdown timer
     lda SAMPLE_OFFSET_TABLE,y
     clc
-    adc audqx,x
+    adc audtx+1
     tay
     lda SAMPLE_FX_TABLE,y
     cmp #$ff
-    beq _tm_play_sample_rest
-    sta audfx,x
-    lda SAMPLE_CXVX_TABLE,y
-    sta audvx,x
-    lsr
-    lsr
-    lsr
-    lsr
-    sta audcx,x
-    inc audqx,x
-    jmp _tm_update_note_return
-_tm_play_sample_rest:
+    beq _tm_play_rest_1
+    sta _audf1
     lda #0
-    sta audvx,x
-    jmp _tm_update_note_return
-standard_tuning:
-    lda _channel_note,x
-    beq _tm_play_rest
+    sta _audq1
+    sta _audfq1
+    lda SAMPLE_CXVX_TABLE,y
+    sta audvx+1
+    lsr
+    lsr
+    lsr
+    lsr
+    sta audcx+1
+    inc audtx+1
+    jmp _tm_update_note_0
+
+_tm_play_sample_0:
+    lda SAMPLE_OFFSET_TABLE,y
+    clc
+    adc audtx
     tay
-    sec
-    sbc #NOTE_SAMPLE
-    bpl _play_sample
-    lda SCALE_AUDCX_TIUNA,y
-    sta audcx,x
-    ; force ring tuning to round freq based on fraction
+    lda SAMPLE_FX_TABLE,y
+    cmp #$ff
+    beq _tm_play_rest_0
+    sta _audf0
+    lda #0
+    sta _audq0
+    sta _audfq0
+    lda SAMPLE_CXVX_TABLE,y
+    sta audvx
+    lsr
+    lsr
+    lsr
+    lsr
+    sta audcx
+    inc audtx
+    rts
+
+_tm_flat_tuning_1:
     lda #128
     clc
     adc SCALE_FRAQ_TIUNA,y
-    jmp _tm_update_freq  
-ring_tuning:
-    lda _channel_note,x
-    beq _tm_play_rest
-    tay
-    sec
-    sbc #NOTE_SAMPLE
-    bpl _play_sample
-    lda SCALE_AUDCX_TIUNA,y
-    sta audcx,x
-    lda audqx,x
+    lda #0
+    sta _audq1
+    sta _audfq1
+    adc SCALE_AUDFX_TIUNA,y
+    sta _audf1
+    lda #15
+    sta audvx+1
+    jmp _tm_update_note_0
+
+_tm_ring_tuning_1:
+    lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
+    sta _audfq1
+    lda #0                     ; OP=$A9 CYC=2 SUM=38
+    adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
+    sta _audf1
+    lda #15
+    sta audvx+1
+    jmp _tm_update_note_0
+
+_tm_flat_tuning_0:
+    lda #128
     clc
     adc SCALE_FRAQ_TIUNA,y
-    sta audqx,x
-_tm_update_freq:
-    lda #0    
+    lda #0
+    sta _audq0
+    sta _audfq0
     adc SCALE_AUDFX_TIUNA,y
-_tm_save_freq:
-    sta audfx,x
-    ; TODO: apply waveform?
-    ; lda channel_timer_lo,x
-    ; cmp #$30; BUGBUG Magic number
-    ; lda channel_timer_hi,x
-    ; sbc #0
-    ; lda #15
-    ; bcs _tm_play_rest
-    ; lda #0
+    sta _audf0
     lda #15
-_tm_play_rest:
-    sta audvx,x
-    jmp _tm_update_note_return
+    sta audvx
+    rts
 
-TUNING_FN_LO:
-    .byte <(standard_tuning - 1)
-    .byte <(ring_tuning - 1)
-    .byte <(ring_tuning - 1)
-    .byte <(ring_tuning - 1)
-TUNING_FN_HI:
-    .byte >(standard_tuning - 1)
-    .byte >(ring_tuning - 1)
-    .byte >(ring_tuning - 1)
-    .byte >(ring_tuning - 1)
+_tm_ring_tuning_0:
+    lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
+    sta _audfq0
+    lda #0                     ; OP=$A9 CYC=2 SUM=38
+    adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
+    sta _audf0
+    lda #15
+    sta audvx
+    rts
 
         .segment "AUDIO_DATA"
         .align 256

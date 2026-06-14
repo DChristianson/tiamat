@@ -7,6 +7,7 @@
 #define ROW_LENGTH         40     // 40 characters per row
 #define NUM_OF_ROWS        24     // 24 rows
 #define MAX_PROGRAM_SIZE   256
+#define STATUS_ROW 24
 
 // define basic types for convenience
 typedef unsigned char byte;	// 8-bit unsigned
@@ -34,9 +35,7 @@ const uint8_t _NOTES[] = {
 };
 
 static void vram_write_char_at(uint8_t col, uint8_t row, char c) {
-    if (row < NUM_OF_ROWS && col < ROW_LENGTH) {
-        repl_storage[row * ROW_LENGTH + col] = (uint8_t)c;
-    }
+    repl_storage[row * ROW_LENGTH + col] = (uint8_t)c;
 }
 
 static uint8_t vram_write_uint8(uint8_t col, uint8_t row, uint8_t val) {
@@ -44,6 +43,19 @@ static uint8_t vram_write_uint8(uint8_t col, uint8_t row, uint8_t val) {
     vram_write_char_at(col + 1, row, '0' + ((val / 10) % 10));
     vram_write_char_at(col + 2, row, '0' + (val % 10));
     return col + 3;
+}
+
+static uint8_t vram_write_uint16(uint8_t col, uint8_t row, uint16_t val) {
+    vram_write_char_at(col + 4, row, '0' + (val % 10));
+    val = val / 10;
+    vram_write_char_at(col + 3, row, '0' + (val % 10));
+    val = val / 10;
+    vram_write_char_at(col + 2, row, '0' + (val % 10));
+    val = val / 10;
+    vram_write_char_at(col + 1, row, '0' + (val % 10));
+    val = val / 10;
+    vram_write_char_at(col, row, '0' + (val % 10));
+    return col + 5;
 }
 
 static uint8_t vram_write_str_at(uint8_t col, uint8_t row, const char *str) {
@@ -58,17 +70,20 @@ static uint8_t vram_write_str_at(uint8_t col, uint8_t row, const char *str) {
 }
 
 void refresh_status_bar() {
-    uint8_t col = 0;
-    uint8_t row = NUM_OF_ROWS - 1;
+    uint8_t col;
+    uint8_t row;
     uint8_t ch;
     uint8_t note;
     uint8_t nc;
     uint8_t no;
 
+    col = 0;
+    row = STATUS_ROW;
+
     if (test_mode(MF_ESCAPE)) {
         col = vram_write_str_at(col, row, "(U)pdate (P)");
-        col = vram_write_str_at(col, row, test_mode(MF_PLAY) ? "ause" : "lay ");
-        col = vram_write_str_at(col, row, " (L)ibrary (I)ns");
+        col = vram_write_str_at(col, row, test_mode(MF_PLAY) ? "ause" : "lay");
+        col = vram_write_str_at(col, row, " (L)ibrary (I)ns (D)el");
         return;
     }
 
@@ -96,14 +111,19 @@ void refresh_status_bar() {
     vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
     vram_write_char_at(col++, row, ' ');
     vram_write_char_at(col++, row, 'M');
-    vram_write_uint8(col++, row, output_queue_length);
-    col += 2;
+    vram_write_uint16(col++, row, output_queue_length);
+    col += 4;
     vram_write_char_at(col++, row, ' ');
     if (error_code > 0) {
         vram_write_char_at(col++, row, 'E');
-        vram_write_uint8(col++, row, error_code);
+        vram_write_uint8(col, row, error_code);
+        col += 3;
     } else {
         vram_write_str_at(col, row, "    ");
+        col += 4;
+    }
+    while (col < ROW_LENGTH) {
+        vram_write_char_at(col++, row, ' ');
     }
 
 }
