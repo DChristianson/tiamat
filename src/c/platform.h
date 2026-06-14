@@ -18,13 +18,11 @@ extern int randint();
 #define __PACKED__ __attribute__((packed))
 #endif
 
-#define opcode_t uint8_t
-#define token_t uint8_t
-#define note_t uint8_t
-#define timer_t uint16_t
-#define MAX_TIME UINT16_MAX
-#define index_t int16_t
-#define stack_pointer_t int8_t
+
+
+#define OPERATOR_STACK_SIZE 1024
+#define CYCLE_STACK_SIZE 64
+#define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
 
 /* Configurable options, can be overridden via compiler -D flags */
 

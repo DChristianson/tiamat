@@ -10,9 +10,6 @@
 
 #include "tiamat.h"
 
-#define OPERATOR_STACK_SIZE 1024
-#define CYCLE_STACK_SIZE 64
-#define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
 
 const uint8_t *token_src;
 int token_src_index;
@@ -242,7 +239,7 @@ uint8_t parse_token() {
             case 'c': v = 1; break;
             case 'd': v = 3; break;
             case 'e': v = 5; break;
-            case 'f': v = 7; break;
+            case 'f': v = 6; break;
             case 'g': v = 8; break;
             case 'a': v = 10; break;
             case 'b': v = 12; break;
@@ -708,7 +705,8 @@ int update_channels() {
                     frame->count--;
                 } else if (frame->count > 0) {
                     // jump back to cycle start
-                    channel_playback_index[i] = channel_playback_queue[i] + cycle_start;
+                    // BUGBUG: magic number 4 is the offset from the start of the cycle to the event parameter bytes, need to clean this up
+                    channel_playback_index[i] = channel_playback_queue[i] + cycle_start + 4;
                 }
 
             } else if (event_type == IL_DBCNE) {

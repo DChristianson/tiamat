@@ -47,6 +47,7 @@ SRCS := $(filter-out $(TEST_SRCS), $(wildcard *.c))
 OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(SRCS))
 TEST_OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(TEST_SRCS))
 TESTS := $(patsubst %.test.c,$(OUTDIR)/%_test,$(TEST_SRCS))
+TOKEN_PARSE_NOTES_TEST := $(OUTDIR)/token_parse_notes_test
 
 .PHONY: all build clean test
 all: $(OUTPUTS)
@@ -63,6 +64,7 @@ $(OUTDIR)/%_test: %.test.o $(LIB)
 	$(CC) $(TFLAGS) -L$(OUTDIR) -ltiamat $< -o $@
 
 test: $(TESTS)
+	$(TOKEN_PARSE_NOTES_TEST)
 
 build: $(LIB)
 

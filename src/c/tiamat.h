@@ -55,7 +55,12 @@ extern uint8_t tc2;
 extern uint8_t *playback_buffer;
 extern uint8_t *channel_playback_queue[MAX_CHANNELS];
 extern uint8_t *channel_playback_index[MAX_CHANNELS];
+
+// the activation stack. 
+// each channel gets a stack of depth ACTIVATION_STACK_SIZE / MAX_CHANNELS 
+// TODO: make 2d array, use index?
 extern CycleFrame *channel_cycle_frame[MAX_CHANNELS];
+extern CycleFrame cycle_activations[ACTIVATION_STACK_SIZE];
 
 extern uint8_t channel_note[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];

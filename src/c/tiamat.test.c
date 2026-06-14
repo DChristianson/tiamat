@@ -38,16 +38,46 @@ uint8_t *read_source_file(const char *filename, size_t *out_len) {
 }
 
 const char* _NOTES[] = {
-    "c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"
+    " c", "c#", " d", "d#", " e", " f", "f#", " g", "g#", " a", "a#", " b"
 };
 
-const char* _SAMPLES[] = {
-    "kd", "hh", "sn"
-};
+char _ALL_NOTES[128][4];
+
+static void init_all_notes() {
+    int n = 0;
+    snprintf(_ALL_NOTES[n], 4, "---"); // IL_NOTE
+    while (n < 83) {
+        int octave = (n / 12) + 1;
+        int note_idx = n % 12;
+        const char *note_char = _NOTES[note_idx];
+        n++;
+        snprintf(_ALL_NOTES[n], 4, "%s%d", note_char, octave);
+    }
+    while (n < 128) {
+        n++;
+        snprintf(_ALL_NOTES[n], 4, "S%02d", n - 84);
+    }
+}
 
 static struct option longopts[] = { {"playback-cycles", required_argument, NULL, 'n'}, {0} };
 
+static int queue_offset(const uint8_t *ptr) {
+    if (ptr == NULL) {
+        return -1;
+    }
+    return (int)(ptr - playback_buffer);
+}
+
+static int stack_depth(const CycleFrame *frame, const int channel) {
+    if (frame == NULL) {
+        return -1;
+    }
+    return (int)(frame - &cycle_activations[channel * ACTIVATION_STACK_SIZE / MAX_CHANNELS]);
+}
+
 int main(int argc, char *argv[]) {
+    init_all_notes();
+
     // parse command line
     int playback_cycles = DEFAULT_PLAYBACK_CYCLES;
     int c;
@@ -112,40 +142,36 @@ int main(int argc, char *argv[]) {
             } else if (c == IL_STOP) {
                 printf("IL_STOP\n");
             }
-        } else if (c == 0) {
-            printf("EVENT code: 0 = ~\n");
-        } else if (c >= 84) {
-            const char *sample_char = _SAMPLES[c - 84];
-            printf("EVENT code: %d = %s\n", c, sample_char);
         } else {
-            int n = c - 1;
-            int octave = (n / 12) + 1;
-            int note = n % 12;
-            const char *note_char = _NOTES[note];
-            printf("EVENT code: %d = %s%d\n", c, note_char, octave);
+            printf("EVENT code: %d = %s\n", c, _ALL_NOTES[c]);
         }
     }
 
     printf("\nTest playback (cycles=%d):\n", playback_cycles);
     swap_code_buffers();
     reset_playback_state();
-    printf("Channel 0: %p\n", channel_playback_queue[0]);
-    printf("Channel 1: %p\n", channel_playback_queue[1]);
+    printf("Channel 0 queue_offset: %d\n", queue_offset(channel_playback_queue[0]));
+    printf("Channel 1 queue_offset: %d\n", queue_offset(channel_playback_queue[1]));
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
         // iterate playback engine
-        update_channels();
+        const int num_playing = update_channels();
+        if (num_playing == 0) {
+            printf("%03d: END\n", cycle);
+            break;
+        }
         for (int ch = 0; ch < MAX_CHANNELS; ch++) {
             const CycleFrame *frame = channel_cycle_frame[ch];
             int note = channel_note[ch];
-            if (note == 0) {
-                printf("Cycle %2d: Ch%d: -- Co: %d, Sp:%d Ti:%d %p\n", cycle, ch, frame->count, frame->speed, channel_timer[ch], frame);
-            } else {
-                int n = note - 1;
-                int octave = (n / 12) + 1;
-                int note_idx = n % 12;
-                const char *note_char = _NOTES[note_idx];
-                printf("Cycle %2d: Ch%d: %s%d Co: %d Sp:%d Ti:%d %p\n", cycle, ch, note_char, octave, frame->count, frame->speed, channel_timer[ch], frame);
-            }
+            printf(
+                "%03d: Ch%d: %s Co: %03d Sp:%03d Ti:%04x Sd:%d\n",
+                cycle,
+                ch,
+                _ALL_NOTES[note],
+                frame->count,
+                frame->speed,
+                channel_timer[ch],
+                stack_depth(frame, ch)
+            );
         }
     }
 
