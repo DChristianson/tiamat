@@ -1,0 +1,50 @@
+Compiled output (49 bytes):
+000: IL_CYCLE speed: 8, count: 8, skip: 0
+004: EVENT code: 39 =  d4
+005: IL_ALTER speed: 0, count: 2, skip: 0, index: 0
+010: IL_DBCNE offset: 13
+012: EVENT code: 31 = f#3
+013: IL_DBCNE offset: 16
+015: EVENT code: 33 = g#3
+016: IL_BCNE offset: 5
+018: EVENT code: 36 =  b3
+019: IL_ALTER speed: 0, count: 2, skip: 0, index: 0
+024: IL_DBCNE offset: 27
+026: EVENT code: 31 = f#3
+027: IL_DBCNE offset: 30
+029: EVENT code: 33 = g#3
+030: IL_BCNE offset: 19
+032: IL_BCNE offset: 0
+034: IL_CYCLE speed: 8, count: 8, skip: 0
+038: EVENT code: 44 =  g4
+039: EVENT code: 36 =  b3
+040: EVENT code: 41 =  e4
+041: EVENT code: 36 =  b3
+042: EVENT code: 41 =  e4
+043: EVENT code: 34 =  a3
+044: EVENT code: 38 = c#4
+045: EVENT code: 34 =  a3
+046: IL_BCNE offset: 34
+048: IL_STOP
+
+Test playback (cycles=999):
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  d4 Co: 007 Sp:008 Ti:000 Tm:00ef Sd:1
+000: Ch1: --- Co: -01 Sp:001 Ti:000 Tm:ffff Sd:0
+009: Ch0: f#3 Co: -01 Sp:008 Ti:000 Tm:00df Sd:2
+017: Ch0:  b3 Co: 005 Sp:008 Ti:000 Tm:00ef Sd:1
+026: Ch0: f#3 Co: -01 Sp:008 Ti:000 Tm:00df Sd:2
+034: Ch0:  d4 Co: 003 Sp:008 Ti:000 Tm:00ef Sd:1
+043: Ch0: g#3 Co: -01 Sp:008 Ti:000 Tm:00df Sd:2
+051: Ch0:  b3 Co: 001 Sp:008 Ti:000 Tm:00ef Sd:1
+060: Ch0: g#3 Co: -01 Sp:008 Ti:000 Tm:00df Sd:2
+068: Ch0:  g4 Co: 007 Sp:008 Ti:000 Tm:00ef Sd:1
+077: Ch0:  b3 Co: 006 Sp:008 Ti:000 Tm:00df Sd:1
+085: Ch0:  e4 Co: 005 Sp:008 Ti:000 Tm:00ef Sd:1
+094: Ch0:  b3 Co: 004 Sp:008 Ti:000 Tm:00df Sd:1
+102: Ch0:  e4 Co: 003 Sp:008 Ti:000 Tm:00ef Sd:1
+111: Ch0:  a3 Co: 002 Sp:008 Ti:000 Tm:00df Sd:1
+119: Ch0: c#4 Co: 001 Sp:008 Ti:000 Tm:00ef Sd:1
+128: Ch0:  a3 Co: 000 Sp:008 Ti:000 Tm:00df Sd:1
+136: END

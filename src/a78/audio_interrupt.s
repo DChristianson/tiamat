@@ -8,7 +8,7 @@
         .export _audfq1 := _audfq1_adc + 1
         .export _audf0 := _audf0_lda + 1
         .export _audf1 := _audf1_lda + 1
-
+        .exportzp _calls
 
     .zeropage
 
@@ -18,11 +18,14 @@ _shadow_x:
     .res 1
 _shadow_y:
     .res 1
+_calls:
+    .res 1
 
         .data
 
 NMIHandler:
 
+    inc _calls
     sta _shadow_a
     stx _shadow_x
     sty _shadow_y

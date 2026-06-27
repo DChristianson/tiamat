@@ -5,9 +5,9 @@
 #include "tiamat.h"
 
 #define ROW_LENGTH         40     // 40 characters per row
-#define NUM_OF_ROWS        24     // 24 rows
+#define NUM_OF_ROWS        23     // 23 rows
 #define MAX_PROGRAM_SIZE   256
-#define STATUS_ROW 24
+#define STATUS_ROW 23
 
 // define basic types for convenience
 typedef unsigned char byte;	// 8-bit unsigned
@@ -16,6 +16,8 @@ typedef unsigned short word;	// 16-bit signed
 
 #define MSTAT_VBLANK	0x80
 
+extern uint8_t calls;
+#pragma zpsym("calls")
 extern void refresh_source_display();
 
 int randint() {
@@ -69,6 +71,7 @@ static uint8_t vram_write_str_at(uint8_t col, uint8_t row, const char *str) {
     return col;
 }
 
+
 void refresh_status_bar() {
     uint8_t col;
     uint8_t row;
@@ -80,51 +83,57 @@ void refresh_status_bar() {
     col = 0;
     row = STATUS_ROW;
 
-    if (test_mode(MF_ESCAPE)) {
-        col = vram_write_str_at(col, row, "(U)pdate (P)");
-        col = vram_write_str_at(col, row, test_mode(MF_PLAY) ? "ause" : "lay");
-        col = vram_write_str_at(col, row, " (L)ibrary (I)ns (D)el");
-        return;
-    }
 
-    for (ch = 0; ch < MAX_CHANNELS; ch++) {
-        note = channel_note[ch];
-        vram_write_char_at(col++, row, 'N');
-        vram_write_char_at(col++, row, '0' + ch);
-        vram_write_char_at(col++, row, ':');
-        if (note == 0) {
-            vram_write_char_at(col++, row, '.');
-            vram_write_char_at(col++, row, '.');
-        } else {
-            note -= 1; // make it 0 indexed
-            nc = note % 12;
-            no = note / 12;
-            vram_write_char_at(col++, row, _NOTES[nc]);
-            vram_write_char_at(col++, row, '1' + no);
-        }
-    }
+    // for (ch = 0; ch < MAX_CHANNELS; ch++) {
+    //     note = channel_note[ch];
+    //     vram_write_char_at(col++, row, 'N');
+    //     vram_write_char_at(col++, row, '0' + ch);
+    //     vram_write_char_at(col++, row, ':');
+    //     if (note == 0) {
+    //         vram_write_char_at(col++, row, '.');
+    //         vram_write_char_at(col++, row, '.');
+    //     } else {
+    //         note -= 1; // make it 0 indexed
+    //         nc = note % 12;
+    //         no = note / 12;
+    //         vram_write_char_at(col++, row, _NOTES[nc]);
+    //         vram_write_char_at(col++, row, '1' + no);
+    //     }
+    // }
 
-    vram_write_char_at(col++, row, ' ');
-    vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
-    vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
-    vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
-    vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
-    vram_write_char_at(col++, row, ' ');
-    vram_write_char_at(col++, row, 'M');
-    vram_write_uint16(col++, row, output_queue_length);
-    col += 4;
-    vram_write_char_at(col++, row, ' ');
-    if (error_code > 0) {
-        vram_write_char_at(col++, row, 'E');
-        vram_write_uint8(col, row, error_code);
-        col += 3;
+    // vram_write_char_at(col++, row, ' ');
+    // vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
+    // vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
+    // vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
+    // vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
+    // vram_write_char_at(col++, row, ' ');
+    // vram_write_char_at(col++, row, 'M');
+    // vram_write_uint16(col++, row, output_queue_length);
+    // col += 4;
+    // vram_write_char_at(col++, row, ' ');
+    // if (error_code > 0) {
+    //     vram_write_char_at(col++, row, 'E');
+    //     vram_write_uint8(col, row, error_code);
+    //     col += 3;
+    // } else {
+    //     vram_write_str_at(col, row, "    ");
+    //     col += 4;
+    // }
+    // BUGBUG: checking run rate
+    if (calls == 29) {
+        vram_write_char_at(col, row, '=');
+    } else if (calls > 29) {
+        vram_write_char_at(col, row, '!');
     } else {
-        vram_write_str_at(col, row, "    ");
-        col += 4;
+        vram_write_char_at(col, row, '<');
     }
-    while (col < ROW_LENGTH) {
-        vram_write_char_at(col++, row, ' ');
-    }
+    calls = 0;
+    // vram_write_uint8(col, row, calls);
+    // col += 3;
+    // calls = 0;
+    // while (col < ROW_LENGTH) {
+    //     vram_write_char_at(col++, row, ' ');
+    // }
 
 }
 

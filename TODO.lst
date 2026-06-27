@@ -135,6 +135,18 @@ MVP
     - custom controls
     - save/load songs 
    - choose colors
+ - samples
+   - bell
+   - breakbeats
+   - guitar efx
+     Compression
+     Overdrive/Boost
+     Modulation (Chorus or Detune)
+     Delay
+     Reverb
+   - 90s riff
+   - samba hit
+
  - a26_elf version glitches
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up

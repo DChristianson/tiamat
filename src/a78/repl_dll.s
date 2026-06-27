@@ -11,7 +11,7 @@
         .import         _repl_font
 
 
-TERMINAL_BUFFER_ROWS = 24
+TERMINAL_BUFFER_ROWS = 23
 STATUS_ROW = TERMINAL_BUFFER_ROWS
 TERMINAL_BUFFER_COLS = 40
 MAX_PROGRAM_SIZE = 256
@@ -27,7 +27,6 @@ _zone_addr_hi:
 
 _repl_storage:
         .res TERMINAL_BUFFER_ROWS * TERMINAL_BUFFER_COLS
-_repl_last_row = (_repl_storage + (TERMINAL_BUFFER_ROWS -1) * TERMINAL_BUFFER_COLS)
 _status_row:
         .res TERMINAL_BUFFER_COLS
 _progRAM0:
@@ -351,6 +350,9 @@ _zones_hi:
         .byte >zone22
         .byte >zone23
 
+_escape_prompt:
+        .asciiz "(U)pdate (P)lay (L)ibrary (I)ns (D)el"
+
         .proc _refresh_source_display
 
 ; update cursor
@@ -369,20 +371,7 @@ _zones_hi:
         asl
         ldy #CURSOR_DLL_HPOS_OFFSET
         sta (_zone_addr),y
-; update status
-        lda _cursor_row
-        cmp #TERMINAL_BUFFER_ROWS-1
-        bne _status_display
-        lda #<_repl_last_row
-        sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_LO
-        lda #>_repl_last_row
-        sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_HI
-        lda #<(_repl_last_row + TERMINAL_BUFFER_COLS / 2)
-        sta zone23 + TEXT_ZONE_ADDRESS_B_OFFSET_LO
-        lda #>(_repl_last_row + TERMINAL_BUFFER_COLS / 2)
-        sta zone23 + TEXT_ZONE_ADDRESS_B_OFFSET_HI
-        rts
-_status_display:
+; update status bar
         lda #<_status_row
         sta zone23 + TEXT_ZONE_ADDRESS_A_OFFSET_LO
         lda #>_status_row

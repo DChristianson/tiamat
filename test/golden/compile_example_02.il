@@ -1,3 +1,0 @@
-CYCLE(4)
-kd
-BCNE(1)

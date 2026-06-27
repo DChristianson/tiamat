@@ -3,8 +3,8 @@
 
         .export         _update_audio
         .export         _clear_audio
-        .export         _channel_tuning
         .import         _channel_note
+        .import         _channel_ticks
         .import         _audq0
         .import         _audq1
         .import         _audfq0
@@ -18,11 +18,6 @@
 audcx = AUDC0
 audvx = AUDV0
 audfx = AUDF0
-audtx:
-    .res 2
-
-_channel_tuning:
-    .res 2
 
         .rodata
 
@@ -61,7 +56,7 @@ _tm_play_sample_1:
     ; TODO: need a countdown timer
     lda SAMPLE_OFFSET_TABLE,y
     clc
-    adc audtx+1
+    adc _channel_ticks+1
     tay
     lda SAMPLE_FX_TABLE,y
     cmp #$ff
@@ -77,13 +72,13 @@ _tm_play_sample_1:
     lsr
     lsr
     sta audcx+1
-    inc audtx+1
+    inc _channel_ticks+1
     jmp _tm_update_note_0
 
 _tm_play_sample_0:
     lda SAMPLE_OFFSET_TABLE,y
     clc
-    adc audtx
+    adc _channel_ticks
     tay
     lda SAMPLE_FX_TABLE,y
     cmp #$ff
@@ -99,7 +94,7 @@ _tm_play_sample_0:
     lsr
     lsr
     sta audcx
-    inc audtx
+    inc _channel_ticks
     rts
 
 _tm_flat_tuning_1:
@@ -121,8 +116,10 @@ _tm_ring_tuning_1:
     lda #0                     ; OP=$A9 CYC=2 SUM=38
     adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
     sta _audf1
-    lda #15
+    ldy _channel_ticks+1
+    lda BASIC_ADSR,y
     sta audvx+1
+    inc _channel_ticks+1
     jmp _tm_update_note_0
 
 _tm_flat_tuning_0:
@@ -144,8 +141,10 @@ _tm_ring_tuning_0:
     lda #0                     ; OP=$A9 CYC=2 SUM=38
     adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
     sta _audf0
-    lda #15
+    ldy _channel_ticks
+    lda BASIC_ADSR,y
     sta audvx
+    inc _channel_ticks
     rts
 
         .segment "AUDIO_DATA"
@@ -722,3 +721,7 @@ SAMPLE_TE_CXVX = * - SAMPLE_CXVX_TABLE
     ; converted with sound2TIA
     ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
     .byte $cf,  $1f,  $ff
+
+
+BASIC_ADSR:
+    .byte 5,10,15,15,15,12,12,12,8,7,6,5,4,3,2,1,0,0,0,0,0,0

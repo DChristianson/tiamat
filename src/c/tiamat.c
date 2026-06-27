@@ -32,6 +32,7 @@ uint8_t *channel_playback_index[MAX_CHANNELS];
 CycleFrame *channel_cycle_frame[MAX_CHANNELS];
 
 uint8_t channel_note[MAX_CHANNELS];
+uint8_t channel_ticks[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
 
 int8_t operator_stack[OPERATOR_STACK_SIZE];
@@ -227,10 +228,12 @@ uint8_t parse_token() {
         return 85; // hihat
     } else if (token[0] == 's' && token[1] == 'n') {
         return 86; // snare
+    } else if (token[0] == 'c' && token[1] == 'r') {
+        return 87; // crash
     } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] <= '9') {
         v = token[2] - '0';
         if (v < MAX_CHANNELS) {
-            return 87 + v; // channel sample
+            return ILT_CHANNEL + v; // channel sample
         }
     }
 
@@ -392,7 +395,8 @@ static int apply_operator(int8_t op) {
 
     if (op == ':') {
         /* channel assignment */
-        uint8_t ch = output_queue_length > 0 ? output_queue[output_queue_length-1] - 87 : -1; // channel sample tokens are 87 and 88
+        // check if the last token is a channel assignment
+        uint8_t ch = output_queue_length > 0 ? output_queue[output_queue_length-1] - ILT_CHANNEL : -1; 
         if (ch >= MAX_CHANNELS) {
             error(ERROR_CHANNEL_ASSIGNMENT_OUT_OF_BOUNDS, op, token_src_index);
             return -1;
@@ -598,12 +602,6 @@ void reset_playback_state() {
     }
 }
 
-uint8_t tc0 = 0; 
-uint8_t tc0_latch = 0; 
-uint8_t tc1 = 0;
-uint8_t tc1_latch = 0;
-uint8_t tc2 = 0;
-
 int update_channels() {
     uint8_t event;
     uint8_t prior_event;
@@ -657,8 +655,6 @@ int update_channels() {
                 int8_t count = *(channel_playback_index[i]++);
                 int8_t skip = *(channel_playback_index[i]++);
                 CycleFrame *next = frame + 1;
-                tc0_latch = frame->speed;
-                tc1_latch = speed;
                 next->speed = cycle_speed_mul(frame->speed, speed);
                 next->count = count;
                 next->skip = frame->skip + skip;
@@ -729,6 +725,7 @@ int update_channels() {
         }
         // normal event
         channel_note[i] = event;
+        channel_ticks[i] = 0;
         speed = frame->speed;
         time_increment = (BASE_CPS * BASE_CYCLE_FRACTION);
         if (speed > 0) {
@@ -736,7 +733,6 @@ int update_channels() {
         } else if (speed < 0) {
             time_increment = BASE_CPS * BASE_CYCLE_FRACTION * (-speed);
         }
-        tc2 = speed;
         channel_timer[i] += time_increment;
         // TODO: check if still wrapped
         frame->count--;

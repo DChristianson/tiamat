@@ -58,7 +58,10 @@ int main(void) {
         "cs ds es fs gs as bs "
         "c# d# e# f# g# a# b# "
         "cs4 ds4 es4 fs4 gs4 as4 bs4 "
-        "c#4 d#4 e#4 f#4 g#4 a#4 b#4";
+        "c#4 d#4 e#4 f#4 g#4 a#4 b#4 "
+        "kd hh sn cr "
+        "ch0 ch1"
+        ;
 
     uint8_t out[TEST_OUT_CAP];
     uint8_t play[TEST_OUT_CAP];
@@ -121,6 +124,16 @@ int main(void) {
     expect_next_token_value("g#4", Gs4);
     expect_next_token_value("a#4", As4);
     expect_next_token_value("b#4", C_5);
+
+    /* Drum samples. */
+    expect_next_token_value("kd", 84);
+    expect_next_token_value("hh", 85);
+    expect_next_token_value("sn", 86);
+    expect_next_token_value("cr", 87);
+
+    /* Channel samples. */
+    expect_next_token_value("ch0", 0x78);
+    expect_next_token_value("ch1", 0x79);
 
     assert(read_token() == 0);
     puts("token_parse_notes.test: PASS");

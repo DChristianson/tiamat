@@ -21,7 +21,6 @@ def find_golden_file(golden_dir: Path, stem: str) -> Path | None:
         golden_dir / f"{stem}.golden.txt",
         golden_dir / f"{stem}.out",
         golden_dir / f"{stem}.txt",
-        golden_dir / f"compile_{stem}.il",
     ]
     for candidate in candidates:
         if candidate.exists():
