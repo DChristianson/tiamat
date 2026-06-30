@@ -1,5 +1,0 @@
-; copying output of another channel
-ch0:
-[c3 d3 e3 f3 g3]
-ch1:
-[ch0+3 ch0+5]*5

@@ -1,0 +1,33 @@
+;-------------------------------------------------
+; TEST: channel assignment
+ch0: [d!4 f e d c]
+ch1: [bd*4]
+
+
+;-------------------------------------------------
+; TEST: channel 1 finishes before channel 0
+ch0: d!4 f e d c
+ch1: bd!4
+
+;-------------------------------------------------
+; TEST: referencing the note playing in another channel
+ch0:
+[c3 d3 e3 f3 g3]
+ch1:
+<ch0+3 ch0+5>*5
+
+;-------------------------------------------------
+; TEST: independent last note
+ch0:
+[c5 n+1 n+1 n+1]
+ch1:
+[c4 n-1 n-1 n-1]
+
+;-------------------------------------------------
+; TEST: independent preset of last note
+ch0:
+n:c5
+[n n n n]
+ch1:
+n:c4
+[n n n n]

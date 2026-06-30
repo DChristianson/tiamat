@@ -1,0 +1,71 @@
+;
+; Operations on event counts and event timing
+;
+
+;-------------------------------------------------
+; TEST: multiply
+kd*4
+
+;-------------------------------------------------
+; TEST: multiply in subcycle
+[kd*4]
+
+;-------------------------------------------------
+; TEST: repeat
+sn!4
+
+;-------------------------------------------------
+; TEST: stretch
+kd@2
+
+;-------------------------------------------------
+; TEST: stretch in subcycle
+[kd@2 sn!2]
+
+;-------------------------------------------------
+; TEST: repeat in subcycle
+[kd!4]
+
+;-------------------------------------------------
+; TEST: stretch in subcycle
+[sn kd cr@2]
+
+;-------------------------------------------------
+; TEST: multiply subcycle
+[kd sn]*2
+
+;-------------------------------------------------
+; TEST: repeat subcycle
+[sn kd]!2
+
+;-------------------------------------------------
+; TEST: stretch subcycle
+[kd sn]@2
+
+;-------------------------------------------------
+; TEST: multiply and repeat
+sn*2!2 ; == [sn sn] [sn sn]
+
+;-------------------------------------------------
+; TEST: repeat and multiply
+kd!2*2 ; == [kd kd] [kd kd]
+
+;-------------------------------------------------
+; TEST: repeat and stretch
+sn!2@2 ; == sn sn sn sn 
+
+;-------------------------------------------------
+; TEST: repeat and multiply
+kd@2*2 ; == sn
+
+;-------------------------------------------------
+; TEST: repeat and multiply in subcycle
+[sn!2*2] ; == [[sn sn] [sn sn]]
+
+;-------------------------------------------------
+; TEST: multiply and repeat subcycle
+[kd sn]*2!2 ; == [[kd sn] [kd sn]] [[kd sn] [kd sn]]
+
+;-------------------------------------------------
+; TEST: repeat and multiply subcycle
+[sn kd]!2*2 ; == [[sn kd] [sn kd]] [[sn kd] [sn kd]]

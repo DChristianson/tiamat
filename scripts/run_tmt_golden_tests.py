@@ -29,8 +29,10 @@ def find_golden_file(golden_dir: Path, stem: str) -> Path | None:
 
 
 def run_one(binary: Path, playback_cycles: int, input_file: Path) -> tuple[int, str]:
+    args = [str(binary), "-n", str(playback_cycles), str(input_file)]
+    #print(f"RUN_ONE: {' '.join(args)}")
     proc = subprocess.run(
-        [str(binary), "-n", str(playback_cycles), str(input_file)],
+        args,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -88,8 +90,8 @@ def main() -> int:
     parser.add_argument(
         "--playback-cycles",
         type=int,
-        default=999,
-        help="Value passed to tiamat_test -n (default: 999)",
+        default=2048,
+        help="Value passed to tiamat_test -n (default: 2048)",
     )
     parser.add_argument(
         "--fail-on-missing-golden",
