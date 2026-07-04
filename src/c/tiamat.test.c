@@ -11,29 +11,56 @@ int randint() {
     return rand();
 }
 
-uint8_t *read_source_file(const char *filename, size_t *out_len) {
-    FILE *f = fopen(filename, "rb");
-    if (!f) return NULL;
-    fseek(f, 0, SEEK_END);
-    long fsize = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (fsize <= 0) {
-        fclose(f);
-        return NULL;
-    }
-    uint8_t *buf = (uint8_t *)malloc(fsize + 1);
+uint8_t *read_source_stream(FILE *f, size_t *out_len) {
+    size_t capacity = 4096;
+    size_t length = 0;
+    uint8_t *buf = (uint8_t *)malloc(capacity + 1);
     if (!buf) {
-        fclose(f);
         return NULL;
     }
-    size_t read_bytes = fread(buf, 1, fsize, f);
-    fclose(f);
-    if (read_bytes != (size_t)fsize) {
+
+    while (true) {
+        if (length == capacity) {
+            capacity *= 2;
+            uint8_t *next = (uint8_t *)realloc(buf, capacity + 1);
+            if (!next) {
+                free(buf);
+                return NULL;
+            }
+            buf = next;
+        }
+
+        size_t read_bytes = fread(buf + length, 1, capacity - length, f);
+        length += read_bytes;
+
+        if (read_bytes == 0) {
+            if (ferror(f)) {
+                free(buf);
+                return NULL;
+            }
+            break;
+        }
+    }
+
+    if (length == 0) {
         free(buf);
         return NULL;
     }
-    buf[fsize] = '\0'; // ensure null termination, overwrite eof
-    if (out_len) *out_len = (size_t)fsize;
+
+    buf[length] = '\0'; // ensure null termination, overwrite eof
+    if (out_len) *out_len = length;
+    return buf;
+}
+
+uint8_t *read_source_file(const char *filename, size_t *out_len) {
+    if (strcmp(filename, "-") == 0) {
+        return read_source_stream(stdin, out_len);
+    }
+
+    FILE *f = fopen(filename, "rb");
+    if (!f) return NULL;
+    uint8_t *buf = read_source_stream(f, out_len);
+    fclose(f);
     return buf;
 }
 
@@ -94,7 +121,7 @@ int main(int argc, char *argv[]) {
     while ((c = getopt_long(argc, argv, "n:", longopts, NULL)) != -1) {
         if (c == 'n') playback_cycles = atoi(optarg);
     }
-    if (optind >= argc) { fprintf(stderr, "Compile and test tiamat source.\nUsage: %s [-n|--playback-cycles N] filename\n", argv[0]); return 1; }
+    if (optind >= argc) { fprintf(stderr, "Compile and test tiamat source.\nUsage: %s [-n|--playback-cycles N] filename|-\n", argv[0]); return 1; }
     const char *filename = argv[optind];
 
     // read source file
@@ -111,7 +138,11 @@ int main(int argc, char *argv[]) {
     memset(backup, 0, sizeof(backup));
     init_context(src, out, backup, MAX_PROGRAM_SIZE, 0);
     reset_compiler_state();
-    
+
+    printf("Source code (%d bytes):\n", src_len);
+    printf("-----------\n");
+    printf("%s\n", src);
+
     // compile
     while (compile_token() > 0) {
         // check for overflow into backup area
@@ -127,7 +158,8 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    printf("Compiled output (%d bytes):\n", output_queue_length);
+    printf("\nCompiled output (%d bytes):\n", output_queue_length);
+    printf("---------------\n");
     for (int i = 0; i < output_queue_length;) {
         printf("%03d: ", i);
         uint8_t c = output_queue[i++];
@@ -158,6 +190,7 @@ int main(int argc, char *argv[]) {
     }
 
     printf("\nTest playback (cycles=%d):\n", playback_cycles);
+    printf("-------------\n");
     struct PlaybackState *playback_capture = (struct PlaybackState *)malloc(sizeof(struct PlaybackState) * playback_cycles * MAX_CHANNELS);
     memset(playback_capture, 0, sizeof(struct PlaybackState) * playback_cycles * MAX_CHANNELS);
 

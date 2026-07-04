@@ -10,9 +10,57 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+
+
+SECTION_DIVIDER_RE = re.compile(r"^\s*;\s*----+\s*$")
+SECTION_HEADER_RE = re.compile(r"^\s*;\s*TEST:\s*(.*?)\s*$")
+
+
+@dataclass(frozen=True)
+class Section:
+    subject: str
+    source: str
+
+
+def slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+    return slug or "section"
+
+
+def parse_sections(source_text: str) -> list[Section]:
+    sections: list[Section] = []
+    current_subject: str | None = None
+    current_lines: list[str] = []
+
+    section_number = 0
+
+    for line in source_text.splitlines(keepends=True):
+        divider = SECTION_DIVIDER_RE.match(line)
+        if divider is not None:
+            if current_subject is not None:
+                sections.append(Section(current_subject, "".join(current_lines)))
+                section_number += 1
+                current_subject = None
+                current_lines = []
+            continue
+
+        self_header = SECTION_HEADER_RE.match(line)
+        if self_header is not None:
+            current_subject = "{:03d}_".format(section_number) + self_header.group(1)
+            continue
+
+        if current_subject is not None:
+            current_lines.append(line)
+
+    if current_subject is not None:
+        sections.append(Section(current_subject, "".join(current_lines)))
+
+    return sections
 
 
 def find_golden_file(golden_dir: Path, stem: str) -> Path | None:
@@ -28,11 +76,11 @@ def find_golden_file(golden_dir: Path, stem: str) -> Path | None:
     return None
 
 
-def run_one(binary: Path, playback_cycles: int, input_file: Path) -> tuple[int, str]:
-    args = [str(binary), "-n", str(playback_cycles), str(input_file)]
-    #print(f"RUN_ONE: {' '.join(args)}")
+def run_one(binary: Path, playback_cycles: int, source_name: str, input_text: str | None = None) -> tuple[int, str]:
+    args = [str(binary), "-n", str(playback_cycles), source_name]
     proc = subprocess.run(
         args,
+        input=input_text,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -140,44 +188,93 @@ def main() -> int:
 
     for test_file in test_files:
         stem = test_file.stem
-        out_file = output_dir / f"{stem}.out"
+        source_text = test_file.read_text(encoding="utf-8")
+        sections = parse_sections(source_text)
 
-        return_code, output_text = run_one(binary, args.playback_cycles, test_file)
-        out_file.write_text(output_text, encoding="utf-8")
+        if not sections:
+            out_file = output_dir / f"{stem}.out"
+            return_code, output_text = run_one(binary, args.playback_cycles, str(test_file))
+            out_file.write_text(output_text, encoding="utf-8")
 
-        if return_code != 0:
-            failed += 1
-            print(f"FAIL {stem}: tiamat_test exit code {return_code}")
-            continue
-
-        golden_file = find_golden_file(golden_dir, stem)
-        if golden_file is None:
-            if args.fail_on_missing_golden:
+            if return_code != 0:
                 failed += 1
-                print(f"FAIL {stem}: no golden file found")
+                print(f"FAIL {stem}: tiamat_test exit code {return_code}")
+                continue
+
+            golden_file = find_golden_file(golden_dir, stem)
+            if golden_file is None:
+                if args.fail_on_missing_golden:
+                    failed += 1
+                    print(f"FAIL {stem}: no golden file found")
+                else:
+                    skipped += 1
+                    print(f"SKIP {stem}: no golden file found")
+                continue
+
+            golden_text = golden_file.read_text(encoding="utf-8")
+
+            if output_text == golden_text:
+                passed += 1
+                print(f"PASS {stem} (golden: {golden_file.name})")
             else:
-                skipped += 1
-                print(f"SKIP {stem}: no golden file found")
+                failed += 1
+                print(f"FAIL {stem}: output mismatch (golden: {golden_file.name})")
+                diff_excerpt = build_diff_excerpt(
+                    golden_text,
+                    output_text,
+                    context_lines=args.diff_context,
+                    max_lines=args.diff_max_lines,
+                )
+                if diff_excerpt:
+                    print("  Diff excerpt:")
+                    for line in diff_excerpt:
+                        print(f"    {line}")
             continue
 
-        golden_text = golden_file.read_text(encoding="utf-8")
+        seen_slugs: dict[str, int] = {}
+        for section in sections:
+            slug = slugify(section.subject)
+            count = seen_slugs.get(slug, 0) + 1
+            seen_slugs[slug] = count
+            section_id = f"{stem}__{slug}" if count == 1 else f"{stem}__{slug}_{count}"
+            out_file = output_dir / f"{section_id}.out"
 
-        if output_text == golden_text:
-            passed += 1
-            print(f"PASS {stem} (golden: {golden_file.name})")
-        else:
-            failed += 1
-            print(f"FAIL {stem}: output mismatch (golden: {golden_file.name})")
-            diff_excerpt = build_diff_excerpt(
-                golden_text,
-                output_text,
-                context_lines=args.diff_context,
-                max_lines=args.diff_max_lines,
-            )
-            if diff_excerpt:
-                print("  Diff excerpt:")
-                for line in diff_excerpt:
-                    print(f"    {line}")
+            return_code, output_text = run_one(binary, args.playback_cycles, "-", section.source)
+            out_file.write_text(output_text, encoding="utf-8")
+
+            if return_code != 0:
+                failed += 1
+                print(f"FAIL {section_id}: tiamat_test exit code {return_code}")
+                continue
+
+            golden_file = find_golden_file(golden_dir, section_id)
+            if golden_file is None:
+                if args.fail_on_missing_golden:
+                    failed += 1
+                    print(f"FAIL {section_id}: no golden file found")
+                else:
+                    skipped += 1
+                    print(f"SKIP {section_id}: no golden file found")
+                continue
+
+            golden_text = golden_file.read_text(encoding="utf-8")
+
+            if output_text == golden_text:
+                passed += 1
+                print(f"PASS {section_id} (golden: {golden_file.name})")
+            else:
+                failed += 1
+                print(f"FAIL {section_id}: output mismatch (golden: {golden_file.name})")
+                diff_excerpt = build_diff_excerpt(
+                    golden_text,
+                    output_text,
+                    context_lines=args.diff_context,
+                    max_lines=args.diff_max_lines,
+                )
+                if diff_excerpt:
+                    print("  Diff excerpt:")
+                    for line in diff_excerpt:
+                        print(f"    {line}")
 
     print(
         f"\nSummary: passed={passed} failed={failed} skipped={skipped} total={len(test_files)}"

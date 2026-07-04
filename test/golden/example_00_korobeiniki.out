@@ -1,4 +1,19 @@
+Source code (219 bytes):
+-----------
+; Korobeiniki
+; use of subcycles to create looping melody
+[e5 [b4 c5] d5 [c5 b4]]
+[a4 [a4 c5] e5 [d5 c5]]
+[b4 [~ c5] d5 e5]
+[c5 a4 a4 ~]
+[[~ d5] [~ f5] a5 [g5 f5]]
+[e5 [~ c5] e5 [d5 c5]]
+[b4 [b4 c5] d5 e5]
+[c5 a4 a4 ~]
+
+
 Compiled output (158 bytes):
+---------------
 000: IL_CYCLE speed: 4, count: 4, skip: 0
 004: EVENT code: 53 =  e5
 005: IL_CYCLE speed: 2, count: 2, skip: 0
@@ -82,7 +97,8 @@ Compiled output (158 bytes):
 155: IL_BCNE offset: 147
 157: IL_STOP
 
-Test playback (cycles=999):
+Test playback (cycles=2048):
+-------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
 000: Ch0:  e5 Co: 003 Sp:004 Ti:000 Tm:01df Sd:1

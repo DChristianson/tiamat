@@ -1,4 +1,17 @@
+Source code (329 bytes):
+-----------
+; scale from C3 - B6
+; good for hearing difference between tiunings
+; would be nice to add a language element to generate this without typing it all out?
+[c3 cs3 d3 ds3 e3 f3 fs3 g3]
+[gs3 a3 as3 b3 c4 cs4 d4 ds4]
+[e4 f4 fs4 g4 gs4 a4 as4 b4]
+[c5 cs5 d5 ds5 e5 f5 fs5 g5]
+[gs5 a5 as5 b5 c6 cs6 d6 ds6]
+[e6 f6 fs6 g6 gs6 a6 as6 b6]
+
 Compiled output (85 bytes):
+---------------
 000: IL_CYCLE speed: 8, count: 8, skip: 0
 004: EVENT code: 25 =  c3
 005: EVENT code: 26 = c#3
@@ -61,7 +74,8 @@ Compiled output (85 bytes):
 082: IL_BCNE offset: 70
 084: IL_STOP
 
-Test playback (cycles=999):
+Test playback (cycles=2048):
+-------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
 000: Ch0:  c3 Co: 007 Sp:008 Ti:000 Tm:00ef Sd:1

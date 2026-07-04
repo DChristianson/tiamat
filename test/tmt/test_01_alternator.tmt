@@ -18,5 +18,9 @@ ch1: [bd*4]
 [kd <hh sn>]*4 ; == [kd hh kd sn kd hh kd sn]
 
 ;-------------------------------------------------
-; TEST: stretch in subcycle
+; TEST: stretch in alternator
 <cr@3 sn>!3 ; == ???
+
+;-------------------------------------------------
+; TEST: alternator math
+[c e g]+<0 1> ; == ???
