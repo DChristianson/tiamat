@@ -1,0 +1,23 @@
+Source code (29 bytes):
+-----------
+sn*2!2 ; == [sn sn] [sn sn]
+
+
+
+Compiled output (9 bytes):
+---------------
+000: IL_CYCLE speed: 2.000, count: 4, skip: 0
+005: EVENT code: 86 = S02
+006: IL_BCNE offset: 5
+008: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0: S02 Co: 003 Sp:2.000 Ti:000 Tm:03bf Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+031: Ch0: S02 Co: 002 Sp:2.000 Ti:000 Tm:03bf Sd:1
+062: Ch0: S02 Co: 001 Sp:2.000 Ti:000 Tm:03bf Sd:1
+093: Ch0: S02 Co: 000 Sp:2.000 Ti:000 Tm:03bf Sd:1
+124: END

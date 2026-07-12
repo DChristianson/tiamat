@@ -46,5 +46,9 @@ c!8??
 ; TEST: skip alternate
 <c4 d4 e4 f4>?!4 ; == c4? d4? e4? f4?
 
+;-------------------------------------------------
+; TEST: random switch
+<?c4 d4 e4>!4 ; == randomly pick a given note
+
 
 

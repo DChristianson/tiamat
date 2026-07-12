@@ -1,21 +1,17 @@
 ; alternator
 
-;-------------------------------------------------
-; TEST: example of repeated alternator
-<hh sn>!4 ; == hh sn hh sn
-
-;-------------------------------------------------
-; TEST: channel assignment
-ch0: [d!4 f e d c]
-ch1: [bd*4]
-
-;-------------------------------------------------
-; TEST: example of multiply applied to alternator
-<hh sn>*4 ; == [hh sn hh sn]
 
 ;-------------------------------------------------
 ; TEST: multiply with alternator in subcycle
 [kd <hh sn>]*4 ; == [kd hh kd sn kd hh kd sn]
+
+;-------------------------------------------------
+; TEST: repeated alteranator
+<hh sn>!4 ; == hh sn hh sn
+
+;-------------------------------------------------
+; TEST: example of multiply applied to alternator
+<hh sn>*4 ; == [hh sn hh sn]
 
 ;-------------------------------------------------
 ; TEST: stretch in alternator
@@ -24,3 +20,4 @@ ch1: [bd*4]
 ;-------------------------------------------------
 ; TEST: alternator math
 [c e g]+<0 1> ; == ???
+

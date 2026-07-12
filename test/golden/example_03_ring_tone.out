@@ -1,0 +1,99 @@
+Source code (308 bytes):
+-----------
+; "Ring Tone"
+; https://www.youtube.com/watch?v=JliXJueItZY
+;
+; Example of a cycle originally coded for 2600 Basic as 
+;   Note <- Note + 5
+;   Note <- Note - 3
+;   Note <- Note + 8
+;   Note <- Note - 5
+;
+[c3 a3 e3 e3 a3 e3 c4 c4]
+[e3 c4 g3 g3 c4 g3 d3 d3]
+[g3 d3 b3 b3 d3 b3 f3 f3]
+[b3 f3 c3 c3 f3 c3 a3 a3]
+
+Compiled output (61 bytes):
+---------------
+000: IL_CYCLE speed: 8.000, count: 8, skip: 0
+005: EVENT code: 25 =  c3
+006: EVENT code: 34 =  a3
+007: EVENT code: 29 =  e3
+008: EVENT code: 29 =  e3
+009: EVENT code: 34 =  a3
+010: EVENT code: 29 =  e3
+011: EVENT code: 37 =  c4
+012: EVENT code: 37 =  c4
+013: IL_BCNE offset: 5
+015: IL_CYCLE speed: 8.000, count: 8, skip: 0
+020: EVENT code: 29 =  e3
+021: EVENT code: 37 =  c4
+022: EVENT code: 32 =  g3
+023: EVENT code: 32 =  g3
+024: EVENT code: 37 =  c4
+025: EVENT code: 32 =  g3
+026: EVENT code: 27 =  d3
+027: EVENT code: 27 =  d3
+028: IL_BCNE offset: 20
+030: IL_CYCLE speed: 8.000, count: 8, skip: 0
+035: EVENT code: 32 =  g3
+036: EVENT code: 27 =  d3
+037: EVENT code: 36 =  b3
+038: EVENT code: 36 =  b3
+039: EVENT code: 27 =  d3
+040: EVENT code: 36 =  b3
+041: EVENT code: 30 =  f3
+042: EVENT code: 30 =  f3
+043: IL_BCNE offset: 35
+045: IL_CYCLE speed: 8.000, count: 8, skip: 0
+050: EVENT code: 36 =  b3
+051: EVENT code: 30 =  f3
+052: EVENT code: 25 =  c3
+053: EVENT code: 25 =  c3
+054: EVENT code: 30 =  f3
+055: EVENT code: 25 =  c3
+056: EVENT code: 34 =  a3
+057: EVENT code: 34 =  a3
+058: IL_BCNE offset: 50
+060: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  c3 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+009: Ch0:  a3 Co: 006 Sp:8.000 Ti:000 Tm:00df Sd:1
+017: Ch0:  e3 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+026: Ch0:  e3 Co: 004 Sp:8.000 Ti:000 Tm:00df Sd:1
+034: Ch0:  a3 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+043: Ch0:  e3 Co: 002 Sp:8.000 Ti:000 Tm:00df Sd:1
+051: Ch0:  c4 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+060: Ch0:  c4 Co: 000 Sp:8.000 Ti:000 Tm:00df Sd:1
+068: Ch0:  e3 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+077: Ch0:  c4 Co: 006 Sp:8.000 Ti:000 Tm:00df Sd:1
+085: Ch0:  g3 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+094: Ch0:  g3 Co: 004 Sp:8.000 Ti:000 Tm:00df Sd:1
+102: Ch0:  c4 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+111: Ch0:  g3 Co: 002 Sp:8.000 Ti:000 Tm:00df Sd:1
+119: Ch0:  d3 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+128: Ch0:  d3 Co: 000 Sp:8.000 Ti:000 Tm:00df Sd:1
+136: Ch0:  g3 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+145: Ch0:  d3 Co: 006 Sp:8.000 Ti:000 Tm:00df Sd:1
+153: Ch0:  b3 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+162: Ch0:  b3 Co: 004 Sp:8.000 Ti:000 Tm:00df Sd:1
+170: Ch0:  d3 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+179: Ch0:  b3 Co: 002 Sp:8.000 Ti:000 Tm:00df Sd:1
+187: Ch0:  f3 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+196: Ch0:  f3 Co: 000 Sp:8.000 Ti:000 Tm:00df Sd:1
+204: Ch0:  b3 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+213: Ch0:  f3 Co: 006 Sp:8.000 Ti:000 Tm:00df Sd:1
+221: Ch0:  c3 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+230: Ch0:  c3 Co: 004 Sp:8.000 Ti:000 Tm:00df Sd:1
+238: Ch0:  f3 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+247: Ch0:  c3 Co: 002 Sp:8.000 Ti:000 Tm:00df Sd:1
+255: Ch0:  a3 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+264: Ch0:  a3 Co: 000 Sp:8.000 Ti:000 Tm:00df Sd:1
+272: END

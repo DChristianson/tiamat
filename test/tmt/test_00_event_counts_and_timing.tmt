@@ -52,11 +52,11 @@ kd!2*2 ; == [kd kd] [kd kd]
 
 ;-------------------------------------------------
 ; TEST: repeat and stretch
-sn!2@2 ; == sn sn sn sn 
+sn!2@2 ; == sn@2 sn@2 
 
 ;-------------------------------------------------
 ; TEST: repeat and multiply
-kd@2*2 ; == sn
+kd@2*2 ; == kd kd
 
 ;-------------------------------------------------
 ; TEST: repeat and multiply in subcycle

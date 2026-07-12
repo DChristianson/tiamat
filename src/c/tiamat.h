@@ -12,7 +12,6 @@
 #define IL_BCNE   0xe0
 #define IL_STOP   0xff
 
-
 /* IL codes 0x78 to 0x7f reserved for channel assignments */
 #define ILT_CHANNEL  0x78
 
@@ -32,11 +31,15 @@
 #define BASE_CPS 60
 #define BASE_CYCLE_FRACTION 0x20
 
+/* custom typedefs */
+#define speed_t uint16_t
+#define SPEED_1 0x100
+
 
 typedef struct __PACKED__ {
-    int8_t speed;
+    speed_t speed;
     int8_t count;
-    int8_t skip;
+    uint8_t skip;
 } CycleFrame;
 
 extern const uint8_t *token_src;

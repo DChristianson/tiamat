@@ -3,7 +3,6 @@
 ch0: [d!4 f e d c]
 ch1: [bd*4]
 
-
 ;-------------------------------------------------
 ; TEST: channel 1 finishes before channel 0
 ch0: d!4 f e d c

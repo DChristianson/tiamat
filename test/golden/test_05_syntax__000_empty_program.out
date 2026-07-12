@@ -1,0 +1,14 @@
+Source code (1 bytes):
+-----------
+
+
+
+Compiled output (1 bytes):
+---------------
+000: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: END

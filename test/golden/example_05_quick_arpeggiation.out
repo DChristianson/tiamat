@@ -1,0 +1,63 @@
+Source code (167 bytes):
+-----------
+; quick arpeggiation
+; Bach or ??? https://in-thread.sonic-pi.net/t/is-this-bach-in-the-daft-punk-work/3693/4
+[d4 <fs3 gs3> b3 <fs3 gs3>]*2
+[ g4 b3 e4 b3 e4 a3 cs4 a3]
+
+Compiled output (61 bytes):
+---------------
+000: IL_CYCLE speed: 8.000, count: 8, skip: 0
+005: EVENT code: 39 =  d4
+006: IL_CYCLE speed: 1.000, count: 1, skip: 0
+011: IL_ALTER modulus: 2, index: 0
+014: IL_DBCNE offset: 17
+016: EVENT code: 31 = f#3
+017: IL_DBCNE offset: 20
+019: EVENT code: 33 = g#3
+020: IL_BCNE offset: 14
+022: IL_BCNE offset: 11
+024: EVENT code: 36 =  b3
+025: IL_CYCLE speed: 1.000, count: 1, skip: 0
+030: IL_ALTER modulus: 2, index: 0
+033: IL_DBCNE offset: 36
+035: EVENT code: 31 = f#3
+036: IL_DBCNE offset: 39
+038: EVENT code: 33 = g#3
+039: IL_BCNE offset: 33
+041: IL_BCNE offset: 30
+043: IL_BCNE offset: 5
+045: IL_CYCLE speed: 8.000, count: 8, skip: 0
+050: EVENT code: 44 =  g4
+051: EVENT code: 36 =  b3
+052: EVENT code: 41 =  e4
+053: EVENT code: 36 =  b3
+054: EVENT code: 41 =  e4
+055: EVENT code: 34 =  a3
+056: EVENT code: 38 = c#4
+057: EVENT code: 34 =  a3
+058: IL_BCNE offset: 50
+060: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  d4 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+009: Ch0: f#3 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
+017: Ch0:  b3 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+026: Ch0: f#3 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
+034: Ch0:  d4 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+043: Ch0: g#3 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
+051: Ch0:  b3 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+060: Ch0: g#3 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
+068: Ch0:  g4 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+077: Ch0:  b3 Co: 006 Sp:8.000 Ti:000 Tm:00df Sd:1
+085: Ch0:  e4 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+094: Ch0:  b3 Co: 004 Sp:8.000 Ti:000 Tm:00df Sd:1
+102: Ch0:  e4 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+111: Ch0:  a3 Co: 002 Sp:8.000 Ti:000 Tm:00df Sd:1
+119: Ch0: c#4 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+128: Ch0:  a3 Co: 000 Sp:8.000 Ti:000 Tm:00df Sd:1
+136: END

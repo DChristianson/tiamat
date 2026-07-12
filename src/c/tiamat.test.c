@@ -7,6 +7,16 @@ static const int MAX_OUT_BYTES = 256;
 static const int CYCLES_PER_SECOND = 60;
 static const int DEFAULT_PLAYBACK_CYCLES = CYCLES_PER_SECOND * 10; // 10 seconds at 60Hz
 
+static void format_q8_8(speed_t value, char *out, size_t out_size) {
+    unsigned int whole = (unsigned int)(value >> 8);
+    unsigned int frac = (unsigned int)(((value & 0x00ffu) * 1000u + 128u) / 256u);
+    if (frac >= 1000u) {
+        whole += 1u;
+        frac -= 1000u;
+    }
+    snprintf(out, out_size, "%u.%03u", whole, frac);
+}
+
 int randint() {
     return rand();
 }
@@ -106,7 +116,7 @@ struct PlaybackState {
     bool playing;
     uint8_t note;
     int8_t count;
-    int8_t speed;
+    speed_t speed;
     uint8_t ticks;
     uint16_t timer;
     uint8_t stack_depth;
@@ -165,16 +175,17 @@ int main(int argc, char *argv[]) {
         uint8_t c = output_queue[i++];
         if (c & 0x80) {
             if (c == IL_CYCLE) {
-                int8_t speed = output_queue[i++];
-                int8_t count = output_queue[i++];
-                int8_t skip = output_queue[i++];
-                printf("IL_CYCLE speed: %d, count: %d, skip: %d\n", speed, count, skip);
+                speed_t speed = (speed_t)output_queue[i] | ((speed_t)output_queue[i + 1] << 8);
+                i += sizeof(speed_t);
+                uint8_t count = output_queue[i++];
+                uint8_t skip = output_queue[i++];
+                char speed_text[16];
+                format_q8_8(speed, speed_text, sizeof(speed_text));
+                printf("IL_CYCLE speed: %s, count: %u, skip: %u\n", speed_text, count, skip);
             } else if (c == IL_ALTER) {
-                int8_t speed = output_queue[i++];
-                int8_t count = output_queue[i++];
-                int8_t skip = output_queue[i++];
-                int8_t index = output_queue[i++];
-                printf("IL_ALTER speed: %d, count: %d, skip: %d, index: %d\n", speed, count, skip, index);
+                uint8_t modulus = output_queue[i++];
+                uint8_t index = output_queue[i++];
+                printf("IL_ALTER modulus: %d, index: %d\n", modulus, index);
             } else if (c == IL_DBCNE) {
                 uint8_t offset = output_queue[i++];
                 printf("IL_DBCNE offset: %d\n", offset);
@@ -231,13 +242,15 @@ int main(int argc, char *argv[]) {
             if (state->ticks != 0) {
                 continue; // only log on first tick of a note for readability
             }
+            char speed_text[16];
+            format_q8_8(state->speed, speed_text, sizeof(speed_text));
             printf(
-                "%03d: Ch%d: %s Co: %03d Sp:%03d Ti:%03d Tm:%04x Sd:%d\n",
+                "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d\n",
                 cycle,
                 ch,
                 _ALL_NOTES[state->note],
                 state->count,
-                state->speed,
+                speed_text,
                 state->ticks,
                 state->timer,
                 state->stack_depth
