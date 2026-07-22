@@ -103,8 +103,36 @@ DONE
    - be able to use ring tuning
     - experiment 1: self modifying scale play with interrupt
     - experiment 3: two channel sound
+ - testing gauntlet 
+   - build gold standard tests for note generation
+     - second channel
+     - cycle
+     - alter
+     - *
+     - @
+     - !
+ - stella emulator support
+   - scroll lock in stella
 MVP
+ - testing gauntlet 
+  - build gold standard tests for note generation
+     - page boundary crossing
+     - skipping
+     - randomizer
+     - +/-
+     - notes
+     - samples
+     - advanced use of alternator expressions
+     - bytebeat
+     - tuning change
+     - volume change
+     - wf control
+  - build a78 test framework
+  - build a26 test framework
  - code
+   - build system
+     - plan to be able to build everything from one command
+     - plan to autobuild website
    - c code: need to make sure vars are typed and sized properly
      - make sure no int 
      - use a Hungarian notation to split up addresses, indexes, bytes, etc?
@@ -119,23 +147,20 @@ MVP
    - c code: no warnings
    - c code: cc65 compatibility
  - 7800 version
-   - all examples run
-    - * not working
-    - too long example not working
-    - samples not tested
-   - POKEY support
-    - experiment 1: add new channels for POKEY
-    - experiment 2: add POKEY driver
-   - can it run in 8-bit workshop?
    - be able to use ring tuning
     - experiment 4: extend syntax to set option?
     - experiment 5: document and cleanup
-   - YM2151 support
+   - get all examples to run
+    - * not working
+    - too long example not working
+    - samples not tested
+   - can it run in 8-bit workshop?
    - set up online test site
     - custom controls
     - save/load songs 
    - choose colors
  - samples
+   - standard atari noises
    - bell
    - breakbeats
    - guitar efx
@@ -146,8 +171,7 @@ MVP
      Reverb
    - 90s riff
    - samba hit
-
- - a26_elf version glitches
+ - a26_elf version 
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up
    - arpeggio example is wrong
@@ -156,24 +180,7 @@ MVP
    - fry command in stella crashes game
    - in .a26 demo frame rate not stable with tones
  - stella emulator support
-   - scroll lock in stella
    - fry is too close to delete
- - testing gauntlet 
-   - build gold standard tests for note generation
-     - second channel
-     - bytebeat
-     - tuning change
-     - volume change
-     - wf control
-     - cycle
-     - alter
-     - *
-     - @
-     - !
-     - +/-
-     - notes
-     - samples
-     - channel 
  - experiments
    - tiamat x-1 full repl
      - handle del vs backspace, etc
@@ -186,28 +193,29 @@ MVP
      - advanced edits: clear program, clear lines, undo
      - on screen viz
    - tiamat x-N general 6502 support
- - define pattern operators
-   - : second channel
-   - bytebeat
-   - variable
-   - paddle input
-   - numbers
-   - last note
-   - aharmonic notes
-   - tiuning contrl
-    - direct tia play
-    - define tia wr
-    - define WF
-    - select WF
-    - blend WF
-    - slocum 1,2,3 (note mapped)
-   - arpeggiate
-   - harmonic notes
-   - call named seq
-   - samples
-    - standard atari noises
-    - voice sample
-    - guitar sample
+     - POKEY / Atari 8-bit
+     - UM6561
+     - SID
+   - tiamat x-Z z80 et al support
+     - Sharp SM83
+ - intermediate language operators
+    - : second channel
+    - bytebeat
+    - variable
+    - paddle input
+    - numbers
+    - last note
+    - aharmonic notes
+    - tiuning contrl
+      - direct tia play
+      - define tia wr
+      - define WF
+      - select WF
+      - blend WF
+      - slocum 1,2,3 (note mapped)
+    - arpeggiate
+    - harmonic notes
+    - call named seq
  - tools
    - be able to take a furnace file and create a tiamat cycle
    - be able to take a music xml file and create a tiamat cycle
@@ -231,7 +239,12 @@ STRETCH
  - test get real hardware
  - test on mister
  - 3rd channel for sfx (2.5 channel)
+ - compiler optimization pass
  - drivers
    - tiatune
     - https://github.com/utz82/tiatune/blob/master/main.asm
    - atarivox
+   - POKEY support
+    - experiment 1: add new channels for POKEY
+    - experiment 2: add POKEY driver
+   - XM / YM2151 support

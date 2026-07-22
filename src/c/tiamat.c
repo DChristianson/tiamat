@@ -505,7 +505,7 @@ int compile_token() {
         if (token[0] == '>') {
             cycle->speed = SPEED_1; // BUGBUG: speed_t
             cycle->count = 1;
-            uint8_t last_branch_offset = cycle_stack[--cycle_sp]; // offset to the previous branch placeholder
+            last_branch_offset = cycle_stack[--cycle_sp]; // offset to the previous branch placeholder
             if (last_branch_offset != cycle_start) {
                 output_queue[last_branch_offset] = output_queue_length;
             }
@@ -695,18 +695,16 @@ int update_channels() {
             event_type = event & 0xF0;
             if (event_type == IL_CYCLE) {
                 // push new cycle frame
+                next = frame + 1;
                 // BUGBUG: speed_t
                 speed = (speed_t)*(channel_playback_index[i]) | ((speed_t)*(channel_playback_index[i] + 1) << 8); // alternate branch speed stored in the compiled stream
                 channel_playback_index[i] += sizeof(speed_t);
-                int8_t count = *(channel_playback_index[i]++);
-                uint8_t skip = *(channel_playback_index[i]++);
-                CycleFrame *next = frame + 1;
+                next->count = *(channel_playback_index[i]++);
+                next->skip = *(channel_playback_index[i]++);
+                next->skip += frame->skip;
                 // BUGBUG: speed_t multiply
                 time_increment = frame->speed * speed;
                 next->speed = time_increment >> 8; // compose parent speed with branch speed
-
-                next->count = count;
-                next->skip = frame->skip + skip;
                 frame = next;
 
             } else if (event_type == IL_NOTE) {
