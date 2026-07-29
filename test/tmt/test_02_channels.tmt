@@ -25,8 +25,8 @@ ch1:
 ;-------------------------------------------------
 ; TEST: independent preset of last note
 ch0:
-n:c5
+n=c5
 [n n n n]
 ch1:
-n:c4
+n=c4
 [n n n n]

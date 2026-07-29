@@ -31,6 +31,10 @@ uint8_t *channel_playback_index[MAX_CHANNELS];
 CycleFrame *channel_cycle_frame[MAX_CHANNELS];
 
 uint8_t channel_note[MAX_CHANNELS];
+uint8_t channel_key[MAX_CHANNELS];
+uint8_t channel_scale[MAX_CHANNELS];
+uint8_t channel_adsr[MAX_CHANNELS];
+uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
 
@@ -42,7 +46,7 @@ uint8_t cycle_weight = 0;
 uint8_t instruction_count = 0;
 
 static const char *OPEN_CLOSE = "<>[]";
-static const char *OPERATORS = ":@!*+-?";
+static const char *OPERATORS = ":=@!*+-?";
 static const char *WHITESPACE = " \r\n\t";
 static const char COMMENT_CHAR = ';';
 static const char NEWLINE_TOKEN = '\n';
@@ -183,6 +187,7 @@ static int precedence_of(char op) {
     switch (op) {
         case ' ': return 0;
         case ':': return 0;
+        case '=': return 0;
         case '+': return 1;
         case '-': return 1;
         case '?': return 2;
@@ -200,6 +205,7 @@ uint8_t parse_token() {
     uint8_t i;
     uint8_t v;
     c = token[0];
+
     if (c == '~') {
         return 0;
     }
@@ -218,7 +224,15 @@ uint8_t parse_token() {
     }
 
     if (c == 'n' && token[1] == '\0') {
-        return IL_NOTE;
+        return ILT_LAST_NOTE;
+    } else if (c == 'a' && token[1] == 'd') {
+        return ILT_ADSR;
+    } else if (c == 'k' && token[1] == 'e') {
+        return ILT_KEY;
+    } else if (c == 't' && token[1] == 'u') {
+        return ILT_TUNING;
+    } else if (c == 's' && token[1] == 'c') {
+        return ILT_SCALE;
     }
 
     if (token[0] == 'k' && token[1] == 'd') {
@@ -232,7 +246,7 @@ uint8_t parse_token() {
     } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] <= '9') {
         v = token[2] - '0';
         if (v < MAX_CHANNELS) {
-            return ILT_CHANNEL + v; // channel sample
+            return ILT_CHANNEL_RANGE_START + v; // channel sample
         }
     }
 
@@ -261,6 +275,10 @@ uint8_t parse_token() {
         }
         return v;
     }
+
+#ifndef __CC65__
+        printf("UNRECOGNIZED TOKEN\n");
+#endif
 
     return 0; // unrecognized token
 }
@@ -415,14 +433,37 @@ static int apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == ':') {
-        /* channel assignment */
-        // check if the last token is a channel assignment
-        uint8_t ch = output_queue_length > 0 ? output_queue[output_queue_length-1] - ILT_CHANNEL : -1; 
-        if (ch >= MAX_CHANNELS) {
-            error(ERROR_CHANNEL_ASSIGNMENT_OUT_OF_BOUNDS, op, token_src_index);
+    if (op == '=') {
+        /* variable assignment */
+        if (instruction_count == 0) {
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;            
+        } 
+        prior = output_queue[output_queue_length-1];
+        if (prior < ILT_VAR_RANGE_START || prior > ILT_VAR_RANGE_END) {
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
+        output_queue[output_queue_length-1] = IL_OP_SET;
+        output_queue[output_queue_length++] = prior;
+        cycle_weight -= 2;
+        instruction_count -= 1;
+        return 1;
+    }
+
+    if (op == ':') {
+        /* channel assignment */
+        if (instruction_count == 0) {
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;            
+        } 
+        // check if the prior token is a channel assignment
+        prior = output_queue[output_queue_length-1]; 
+        if (prior < ILT_CHANNEL_RANGE_START || prior > ILT_CHANNEL_RANGE_END) {
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;
+        }
+        prior = prior - ILT_CHANNEL_RANGE_START;
         if (output_queue_length == 1) {
             // pop the channel token if it's the only thing on the stack, since it won't be consumed by an event
             output_queue_length = 0; 
@@ -431,30 +472,27 @@ static int apply_operator(uint8_t op) {
             output_queue[output_queue_length-1] = IL_STOP;
         }
         /* mark compile index for this channel so we know where to patch in the playback buffer later */
-        channel_compile_index[ch] = output_queue_length;
+        channel_compile_index[prior] = output_queue_length;
         return 1;
     }
 
     if (op == '+' || op == '-') {
-        if (cycle_weight == 0) {
+        if (instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;            
         } 
+        // this should be legal or instruction count would have been 0
         prior = output_queue[output_queue_length-1];
-        if (prior == IL_NOTE) {
-            output_queue[output_queue_length-1] |= (op == '+') ? ILF_ADD : ILF_SUB;
-            return 1;
-
-        } else if (prior < 0x80) {
-            /* simple note event, modify the note value */
-            output_queue[output_queue_length-1] = IL_OP | (op == '+' ? ILF_ADD : ILF_SUB);
-            output_queue[output_queue_length++] = prior;
-            return 1;
-
-        } else {
+        if (prior > ILT_CHANNEL_RANGE_END) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
+        /* simple note event, modify the constant value */
+        output_queue[output_queue_length-1] = IL_OP | (op == '+' ? ILF_ADD : ILF_SUB);
+        output_queue[output_queue_length++] = prior;
+        cycle_weight -= 1;
+        instruction_count -= 1;
+        return 1;
     }
 
     // error
@@ -524,7 +562,7 @@ int compile_token() {
         return 1;
     }
 
-    if (instr(" :*@!-+?", token[0]) && token[1] == '\0') {
+    if (instr(" :=*@!-+?", token[0]) && token[1] == '\0') {
         int pre = precedence_of(token[0]);
         while (operator_sp > 0) {
             char last = operator_stack[operator_sp-1];
@@ -543,7 +581,17 @@ int compile_token() {
         return 1;
     }
 
-    // TODO: apply unary operators here if needed
+    // apply unary operators here
+    while (operator_sp > 0) {
+        char last = operator_stack[operator_sp-1];
+        // KLUDGE: is this right?
+        if (instr(":=?+-", last)) {
+            --operator_sp;
+            if (apply_operator(last) < 0) {
+                return -1;
+            }
+        } else break;
+    }
 
     // from here on there *will* be an event emitted
     // so check if we are computing an event chain
@@ -672,6 +720,26 @@ int update_channels() {
         while (1) {
             event = *(channel_playback_index[i]++);
             if (event < 0x80) {
+                if (event == ILT_LAST_NOTE) {
+                    // copy last note
+                    event = channel_note[i];
+                } else if (event == ILT_ADSR) {
+                    event = channel_adsr[i];
+                } else if (event == ILT_KEY) {
+                    event = channel_key[i];
+                } else if (event == ILT_SCALE) {
+                    event = channel_scale[i];
+                } else if (event == ILT_TUNING) {
+                    event = 0; // TODO: implement tuning
+                } else if (event >= ILT_CHANNEL_RANGE_START && event <= ILT_CHANNEL_RANGE_END) {
+                    // channel sample
+                    int ch = event - ILT_CHANNEL_RANGE_START;
+                    if (channel_playback_queue[ch] != NULL) {
+                        event = channel_note[ch];
+                    } else {
+                        event = 0; // no sample playing, treat as rest
+                    }
+                }
                 switch (event_flags) {
                     case ILF_ADD:
                         event = (event + prior_event) & 0x7f;
@@ -679,8 +747,30 @@ int update_channels() {
                     case ILF_SUB:
                         event = (prior_event - event) & 0x7f;
                         break;
+                    case ILF_SET:
+                        switch (prior_event) {
+                            case ILT_LAST_NOTE:
+                                channel_note[i] = event;
+                                break;
+                            case ILT_ADSR:
+                                channel_adsr[i] = event;
+                                break;
+                            case ILT_KEY:
+                                channel_key[i] = event;
+                                break;
+                            case ILT_SCALE:
+                                channel_scale[i] = event;
+                                break;
+                            case ILT_TUNING:
+                                channel_tuning[i] = event;
+                                break;
+                            default:
+                                break;
+                        }
+                        continue;
                     case IL_OP_ADD:
                     case IL_OP_SUB:
+                    case IL_OP_SET:
                         event_flags = event_flags & 0x0f;
                         prior_event = event;
                         continue;
@@ -691,30 +781,24 @@ int update_channels() {
                 prior_event = event;
                 break; /* normal event */
             }
-            event_flags = event & 0x0F;
-            event_type = event & 0xF0;
+            event_flags = event & 0x0f;
+            event_type = event & 0xf0;
             if (event_type == IL_CYCLE) {
                 // push new cycle frame
                 next = frame + 1;
                 // BUGBUG: speed_t
-                speed = (speed_t)*(channel_playback_index[i]) | ((speed_t)*(channel_playback_index[i] + 1) << 8); // alternate branch speed stored in the compiled stream
+                speed = (speed_t)*(channel_playback_index[i] + 1);
+                speed = speed << 8;
+                speed |= (speed_t)*(channel_playback_index[i]); // alternate branch speed stored in the compiled stream
                 channel_playback_index[i] += sizeof(speed_t);
                 next->count = *(channel_playback_index[i]++);
                 next->skip = *(channel_playback_index[i]++);
                 next->skip += frame->skip;
                 // BUGBUG: speed_t multiply
-                time_increment = frame->speed * speed;
+                time_increment = frame->speed;
+                time_increment *= speed;
                 next->speed = time_increment >> 8; // compose parent speed with branch speed
                 frame = next;
-
-            } else if (event_type == IL_NOTE) {
-                // copy last note
-                event = channel_note[i];
-                if (event_flags) {
-                    prior_event = event;
-                    continue;
-                }
-                break;
 
             } else if (event_type == IL_OP) {
                 event_flags = event;
@@ -773,8 +857,7 @@ int update_channels() {
         channel_ticks[i] = 0;
         speed = frame->speed;
         // BUGBUG: speed_t is a 16 bit now
-
-        time_increment = (BASE_CPS * BASE_CYCLE_FRACTION << 8);
+        time_increment = 0x78000; //(BASE_CPS * BASE_CYCLE_FRACTION * 256);
         time_increment = time_increment / speed;
         channel_timer[i] += time_increment;
         // TODO: check if still wrapped

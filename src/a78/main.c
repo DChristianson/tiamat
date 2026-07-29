@@ -84,22 +84,22 @@ void refresh_status_bar() {
     row = STATUS_ROW;
 
 
-    // for (ch = 0; ch < MAX_CHANNELS; ch++) {
-    //     note = channel_note[ch];
-    //     vram_write_char_at(col++, row, 'N');
-    //     vram_write_char_at(col++, row, '0' + ch);
-    //     vram_write_char_at(col++, row, ':');
-    //     if (note == 0) {
-    //         vram_write_char_at(col++, row, '.');
-    //         vram_write_char_at(col++, row, '.');
-    //     } else {
-    //         note -= 1; // make it 0 indexed
-    //         nc = note % 12;
-    //         no = note / 12;
-    //         vram_write_char_at(col++, row, _NOTES[nc]);
-    //         vram_write_char_at(col++, row, '1' + no);
-    //     }
-    // }
+    for (ch = 0; ch < MAX_CHANNELS; ch++) {
+        note = channel_note[ch];
+        // vram_write_char_at(col++, row, 'N');
+        // vram_write_char_at(col++, row, '0' + ch);
+        // vram_write_char_at(col++, row, ':');
+        if (note == 0) {
+            vram_write_char_at(col++, row, '.');
+            vram_write_char_at(col++, row, '.');
+        } else {
+            note -= 1; // make it 0 indexed
+            nc = note % 12;
+            no = note / 12;
+            vram_write_char_at(col++, row, _NOTES[nc]);
+            vram_write_char_at(col++, row, '1' + no);
+        }
+    }
 
     // vram_write_char_at(col++, row, ' ');
     // vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
@@ -121,11 +121,11 @@ void refresh_status_bar() {
     // }
     // BUGBUG: checking run rate
     if (calls == 29) {
-        vram_write_char_at(col, row, '=');
+        vram_write_char_at(20, row, '=');
     } else if (calls > 29) {
-        vram_write_char_at(col, row, '!');
+        vram_write_char_at(20, row, '!');
     } else {
-        vram_write_char_at(col, row, '<');
+        vram_write_char_at(20, row, '<');
     }
     calls = 0;
     // vram_write_uint8(col, row, calls);

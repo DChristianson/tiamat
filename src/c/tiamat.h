@@ -5,21 +5,34 @@
 
 /* IL code values */
 #define IL_CYCLE  0x80
-#define IL_NOTE   0x90
+#define IL_RES0   0x90
 #define IL_OP     0xa0
+#define IL_RES1   0xb0
 #define IL_ALTER  0xc0
 #define IL_DBCNE  0xd0
 #define IL_BCNE   0xe0
 #define IL_STOP   0xff
 
+/* Overlap IL code 0x70 to 0x77 for system variables */
+#define ILT_VAR_RANGE_START 0x70
+#define ILT_VAR_RANGE_END 0x77
+#define ILT_LAST_NOTE 0x70
+#define ILT_KEY 0x72
+#define ILT_SCALE 0x73
+#define ILT_ADSR 0x71
+#define ILT_TUNING 0x74
+
 /* IL codes 0x78 to 0x7f reserved for channel assignments */
-#define ILT_CHANNEL  0x78
+#define ILT_CHANNEL_RANGE_START 0x78
+#define ILT_CHANNEL_RANGE_END 0x7f
 
 /* IL flags */
 #define ILF_ADD   0x02
 #define ILF_SUB   0x03
-#define IL_OP_ADD IL_OP | ILF_ADD
-#define IL_OP_SUB IL_OP | ILF_SUB
+#define ILF_SET   0x04
+#define IL_OP_ADD (IL_OP | ILF_ADD)
+#define IL_OP_SUB (IL_OP | ILF_SUB)
+#define IL_OP_SET (IL_OP | ILF_SET)
 
 /* Error codes */
 #define ERROR_UNEXPECTED_OPERATOR 1
@@ -63,6 +76,10 @@ extern CycleFrame *channel_cycle_frame[MAX_CHANNELS];
 extern CycleFrame cycle_activations[ACTIVATION_STACK_SIZE];
 
 extern uint8_t channel_note[MAX_CHANNELS];
+extern uint8_t channel_key[MAX_CHANNELS];
+extern uint8_t channel_scale[MAX_CHANNELS];
+extern uint8_t channel_adsr[MAX_CHANNELS];
+extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
 

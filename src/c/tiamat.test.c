@@ -82,7 +82,7 @@ char _ALL_NOTES[128][4];
 
 static void init_all_notes() {
     int n = 0;
-    snprintf(_ALL_NOTES[n], 4, "---"); // IL_NOTE
+    snprintf(_ALL_NOTES[n], 4, "---"); // rest
     while (n < 83) {
         int octave = (n / 12) + 1;
         int note_idx = n % 12;
@@ -194,6 +194,14 @@ int main(int argc, char *argv[]) {
                 printf("IL_BCNE offset: %d\n", offset);
             } else if (c == IL_STOP) {
                 printf("IL_STOP\n");
+            } else if (c == IL_OP_ADD) {
+                printf("IL_OP_ADD\n");
+            } else if (c == IL_OP_SUB) {
+                printf("IL_OP_SUB\n");
+            } else if (c == IL_OP_SET) {
+                printf("IL_OP_SET\n");
+            } else {
+                printf("IL_UNKNOWN\n");
             }
         } else {
             printf("EVENT code: %d = %s\n", c, _ALL_NOTES[c]);

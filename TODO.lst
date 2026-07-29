@@ -103,6 +103,9 @@ DONE
    - be able to use ring tuning
     - experiment 1: self modifying scale play with interrupt
     - experiment 3: two channel sound
+    - experiment 4: extend syntax to set option?
+   - get all examples to run
+    - * not working
  - testing gauntlet 
    - build gold standard tests for note generation
      - second channel
@@ -113,47 +116,68 @@ DONE
      - !
  - stella emulator support
    - scroll lock in stella
+  - code
+   - build system
+     - plan to be able to build everything from one command
+   - decide makefile organization of different targets
+   - c code: cc65 compatibility
+   - c code: proper test runner
+   - c code: top level make file
+ - intermediate language operators
+    - : second channel
+    - = settings
+    - last note
+    - aharmonic notes
+    - harmonic notes
+    - numbers
+    - scale
+     - basis
+     - notes
+    - adsr etting
+    - tiuning contrl
+      - direct tia play
+      - define tia wr
 MVP
  - testing gauntlet 
   - build gold standard tests for note generation
+     - key change
+     - tuning change
+     - volume change
+     - adsr control
      - page boundary crossing
      - skipping
      - randomizer
      - +/-
      - notes
      - samples
-     - advanced use of alternator expressions
+     - advanced use of alternator expressions as args
      - bytebeat
-     - tuning change
-     - volume change
-     - wf control
   - build a78 test framework
   - build a26 test framework
  - code
-   - build system
-     - plan to be able to build everything from one command
-     - plan to autobuild website
    - c code: need to make sure vars are typed and sized properly
      - make sure no int 
      - use a Hungarian notation to split up addresses, indexes, bytes, etc?
-   - make of a26 app not using lib correctly
-   - c code: linking of a26 missing some stdlib functions
-   - c code: hook up rand
-   - c code: proper test runner
-   - c code: top level make file
-   - decide makefile organization of different targets
-   - within ELF split compile / repl / audio responsibilities
+   - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
+   - c code: get rid of warnings
+   - cc65 code: review assembly generated
    - c code: look for space improvement use compile time macros
-   - c code: no warnings
-   - c code: cc65 compatibility
+   - c code: hook up rand
+   - make of ELF app not using lib correctly
+   - c code: linking of ELF missing some stdlib functions
+   - within ELF split compile / repl / audio responsibilities
+   - build system
+     - plan to autobuild website
  - 7800 version
-   - be able to use ring tuning
-    - experiment 4: extend syntax to set option?
-    - experiment 5: document and cleanup
    - get all examples to run
-    - * not working
+    - adsr setting
+    - scale and key setting
+    - tuning setting
+    - volume setting
     - too long example not working
     - samples not tested
+   - be able to use ring tuning
+    - experiment 5: document and cleanup
    - can it run in 8-bit workshop?
    - set up online test site
     - custom controls
@@ -199,22 +223,16 @@ MVP
    - tiamat x-Z z80 et al support
      - Sharp SM83
  - intermediate language operators
-    - : second channel
-    - bytebeat
-    - variable
+    - volume
     - paddle input
-    - numbers
-    - last note
-    - aharmonic notes
     - tiuning contrl
-      - direct tia play
-      - define tia wr
       - define WF
       - select WF
       - blend WF
       - slocum 1,2,3 (note mapped)
+    - bytebeat
+    - variable
     - arpeggiate
-    - harmonic notes
     - call named seq
  - tools
    - be able to take a furnace file and create a tiamat cycle
