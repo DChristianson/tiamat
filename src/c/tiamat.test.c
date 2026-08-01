@@ -3,7 +3,6 @@
 #include <getopt.h>
 #include "tiamat.h"
 
-static const int MAX_OUT_BYTES = 256;
 static const int CYCLES_PER_SECOND = 60;
 static const int DEFAULT_PLAYBACK_CYCLES = CYCLES_PER_SECOND * 10; // 10 seconds at 60Hz
 
@@ -105,7 +104,7 @@ static int queue_offset(const uint8_t *ptr) {
     return (int)(ptr - playback_buffer);
 }
 
-static int stack_depth(const CycleFrame *frame, const int channel) {
+static int stack_depth(const CycleActivation *frame, const int channel) {
     if (frame == NULL) {
         return -1;
     }
@@ -142,11 +141,9 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    uint8_t out[MAX_OUT_BYTES];
-    uint8_t backup[MAX_OUT_BYTES];
+    uint8_t out[MAX_PROGRAM_SIZE * 2];
     memset(out, 0, sizeof(out));
-    memset(backup, 0, sizeof(backup));
-    init_context(src, out, backup, MAX_PROGRAM_SIZE, 0);
+    init_context(src, out, out + MAX_PROGRAM_SIZE, MAX_PROGRAM_SIZE, 0);
     reset_compiler_state();
 
     printf("Source code (%d bytes):\n", src_len);
@@ -156,9 +153,10 @@ int main(int argc, char *argv[]) {
     // compile
     while (compile_token() > 0) {
         // check for overflow into backup area
-        for (size_t i = 0; i < sizeof(backup); i++) {
-            if (backup[i] != 0) {
-                printf("Backup[%zu] = %d at token %s, output_queue_length=%d\n", i, backup[i], token, output_queue_length);
+        for (size_t i = MAX_PROGRAM_SIZE; i < (MAX_PROGRAM_SIZE * 2); i++) {
+            if (out[i] != 0) {
+                printf("Backup[%zu] = %d at token %s, output_queue_length=%d\n", i - MAX_PROGRAM_SIZE, out[i], token, output_queue_length);
+                return -1;
             }
         }
     }
@@ -187,10 +185,12 @@ int main(int argc, char *argv[]) {
                 uint8_t index = output_queue[i++];
                 printf("IL_ALTER modulus: %d, index: %d\n", modulus, index);
             } else if (c == IL_DBCNE) {
-                uint8_t offset = output_queue[i++];
+                uint16_t offset = *((uint16_t *)(output_queue + i));
+                i += sizeof(uint16_t);
                 printf("IL_DBCNE offset: %d\n", offset);
             } else if (c == IL_BCNE) {
-                uint8_t offset = output_queue[i++];
+                uint16_t offset = *((uint16_t *)(output_queue + i));
+                i += sizeof(uint16_t);
                 printf("IL_BCNE offset: %d\n", offset);
             } else if (c == IL_STOP) {
                 printf("IL_STOP\n");
@@ -225,7 +225,7 @@ int main(int argc, char *argv[]) {
             break;
         }
         for (int ch = 0; ch < MAX_CHANNELS; ch++) {
-            const CycleFrame *frame = channel_cycle_frame[ch];
+            const CycleActivation *frame = channel_cycle_frame[ch];
             struct PlaybackState *state = &playback_capture[cycle * MAX_CHANNELS + ch];
             state->playing = true;//frame->count >= 0;
             state->note = channel_note[ch];

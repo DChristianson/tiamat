@@ -4,14 +4,14 @@ Source code (8 bytes):
 
 
 
-Compiled output (16 bytes):
+Compiled output (18 bytes):
 ---------------
 000: IL_CYCLE speed: 4.000, count: 1, skip: 0
 005: IL_CYCLE speed: 1.000, count: 4, skip: 0
 010: EVENT code: 84 = S00
 011: IL_BCNE offset: 10
-013: IL_BCNE offset: 5
-015: IL_STOP
+014: IL_BCNE offset: 5
+017: IL_STOP
 
 Test playback (cycles=2048):
 -------------

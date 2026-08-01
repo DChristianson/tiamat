@@ -5,39 +5,39 @@ Source code (167 bytes):
 [d4 <fs3 gs3> b3 <fs3 gs3>]*2
 [ g4 b3 e4 b3 e4 a3 cs4 a3]
 
-Compiled output (61 bytes):
+Compiled output (71 bytes):
 ---------------
 000: IL_CYCLE speed: 8.000, count: 8, skip: 0
 005: EVENT code: 39 =  d4
 006: IL_CYCLE speed: 1.000, count: 1, skip: 0
 011: IL_ALTER modulus: 2, index: 0
-014: IL_DBCNE offset: 17
-016: EVENT code: 31 = f#3
-017: IL_DBCNE offset: 20
-019: EVENT code: 33 = g#3
-020: IL_BCNE offset: 14
-022: IL_BCNE offset: 11
-024: EVENT code: 36 =  b3
-025: IL_CYCLE speed: 1.000, count: 1, skip: 0
-030: IL_ALTER modulus: 2, index: 0
-033: IL_DBCNE offset: 36
-035: EVENT code: 31 = f#3
-036: IL_DBCNE offset: 39
-038: EVENT code: 33 = g#3
-039: IL_BCNE offset: 33
-041: IL_BCNE offset: 30
-043: IL_BCNE offset: 5
-045: IL_CYCLE speed: 8.000, count: 8, skip: 0
-050: EVENT code: 44 =  g4
-051: EVENT code: 36 =  b3
-052: EVENT code: 41 =  e4
-053: EVENT code: 36 =  b3
-054: EVENT code: 41 =  e4
-055: EVENT code: 34 =  a3
-056: EVENT code: 38 = c#4
-057: EVENT code: 34 =  a3
-058: IL_BCNE offset: 50
-060: IL_STOP
+014: IL_DBCNE offset: 18
+017: EVENT code: 31 = f#3
+018: IL_DBCNE offset: 22
+021: EVENT code: 33 = g#3
+022: IL_BCNE offset: 14
+025: IL_BCNE offset: 11
+028: EVENT code: 36 =  b3
+029: IL_CYCLE speed: 1.000, count: 1, skip: 0
+034: IL_ALTER modulus: 2, index: 0
+037: IL_DBCNE offset: 41
+040: EVENT code: 31 = f#3
+041: IL_DBCNE offset: 45
+044: EVENT code: 33 = g#3
+045: IL_BCNE offset: 37
+048: IL_BCNE offset: 34
+051: IL_BCNE offset: 5
+054: IL_CYCLE speed: 8.000, count: 8, skip: 0
+059: EVENT code: 44 =  g4
+060: EVENT code: 36 =  b3
+061: EVENT code: 41 =  e4
+062: EVENT code: 36 =  b3
+063: EVENT code: 41 =  e4
+064: EVENT code: 34 =  a3
+065: EVENT code: 38 = c#4
+066: EVENT code: 34 =  a3
+067: IL_BCNE offset: 59
+070: IL_STOP
 
 Test playback (cycles=2048):
 -------------

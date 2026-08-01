@@ -10,7 +10,7 @@ Source code (329 bytes):
 [gs5 a5 as5 b5 c6 cs6 d6 ds6]
 [e6 f6 fs6 g6 gs6 a6 as6 b6]
 
-Compiled output (91 bytes):
+Compiled output (97 bytes):
 ---------------
 000: IL_CYCLE speed: 8.000, count: 8, skip: 0
 005: EVENT code: 25 =  c3
@@ -22,57 +22,57 @@ Compiled output (91 bytes):
 011: EVENT code: 31 = f#3
 012: EVENT code: 32 =  g3
 013: IL_BCNE offset: 5
-015: IL_CYCLE speed: 8.000, count: 8, skip: 0
-020: EVENT code: 33 = g#3
-021: EVENT code: 34 =  a3
-022: EVENT code: 35 = a#3
-023: EVENT code: 36 =  b3
-024: EVENT code: 37 =  c4
-025: EVENT code: 38 = c#4
-026: EVENT code: 39 =  d4
-027: EVENT code: 40 = d#4
-028: IL_BCNE offset: 20
-030: IL_CYCLE speed: 8.000, count: 8, skip: 0
-035: EVENT code: 41 =  e4
-036: EVENT code: 42 =  f4
-037: EVENT code: 43 = f#4
-038: EVENT code: 44 =  g4
-039: EVENT code: 45 = g#4
-040: EVENT code: 46 =  a4
-041: EVENT code: 47 = a#4
-042: EVENT code: 48 =  b4
-043: IL_BCNE offset: 35
-045: IL_CYCLE speed: 8.000, count: 8, skip: 0
-050: EVENT code: 49 =  c5
-051: EVENT code: 50 = c#5
-052: EVENT code: 51 =  d5
-053: EVENT code: 52 = d#5
-054: EVENT code: 53 =  e5
-055: EVENT code: 54 =  f5
-056: EVENT code: 55 = f#5
-057: EVENT code: 56 =  g5
-058: IL_BCNE offset: 50
-060: IL_CYCLE speed: 8.000, count: 8, skip: 0
-065: EVENT code: 57 = g#5
-066: EVENT code: 58 =  a5
-067: EVENT code: 59 = a#5
-068: EVENT code: 60 =  b5
-069: EVENT code: 61 =  c6
-070: EVENT code: 62 = c#6
-071: EVENT code: 63 =  d6
-072: EVENT code: 64 = d#6
-073: IL_BCNE offset: 65
-075: IL_CYCLE speed: 8.000, count: 8, skip: 0
-080: EVENT code: 65 =  e6
-081: EVENT code: 66 =  f6
-082: EVENT code: 67 = f#6
-083: EVENT code: 68 =  g6
-084: EVENT code: 69 = g#6
-085: EVENT code: 70 =  a6
-086: EVENT code: 71 = a#6
-087: EVENT code: 72 =  b6
-088: IL_BCNE offset: 80
-090: IL_STOP
+016: IL_CYCLE speed: 8.000, count: 8, skip: 0
+021: EVENT code: 33 = g#3
+022: EVENT code: 34 =  a3
+023: EVENT code: 35 = a#3
+024: EVENT code: 36 =  b3
+025: EVENT code: 37 =  c4
+026: EVENT code: 38 = c#4
+027: EVENT code: 39 =  d4
+028: EVENT code: 40 = d#4
+029: IL_BCNE offset: 21
+032: IL_CYCLE speed: 8.000, count: 8, skip: 0
+037: EVENT code: 41 =  e4
+038: EVENT code: 42 =  f4
+039: EVENT code: 43 = f#4
+040: EVENT code: 44 =  g4
+041: EVENT code: 45 = g#4
+042: EVENT code: 46 =  a4
+043: EVENT code: 47 = a#4
+044: EVENT code: 48 =  b4
+045: IL_BCNE offset: 37
+048: IL_CYCLE speed: 8.000, count: 8, skip: 0
+053: EVENT code: 49 =  c5
+054: EVENT code: 50 = c#5
+055: EVENT code: 51 =  d5
+056: EVENT code: 52 = d#5
+057: EVENT code: 53 =  e5
+058: EVENT code: 54 =  f5
+059: EVENT code: 55 = f#5
+060: EVENT code: 56 =  g5
+061: IL_BCNE offset: 53
+064: IL_CYCLE speed: 8.000, count: 8, skip: 0
+069: EVENT code: 57 = g#5
+070: EVENT code: 58 =  a5
+071: EVENT code: 59 = a#5
+072: EVENT code: 60 =  b5
+073: EVENT code: 61 =  c6
+074: EVENT code: 62 = c#6
+075: EVENT code: 63 =  d6
+076: EVENT code: 64 = d#6
+077: IL_BCNE offset: 69
+080: IL_CYCLE speed: 8.000, count: 8, skip: 0
+085: EVENT code: 65 =  e6
+086: EVENT code: 66 =  f6
+087: EVENT code: 67 = f#6
+088: EVENT code: 68 =  g6
+089: EVENT code: 69 = g#6
+090: EVENT code: 70 =  a6
+091: EVENT code: 71 = a#6
+092: EVENT code: 72 =  b6
+093: IL_BCNE offset: 85
+096: IL_STOP
 
 Test playback (cycles=2048):
 -------------

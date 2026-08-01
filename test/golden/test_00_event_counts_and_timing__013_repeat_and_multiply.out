@@ -4,12 +4,12 @@ kd@2*2 ; == kd kd
 
 
 
-Compiled output (9 bytes):
+Compiled output (10 bytes):
 ---------------
 000: IL_CYCLE speed: 1.000, count: 2, skip: 0
 005: EVENT code: 84 = S00
 006: IL_BCNE offset: 5
-008: IL_STOP
+009: IL_STOP
 
 Test playback (cycles=2048):
 -------------

@@ -18,10 +18,8 @@ extern int randint();
 #define __PACKED__ __attribute__((packed))
 #endif
 
-
-
 #define OPERATOR_STACK_SIZE 1024
-#define CYCLE_STACK_SIZE 64
+#define PARSE_STACK_SIZE 8
 #define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
 
 /* Configurable options, can be overridden via compiler -D flags */
@@ -36,7 +34,7 @@ extern int randint();
 #define MAX_CHANNELS 2
 #endif
 #ifndef MAX_PROGRAM_SIZE
-#define MAX_PROGRAM_SIZE 256
+#define MAX_PROGRAM_SIZE 512
 #endif
 #ifndef REPL_DISPLAY_ROWS
 #define REPL_DISPLAY_ROWS 14

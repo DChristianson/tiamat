@@ -12,7 +12,7 @@ Source code (219 bytes):
 [c5 a4 a4 ~]
 
 
-Compiled output (177 bytes):
+Compiled output (196 bytes):
 ---------------
 000: IL_CYCLE speed: 4.000, count: 4, skip: 0
 005: EVENT code: 53 =  e5
@@ -20,82 +20,82 @@ Compiled output (177 bytes):
 011: EVENT code: 48 =  b4
 012: EVENT code: 49 =  c5
 013: IL_BCNE offset: 11
-015: EVENT code: 51 =  d5
-016: IL_CYCLE speed: 2.000, count: 2, skip: 0
-021: EVENT code: 49 =  c5
-022: EVENT code: 48 =  b4
-023: IL_BCNE offset: 21
-025: IL_BCNE offset: 5
-027: IL_CYCLE speed: 4.000, count: 4, skip: 0
-032: EVENT code: 46 =  a4
-033: IL_CYCLE speed: 2.000, count: 2, skip: 0
-038: EVENT code: 46 =  a4
-039: EVENT code: 49 =  c5
-040: IL_BCNE offset: 38
-042: EVENT code: 53 =  e5
-043: IL_CYCLE speed: 2.000, count: 2, skip: 0
-048: EVENT code: 51 =  d5
-049: EVENT code: 49 =  c5
-050: IL_BCNE offset: 48
-052: IL_BCNE offset: 32
-054: IL_CYCLE speed: 4.000, count: 4, skip: 0
-059: EVENT code: 48 =  b4
-060: IL_CYCLE speed: 2.000, count: 2, skip: 0
-065: EVENT code: 0 = ---
-066: EVENT code: 49 =  c5
-067: IL_BCNE offset: 65
-069: EVENT code: 51 =  d5
-070: EVENT code: 53 =  e5
-071: IL_BCNE offset: 59
-073: IL_CYCLE speed: 4.000, count: 4, skip: 0
-078: EVENT code: 49 =  c5
-079: EVENT code: 46 =  a4
-080: EVENT code: 46 =  a4
-081: EVENT code: 0 = ---
-082: IL_BCNE offset: 78
-084: IL_CYCLE speed: 4.000, count: 4, skip: 0
-089: IL_CYCLE speed: 2.000, count: 2, skip: 0
-094: EVENT code: 0 = ---
-095: EVENT code: 51 =  d5
-096: IL_BCNE offset: 94
+016: EVENT code: 51 =  d5
+017: IL_CYCLE speed: 2.000, count: 2, skip: 0
+022: EVENT code: 49 =  c5
+023: EVENT code: 48 =  b4
+024: IL_BCNE offset: 22
+027: IL_BCNE offset: 5
+030: IL_CYCLE speed: 4.000, count: 4, skip: 0
+035: EVENT code: 46 =  a4
+036: IL_CYCLE speed: 2.000, count: 2, skip: 0
+041: EVENT code: 46 =  a4
+042: EVENT code: 49 =  c5
+043: IL_BCNE offset: 41
+046: EVENT code: 53 =  e5
+047: IL_CYCLE speed: 2.000, count: 2, skip: 0
+052: EVENT code: 51 =  d5
+053: EVENT code: 49 =  c5
+054: IL_BCNE offset: 52
+057: IL_BCNE offset: 35
+060: IL_CYCLE speed: 4.000, count: 4, skip: 0
+065: EVENT code: 48 =  b4
+066: IL_CYCLE speed: 2.000, count: 2, skip: 0
+071: EVENT code: 0 = ---
+072: EVENT code: 49 =  c5
+073: IL_BCNE offset: 71
+076: EVENT code: 51 =  d5
+077: EVENT code: 53 =  e5
+078: IL_BCNE offset: 65
+081: IL_CYCLE speed: 4.000, count: 4, skip: 0
+086: EVENT code: 49 =  c5
+087: EVENT code: 46 =  a4
+088: EVENT code: 46 =  a4
+089: EVENT code: 0 = ---
+090: IL_BCNE offset: 86
+093: IL_CYCLE speed: 4.000, count: 4, skip: 0
 098: IL_CYCLE speed: 2.000, count: 2, skip: 0
 103: EVENT code: 0 = ---
-104: EVENT code: 54 =  f5
+104: EVENT code: 51 =  d5
 105: IL_BCNE offset: 103
-107: EVENT code: 58 =  a5
 108: IL_CYCLE speed: 2.000, count: 2, skip: 0
-113: EVENT code: 56 =  g5
+113: EVENT code: 0 = ---
 114: EVENT code: 54 =  f5
 115: IL_BCNE offset: 113
-117: IL_BCNE offset: 89
-119: IL_CYCLE speed: 4.000, count: 4, skip: 0
-124: EVENT code: 53 =  e5
-125: IL_CYCLE speed: 2.000, count: 2, skip: 0
-130: EVENT code: 0 = ---
-131: EVENT code: 49 =  c5
-132: IL_BCNE offset: 130
-134: EVENT code: 53 =  e5
-135: IL_CYCLE speed: 2.000, count: 2, skip: 0
-140: EVENT code: 51 =  d5
-141: EVENT code: 49 =  c5
-142: IL_BCNE offset: 140
-144: IL_BCNE offset: 124
-146: IL_CYCLE speed: 4.000, count: 4, skip: 0
-151: EVENT code: 48 =  b4
-152: IL_CYCLE speed: 2.000, count: 2, skip: 0
-157: EVENT code: 48 =  b4
-158: EVENT code: 49 =  c5
-159: IL_BCNE offset: 157
-161: EVENT code: 51 =  d5
-162: EVENT code: 53 =  e5
-163: IL_BCNE offset: 151
-165: IL_CYCLE speed: 4.000, count: 4, skip: 0
-170: EVENT code: 49 =  c5
-171: EVENT code: 46 =  a4
-172: EVENT code: 46 =  a4
-173: EVENT code: 0 = ---
-174: IL_BCNE offset: 170
-176: IL_STOP
+118: EVENT code: 58 =  a5
+119: IL_CYCLE speed: 2.000, count: 2, skip: 0
+124: EVENT code: 56 =  g5
+125: EVENT code: 54 =  f5
+126: IL_BCNE offset: 124
+129: IL_BCNE offset: 98
+132: IL_CYCLE speed: 4.000, count: 4, skip: 0
+137: EVENT code: 53 =  e5
+138: IL_CYCLE speed: 2.000, count: 2, skip: 0
+143: EVENT code: 0 = ---
+144: EVENT code: 49 =  c5
+145: IL_BCNE offset: 143
+148: EVENT code: 53 =  e5
+149: IL_CYCLE speed: 2.000, count: 2, skip: 0
+154: EVENT code: 51 =  d5
+155: EVENT code: 49 =  c5
+156: IL_BCNE offset: 154
+159: IL_BCNE offset: 137
+162: IL_CYCLE speed: 4.000, count: 4, skip: 0
+167: EVENT code: 48 =  b4
+168: IL_CYCLE speed: 2.000, count: 2, skip: 0
+173: EVENT code: 48 =  b4
+174: EVENT code: 49 =  c5
+175: IL_BCNE offset: 173
+178: EVENT code: 51 =  d5
+179: EVENT code: 53 =  e5
+180: IL_BCNE offset: 167
+183: IL_CYCLE speed: 4.000, count: 4, skip: 0
+188: EVENT code: 49 =  c5
+189: EVENT code: 46 =  a4
+190: EVENT code: 46 =  a4
+191: EVENT code: 0 = ---
+192: IL_BCNE offset: 188
+195: IL_STOP
 
 Test playback (cycles=2048):
 -------------
