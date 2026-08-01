@@ -1,3 +1,6 @@
+#ifndef NOTES_H
+#define NOTES_H
+
 #define C_1 1
 #define Cs1 2
 #define D_1 3
@@ -82,3 +85,5 @@
 #define A_7 82
 #define As7 83
 #define B_7 84
+
+#endif /* NOTES_H */

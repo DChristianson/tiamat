@@ -2,6 +2,7 @@
 #define TIAMAT_H
 
 #include "platform.h"
+#include "notes.h"
 
 /* IL code values */
 #define IL_CYCLE  0x80
@@ -13,14 +14,26 @@
 #define IL_BCNE   0xe0
 #define IL_STOP   0xff
 
-/* Overlap IL code 0x70 to 0x77 for system variables */
-#define ILT_VAR_RANGE_START 0x70
-#define ILT_VAR_RANGE_END 0x77
-#define ILT_LAST_NOTE 0x70
-#define ILT_KEY 0x72
-#define ILT_SCALE 0x73
-#define ILT_ADSR 0x71
-#define ILT_TUNING 0x74
+/* default key */
+#define ILT_KEY_DEFAULT C_4
+
+/* Event triggers */
+#define ILT_NOTE_RANGE_START 0x00
+#define ILT_NOTE_RANGE_END 0x54
+#define ILT_SAMPLE_RANGE_START 0x55
+#define ILT_SAMPLE_RANGE_END 0x64
+#define ILT_RELATIVE_NOTE_RANGE_START 0x65
+#define ILT_RELATIVE_NOTE_RANGE_END 0x70
+#define ILT_RAND 0x71
+
+/* Overlap IL code 0x72 to 0x7 for system variables */
+#define ILT_VAR_RANGE_START 0x72
+#define ILT_VAR_RANGE_END 0x7a
+#define ILT_LAST_NOTE 0x72
+#define ILT_KEY 0x73
+#define ILT_SCALE 0x74
+#define ILT_ADSR 0x75
+#define ILT_TUNING 0x76
 
 /* IL codes 0x78 to 0x7f reserved for channel assignments */
 #define ILT_CHANNEL_RANGE_START 0x78
@@ -45,9 +58,9 @@
 #define BASE_CYCLE_FRACTION 0x20
 
 /* custom typedefs */
+#define offset_t uint8_t
 #define speed_t uint16_t
 #define SPEED_1 0x100
-
 
 typedef struct __PACKED__ {
     speed_t speed;

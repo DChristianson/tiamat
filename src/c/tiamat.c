@@ -16,7 +16,9 @@ int token_src_next_line_index;
 int token_src_line_length;
 uint8_t *output_queue;
 uint8_t *playback_buffer;
+// BUGBUG: offset_t
 int output_queue_length;
+// BUGBUG: offset_t
 int output_queue_capacity;
 char token[MAX_TOKEN_LEN];
 
@@ -51,6 +53,14 @@ static const char *WHITESPACE = " \r\n\t";
 static const char COMMENT_CHAR = ';';
 static const char NEWLINE_TOKEN = '\n';
 
+const uint8_t SCALES[5][12] = {
+    {0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19}, // major
+    {0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19}, // minor
+    {0, 2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 19}, // dorian
+    {0, 1, 3, 5, 7, 8, 10, 12, 13, 15, 17, 19}, // phrygian
+    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, // chromatic
+};
+
 typedef enum { ITEM_TOKEN = 0, ITEM_EVENT = 1 } ItemKind;
 
 typedef struct __PACKED__ {
@@ -68,12 +78,12 @@ typedef struct __PACKED__ {
 
 typedef struct __PACKED__ {
     uint8_t il_code;
-    uint8_t offset; // jump offset within the compiled event stream
+    offset_t offset; // jump offset within the compiled event stream
 } DBCNE;
 
 typedef struct __PACKED__ {
     uint8_t il_code;
-    uint8_t offset; // branch-back offset within the compiled event stream
+    offset_t offset; // branch-back offset within the compiled event stream
 } BCNE;
 
 
@@ -89,10 +99,21 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, int queue_
     playback_buffer = dst_s;  
     output_queue_capacity = queue_cap;
     token_src_line_length = line_length;
+    channel_note[0] = 0;
+    channel_note[1] = 0;
+    channel_key[0] = ILT_KEY_DEFAULT;
+    channel_key[1] = ILT_KEY_DEFAULT;
+    channel_scale[0] = 0;
+    channel_scale[1] = 0;
+    channel_adsr[0] = 0;
+    channel_adsr[1] = 0;
+    channel_tuning[0] = 1;
+    channel_tuning[1] = 1;
     memset(channel_playback_queue, 0, sizeof(channel_playback_queue));
 }
 
 void reset_compiler_state() {
+    // BUGBUG: could be more efficient to do a single memset of all compiler vars, but this is more explicit
     error_code = 0;
     cycle_weight = 0;
     instruction_count = 0;
@@ -298,11 +319,13 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
 }
 
 static int apply_operator(uint8_t op) {
+    // BUGBUG: offset_t
     int cycle_start;
     uint8_t multiplier;
     uint8_t evt;
     Cycle *cycle;
     Alter *alter;
+    BCNE *bcne;
     uint8_t prior;
     
     if (op == ' ') {
@@ -314,8 +337,9 @@ static int apply_operator(uint8_t op) {
         /* TODO: needs to trickle up? */
         /* TODO: should this be a divide? */
         multiplier = output_queue[--output_queue_length];
-        if (output_queue[output_queue_length-2] == IL_BCNE) {
-            cycle_start = output_queue[output_queue_length-1];
+        bcne = (BCNE *)(output_queue + output_queue_length - sizeof(BCNE));
+        if (bcne->il_code == IL_BCNE) {
+            cycle_start = bcne->offset;
             /* existing cycle, reduce cycle speed */
             cycle = (Cycle *)(output_queue + cycle_start - sizeof(Cycle));
             // BUGBUG: speed_t
@@ -331,8 +355,10 @@ static int apply_operator(uint8_t op) {
             output_queue_length += sizeof(Cycle);
             cycle_start = output_queue_length;
             output_queue[output_queue_length++] = evt;
-            output_queue[output_queue_length++] = IL_BCNE;
-            output_queue[output_queue_length++] = cycle_start;
+            bcne = (BCNE *)(output_queue + output_queue_length);
+            bcne->il_code = IL_BCNE;
+            bcne->offset = cycle_start;
+            output_queue_length += sizeof(BCNE);
         }
         instruction_count -= 1;
         // add the total event weight
@@ -343,8 +369,9 @@ static int apply_operator(uint8_t op) {
     if (op == '!') {
         /* repeat plays an event multiple times without increasing speed */
         multiplier = output_queue[--output_queue_length];
-        if (output_queue[output_queue_length-2] == IL_BCNE) {
-            cycle_start = output_queue[output_queue_length-1];
+        bcne = (BCNE *)(output_queue + output_queue_length - sizeof(BCNE));
+        if (bcne->il_code == IL_BCNE) {
+            cycle_start = bcne->offset;
             /* existing cycle, increase count, leave speed */
             cycle = (Cycle *)(output_queue + cycle_start - sizeof(Cycle));
             cycle->count = cycle->count * multiplier;
@@ -359,8 +386,10 @@ static int apply_operator(uint8_t op) {
             output_queue_length += sizeof(Cycle);
             cycle_start = output_queue_length;
             output_queue[output_queue_length++] = evt;
-            output_queue[output_queue_length++] = IL_BCNE;
-            output_queue[output_queue_length++] = cycle_start;
+            bcne = (BCNE *)(output_queue + output_queue_length);
+            bcne->il_code = IL_BCNE;
+            bcne->offset = cycle_start;
+            output_queue_length += sizeof(BCNE);
         }
         // subtract the instruction count for the repeat operator
         instruction_count -= 1;
@@ -372,8 +401,9 @@ static int apply_operator(uint8_t op) {
     if (op == '*') {
         /* multiply plays an event multiple times within the space of one note */
         multiplier = output_queue[--output_queue_length];
-        if (output_queue[output_queue_length-2] == IL_BCNE) {
-            cycle_start = output_queue[output_queue_length-1];
+        bcne = (BCNE *)(output_queue + output_queue_length - sizeof(BCNE));
+        if (bcne->il_code == IL_BCNE) {
+            cycle_start = bcne->offset;
             /* existing cycle, increase cycle speed and number of repetitions */
             cycle = (Cycle *)(output_queue + cycle_start - sizeof(Cycle));
             // BUGBUG: speed_t
@@ -390,8 +420,10 @@ static int apply_operator(uint8_t op) {
             output_queue_length += sizeof(Cycle);
             cycle_start = output_queue_length;
             output_queue[output_queue_length++] = evt;
-            output_queue[output_queue_length++] = IL_BCNE;
-            output_queue[output_queue_length++] = cycle_start;
+            bcne = (BCNE *)(output_queue + output_queue_length);
+            bcne->il_code = IL_BCNE;
+            bcne->offset = cycle_start;
+            output_queue_length += sizeof(BCNE);
         }
         instruction_count -= 1;
         cycle_weight -= 1;
@@ -407,12 +439,16 @@ static int apply_operator(uint8_t op) {
                 error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
                 return -1;
             }
+            // BUGBUG: offset_t
             cycle_start = cycle_stack[cycle_sp-1];
             alter = (Alter *)(output_queue + cycle_start + sizeof(Cycle));
             alter->index = -1; // mark the branch index as random selection
-            
-        } else if (output_queue[output_queue_length-2] == IL_BCNE) {
-            cycle_start = output_queue[output_queue_length-1];
+            return 1;
+
+        }
+        bcne = (BCNE *)(output_queue + output_queue_length - sizeof(BCNE));
+        if (bcne->il_code == IL_BCNE) {
+            cycle_start = bcne->offset;
             /* existing cycle, increase speed and number of repetitions */
             cycle = (Cycle *)(output_queue + cycle_start - sizeof(Cycle));
             cycle->skip = cycle->skip + 1;
@@ -427,10 +463,11 @@ static int apply_operator(uint8_t op) {
             cycle->skip = 1;
             cycle_start = output_queue_length;
             output_queue[output_queue_length++] = evt;
-            output_queue[output_queue_length++] = IL_BCNE;
-            output_queue[output_queue_length++] = cycle_start;            
+            bcne = (BCNE *)(output_queue + output_queue_length);
+            bcne->il_code = IL_BCNE;
+            bcne->offset = cycle_start;
+            output_queue_length += sizeof(BCNE);
         }
-        return 1;
     }
 
     if (op == '=') {
@@ -502,11 +539,11 @@ static int apply_operator(uint8_t op) {
 
 
 int compile_token() {
-    uint8_t cycle_start; // offset into the compiled event stream for the active cycle
+    offset_t cycle_start; // offset into the compiled event stream for the active cycle
     Cycle *cycle;
     Alter *alter;
     int lastp;
-    uint8_t last_branch_offset; // offset to the pending branch jump target
+    offset_t last_branch_offset; // offset to the pending branch jump target
 
     if (read_token() == 0) {
         /* after all tokens processed, apply remaining operators */
@@ -538,11 +575,13 @@ int compile_token() {
             }
         }
         if (cycle_sp < 2) return -1; // error
+        // BUGBUG: offset_t
         cycle_start = cycle_stack[--cycle_sp];
         cycle = (Cycle *)(output_queue + cycle_start);
         if (token[0] == '>') {
             cycle->speed = SPEED_1; // BUGBUG: speed_t
             cycle->count = 1;
+            // BUGBUG: offset_t
             last_branch_offset = cycle_stack[--cycle_sp]; // offset to the previous branch placeholder
             if (last_branch_offset != cycle_start) {
                 output_queue[last_branch_offset] = output_queue_length;
@@ -558,6 +597,7 @@ int compile_token() {
         cycle_weight = cycle_stack[--cycle_sp] + 1;
         instruction_count = cycle_stack[--cycle_sp] + 1;
         output_queue[output_queue_length++] = IL_BCNE;
+        // BUGBUG: offset_t
         output_queue[output_queue_length++] = cycle_start + sizeof(Cycle);
         return 1;
     }
@@ -596,13 +636,18 @@ int compile_token() {
     // from here on there *will* be an event emitted
     // so check if we are computing an event chain
     if (operator_sp > 0 && operator_stack[operator_sp-1] == '<') {
+        // BUGBUG: offset_t?
         cycle_start = cycle_stack[cycle_sp-1];
+        // BUGBUG: offset_t?
         last_branch_offset = cycle_stack[cycle_sp-2]; // offset to the prior branch jump target
         if (last_branch_offset != cycle_start) {
+            // BUGBUG: offset_t
             output_queue[last_branch_offset] = output_queue_length;
         }
         output_queue[output_queue_length++] = IL_DBCNE;
+        // BUGBUG: offset_t?
         cycle_stack[cycle_sp-2] = output_queue_length;
+        // BUGBUG: offset_t?
         output_queue[output_queue_length++] = 0;
     }
 
@@ -610,7 +655,9 @@ int compile_token() {
         // fprintf(stderr, "open alternate");
         cycle_stack[cycle_sp++] = instruction_count;
         cycle_stack[cycle_sp++] = cycle_weight;
+        // BUGBUG: offset_t
         cycle_stack[cycle_sp++] = output_queue_length;
+        // BUGBUG: offset_t
         cycle_stack[cycle_sp++] = output_queue_length;
         if (cycle_sp >= CYCLE_STACK_SIZE) {
             error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
@@ -638,6 +685,7 @@ int compile_token() {
     if (token[0] == '[' && token[1] == '\0') {
         cycle_stack[cycle_sp++] = instruction_count;
         cycle_stack[cycle_sp++] = cycle_weight;
+        // BUGBUG: offset_t
         cycle_stack[cycle_sp++] = output_queue_length;
         if (cycle_sp >= CYCLE_STACK_SIZE) {
             error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
@@ -691,6 +739,7 @@ void reset_playback_state() {
         frame->skip = 0;
         channel_cycle_frame[i] = frame;
         channel_timer[i] = UINT16_MAX;
+
     }
 }
 
@@ -742,9 +791,11 @@ int update_channels() {
                 }
                 switch (event_flags) {
                     case ILF_ADD:
+                        // BUGBUG: note math
                         event = (event + prior_event) & 0x7f;
                         break;
                     case ILF_SUB:
+                        // BUGBUG: note math
                         event = (prior_event - event) & 0x7f;
                         break;
                     case ILF_SET:
@@ -851,6 +902,12 @@ int update_channels() {
 
             }
             channel_cycle_frame[i] = frame;
+        }
+        // transpose 
+        if (event > ILT_RELATIVE_NOTE_RANGE_START && event <= ILT_RELATIVE_NOTE_RANGE_END) {
+            event -= ILT_RELATIVE_NOTE_RANGE_START;
+            event = SCALES[channel_scale[i]][event];
+            event = event + channel_key[i];
         }
         // normal event
         channel_note[i] = event;

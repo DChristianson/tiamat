@@ -60,7 +60,7 @@ int main(void) {
         "cs4 ds4 es4 fs4 gs4 as4 bs4 "
         "c#4 d#4 e#4 f#4 g#4 a#4 b#4 "
         "kd hh sn cr "
-        "ch0 ch1"
+        "ch0 ch1 n key scale adsr tuning"
         ;
 
     uint8_t out[TEST_OUT_CAP];
@@ -134,6 +134,14 @@ int main(void) {
     /* Channel samples. */
     expect_next_token_value("ch0", 0x78);
     expect_next_token_value("ch1", 0x79);
+
+    /* Variables. */
+    expect_next_token_value("n", 0x72);
+    expect_next_token_value("key", 0x73);
+    expect_next_token_value("sca", 0x74);
+    expect_next_token_value("ads", 0x75);
+    expect_next_token_value("tun", 0x76);
+
 
     assert(read_token() == 0);
     puts("token_parse_notes.test: PASS");
