@@ -7,7 +7,7 @@
 
 #define TEST_OUT_CAP 256
 
-int randint(void) {
+uint8_t randbyte(void) {
     return 0;
 }
 
@@ -54,13 +54,15 @@ static void expect_next_token_value(const char *expected_token, uint8_t expected
 int main(void) {
     static const uint8_t src[] =
         "c d e f g a b "
-        "c4 d4 e4 f4 g4 a4 b4 "
+        "c5 d5 e5 f5 g5 a5 b5 "
         "cs ds es fs gs as bs "
         "c# d# e# f# g# a# b# "
-        "cs4 ds4 es4 fs4 gs4 as4 bs4 "
-        "c#4 d#4 e#4 f#4 g#4 a#4 b#4 "
+        "cs5 ds5 es5 fs5 gs5 as5 bs5 "
+        "c#5 d#5 e#5 f#5 g#5 a#5 b#5 "
         "kd hh sn cr "
-        "ch0 ch1 n key scale adsr tuning"
+        "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
+        "ch0 ch1 "
+        "rand n key scale adsr tuning"
         ;
 
     uint8_t out[TEST_OUT_CAP];
@@ -72,58 +74,58 @@ int main(void) {
     reset_compiler_state();
 
     /* Naturals with no octave (default octave). */
-    expect_next_token_value("c", C_5);
-    expect_next_token_value("d", D_5);
-    expect_next_token_value("e", E_5);
-    expect_next_token_value("f", F_5);
-    expect_next_token_value("g", G_5);
-    expect_next_token_value("a", A_5);
-    expect_next_token_value("b", B_5);
+    expect_next_token_value("c", C_4);
+    expect_next_token_value("d", D_4);
+    expect_next_token_value("e", E_4);
+    expect_next_token_value("f", F_4);
+    expect_next_token_value("g", G_4);
+    expect_next_token_value("a", A_4);
+    expect_next_token_value("b", B_4);
 
     /* Naturals with explicit octave. */
-    expect_next_token_value("c4", C_4);
-    expect_next_token_value("d4", D_4);
-    expect_next_token_value("e4", E_4);
-    expect_next_token_value("f4", F_4);
-    expect_next_token_value("g4", G_4);
-    expect_next_token_value("a4", A_4);
-    expect_next_token_value("b4", B_4);
+    expect_next_token_value("c5", C_5);
+    expect_next_token_value("d5", D_5);
+    expect_next_token_value("e5", E_5);
+    expect_next_token_value("f5", F_5);
+    expect_next_token_value("g5", G_5);
+    expect_next_token_value("a5", A_5);
+    expect_next_token_value("b5", B_5);
 
     /* Sharp via 's' suffix. */
-    expect_next_token_value("cs", Cs5);
-    expect_next_token_value("ds", Ds5);
-    expect_next_token_value("es", F_5);
-    expect_next_token_value("fs", Fs5);
-    expect_next_token_value("gs", Gs5);
-    expect_next_token_value("as", As5);
-    expect_next_token_value("bs", C_6);
+    expect_next_token_value("cs", Cs4);
+    expect_next_token_value("ds", Ds4);
+    expect_next_token_value("es", F_4);
+    expect_next_token_value("fs", Fs4);
+    expect_next_token_value("gs", Gs4);
+    expect_next_token_value("as", As4);
+    expect_next_token_value("bs", C_5);
 
     /* Sharp via '#' suffix. */
-    expect_next_token_value("c#", Cs5);
-    expect_next_token_value("d#", Ds5);
-    expect_next_token_value("e#", F_5);
-    expect_next_token_value("f#", Fs5);
-    expect_next_token_value("g#", Gs5);
-    expect_next_token_value("a#", As5);
-    expect_next_token_value("b#", C_6);
+    expect_next_token_value("c#", Cs4);
+    expect_next_token_value("d#", Ds4);
+    expect_next_token_value("e#", F_4);
+    expect_next_token_value("f#", Fs4);
+    expect_next_token_value("g#", Gs4);
+    expect_next_token_value("a#", As4);
+    expect_next_token_value("b#", C_5);
 
     /* Sharp + explicit octave via 's'. */
-    expect_next_token_value("cs4", Cs4);
-    expect_next_token_value("ds4", Ds4);
-    expect_next_token_value("es4", F_4);
-    expect_next_token_value("fs4", Fs4);
-    expect_next_token_value("gs4", Gs4);
-    expect_next_token_value("as4", As4);
-    expect_next_token_value("bs4", C_5);
+    expect_next_token_value("cs5", Cs5);
+    expect_next_token_value("ds5", Ds5);
+    expect_next_token_value("es5", F_5);
+    expect_next_token_value("fs5", Fs5);
+    expect_next_token_value("gs5", Gs5);
+    expect_next_token_value("as5", As5);
+    expect_next_token_value("bs5", C_6);
 
     /* Sharp + explicit octave via '#'. */
-    expect_next_token_value("c#4", Cs4);
-    expect_next_token_value("d#4", Ds4);
-    expect_next_token_value("e#4", F_4);
-    expect_next_token_value("f#4", Fs4);
-    expect_next_token_value("g#4", Gs4);
-    expect_next_token_value("a#4", As4);
-    expect_next_token_value("b#4", C_5);
+    expect_next_token_value("c#5", Cs5);
+    expect_next_token_value("d#5", Ds5);
+    expect_next_token_value("e#5", F_5);
+    expect_next_token_value("f#5", Fs5);
+    expect_next_token_value("g#5", Gs5);
+    expect_next_token_value("a#5", As5);
+    expect_next_token_value("b#5", C_6);
 
     /* Drum samples. */
     expect_next_token_value("kd", 84);
@@ -131,17 +133,36 @@ int main(void) {
     expect_next_token_value("sn", 86);
     expect_next_token_value("cr", 87);
 
+    /* Relative scale. */
+    expect_next_token_value("0", 0x60); 
+    expect_next_token_value("1", 0x61);
+    expect_next_token_value("2", 0x62);
+    expect_next_token_value("3", 0x63);
+    expect_next_token_value("4", 0x64);
+    expect_next_token_value("5", 0x65);
+    expect_next_token_value("6", 0x66);
+    expect_next_token_value("7", 0x67);
+    expect_next_token_value("8", 0x68);
+    expect_next_token_value("9", 0x69);
+    expect_next_token_value("10", 0x6a);
+    expect_next_token_value("11", 0x6b);
+    expect_next_token_value("12", 0x6c);
+    expect_next_token_value("13", 0x6d);
+    expect_next_token_value("14", 0x6e);
+    expect_next_token_value("15", 0x6f);
+    expect_next_token_value("16", 0x60);
+
     /* Channel samples. */
     expect_next_token_value("ch0", 0x78);
     expect_next_token_value("ch1", 0x79);
 
     /* Variables. */
-    expect_next_token_value("n", 0x72);
-    expect_next_token_value("key", 0x73);
-    expect_next_token_value("sca", 0x74);
-    expect_next_token_value("ads", 0x75);
-    expect_next_token_value("tun", 0x76);
-
+    expect_next_token_value("ran", 0x70);
+    expect_next_token_value("n", 0x71);
+    expect_next_token_value("key", 0x72);
+    expect_next_token_value("sca", 0x73);
+    expect_next_token_value("ads", 0x74);
+    expect_next_token_value("tun", 0x75);
 
     assert(read_token() == 0);
     puts("token_parse_notes.test: PASS");

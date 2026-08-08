@@ -6,7 +6,6 @@
 
 #define ROW_LENGTH         40     // 40 characters per row
 #define NUM_OF_ROWS        23     // 23 rows
-#define MAX_PROGRAM_SIZE   256
 #define STATUS_ROW 23
 
 // define basic types for convenience
@@ -20,8 +19,23 @@ extern uint8_t calls;
 #pragma zpsym("calls")
 extern void refresh_source_display();
 
-int randint() {
-    return rand();
+static uint16_t rng_state = 0xace1u;
+
+uint8_t randbyte(void) {
+    uint8_t mix = (uint8_t)(calls ^ (uint8_t)rng_state);
+    rng_state ^= (uint16_t)mix;
+    if (rng_state == 0) {
+        rng_state = 0x1d3fu;
+    }
+
+    /* 16-bit Galois LFSR with maximal-length polynomial. */
+    if (rng_state & 1u) {
+        rng_state = (rng_state >> 1) ^ 0xb400u;
+    } else {
+        rng_state >>= 1;
+    }
+
+    return (uint8_t)(rng_state & 0x00ffu);
 }
 
 

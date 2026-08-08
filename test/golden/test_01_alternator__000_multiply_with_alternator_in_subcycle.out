@@ -7,7 +7,7 @@ Source code (47 bytes):
 Compiled output (32 bytes):
 ---------------
 000: IL_CYCLE speed: 8.000, count: 8, skip: 0
-005: EVENT code: 84 = S00
+005: EVENT code: 84 =  b7
 006: IL_CYCLE speed: 1.000, count: 1, skip: 0
 011: IL_ALTER modulus: 2, index: 0
 014: IL_DBCNE offset: 18
@@ -23,13 +23,13 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0: S00 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+000: Ch0:  b7 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
 000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
 009: Ch0: S01 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
-017: Ch0: S00 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+017: Ch0:  b7 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
 026: Ch0: S02 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
-034: Ch0: S00 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+034: Ch0:  b7 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
 043: Ch0: S01 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
-051: Ch0: S00 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+051: Ch0:  b7 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
 060: Ch0: S02 Co: -01 Sp:8.000 Ti:000 Tm:00df Sd:3
 068: END

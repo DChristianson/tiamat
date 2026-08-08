@@ -8,8 +8,8 @@
 
 #define MAX_OUT_BYTES 256
 
-int randint() {
-    return rand();
+uint8_t randbyte(void) {
+    return (uint8_t)(rand() & 0xff);
 }
 
 void test_run_cycles(const char * src, int sample_rate, const int *cycle_buffer, int cycles) {

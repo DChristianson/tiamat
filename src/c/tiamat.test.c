@@ -16,8 +16,8 @@ static void format_q8_8(speed_t value, char *out, size_t out_size) {
     snprintf(out, out_size, "%u.%03u", whole, frac);
 }
 
-int randint() {
-    return rand();
+uint8_t randbyte(void) {
+    return (uint8_t)(rand() & 0xff);
 }
 
 uint8_t *read_source_stream(FILE *f, size_t *out_len) {
@@ -77,21 +77,42 @@ const char* _NOTES[] = {
     " c", "c#", " d", "d#", " e", " f", "f#", " g", "g#", " a", "a#", " b"
 };
 
+const char* _VARS[] = {
+    "rand", "   n", " key", "scal", "adsr", "tune", "var6", "var7"
+};
+
 char _ALL_NOTES[128][4];
 
 static void init_all_notes() {
     int n = 0;
     snprintf(_ALL_NOTES[n], 4, "---"); // rest
-    while (n < 83) {
-        int octave = (n / 12) + 1;
-        int note_idx = n % 12;
+    n++;
+    while (n < ILT_NOTE_RANGE_END) {
+        int octave = ((n - 1) / 12) + 1;
+        int note_idx = (n - 1) % 12;
         const char *note_char = _NOTES[note_idx];
-        n++;
         snprintf(_ALL_NOTES[n], 4, "%s%d", note_char, octave);
-    }
-    while (n < 128) {
         n++;
-        snprintf(_ALL_NOTES[n], 4, "S%02d", n - 84);
+    }
+    while (n < ILT_SAMPLE_RANGE_END) {
+        int sample_idx = n - ILT_SAMPLE_RANGE_START;
+        snprintf(_ALL_NOTES[n], 4, "S%02d", sample_idx + 1);
+        n++;
+    }
+    while (n < ILT_RELATIVE_NOTE_RANGE_END) {
+        int note_idx = n - ILT_RELATIVE_NOTE_RANGE_START;
+        snprintf(_ALL_NOTES[n], 4, "#%02d", note_idx);
+        n++;
+    }
+    while (n < ILT_VAR_RANGE_END) {
+        int var_idx = n - ILT_VAR_RANGE_START;
+        snprintf(_ALL_NOTES[n], 4, "%s", _VARS[var_idx]);
+        n++;
+    }
+    while (n < ILT_CHANNEL_RANGE_END) {
+        int channel_idx = n - ILT_CHANNEL_RANGE_START;
+        snprintf(_ALL_NOTES[n], 4, "ch%02d", channel_idx);
+        n++;
     }
 }
 

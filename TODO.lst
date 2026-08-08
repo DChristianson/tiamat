@@ -116,7 +116,7 @@ DONE
      - !
  - stella emulator support
    - scroll lock in stella
-  - code
+ - code
    - build system
      - plan to be able to build everything from one command
    - decide makefile organization of different targets

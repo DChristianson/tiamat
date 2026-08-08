@@ -144,7 +144,7 @@ void vcsStartOverblank();
 void vcsEndOverblank();
 
 uint8_t vcsRead4(uint16_t address);
-int randint();
+uint8_t randbyte(void);
 
 // Stack operations for advanced kernels without the use of bus stuffing
 void vcsTxs2();

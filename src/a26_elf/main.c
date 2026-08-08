@@ -198,6 +198,26 @@ uint8_t progRAM0[MAX_PROGRAM_SIZE];
 uint8_t progRAM1[MAX_PROGRAM_SIZE];
 uint8_t active_key = '\0';
 
+static uint16_t rng_state = 0x9e37u;
+static uint8_t rng_counter = 0;
+
+uint8_t randbyte(void) {
+    uint8_t mix = (uint8_t)(active_key ^ videoRAM[0] ^ rng_counter++);
+    rng_state ^= (uint16_t)mix;
+    if (rng_state == 0) {
+        rng_state = 0x5a4du;
+    }
+
+    /* 16-bit Galois LFSR with maximal-length polynomial. */
+    if (rng_state & 1u) {
+        rng_state = (rng_state >> 1) ^ 0xb400u;
+    } else {
+        rng_state >>= 1;
+    }
+
+    return (uint8_t)(rng_state & 0x00ffu);
+}
+
 uint8_t bkColorRAM[NUM_OF_ROWS * (TEXT_HEIGHT + 1 )] = { [ 0 ... ( NUM_OF_ROWS * (TEXT_HEIGHT + 1 ) - 1)] = COL_BACKGROUND };
 
 uint8_t txtColorRAM[NUM_OF_ROWS] = {  [ 0 ... (NUM_OF_ROWS - 1) ] = TEXT_COLOR_0 };

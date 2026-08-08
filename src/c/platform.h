@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <limits.h>
 
-extern int randint();
+extern uint8_t randbyte(void);
 
 #ifdef __CC65__ 
 #define __PACKED__

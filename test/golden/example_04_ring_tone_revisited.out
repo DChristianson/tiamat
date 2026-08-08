@@ -1,0 +1,69 @@
+Source code (102 bytes):
+-----------
+; "Ring Tone" revisited
+; https://www.youtube.com/watch?v=JliXJueItZY
+n=c4
+scale=5
+[n+5 n-3 n n-5]*2!4
+
+Compiled output (25 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 113 =    
+002: EVENT code: 37 =  c4
+003: IL_OP_SET
+004: EVENT code: 115 = sca
+005: EVENT code: 101 = #05
+006: IL_CYCLE speed: 8.000, count: 32, skip: 0
+011: IL_OP_ADD
+012: EVENT code: 113 =    
+013: EVENT code: 101 = #05
+014: IL_OP_SUB
+015: EVENT code: 113 =    
+016: EVENT code: 99 = #03
+017: EVENT code: 113 =    
+018: IL_OP_SUB
+019: EVENT code: 113 =    
+020: EVENT code: 101 = #05
+021: IL_BCNE offset: 11
+024: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  a4 Co: 031 Sp:8.000 Ti:000 Tm:00ef Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+009: Ch0:  e4 Co: 030 Sp:8.000 Ti:000 Tm:00df Sd:1
+017: Ch0:  e4 Co: 029 Sp:8.000 Ti:000 Tm:00ef Sd:1
+026: Ch0:  a4 Co: 028 Sp:8.000 Ti:000 Tm:00df Sd:1
+034: Ch0:  e4 Co: 027 Sp:8.000 Ti:000 Tm:00ef Sd:1
+043: Ch0:  c5 Co: 026 Sp:8.000 Ti:000 Tm:00df Sd:1
+051: Ch0:  c5 Co: 025 Sp:8.000 Ti:000 Tm:00ef Sd:1
+060: Ch0:  e4 Co: 024 Sp:8.000 Ti:000 Tm:00df Sd:1
+068: Ch0:  c5 Co: 023 Sp:8.000 Ti:000 Tm:00ef Sd:1
+077: Ch0:  g4 Co: 022 Sp:8.000 Ti:000 Tm:00df Sd:1
+085: Ch0:  g4 Co: 021 Sp:8.000 Ti:000 Tm:00ef Sd:1
+094: Ch0:  c5 Co: 020 Sp:8.000 Ti:000 Tm:00df Sd:1
+102: Ch0:  g4 Co: 019 Sp:8.000 Ti:000 Tm:00ef Sd:1
+111: Ch0:  d4 Co: 018 Sp:8.000 Ti:000 Tm:00df Sd:1
+119: Ch0:  d4 Co: 017 Sp:8.000 Ti:000 Tm:00ef Sd:1
+128: Ch0:  g4 Co: 016 Sp:8.000 Ti:000 Tm:00df Sd:1
+136: Ch0:  d4 Co: 015 Sp:8.000 Ti:000 Tm:00ef Sd:1
+145: Ch0:  b4 Co: 014 Sp:8.000 Ti:000 Tm:00df Sd:1
+153: Ch0:  b4 Co: 013 Sp:8.000 Ti:000 Tm:00ef Sd:1
+162: Ch0:  d4 Co: 012 Sp:8.000 Ti:000 Tm:00df Sd:1
+170: Ch0:  b4 Co: 011 Sp:8.000 Ti:000 Tm:00ef Sd:1
+179: Ch0:  f4 Co: 010 Sp:8.000 Ti:000 Tm:00df Sd:1
+187: Ch0:  f4 Co: 009 Sp:8.000 Ti:000 Tm:00ef Sd:1
+196: Ch0:  b4 Co: 008 Sp:8.000 Ti:000 Tm:00df Sd:1
+204: Ch0:  f4 Co: 007 Sp:8.000 Ti:000 Tm:00ef Sd:1
+213: Ch0:  c4 Co: 006 Sp:8.000 Ti:000 Tm:00df Sd:1
+221: Ch0:  c4 Co: 005 Sp:8.000 Ti:000 Tm:00ef Sd:1
+230: Ch0:  f4 Co: 004 Sp:8.000 Ti:000 Tm:00df Sd:1
+238: Ch0:  c4 Co: 003 Sp:8.000 Ti:000 Tm:00ef Sd:1
+247: Ch0:  a4 Co: 002 Sp:8.000 Ti:000 Tm:00df Sd:1
+255: Ch0:  a4 Co: 001 Sp:8.000 Ti:000 Tm:00ef Sd:1
+256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+264: Ch0:  c4 Co: 000 Sp:8.000 Ti:000 Tm:00df Sd:1
+272: END

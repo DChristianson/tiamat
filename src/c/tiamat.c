@@ -9,6 +9,7 @@
  */
 
 #include "tiamat.h"
+#include "scales.h"
 
 
 typedef struct __PACKED__ {
@@ -30,7 +31,7 @@ typedef struct __PACKED__ {
 
 typedef struct __PACKED__ {
     uint8_t il_code;
-    uint16_t offset; // jump offset within the compiled event stream
+    offset_t offset; // jump offset within the compiled event stream
 } Branch;
 
 typedef struct __PACKED__ {
@@ -42,28 +43,29 @@ typedef struct __PACKED__ {
 } ParseContext;
 
 const uint8_t *token_src;
-int token_src_index;
-int token_src_next_line_index;
-int token_src_line_length;
+offset_t token_src_index;
+offset_t token_src_next_line_index;
+offset_t token_src_line_length;
 uint8_t *output_queue;
 uint8_t *playback_buffer;
 // BUGBUG: offset_t
-int output_queue_length;
+offset_t output_queue_length;
 // BUGBUG: offset_t
-int output_queue_capacity;
+offset_t output_queue_capacity;
 char token[MAX_TOKEN_LEN];
 
 uint8_t error_code;
 uint8_t error_op;
-int     error_index;
+int8_t  error_index;
 
-int channel_compile_index[MAX_CHANNELS];
+int16_t channel_compile_index[MAX_CHANNELS];
 
 uint8_t *channel_playback_queue[MAX_CHANNELS];
 uint8_t *channel_playback_index[MAX_CHANNELS];
 CycleActivation *channel_cycle_frame[MAX_CHANNELS];
 
 uint8_t channel_note[MAX_CHANNELS];
+uint8_t channel_last_note[MAX_CHANNELS];
 uint8_t channel_key[MAX_CHANNELS];
 uint8_t channel_scale[MAX_CHANNELS];
 uint8_t channel_adsr[MAX_CHANNELS];
@@ -72,7 +74,7 @@ uint8_t channel_ticks[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
 
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
-int operator_sp;
+int16_t operator_sp;
 
 
 ParseContext parse_stack[PARSE_STACK_SIZE];
@@ -84,22 +86,21 @@ static const char *WHITESPACE = " \r\n\t";
 static const char COMMENT_CHAR = ';';
 static const char NEWLINE_TOKEN = '\n';
 
-// BUGBUG: move + make sure this goes in ROM
-const uint8_t SCALES[5][12] = {
-    {0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19}, // major
-    {0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19}, // minor
-    {0, 2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 19}, // dorian
-    {0, 1, 3, 5, 7, 8, 10, 12, 13, 15, 17, 19}, // phrygian
-    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, // chromatic
-};
+static bool should_play_event(uint8_t skip) {
+    if (skip == 0) {
+        return true;
+    }
+    /* skip starts at 1 for the first '?', so use skip+1 as the denominator. */
+    return (randbyte() % (uint8_t)(skip + 1)) == 0;
+}
 
-inline void error(uint8_t code, char op, int index) {
+inline void error(uint8_t code, char op, int8_t index) {
     error_code = code;
     error_op = op;
     error_index = index; // token index in the source stream
 }
 
-void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, int queue_cap, int line_length) {
+void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, offset_t queue_cap, offset_t line_length) {
     token_src = src;
     output_queue = dst_r;
     playback_buffer = dst_s;  
@@ -107,6 +108,8 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, int queue_
     token_src_line_length = line_length;
     channel_note[0] = 0;
     channel_note[1] = 0;
+    channel_last_note[0] = ILT_KEY_DEFAULT;
+    channel_last_note[1] = ILT_KEY_DEFAULT;
     channel_key[0] = ILT_KEY_DEFAULT;
     channel_key[1] = ILT_KEY_DEFAULT;
     channel_scale[0] = 0;
@@ -147,7 +150,7 @@ static uint8_t instr(const char *s, uint8_t c) {
 }
 
 /* Tokenize: returns length of token read */
-int read_token() {
+int8_t read_token() {
     char c;
     size_t tlen; 
 
@@ -215,7 +218,7 @@ int read_token() {
     return tlen;
 }
 
-static int precedence_of(char op) {
+static int8_t precedence_of(char op) {
     switch (op) {
         case ' ': return 0;
         case ':': return 0;
@@ -233,7 +236,7 @@ static int precedence_of(char op) {
 /* Helper to parse integer tokens (returns 0 on failure) */
 uint8_t parse_token() {
     char c;
-    int octave;
+    int8_t octave;
     uint8_t i;
     uint8_t v;
     c = token[0];
@@ -252,10 +255,13 @@ uint8_t parse_token() {
                 return 0; // invalid character in number
             }
         }
-        return v;
+        v = v & 0x0f; // limit relative note bend to 4 bits
+        return ILT_RELATIVE_NOTE_RANGE_START + v;
     }
 
-    if (c == 'n' && token[1] == '\0') {
+    if (c == 'r' && token[1] == 'a') {
+        return ILT_RAND_NOTE;
+    } else if (c == 'n' && token[1] == '\0') {
         return ILT_LAST_NOTE;
     } else if (c == 'a' && token[1] == 'd') {
         return ILT_ADSR;
@@ -297,7 +303,9 @@ uint8_t parse_token() {
             v += 1;   
             c = token[2];
         }
-        octave = 4; // default octave
+        // assigning a note value based on c4
+        // could use a relative value based on current key but would need to do scale math
+        octave = 3; // default octave
         if (c >= '0' && c <= '9') {
             octave = c - '0' - 1;
         }
@@ -325,7 +333,7 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
     return speed * multiplier;
 }
 
-static int apply_operator(uint8_t op) {
+static int8_t apply_operator(uint8_t op) {
     // BUGBUG: offset_t
     uint8_t *cycle_start;
     uint8_t multiplier;
@@ -344,6 +352,7 @@ static int apply_operator(uint8_t op) {
         /* TODO: needs to trickle up? */
         /* TODO: should this be a divide? */
         multiplier = output_queue[--output_queue_length];
+        multiplier = multiplier & 0x0f; // KLUDGE: relative number event
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, reduce cycle speed */
@@ -363,7 +372,7 @@ static int apply_operator(uint8_t op) {
             output_queue[output_queue_length++] = evt;
             bcne = (Branch *)(output_queue + output_queue_length);
             bcne->il_code = IL_BCNE;
-            bcne->offset = (uint16_t)(cycle_start - output_queue);
+            bcne->offset = (offset_t)(cycle_start - output_queue);
             output_queue_length += sizeof(Branch);
         }
         cycle_sp->instruction_count -= 1;
@@ -375,6 +384,7 @@ static int apply_operator(uint8_t op) {
     if (op == '!') {
         /* repeat plays an event multiple times without increasing speed */
         multiplier = output_queue[--output_queue_length];
+        multiplier = multiplier & 0x0f; // KLUDGE: relative number event
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase count, leave speed */
@@ -393,7 +403,7 @@ static int apply_operator(uint8_t op) {
             output_queue[output_queue_length++] = evt;
             bcne = (Branch *)(output_queue + output_queue_length);
             bcne->il_code = IL_BCNE;
-            bcne->offset = (uint16_t)(cycle_start - output_queue);
+            bcne->offset = (offset_t)(cycle_start - output_queue);
             output_queue_length += sizeof(Branch);
         }
         // subtract the instruction count for the repeat operator
@@ -406,6 +416,7 @@ static int apply_operator(uint8_t op) {
     if (op == '*') {
         /* multiply plays an event multiple times within the space of one note */
         multiplier = output_queue[--output_queue_length];
+        multiplier = multiplier & 0x0f; // KLUDGE: relative number event
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase cycle speed and number of repetitions */
@@ -426,7 +437,7 @@ static int apply_operator(uint8_t op) {
             output_queue[output_queue_length++] = evt;
             bcne = (Branch *)(output_queue + output_queue_length);
             bcne->il_code = IL_BCNE;
-            bcne->offset = (uint16_t)(cycle_start - output_queue);
+            bcne->offset = (offset_t)(cycle_start - output_queue);
             output_queue_length += sizeof(Branch);
         }
         cycle_sp->instruction_count -= 1;
@@ -466,10 +477,10 @@ static int apply_operator(uint8_t op) {
             output_queue[output_queue_length++] = evt;
             bcne = (Branch *)(output_queue + output_queue_length);
             bcne->il_code = IL_BCNE;
-            bcne->offset = (uint16_t)(cycle_start - output_queue);
+            bcne->offset = (offset_t)(cycle_start - output_queue);
             output_queue_length += sizeof(Branch);
         }
-        
+
         return 1;
     }
 
@@ -480,7 +491,7 @@ static int apply_operator(uint8_t op) {
             return -1;            
         } 
         prior = output_queue[output_queue_length-1];
-        if (prior < ILT_VAR_RANGE_START || prior > ILT_VAR_RANGE_END) {
+        if (prior < ILT_VAR_RANGE_START || prior >= ILT_VAR_RANGE_END) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
@@ -499,7 +510,7 @@ static int apply_operator(uint8_t op) {
         } 
         // check if the prior token is a channel assignment
         prior = output_queue[output_queue_length-1]; 
-        if (prior < ILT_CHANNEL_RANGE_START || prior > ILT_CHANNEL_RANGE_END) {
+        if (prior < ILT_CHANNEL_RANGE_START || prior >= ILT_CHANNEL_RANGE_END) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
@@ -523,7 +534,7 @@ static int apply_operator(uint8_t op) {
         } 
         // this should be legal or instruction count would have been 0
         prior = output_queue[output_queue_length-1];
-        if (prior > ILT_CHANNEL_RANGE_END) {
+        if (prior >= ILT_CHANNEL_RANGE_END) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
@@ -541,9 +552,11 @@ static int apply_operator(uint8_t op) {
 }
 
 
-int compile_token() {
+int8_t compile_token() {
     Cycle *cycle;
-    int lastp;
+    int8_t pre;
+    int8_t lastp;
+    char last;
 
     if (read_token() == 0) {
         /* after all tokens processed, apply remaining operators */
@@ -578,19 +591,19 @@ int compile_token() {
             cycle->count = 1;
             // BUGBUG: offset_t
             if (cycle_sp->last_branch != 0) {
-                cycle_sp->last_branch->offset = (uint16_t)(output_queue_length);
+                cycle_sp->last_branch->offset = (offset_t)(output_queue_length);
             }
             ((Alter *)(cycle + 1))->modulus = cycle_sp->instruction_count;
             ((Branch *)(output_queue + output_queue_length))->il_code = IL_BCNE;
             // BUGBUG: offset_t
-            ((Branch *)(output_queue + output_queue_length))->offset = (uint16_t)((uint8_t *)cycle + sizeof(Cycle) + sizeof(Alter) - output_queue);
+            ((Branch *)(output_queue + output_queue_length))->offset = (offset_t)((uint8_t *)cycle + sizeof(Cycle) + sizeof(Alter) - output_queue);
             output_queue_length += sizeof(Branch);
         } else {
             cycle->speed = ((speed_t)(cycle_sp->cycle_weight << 8));
             cycle->count = cycle_sp->instruction_count;
         }
         ((Branch *)(output_queue + output_queue_length))->il_code = IL_BCNE;
-        ((Branch *)(output_queue + output_queue_length))->offset = (uint16_t)((uint8_t *)cycle + sizeof(Cycle) - output_queue);
+        ((Branch *)(output_queue + output_queue_length))->offset = (offset_t)((uint8_t *)cycle + sizeof(Cycle) - output_queue);
         output_queue_length += sizeof(Branch);
         // pop the cycle stack
         cycle_sp--;
@@ -600,9 +613,9 @@ int compile_token() {
     }
 
     if (instr(" :=*@!-+?", token[0]) && token[1] == '\0') {
-        int pre = precedence_of(token[0]);
+        pre = precedence_of(token[0]);
         while (operator_sp > 0) {
-            char last = operator_stack[operator_sp-1];
+            last = operator_stack[operator_sp-1];
             if (instr(OPEN_CLOSE, last)) break;
             lastp = precedence_of(last);
             if (lastp >= pre) {
@@ -620,7 +633,7 @@ int compile_token() {
 
     // apply unary operators here
     while (operator_sp > 0) {
-        char last = operator_stack[operator_sp-1];
+        last = operator_stack[operator_sp-1];
         // KLUDGE: is this right?
         if (instr(":=?+-", last)) {
             --operator_sp;
@@ -635,7 +648,7 @@ int compile_token() {
     if (operator_sp > 0 && operator_stack[operator_sp-1] == '<') {
         if (cycle_sp->last_branch != 0) {
             // BUGBUG: offset_t
-            cycle_sp->last_branch->offset = (uint16_t)(output_queue_length);
+            cycle_sp->last_branch->offset = (offset_t)(output_queue_length);
         }
         cycle_sp->last_branch = (Branch *)(output_queue + output_queue_length);
         output_queue[output_queue_length++] = IL_DBCNE;
@@ -715,7 +728,7 @@ void swap_code_buffers() {
 
 void reset_playback_state() {
     // start engine
-    int i;
+    uint8_t i;
     CycleActivation *frame;
     for (i = 0; i < MAX_CHANNELS; i++) {
         channel_playback_queue[i] = channel_compile_index[i] >= 0 ? playback_buffer + channel_compile_index[i] : NULL;
@@ -731,7 +744,86 @@ void reset_playback_state() {
     }
 }
 
-int update_channels() {
+uint8_t eval_note(uint8_t channel, uint8_t event) {
+    if (event == ILT_RAND_NOTE) {
+        event = randbyte() % ILT_NOTE_RANGE_END;
+    } else if (event == ILT_LAST_NOTE) {
+        // copy last note
+        event = channel_last_note[channel];
+    } else if (event == ILT_ADSR) {
+        event = channel_adsr[channel];
+    } else if (event == ILT_KEY) {
+        event = channel_key[channel];
+    } else if (event == ILT_SCALE) {
+        event = channel_scale[channel];
+    } else if (event == ILT_TUNING) {
+        event = 0; // TODO: implement tuning
+    } else if (event >= ILT_CHANNEL_RANGE_START) {
+        // channel sample
+        uint8_t ch = event - ILT_CHANNEL_RANGE_START;
+        if (channel_playback_queue[ch] != NULL) {
+            event = channel_note[ch];
+        } else {
+            event = 0; // no sample playing, treat as rest
+        }
+    } else if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+        event -= ILT_RELATIVE_NOTE_RANGE_START;
+        event = SCALES[channel_scale[channel]][event];
+        event = event + channel_key[channel];
+    }
+    return event;
+}   
+
+const uint8_t MOD_12[256] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7,
+    4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+};
+
+
+const uint8_t MOD_13[256] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+};
+
+int8_t update_channels() {
     uint8_t event;
     uint8_t prior_event;
     uint8_t event_type;
@@ -740,9 +832,9 @@ int update_channels() {
     speed_t speed;
     CycleActivation *frame;
     CycleActivation *next;
-    uint16_t cycle_start;
-    int playing_channels = MAX_CHANNELS;
-    int i;
+    offset_t cycle_start;
+    uint8_t playing_channels = MAX_CHANNELS;
+    int8_t i;
     for (i = 0; i < MAX_CHANNELS; i++) {
         if (channel_playback_queue[i] == NULL) {
             playing_channels--;
@@ -752,45 +844,52 @@ int update_channels() {
             channel_timer[i] -= BASE_CYCLE_FRACTION;
             continue;
         }
+        // set last note
+        if (channel_note[i] != 0) {
+            channel_last_note[i] = channel_note[i];
+        }
         // time to read next event
         frame = channel_cycle_frame[i];
         event_flags = prior_event = 0;
         while (1) {
             event = *(channel_playback_index[i]++);
             if (event < 0x80) {
-                if (event == ILT_LAST_NOTE) {
-                    // copy last note
-                    event = channel_note[i];
-                } else if (event == ILT_ADSR) {
-                    event = channel_adsr[i];
-                } else if (event == ILT_KEY) {
-                    event = channel_key[i];
-                } else if (event == ILT_SCALE) {
-                    event = channel_scale[i];
-                } else if (event == ILT_TUNING) {
-                    event = 0; // TODO: implement tuning
-                } else if (event >= ILT_CHANNEL_RANGE_START && event <= ILT_CHANNEL_RANGE_END) {
-                    // channel sample
-                    int ch = event - ILT_CHANNEL_RANGE_START;
-                    if (channel_playback_queue[ch] != NULL) {
-                        event = channel_note[ch];
-                    } else {
-                        event = 0; // no sample playing, treat as rest
-                    }
-                }
                 switch (event_flags) {
                     case ILF_ADD:
                         // BUGBUG: note math
-                        event = (event + prior_event) & 0x7f;
+                        if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+                            event -= ILT_RELATIVE_NOTE_RANGE_START;
+                            prior_event = eval_note(i, prior_event);
+                            prior_event = prior_event - channel_key[i];
+                            prior_event = MOD_13[prior_event]; // BUGBUG SCALE: modulus
+                            prior_event = INV_SCALES[channel_scale[i]][prior_event];
+                            event = prior_event + event;
+                            event = event & 0x7; // BUGBUG: scale modulus
+                            event = SCALES[channel_scale[i]][event];
+                            event = event + channel_key[i];
+                        }
                         break;
                     case ILF_SUB:
                         // BUGBUG: note math
-                        event = (prior_event - event) & 0x7f;
+                        if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+                            event -= ILT_RELATIVE_NOTE_RANGE_START;
+                            prior_event = eval_note(i, prior_event);
+                            prior_event = prior_event - channel_key[i];
+                            prior_event = MOD_13[prior_event]; // BUGBUG SCALE: modulus
+                            prior_event = INV_SCALES[channel_scale[i]][prior_event];
+                            event = prior_event - event;
+                            event = event & 0x7; // BUGBUG: scale modulus
+                            event = SCALES[channel_scale[i]][event];
+                            event = event + channel_key[i];
+                        }
                         break;
                     case ILF_SET:
+                        if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+                            event -= ILT_RELATIVE_NOTE_RANGE_START; // BUGBUG could be more efficient
+                        }
                         switch (prior_event) {
                             case ILT_LAST_NOTE:
-                                channel_note[i] = event;
+                                channel_last_note[i] = event;
                                 break;
                             case ILT_ADSR:
                                 channel_adsr[i] = event;
@@ -852,7 +951,7 @@ int update_channels() {
                 next->speed = frame->speed; // inherit parent speed
                 if (*index_ptr == 0xff) {
                     // random switch, pick a random branch
-                    next->count = randint();
+                    next->count = randbyte();
                 } else {
                     next->count = (*index_ptr)++;
                 }
@@ -862,27 +961,27 @@ int update_channels() {
 
             } else if (event_type == IL_BCNE) {
                 // if count > 0, jump to the cycle start offset
-                cycle_start = *((uint16_t *)(channel_playback_index[i]));
+                cycle_start = *((offset_t *)(channel_playback_index[i]));
                 if (frame->count <= 0) {
                     // pop stack and continue
                     frame = frame - 1;
                     frame->count--;
                     // go to next event after the branch
-                    channel_playback_index[i] += sizeof(uint16_t);
+                    channel_playback_index[i] += sizeof(offset_t);
                 } else {
                     // jump back to cycle start
                     channel_playback_index[i] = playback_buffer + cycle_start;
                 }
 
             } else if (event_type == IL_DBCNE) {
-                cycle_start = *((uint16_t *)(channel_playback_index[i]));
+                cycle_start = *((offset_t *)(channel_playback_index[i]));
                 if (frame->count != 0) {
                     // consume one event and skip ahead
                     frame->count--;
                     channel_playback_index[i] = playback_buffer + cycle_start;
                 } else {
                     // go to next event after the branch
-                    channel_playback_index[i] += sizeof(uint16_t);
+                    channel_playback_index[i] += sizeof(offset_t);
                 }
 
             } else if (event == IL_STOP) {
@@ -896,11 +995,13 @@ int update_channels() {
             channel_cycle_frame[i] = frame;
         }
         // transpose 
-        if (event > ILT_RELATIVE_NOTE_RANGE_START && event <= ILT_RELATIVE_NOTE_RANGE_END) {
-            event -= ILT_RELATIVE_NOTE_RANGE_START;
-            event = SCALES[channel_scale[i]][event];
-            event = event + channel_key[i];
+        if (event != 0 && !should_play_event(frame->skip)) {
+            event = 0;
+        } else {
+            // convert
+            event = eval_note(i, event);
         }
+
         // normal event
         channel_note[i] = event;
         channel_ticks[i] = 0;
