@@ -2,8 +2,10 @@
 #include <stdio.h>
 
 #include "scales.h"
+#include "tiamat.h"
 
 int main(void) {
+    // test scales
     uint8_t inv[SCALE_SIZE];
     for (int x = 0; x < SCALE_COUNT; x++) {
         uint8_t z = 0;
@@ -15,14 +17,16 @@ int main(void) {
                 break;
             }
             while (z < v) {
+                last_y = last_y + 1;
                 inv[z] = last_y;
                 z++;
             }
-            inv[z] = y;
+            last_y = y << 1;
+            inv[z] = last_y;
             z++;
-            last_y = y;
         }
-        while (z < SCALE_MODULUS[x]) {
+        while (z < SCALE_RANGE[x]) {
+            last_y = last_y + 1;
             inv[z] = last_y;
             z++;
         }
@@ -43,6 +47,23 @@ int main(void) {
         if (fail > 0) {
             printf("Scale %d failed inversion test: inv={", x);
             for (int y = 0; y < SCALE_SIZE; y++) printf("%u%s", inv[y], y < SCALE_SIZE - 1 ? ", " : "}\n");
+            assert(0);
+        }
+    }
+    // test octave mapping
+    for (int i = 0; i < 128; i++) {
+        if (i == 0 || i >= ILT_NOTE_RANGE_END) {
+            if (OCTAVE_OF[i] != 0) {
+                printf("OCTAVE_OF[%d] = %d, expected 0\n", i, OCTAVE_OF[i]);
+                assert(0);
+            }
+            continue;
+        }
+        uint8_t expected = (i - 1) / 12 + 1;
+        uint8_t v = OCTAVE_OF[i];
+        if (v != expected) {
+            printf("OCTAVE_OF[%d] = %d, expected %d\n",
+                     i, v, expected);
             assert(0);
         }
     }

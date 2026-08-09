@@ -20,6 +20,25 @@ c+0 c+1 c+2 c+3 c+4 c+5 c+6 c+7 c+8
 c-0 c-1 c-2 c-3 c-4 c-5 c-6 c-7 c-8
 
 ;-------------------------------------------------
+; TEST: commutative subtracting
+0-c 0-d 0-e 0-f 0-g 0-a 0-b 1-d 2-e
+
+;-------------------------------------------------
+; TEST: adding BASIC scale
+scale=5
+c+0 c+1 c+2 c+3 c+4 c+5 c+6 c+7 c+8
+
+;-------------------------------------------------
+; TEST: commutative adding BASIC scale
+scale=5
+0+c 1+c 2+c 3+c 4+c 5+c 6+c 7+c 8+c
+
+;-------------------------------------------------
+; TEST: subtracting BASIC scale
+scale=5
+c-0 c-1 c-2 c-3 c-4 c-5 c-6 c-7 c-8
+
+;-------------------------------------------------
 ; TEST: adding to a sharp note
 c#+0 c#+1 c#+2 c#+3 c#+4 c#+5 c#+6 c#+7 c#+8
 

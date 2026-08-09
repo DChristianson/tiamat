@@ -1,0 +1,28 @@
+Source code (13 bytes):
+-----------
+~ n n+1 n-1
+
+
+
+Compiled output (9 bytes):
+---------------
+000: EVENT code: 0 = ---
+001: EVENT code: 113 =    
+002: IL_OP_ADD
+003: EVENT code: 113 =    
+004: EVENT code: 97 = #01
+005: IL_OP_SUB
+006: EVENT code: 113 =    
+007: EVENT code: 97 = #01
+008: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0: --- Co: -02 Sp:1.000 Ti:000 Tm:077f Sd:0
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+061: Ch0:  c4 Co: -03 Sp:1.000 Ti:000 Tm:077f Sd:0
+122: Ch0:  d4 Co: -04 Sp:1.000 Ti:000 Tm:077f Sd:0
+183: Ch0:  c4 Co: -05 Sp:1.000 Ti:000 Tm:077f Sd:0
+244: END

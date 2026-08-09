@@ -305,11 +305,11 @@ uint8_t parse_token() {
         }
         // assigning a note value based on c4
         // could use a relative value based on current key but would need to do scale math
-        octave = 3; // default octave
+        octave = 3; // default octave-1
         if (c >= '0' && c <= '9') {
             octave = c - '0' - 1;
         }
-        v += octave * 12;
+        v += MUL_12[octave];
         if (v < 1 || v > 84) {
             return 0; // out of range
         }
@@ -772,62 +772,63 @@ uint8_t eval_note(uint8_t channel, uint8_t event) {
         event = event + channel_key[channel];
     }
     return event;
+}
+
+uint8_t eval_relative(uint8_t channel, uint8_t event) {
+    if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+        event -= ILT_RELATIVE_NOTE_RANGE_START;
+        return event << 1;
+    }
+    if (event == ILT_RAND_NOTE) {
+        event = randbyte() % ILT_NOTE_RANGE_END;
+    } else if (event == ILT_LAST_NOTE) {
+        // copy last note
+        event = channel_last_note[channel];
+    } else if (event == ILT_ADSR) {
+        event = channel_adsr[channel];
+    } else if (event == ILT_KEY) {
+        event = channel_key[channel];
+    } else if (event == ILT_SCALE) {
+        event = channel_scale[channel];
+    } else if (event == ILT_TUNING) {
+        event = 0; // TODO: implement tuning
+    } else if (event >= ILT_CHANNEL_RANGE_START) {
+        // channel sample
+        uint8_t ch = event - ILT_CHANNEL_RANGE_START;
+        if (channel_playback_queue[ch] != NULL) {
+            event = channel_note[ch];
+        } else {
+            event = 0; // no sample playing, treat as rest
+        }
+    }
+    event = event - channel_key[channel];
+    event = scale_range(channel_scale[channel], event);
+    event = INV_SCALES[channel_scale[channel]][event];
+    return event;
 }   
 
-const uint8_t MOD_12[256] = {
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7,
-    4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-};
-
-
-const uint8_t MOD_13[256] = {
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-};
+uint8_t eval_key(uint8_t channel, uint8_t event) {
+    if (event == ILT_LAST_NOTE) {
+        // copy last note
+        event = OCTAVE_OF[channel_last_note[channel]];
+    } else {
+        event = OCTAVE_OF[event];
+    }
+    if (event == 0) {
+        return channel_key[channel];
+    }
+    event = event - OCTAVE_OF[channel_key[channel]];
+    event = event & 0xf;
+    event = MUL_12[event];
+    return channel_key[channel] + event;
+}
 
 int8_t update_channels() {
     uint8_t event;
     uint8_t prior_event;
     uint8_t event_type;
     uint8_t event_flags;
+    uint8_t key;
     uint32_t time_increment;
     speed_t speed;
     CycleActivation *frame;
@@ -856,32 +857,31 @@ int8_t update_channels() {
             if (event < 0x80) {
                 switch (event_flags) {
                     case ILF_ADD:
-                        // BUGBUG: note math
-                        if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-                            event -= ILT_RELATIVE_NOTE_RANGE_START;
-                            prior_event = eval_note(i, prior_event);
-                            prior_event = prior_event - channel_key[i];
-                            prior_event = MOD_13[prior_event]; // BUGBUG SCALE: modulus
-                            prior_event = INV_SCALES[channel_scale[i]][prior_event];
-                            event = prior_event + event;
-                            event = event & 0x7; // BUGBUG: scale modulus
-                            event = SCALES[channel_scale[i]][event];
-                            event = event + channel_key[i];
-                        }
+                        key = eval_key(i, prior_event);
+                        prior_event = eval_relative(i, prior_event);
+                        event = eval_relative(i, event);
+                        event = prior_event + event;
+                        prior_event = event & 1; // half-step remainder
+                        event = event >> 1;
+                        event = scale_step(channel_scale[i], event);
+                        event = SCALES[channel_scale[i]][event];
+                        event = event + prior_event + key;
                         break;
                     case ILF_SUB:
-                        // BUGBUG: note math
-                        if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-                            event -= ILT_RELATIVE_NOTE_RANGE_START;
-                            prior_event = eval_note(i, prior_event);
-                            prior_event = prior_event - channel_key[i];
-                            prior_event = MOD_13[prior_event]; // BUGBUG SCALE: modulus
-                            prior_event = INV_SCALES[channel_scale[i]][prior_event];
-                            event = prior_event - event;
-                            event = event & 0x7; // BUGBUG: scale modulus
-                            event = SCALES[channel_scale[i]][event];
-                            event = event + channel_key[i];
+                        key = eval_key(i, prior_event);
+                        prior_event = eval_relative(i, prior_event);
+                        event = eval_relative(i, event);
+                        event = prior_event - event;
+                        prior_event = event & 1; // half-step remainder
+                        if (event > 128) {
+                            event = event >> 1;
+                            event = event | 0x80; // negative 
+                        } else {
+                            event = event >> 1;
                         }
+                        event = scale_step(channel_scale[i], event);
+                        event = SCALES[channel_scale[i]][event];
+                        event = event + prior_event + key;
                         break;
                     case ILF_SET:
                         if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
