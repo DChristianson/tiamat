@@ -761,11 +761,7 @@ uint8_t eval_note(uint8_t channel, uint8_t event) {
     } else if (event >= ILT_CHANNEL_RANGE_START) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
-        if (channel_playback_queue[ch] != NULL) {
-            event = channel_note[ch];
-        } else {
-            event = 0; // no sample playing, treat as rest
-        }
+        event = channel_note[ch];
     } else if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         event -= ILT_RELATIVE_NOTE_RANGE_START;
         event = SCALES[channel_scale[channel]][event];
@@ -780,6 +776,7 @@ uint8_t eval_relative(uint8_t channel, uint8_t event) {
         return event << 1;
     }
     if (event == ILT_RAND_NOTE) {
+        // BUGBUG: replace modulo
         event = randbyte() % ILT_NOTE_RANGE_END;
     } else if (event == ILT_LAST_NOTE) {
         // copy last note
@@ -795,33 +792,34 @@ uint8_t eval_relative(uint8_t channel, uint8_t event) {
     } else if (event >= ILT_CHANNEL_RANGE_START) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
-        if (channel_playback_queue[ch] != NULL) {
-            event = channel_note[ch];
-        } else {
-            event = 0; // no sample playing, treat as rest
-        }
+        event = channel_note[ch];
     }
     event = event - channel_key[channel];
     event = scale_range(channel_scale[channel], event);
     event = INV_SCALES[channel_scale[channel]][event];
     return event;
-}   
-
-uint8_t eval_key(uint8_t channel, uint8_t event) {
-    if (event == ILT_LAST_NOTE) {
-        // copy last note
-        event = OCTAVE_OF[channel_last_note[channel]];
-    } else {
-        event = OCTAVE_OF[event];
-    }
-    if (event == 0) {
-        return channel_key[channel];
-    }
-    event = event - OCTAVE_OF[channel_key[channel]];
-    event = event & 0xf;
-    event = MUL_12[event];
-    return channel_key[channel] + event;
 }
+
+uint8_t eval_note_key(uint8_t channel, uint8_t event) {
+    uint8_t key = channel_key[channel];
+    if (event < ILT_NOTE_RANGE_END) {
+        return key;
+    } else if (event == ILT_LAST_NOTE) {
+        // copy last note
+        event = channel_last_note[channel];
+    } else if (event >= ILT_CHANNEL_RANGE_START) {
+        // BUGGBUG: second lookup (could be more efficient)
+        uint8_t ch = event - ILT_CHANNEL_RANGE_START;
+        event = channel_note[ch];
+    } else 
+    event = event - key; 
+    event = DIV_12[event];
+    event = event & 0x0f; // limit to 4 bits
+    event = MUL_12[event];
+    key += event;
+    return key;
+}
+
 
 int8_t update_channels() {
     uint8_t event;
@@ -857,7 +855,7 @@ int8_t update_channels() {
             if (event < 0x80) {
                 switch (event_flags) {
                     case ILF_ADD:
-                        key = eval_key(i, prior_event);
+                        key = eval_note_key(i, prior_event);
                         prior_event = eval_relative(i, prior_event);
                         event = eval_relative(i, event);
                         event = prior_event + event;
@@ -868,7 +866,7 @@ int8_t update_channels() {
                         event = event + prior_event + key;
                         break;
                     case ILF_SUB:
-                        key = eval_key(i, prior_event);
+                        key = eval_note_key(i, prior_event);
                         prior_event = eval_relative(i, prior_event);
                         event = eval_relative(i, event);
                         event = prior_event - event;

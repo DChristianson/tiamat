@@ -34,18 +34,23 @@
 #define ILT_SCALE 0x73
 #define ILT_ADSR 0x74
 #define ILT_TUNING 0x75
+#define ILT_MODULUS 0x76
 
 /* IL codes 0x78 to 0x7f reserved for channel assignments */
 #define ILT_CHANNEL_RANGE_START 0x78
 #define ILT_CHANNEL_RANGE_END 0x80
 
 /* IL flags */
-#define ILF_ADD   0x02
-#define ILF_SUB   0x03
-#define ILF_SET   0x04
-#define IL_OP_ADD (IL_OP | ILF_ADD)
-#define IL_OP_SUB (IL_OP | ILF_SUB)
-#define IL_OP_SET (IL_OP | ILF_SET)
+#define ILF_ADD    0x02
+#define ILF_SUB    0x03
+#define ILF_SET    0x04
+#define ILF_UP     0x05
+#define ILF_DOWN   0x06
+#define IL_OP_ADD  (IL_OP | ILF_ADD)
+#define IL_OP_SUB  (IL_OP | ILF_SUB)
+#define IL_OP_SET  (IL_OP | ILF_SET)
+#define IL_OP_UP   (IL_OP | ILF_UP)
+#define IL_OP_DOWN (IL_OP | ILF_DOWN)
 
 /* Error codes */
 #define ERROR_UNEXPECTED_OPERATOR 1

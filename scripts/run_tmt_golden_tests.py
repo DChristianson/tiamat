@@ -186,6 +186,8 @@ def main() -> int:
     failed = 0
     skipped = 0
 
+    used_golden_files: set[Path] = set()
+
     for test_file in test_files:
         stem = test_file.stem
         source_text = test_file.read_text(encoding="utf-8")
@@ -210,6 +212,7 @@ def main() -> int:
                     skipped += 1
                     print(f"SKIP {stem}: no golden file found")
                 continue
+            used_golden_files.add(golden_file)
 
             golden_text = golden_file.read_text(encoding="utf-8")
 
@@ -275,6 +278,13 @@ def main() -> int:
                     print("  Diff excerpt:")
                     for line in diff_excerpt:
                         print(f"    {line}")
+
+    all_golden_files = set(golden_dir.glob("*.golden")) | set(golden_dir.glob("*.golden.txt")) | set(golden_dir.glob("*.out")) | set(golden_dir.glob("*.txt"))
+    unused_golden_files = all_golden_files - used_golden_files
+    if unused_golden_files:
+        print("\nWARNING: unused golden files:")
+        for golden_file in sorted(unused_golden_files):
+            print(f"  {golden_file.name}")
 
     print(
         f"\nSummary: passed={passed} failed={failed} skipped={skipped} total={len(test_files)}"

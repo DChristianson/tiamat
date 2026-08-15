@@ -1,6 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
-
+#include <math.h>
 #include "scales.h"
 #include "tiamat.h"
 
@@ -50,6 +50,18 @@ int main(void) {
             assert(0);
         }
     }
+
+    // test div 12 
+    for (int i = -128; i < 128; i++) {
+        int8_t expected = floor((double) i / 12.0);
+        uint8_t index = i;
+        int8_t v = (int8_t)DIV_12[index];
+        if (v != expected) {
+            printf("DIV_12[%d] = %d, expected %d\n", index, v, expected);
+            assert(0);
+        }
+    }
+
     // test octave mapping
     for (int i = 0; i < 128; i++) {
         if (i == 0 || i >= ILT_NOTE_RANGE_END) {
