@@ -54,15 +54,16 @@ static void expect_next_token_value(const char *expected_token, uint8_t expected
 int main(void) {
     static const uint8_t src[] =
         "c d e f g a b "
-        "c5 d5 e5 f5 g5 a5 b5 "
+        "c5 d5 e5 f5 g5 a5 b5 b7 "
         "cs ds es fs gs as bs "
         "c# d# e# f# g# a# b# "
         "cs5 ds5 es5 fs5 gs5 as5 bs5 "
         "c#5 d#5 e#5 f#5 g#5 a#5 b#5 "
-        "kd hh sn cr "
+        "bd kd hh sn cr "
         "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
-        "ch0 ch1 "
-        "rand n key scale adsr tuning"
+        "ch0 ch1 ch2 ch3 ch4 ch5 ch6 ch7 "
+        "rand n key scale adsr tuning modulus "
+        "= - + * @ ? < > <? [ ] |+ |- # #+ #-"
         ;
 
     uint8_t out[TEST_OUT_CAP];
@@ -90,6 +91,7 @@ int main(void) {
     expect_next_token_value("g5", G_5);
     expect_next_token_value("a5", A_5);
     expect_next_token_value("b5", B_5);
+    expect_next_token_value("b7", B_7);
 
     /* Sharp via 's' suffix. */
     expect_next_token_value("cs", Cs4);
@@ -128,10 +130,11 @@ int main(void) {
     expect_next_token_value("b#5", C_6);
 
     /* Drum samples. */
-    expect_next_token_value("kd", 84);
-    expect_next_token_value("hh", 85);
-    expect_next_token_value("sn", 86);
-    expect_next_token_value("cr", 87);
+    expect_next_token_value("bd", 85);
+    expect_next_token_value("kd", 85);
+    expect_next_token_value("hh", 86);
+    expect_next_token_value("sn", 87);
+    expect_next_token_value("cr", 88);
 
     /* Relative scale. */
     expect_next_token_value("0", 0x60); 
@@ -155,14 +158,44 @@ int main(void) {
     /* Channel samples. */
     expect_next_token_value("ch0", 0x78);
     expect_next_token_value("ch1", 0x79);
+    expect_next_token_value("ch2", 0x7a);
+    expect_next_token_value("ch3", 0x7b);
+    expect_next_token_value("ch4", 0x7c);
+    expect_next_token_value("ch5", 0x7d);
+    expect_next_token_value("ch6", 0x7e);
+    expect_next_token_value("ch7", 0x7f);
 
     /* Variables. */
-    expect_next_token_value("ran", 0x70);
-    expect_next_token_value("n", 0x71);
-    expect_next_token_value("key", 0x72);
-    expect_next_token_value("sca", 0x73);
-    expect_next_token_value("ads", 0x74);
-    expect_next_token_value("tun", 0x75);
+    expect_next_token_value("ran", ILT_RAND_NOTE);
+    expect_next_token_value("n", ILT_LAST_NOTE);
+    expect_next_token_value("key", ILT_KEY);
+    expect_next_token_value("sca", ILT_SCALE);
+    expect_next_token_value("ads", ILT_ADSR);
+    expect_next_token_value("tun", ILT_TUNING);
+    expect_next_token_value("mod", ILT_MODULUS);
+
+    /* Operators and Misc Syntax. */
+    expect_next_token_value("=", 0);
+    expect_next_token_value("-", 0);
+    expect_next_token_value("+", 0);
+    expect_next_token_value("*", 0);
+    expect_next_token_value("@", 0);
+    expect_next_token_value("?", 0);
+    expect_next_token_value("<", 0);
+    expect_next_token_value(">", 0);
+    expect_next_token_value("<", 0);
+    expect_next_token_value("?", 0);
+    expect_next_token_value("[", 0);
+    expect_next_token_value("]", 0);
+    expect_next_token_value("|", 0);
+    expect_next_token_value("+", 0);
+    expect_next_token_value("|", 0);
+    expect_next_token_value("-", 0);
+    expect_next_token_value("#", 0);
+    expect_next_token_value("#", 0);
+    expect_next_token_value("+", 0);
+    expect_next_token_value("#", 0);
+    expect_next_token_value("-", 0);
 
     assert(read_token() == 0);
     puts("token_parse_notes.test: PASS");

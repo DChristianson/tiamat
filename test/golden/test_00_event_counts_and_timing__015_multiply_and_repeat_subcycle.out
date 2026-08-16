@@ -1,0 +1,28 @@
+Source code (54 bytes):
+-----------
+[kd sn]*2!2 ; == [[kd sn] [kd sn]] [[kd sn] [kd sn]]
+
+
+
+Compiled output (11 bytes):
+---------------
+000: IL_CYCLE speed: 4.000, count: 8, skip: 0
+005: EVENT code: 85 = S01
+006: EVENT code: 87 = S03
+007: IL_BCNE offset: 5
+010: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0: S01 Co: 007 Sp:4.000 Ti:000 Tm:01df Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
+016: Ch0: S03 Co: 006 Sp:4.000 Ti:000 Tm:01df Sd:1
+032: Ch0: S01 Co: 005 Sp:4.000 Ti:000 Tm:01df Sd:1
+048: Ch0: S03 Co: 004 Sp:4.000 Ti:000 Tm:01df Sd:1
+064: Ch0: S01 Co: 003 Sp:4.000 Ti:000 Tm:01df Sd:1
+080: Ch0: S03 Co: 002 Sp:4.000 Ti:000 Tm:01df Sd:1
+096: Ch0: S01 Co: 001 Sp:4.000 Ti:000 Tm:01df Sd:1
+112: Ch0: S03 Co: 000 Sp:4.000 Ti:000 Tm:01df Sd:1
+128: END

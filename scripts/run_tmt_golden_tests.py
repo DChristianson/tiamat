@@ -259,6 +259,7 @@ def main() -> int:
                     skipped += 1
                     print(f"SKIP {section_id}: no golden file found")
                 continue
+            used_golden_files.add(golden_file)
 
             golden_text = golden_file.read_text(encoding="utf-8")
 

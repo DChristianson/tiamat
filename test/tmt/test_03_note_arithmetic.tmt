@@ -46,10 +46,6 @@ a-0 b-1 c-2 d-3 e-4 f-5 g-6 c-7 b-8
 c5-0 e5-1 f5-2 g5-3 a5-4 b5-5 c2-6 c3-7 c1-8 
 
 ;-------------------------------------------------
-; TEST: shift octave up and down mod7
-c5>1 e5>2 f5>3 g5<1 a5<1 b5<5 c1>6 c3<7 c1>8 
-
-;-------------------------------------------------
 ; TEST: adding to a sharp note mod7
 a#+0 b#+1 c#+2 d#+3 e#+4 f#+5 g#+6 c#+7 b#+8
 
@@ -76,11 +72,6 @@ scale=5
 ; TEST: subtracting BASIC scale mod 13
 scale=5
 c-0 c-1 c-2 c-3 c-4 c-5 c-6 c-7 c-8 ; = c4 c5 b4 a4 g4 f4 e4 d4 c4
-
-;-------------------------------------------------
-; TEST: shift octave up and down BASIC scale mod 13
-scale=5
-c5>1 e5>2 f5>3 g5<1 a5<1 b5<5 c1>6 c3<7 c1>8 
 
 ;-------------------------------------------------
 ; TEST: edge cases BASIC scale mod 13
@@ -150,11 +141,6 @@ mod=0
 c1-1 c1-2 b7+1 b7+2 b#7+0 b#7-1
 
 ;-------------------------------------------------
-; TEST: shift octave up and down no modulus
-mod=0
-c5>1 e5>2 f5>3 g5<1 a5<1 b5<5 c1>6 c3<7 c1>8 
-
-;-------------------------------------------------
 ; TEST: just numbers with BASIC scale no modulus
 scale=5
 mod=0 
@@ -166,6 +152,13 @@ mod=0
 scale=5
 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17
 
+;-------------------------------------------------
+; TEST: add semitones up and down 
+c5|+1 e5|+2 f5|+3 g5|-1 a5|-1 b5|-5 c1|+6 c3|-7 c1|+8 
+
+;-------------------------------------------------
+; TEST: set or shift octave
+c5#1 n#5 n#8 n#15 n#0 c5#+0 c5#+1 c5#-2 c5#+3 c5#-4 n#+1
 
 
 

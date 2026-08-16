@@ -25,7 +25,7 @@ int main(void) {
             inv[z] = last_y;
             z++;
         }
-        while (z < SCALE_RANGE[x]) {
+        while (z < SCALE_MODULUS[x]) {
             last_y = last_y + 1;
             inv[z] = last_y;
             z++;

@@ -63,7 +63,7 @@ const uint8_t MUL_12[16] = {
     -96, -84, -72, -60, -48, -36, -24, -12 
 };
 
-const uint8_t SCALE_RANGE[SCALE_COUNT] = {
+const uint8_t SCALE_MODULUS[SCALE_COUNT] = {
     12, // major
     12, // minor
     12, // dorian
@@ -170,15 +170,6 @@ const uint8_t MOD_13[256] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
 };
 
-uint8_t scale_range(uint8_t scale, uint8_t val) {
-    if (scale >= SCALE_COUNT) {
-        return 0;
-    }
-    if (SCALE_RANGE[scale] == 13) {
-        return MOD_13[val];
-    }
-    return MOD_12[val];
-}
 uint8_t scale_step(uint8_t scale, uint8_t val) {
     if (scale >= SCALE_COUNT) {
         return 0;

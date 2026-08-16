@@ -68,6 +68,7 @@ uint8_t channel_note[MAX_CHANNELS];
 uint8_t channel_last_note[MAX_CHANNELS];
 uint8_t channel_key[MAX_CHANNELS];
 uint8_t channel_scale[MAX_CHANNELS];
+uint8_t channel_modulus[MAX_CHANNELS];
 uint8_t channel_adsr[MAX_CHANNELS];
 uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
@@ -114,6 +115,8 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, offset_t q
     channel_key[1] = ILT_KEY_DEFAULT;
     channel_scale[0] = 0;
     channel_scale[1] = 0;
+    channel_modulus[0] = SCALE_MODULUS[0];
+    channel_modulus[1] = SCALE_MODULUS[0];
     channel_adsr[0] = 0;
     channel_adsr[1] = 0;
     channel_tuning[0] = 1;
@@ -271,21 +274,23 @@ uint8_t parse_token() {
         return ILT_TUNING;
     } else if (c == 's' && token[1] == 'c') {
         return ILT_SCALE;
+    } else if (c == 'm' && token[1] == 'o') {
+        return ILT_MODULUS;
     }
 
     if (token[0] == 'k' && token[1] == 'd') {
-        return 84; // kick
+        return 85; // kick
+    } else if (token[0] == 'b' && token[1] == 'd') {
+        return 85; // kick
     } else if (token[0] == 'h' && token[1] == 'h') {
-        return 85; // hihat
+        return 86; // hihat
     } else if (token[0] == 's' && token[1] == 'n') {
-        return 86; // snare
+        return 87; // snare
     } else if (token[0] == 'c' && token[1] == 'r') {
-        return 87; // crash
-    } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] <= '9') {
+        return 88; // crash
+    } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] < '8') {
         v = token[2] - '0';
-        if (v < MAX_CHANNELS) {
-            return ILT_CHANNEL_RANGE_START + v; // channel sample
-        }
+        return ILT_CHANNEL_RANGE_START + v;
     }
 
     if (c >= 'a' && c <= 'g') {
@@ -762,6 +767,8 @@ uint8_t eval_note(uint8_t channel, uint8_t event) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
         event = channel_note[ch];
+    } else if (event == ILT_MODULUS) {
+        event = channel_modulus[channel];
     } else if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         event -= ILT_RELATIVE_NOTE_RANGE_START;
         event = SCALES[channel_scale[channel]][event];
@@ -789,20 +796,26 @@ uint8_t eval_relative(uint8_t channel, uint8_t event) {
         event = channel_scale[channel];
     } else if (event == ILT_TUNING) {
         event = 0; // TODO: implement tuning
+    } else if (event == ILT_MODULUS) {
+        event = channel_modulus[channel];
     } else if (event >= ILT_CHANNEL_RANGE_START) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
         event = channel_note[ch];
     }
     event = event - channel_key[channel];
-    event = scale_range(channel_scale[channel], event);
+    if (channel_modulus[channel] == 13) {
+        event = MOD_13[event];
+    } else if (channel_modulus[channel] == 12) {
+        event = MOD_12[event];
+    }
     event = INV_SCALES[channel_scale[channel]][event];
     return event;
 }
 
 uint8_t eval_note_key(uint8_t channel, uint8_t event) {
     uint8_t key = channel_key[channel];
-    if (event < ILT_NOTE_RANGE_END) {
+    if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         return key;
     } else if (event == ILT_LAST_NOTE) {
         // copy last note
@@ -811,8 +824,11 @@ uint8_t eval_note_key(uint8_t channel, uint8_t event) {
         // BUGGBUG: second lookup (could be more efficient)
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
         event = channel_note[ch];
-    } else 
+    }  
     event = event - key; 
+    if (event < channel_modulus[channel]) {
+        return key;
+    }
     event = DIV_12[event];
     event = event & 0x0f; // limit to 4 bits
     event = MUL_12[event];
@@ -858,6 +874,9 @@ int8_t update_channels() {
                         key = eval_note_key(i, prior_event);
                         prior_event = eval_relative(i, prior_event);
                         event = eval_relative(i, event);
+// #ifndef __CC65__
+// printf("ADD channel %d: prior_event=%d, event=%d, key=%d\n", i, prior_event, event, key);
+// #endif
                         event = prior_event + event;
                         prior_event = event & 1; // half-step remainder
                         event = event >> 1;
@@ -869,6 +888,9 @@ int8_t update_channels() {
                         key = eval_note_key(i, prior_event);
                         prior_event = eval_relative(i, prior_event);
                         event = eval_relative(i, event);
+// #ifndef __CC65__
+// printf("SUB channel %d: prior_event=%d, event=%d, key=%d\n", i, prior_event, event, key);
+// #endif
                         event = prior_event - event;
                         prior_event = event & 1; // half-step remainder
                         if (event > 128) {
@@ -897,6 +919,10 @@ int8_t update_channels() {
                                 break;
                             case ILT_SCALE:
                                 channel_scale[i] = event;
+                                channel_modulus[i] = SCALE_MODULUS[event];
+                                break;
+                            case ILT_MODULUS:
+                                channel_modulus[i] = event;
                                 break;
                             case ILT_TUNING:
                                 channel_tuning[i] = event;

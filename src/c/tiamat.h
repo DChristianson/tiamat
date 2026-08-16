@@ -40,17 +40,27 @@
 #define ILT_CHANNEL_RANGE_START 0x78
 #define ILT_CHANNEL_RANGE_END 0x80
 
-/* IL flags */
-#define ILF_ADD    0x02
-#define ILF_SUB    0x03
-#define ILF_SET    0x04
-#define ILF_UP     0x05
-#define ILF_DOWN   0x06
-#define IL_OP_ADD  (IL_OP | ILF_ADD)
-#define IL_OP_SUB  (IL_OP | ILF_SUB)
-#define IL_OP_SET  (IL_OP | ILF_SET)
-#define IL_OP_UP   (IL_OP | ILF_UP)
-#define IL_OP_DOWN (IL_OP | ILF_DOWN)
+/* IL OP flags */
+/* note add/sub */
+#define ILF_ADD        0x02
+#define IL_OP_ADD      (IL_OP | ILF_ADD)
+#define ILF_SUB        0x03
+#define IL_OP_SUB      (IL_OP | ILF_SUB)
+/* semitone add/sub */
+#define ILF_ADD_SEMI   0x04
+#define IL_OP_ADD_SEMI (IL_OP | ILF_ADD_SEMI)
+#define ILF_SUB_SEMI   0x05
+#define IL_OP_SUB_SEMI (IL_OP | ILF_ADD_SEMI)
+/* octave add/sub */
+#define ILD_ADD_OCTAVE 0x06
+#define ILD_SUB_OCTAVE 0x07
+/* assign value */
+#define ILF_SET        0x08
+#define IL_OP_SET      (IL_OP | ILF_SET)
+/* assign octave */
+#define ILF_SET_OCTAVE 0x09
+#define IL_OP_SET_OCTAVE (IL_OP | ILF_SET_OCTAVE)
+
 
 /* Error codes */
 #define ERROR_UNEXPECTED_OPERATOR 1
@@ -96,6 +106,7 @@ extern uint8_t channel_note[MAX_CHANNELS];
 extern uint8_t channel_last_note[MAX_CHANNELS];
 extern uint8_t channel_key[MAX_CHANNELS];
 extern uint8_t channel_scale[MAX_CHANNELS];
+extern uint8_t channel_modulus[MAX_CHANNELS];
 extern uint8_t channel_adsr[MAX_CHANNELS];
 extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];
