@@ -3,8 +3,8 @@
 
 static void print_screen()
 {
-    for (int r = 0; r < REPL_DISPLAY_ROWS; ++r) {
-        for (int c = 0; c < REPL_DISPLAY_COLS; ++c) {
+    for (int16_t r = 0; r < REPL_DISPLAY_ROWS; ++r) {
+        for (int16_t c = 0; c < REPL_DISPLAY_COLS; ++c) {
             uint8_t ch = repl_get_char(r, c);
             if (ch == ' ') putchar('.');
             else if (ch >= 32 && ch < 127) putchar((char)ch);
@@ -19,7 +19,7 @@ const uint8_t *example_library[] = {};
 void reset_compiler_state() {}
 void refresh_source_display() {}
 
-int main(void)
+int16_t main(void)
 {
     repl_init();
 

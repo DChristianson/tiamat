@@ -17,8 +17,8 @@ uint8_t *display_start;
 /* Pointer to start of current line */
 uint8_t *current_line;
 
-int cursor_row = 0;
-int cursor_col = 0;
+int16_t cursor_row = 0;
+int16_t cursor_col = 0;
 
 uint8_t editor_mode = 0;
 uint8_t editor_command = 0;
@@ -37,25 +37,25 @@ void repl_init(void)
     editor_mode = 0;
 }
 
-static inline int repl_display_index(int r, int c)
+static inline int16_t repl_display_index(int16_t r, int16_t c)
 {
     return r * REPL_DISPLAY_COLS + c;
 }
 
 /* Return pointer to cell at row r, col c relative to logical buffer start */
-static inline uint8_t *repl_cell_ptr(int r, int c)
+static inline uint8_t *repl_cell_ptr(int16_t r, int16_t c)
 {
     return display_start + repl_display_index(r, c);
 }
 
 /* Get character at (r,c). Returns 0 if out of bounds. */
-uint8_t repl_get_char(int r, int c)
+uint8_t repl_get_char(int16_t r, int16_t c)
 {
     return *repl_cell_ptr(r, c);
 }
 
 /* Set character at (r,c). No-op if out of bounds. */
-void repl_set_char(int r, int c, uint8_t ch)
+void repl_set_char(int16_t r, int16_t c, uint8_t ch)
 {
     *repl_cell_ptr(r, c) = ch;
 #ifdef __TRACK_ROW_STATUS__
@@ -64,7 +64,7 @@ void repl_set_char(int r, int c, uint8_t ch)
 }
 
 /* Move cursor; clamps to buffer. */
-void repl_set_cursor(int r, int c)
+void repl_set_cursor(int16_t r, int16_t c)
 {
     if (r < 0) r = 0;
     if (c < 0) c = 0;
@@ -93,7 +93,7 @@ void repl_delete_at_cursor(void)
     // move characters left from cursor to end of row
     // note this requires optimization turned off
     uint8_t *startp;
-    int x;
+    int16_t x;
     startp = repl_cell_ptr(cursor_row, cursor_col);
     x = REPL_DISPLAY_COLS - cursor_col - 1;
     while (x--) {
@@ -112,7 +112,7 @@ void repl_insert_at_cursor(uint8_t ch)
     // move characters right from cursor to end of row
     // note this requires optimization turned off
     uint8_t *endp;
-    int x;
+    int16_t x;
     endp = repl_cell_ptr(cursor_row, REPL_DISPLAY_COLS - 1);
     x = REPL_DISPLAY_COLS - cursor_col - 1;
     while (x--) {
@@ -132,8 +132,8 @@ void repl_insert_at_cursor(uint8_t ch)
 */
 void repl_linefeed_at_cursor(void)
 {
-    int suffix_len;
-    int i;
+    int16_t suffix_len;
+    int16_t i;
     uint8_t *nextrow;
     uint8_t *srcsuffix;
     uint8_t *currow;
@@ -190,7 +190,7 @@ void repl_delete_line(void)
     uint8_t *dst;
     uint8_t *src;
     uint8_t *lastrow;
-    int i;
+    int16_t i;
 
     /* If not last row, shift rows up */
     if (cursor_row < REPL_DISPLAY_ROWS - 1) {

@@ -19,8 +19,8 @@
 #define KEY_RIGHTARROW      21
 
 /* Contiguous storage and runtime pointers */
-extern int cursor_row;
-extern int cursor_col;
+extern int16_t cursor_row;
+extern int16_t cursor_col;
 
 extern uint8_t editor_mode;
 extern uint8_t editor_command;
@@ -67,11 +67,11 @@ extern uint8_t row_status[REPL_DISPLAY_ROWS];
 void repl_init(void);
 
 /* Get / set character at row/col (returns 0 for out-of-bounds) */
-uint8_t repl_get_char(int r, int c);
-void repl_set_char(int r, int c, uint8_t ch);
+uint8_t repl_get_char(int16_t r, int16_t c);
+void repl_set_char(int16_t r, int16_t c, uint8_t ch);
 
 /* Cursor control */
-void repl_set_cursor(int r, int c);
+void repl_set_cursor(int16_t r, int16_t c);
 void repl_process_key(uint8_t key);
 void repl_load_data(const uint8_t *data);
 
