@@ -20,8 +20,8 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0: S01 Co: 000 Sp:2.000 Ti:000 Tm:03bf Sd:2
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:ffff Sd:0
-031: Ch0: S03 Co: 001 Sp:4.000 Ti:000 Tm:01df Sd:2
-047: Ch0: S03 Co: 000 Sp:4.000 Ti:000 Tm:01df Sd:2
-063: END
+000: Ch0: S01 Co: 000 Sp:2.000 Ti:000 Tm:03c0 Sd:2
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+030: Ch0: S03 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:2
+045: Ch0: S03 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:2
+060: END

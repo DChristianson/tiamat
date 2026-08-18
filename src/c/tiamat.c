@@ -73,6 +73,7 @@ uint8_t channel_adsr[MAX_CHANNELS];
 uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
+uint16_t global_clock;
 
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
 int16_t operator_sp;
@@ -744,9 +745,10 @@ void reset_playback_state() {
         frame->count = -1;
         frame->skip = 0;
         channel_cycle_frame[i] = frame;
-        channel_timer[i] = UINT16_MAX;
+        channel_timer[i] = 0;;
 
     }
+    global_clock = -BASE_CYCLE_FRACTION; // so first update increments to 0
 }
 
 uint8_t eval_note(uint8_t channel, uint8_t event) {
@@ -850,14 +852,16 @@ int8_t update_channels() {
     offset_t cycle_start;
     uint8_t playing_channels = MAX_CHANNELS;
     int8_t i;
+    uint16_t delta; // BUGBUG: remove
+    global_clock += BASE_CYCLE_FRACTION;
     for (i = 0; i < MAX_CHANNELS; i++) {
         if (channel_playback_queue[i] == NULL) {
             playing_channels--;
             continue;
         }
-        if (channel_timer[i] < (UINT16_MAX - BASE_CYCLE_FRACTION)) {
-            channel_timer[i] -= BASE_CYCLE_FRACTION;
-            continue;
+        delta = global_clock - channel_timer[i];
+        if (delta >= 0x8000) {
+            continue; // not time to update this channel yet
         }
         // set last note
         if (channel_note[i] != 0) {
@@ -1030,11 +1034,11 @@ int8_t update_channels() {
         channel_note[i] = event;
         channel_ticks[i] = 0;
         speed = frame->speed;
-        // BUGBUG: speed_t is a 16 bit now
+        // BUGBUG:  CC65 doesn't do this math correctly
         time_increment = 0x78000; //(BASE_CPS * BASE_CYCLE_FRACTION * 256);
         time_increment = time_increment / speed;
         channel_timer[i] += time_increment;
-        // TODO: check if still wrapped
+        // TODO: check if still wrapped (need to skip next event)?
         frame->count--;
     }
 

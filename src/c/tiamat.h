@@ -111,6 +111,7 @@ extern uint8_t channel_adsr[MAX_CHANNELS];
 extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
+extern uint16_t global_clock;
 
 void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, offset_t queue_cap, offset_t line_length);
 void reset_compiler_state();
