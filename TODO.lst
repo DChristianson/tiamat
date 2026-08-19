@@ -106,6 +106,7 @@ DONE
     - experiment 4: extend syntax to set option?
    - get all examples to run
     - * not working
+    - too long example not working
  - testing gauntlet 
    - build gold standard tests for note generation
      - second channel
@@ -152,11 +153,9 @@ DONE
     - tiuning contrl
       - direct tia play
       - define tia wr
-MVP
  - calibration
    - implement phase accumulator
-   - test song tiatune
-   - test song tiuna 
+MVP
  - testing gauntlet 
   - validate all gold standard tests
   - formulate gold standard tests for note generation
@@ -180,7 +179,6 @@ MVP
     - scale and key setting
     - tuning setting
     - volume setting
-    - too long example not working
     - samples not tested
    - be able to use ring tuning
     - experiment 5: document and cleanup

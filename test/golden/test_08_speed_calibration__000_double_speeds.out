@@ -1,0 +1,93 @@
+Source code (28 bytes):
+-----------
+c4
+d4*2
+e4*8
+f4*2*8
+g4*4*8
+
+
+
+Compiled output (38 bytes):
+---------------
+000: EVENT code: 37 =  c4
+001: IL_CYCLE speed: 2.000, count: 2, skip: 0
+006: EVENT code: 39 =  d4
+007: IL_BCNE offset: 6
+010: IL_CYCLE speed: 8.000, count: 8, skip: 0
+015: EVENT code: 41 =  e4
+016: IL_BCNE offset: 15
+019: IL_CYCLE speed: 16.000, count: 16, skip: 0
+024: EVENT code: 42 =  f4
+025: IL_BCNE offset: 24
+028: IL_CYCLE speed: 32.000, count: 32, skip: 0
+033: EVENT code: 44 =  g4
+034: IL_BCNE offset: 33
+037: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+060: Ch0:  d4 Co: 001 Sp:2.000 Ti:000 Tm:0b40 Sd:1
+090: Ch0:  d4 Co: 000 Sp:2.000 Ti:000 Tm:0f00 Sd:1
+120: Ch0:  e4 Co: 007 Sp:8.000 Ti:000 Tm:0ff0 Sd:1
+128: Ch0:  e4 Co: 006 Sp:8.000 Ti:000 Tm:10e0 Sd:1
+135: Ch0:  e4 Co: 005 Sp:8.000 Ti:000 Tm:11d0 Sd:1
+143: Ch0:  e4 Co: 004 Sp:8.000 Ti:000 Tm:12c0 Sd:1
+150: Ch0:  e4 Co: 003 Sp:8.000 Ti:000 Tm:13b0 Sd:1
+158: Ch0:  e4 Co: 002 Sp:8.000 Ti:000 Tm:14a0 Sd:1
+165: Ch0:  e4 Co: 001 Sp:8.000 Ti:000 Tm:1590 Sd:1
+173: Ch0:  e4 Co: 000 Sp:8.000 Ti:000 Tm:1680 Sd:1
+180: Ch0:  f4 Co: 015 Sp:16.000 Ti:000 Tm:16f8 Sd:1
+184: Ch0:  f4 Co: 014 Sp:16.000 Ti:000 Tm:1770 Sd:1
+188: Ch0:  f4 Co: 013 Sp:16.000 Ti:000 Tm:17e8 Sd:1
+192: Ch0:  f4 Co: 012 Sp:16.000 Ti:000 Tm:1860 Sd:1
+195: Ch0:  f4 Co: 011 Sp:16.000 Ti:000 Tm:18d8 Sd:1
+199: Ch0:  f4 Co: 010 Sp:16.000 Ti:000 Tm:1950 Sd:1
+203: Ch0:  f4 Co: 009 Sp:16.000 Ti:000 Tm:19c8 Sd:1
+207: Ch0:  f4 Co: 008 Sp:16.000 Ti:000 Tm:1a40 Sd:1
+210: Ch0:  f4 Co: 007 Sp:16.000 Ti:000 Tm:1ab8 Sd:1
+214: Ch0:  f4 Co: 006 Sp:16.000 Ti:000 Tm:1b30 Sd:1
+218: Ch0:  f4 Co: 005 Sp:16.000 Ti:000 Tm:1ba8 Sd:1
+222: Ch0:  f4 Co: 004 Sp:16.000 Ti:000 Tm:1c20 Sd:1
+225: Ch0:  f4 Co: 003 Sp:16.000 Ti:000 Tm:1c98 Sd:1
+229: Ch0:  f4 Co: 002 Sp:16.000 Ti:000 Tm:1d10 Sd:1
+233: Ch0:  f4 Co: 001 Sp:16.000 Ti:000 Tm:1d88 Sd:1
+237: Ch0:  f4 Co: 000 Sp:16.000 Ti:000 Tm:1e00 Sd:1
+240: Ch0:  g4 Co: 031 Sp:32.000 Ti:000 Tm:1e3c Sd:1
+242: Ch0:  g4 Co: 030 Sp:32.000 Ti:000 Tm:1e78 Sd:1
+244: Ch0:  g4 Co: 029 Sp:32.000 Ti:000 Tm:1eb4 Sd:1
+246: Ch0:  g4 Co: 028 Sp:32.000 Ti:000 Tm:1ef0 Sd:1
+248: Ch0:  g4 Co: 027 Sp:32.000 Ti:000 Tm:1f2c Sd:1
+250: Ch0:  g4 Co: 026 Sp:32.000 Ti:000 Tm:1f68 Sd:1
+252: Ch0:  g4 Co: 025 Sp:32.000 Ti:000 Tm:1fa4 Sd:1
+254: Ch0:  g4 Co: 024 Sp:32.000 Ti:000 Tm:1fe0 Sd:1
+255: Ch0:  g4 Co: 023 Sp:32.000 Ti:000 Tm:201c Sd:1
+256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+257: Ch0:  g4 Co: 022 Sp:32.000 Ti:000 Tm:2058 Sd:1
+259: Ch0:  g4 Co: 021 Sp:32.000 Ti:000 Tm:2094 Sd:1
+261: Ch0:  g4 Co: 020 Sp:32.000 Ti:000 Tm:20d0 Sd:1
+263: Ch0:  g4 Co: 019 Sp:32.000 Ti:000 Tm:210c Sd:1
+265: Ch0:  g4 Co: 018 Sp:32.000 Ti:000 Tm:2148 Sd:1
+267: Ch0:  g4 Co: 017 Sp:32.000 Ti:000 Tm:2184 Sd:1
+269: Ch0:  g4 Co: 016 Sp:32.000 Ti:000 Tm:21c0 Sd:1
+270: Ch0:  g4 Co: 015 Sp:32.000 Ti:000 Tm:21fc Sd:1
+272: Ch0:  g4 Co: 014 Sp:32.000 Ti:000 Tm:2238 Sd:1
+274: Ch0:  g4 Co: 013 Sp:32.000 Ti:000 Tm:2274 Sd:1
+276: Ch0:  g4 Co: 012 Sp:32.000 Ti:000 Tm:22b0 Sd:1
+278: Ch0:  g4 Co: 011 Sp:32.000 Ti:000 Tm:22ec Sd:1
+280: Ch0:  g4 Co: 010 Sp:32.000 Ti:000 Tm:2328 Sd:1
+282: Ch0:  g4 Co: 009 Sp:32.000 Ti:000 Tm:2364 Sd:1
+284: Ch0:  g4 Co: 008 Sp:32.000 Ti:000 Tm:23a0 Sd:1
+285: Ch0:  g4 Co: 007 Sp:32.000 Ti:000 Tm:23dc Sd:1
+287: Ch0:  g4 Co: 006 Sp:32.000 Ti:000 Tm:2418 Sd:1
+289: Ch0:  g4 Co: 005 Sp:32.000 Ti:000 Tm:2454 Sd:1
+291: Ch0:  g4 Co: 004 Sp:32.000 Ti:000 Tm:2490 Sd:1
+293: Ch0:  g4 Co: 003 Sp:32.000 Ti:000 Tm:24cc Sd:1
+295: Ch0:  g4 Co: 002 Sp:32.000 Ti:000 Tm:2508 Sd:1
+297: Ch0:  g4 Co: 001 Sp:32.000 Ti:000 Tm:2544 Sd:1
+299: Ch0:  g4 Co: 000 Sp:32.000 Ti:000 Tm:2580 Sd:1
+300: END
