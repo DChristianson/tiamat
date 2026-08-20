@@ -1,0 +1,51 @@
+Source code (45 bytes):
+-----------
+ch0:
+[c5 n+1 n+1 n+1]
+ch1:
+[c4 n-1 n-1 n-1]
+
+
+
+Compiled output (38 bytes):
+---------------
+000: IL_CYCLE speed: 4.000, count: 4, skip: 0
+005: EVENT code: 49 =  c5
+006: IL_OP_ADD
+007: EVENT code: 113 =    
+008: EVENT code: 97 = #01
+009: IL_OP_ADD
+010: EVENT code: 113 =    
+011: EVENT code: 97 = #01
+012: IL_OP_ADD
+013: EVENT code: 113 =    
+014: EVENT code: 97 = #01
+015: IL_BCNE offset: 5
+018: IL_STOP
+019: IL_CYCLE speed: 4.000, count: 4, skip: 0
+024: EVENT code: 37 =  c4
+025: IL_OP_SUB
+026: EVENT code: 113 =    
+027: EVENT code: 97 = #01
+028: IL_OP_SUB
+029: EVENT code: 113 =    
+030: EVENT code: 97 = #01
+031: IL_OP_SUB
+032: EVENT code: 113 =    
+033: EVENT code: 97 = #01
+034: IL_BCNE offset: 24
+037: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 19
+000: Ch0:  c5 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:1
+000: Ch1:  c4 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:1
+015: Ch0:  d5 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:1
+015: Ch1:  b4 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:1
+030: Ch0:  e5 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:1
+030: Ch1:  a4 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:1
+045: Ch0:  f5 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:1
+045: Ch1:  g4 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:1
+060: END

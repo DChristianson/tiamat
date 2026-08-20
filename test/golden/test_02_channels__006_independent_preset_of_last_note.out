@@ -1,0 +1,45 @@
+Source code (39 bytes):
+-----------
+ch0:
+n=c5
+[n n n n]
+ch1:
+n=c4
+[n n n n]
+
+Compiled output (32 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 113 =    
+002: EVENT code: 49 =  c5
+003: IL_CYCLE speed: 4.000, count: 4, skip: 0
+008: EVENT code: 113 =    
+009: EVENT code: 113 =    
+010: EVENT code: 113 =    
+011: EVENT code: 113 =    
+012: IL_BCNE offset: 8
+015: IL_STOP
+016: IL_OP_SET
+017: EVENT code: 113 =    
+018: EVENT code: 37 =  c4
+019: IL_CYCLE speed: 4.000, count: 4, skip: 0
+024: EVENT code: 113 =    
+025: EVENT code: 113 =    
+026: EVENT code: 113 =    
+027: EVENT code: 113 =    
+028: IL_BCNE offset: 24
+031: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 16
+000: Ch0:  c5 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:1
+000: Ch1:  c4 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:1
+015: Ch0:  c5 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:1
+015: Ch1:  c4 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:1
+030: Ch0:  c5 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:1
+030: Ch1:  c4 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:1
+045: Ch0:  c5 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:1
+045: Ch1:  c4 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:1
+060: END
