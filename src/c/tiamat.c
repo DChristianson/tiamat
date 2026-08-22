@@ -934,6 +934,11 @@ int8_t update_channels() {
                             default:
                                 break;
                         }
+// #ifndef __CC65__
+// printf("SET channel %d: prior_event=%d, event=%d\n", i, prior_event, event);
+// #endif
+                        event_flags = 0;
+                        prior_event = event;
                         continue;
                     case IL_OP_ADD:
                     case IL_OP_SUB:

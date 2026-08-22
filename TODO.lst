@@ -156,6 +156,25 @@ DONE
  - calibration
    - implement phase accumulator
 MVP
+ - intermediate language operators
+    - semitone arithmetic
+    - octave arithmetic
+    - volume
+      - per note volume
+      - master volume
+    - arpeggio
+    - echo effect
+    - portamento
+    - paddle input
+    - keyboard input
+    - tiuning contrl
+      - define WF
+      - select WF
+      - blend WF
+      - slocum 1,2,3 (note mapped)
+    - bytebeat
+    - user defined variable
+    - call named seq
  - testing gauntlet 
   - validate all gold standard tests
   - formulate gold standard tests for note generation
@@ -226,23 +245,6 @@ MVP
      - SID
    - tiamat x-Z z80 et al support
      - Sharp SM83
- - intermediate language operators
-    - volume
-      - per note volume
-      - master volume
-    - arpeggio
-    - echo effect
-    - portamento
-    - paddle input
-    - keyboard input
-    - tiuning contrl
-      - define WF
-      - select WF
-      - blend WF
-      - slocum 1,2,3 (note mapped)
-    - bytebeat
-    - user defined variable
-    - call named seq
  - tools
    - be able to take a furnace file and create a tiamat cycle
    - be able to take a music xml file and create a tiamat cycle

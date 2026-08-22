@@ -1,0 +1,53 @@
+Source code (44 bytes):
+-----------
+key=c
+scale=4
+0 1 2 3 4 5 6 7 8 9 10 11 12
+
+
+
+Compiled output (20 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 114 =  ke
+002: EVENT code: 37 =  c4
+003: IL_OP_SET
+004: EVENT code: 115 = sca
+005: EVENT code: 100 = #04
+006: EVENT code: 96 = #00
+007: EVENT code: 97 = #01
+008: EVENT code: 98 = #02
+009: EVENT code: 99 = #03
+010: EVENT code: 100 = #04
+011: EVENT code: 101 = #05
+012: EVENT code: 102 = #06
+013: EVENT code: 103 = #07
+014: EVENT code: 104 = #08
+015: EVENT code: 105 = #09
+016: EVENT code: 106 = #10
+017: EVENT code: 107 = #11
+018: EVENT code: 108 = #12
+019: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+060: Ch0: c#4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0
+120: Ch0:  d4 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0
+180: Ch0: d#4 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0
+240: Ch0:  e4 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0
+256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+300: Ch0:  f4 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0
+360: Ch0: f#4 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0
+420: Ch0:  g4 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0
+480: Ch0: g#4 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0
+512: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+540: Ch0:  a4 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0
+600: Ch0: a#4 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0
+660: Ch0:  b4 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0
+720: Ch0:  c4 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0
+768: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+780: END
