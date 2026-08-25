@@ -1,4 +1,5 @@
 #include "scales.h"
+#include "tiamat.h"
 
 const uint8_t SCALES[SCALE_COUNT][SCALE_SIZE] = {
     {0, 2, 4, 5, 7, 9, 11, 0, 2, 4, 5, 7, 9, 11, 0, 2}, // major
@@ -12,7 +13,7 @@ const uint8_t SCALES[SCALE_COUNT][SCALE_SIZE] = {
 const uint8_t INV_SCALES[SCALE_COUNT][SCALE_SIZE] = {
     {0,  1,  2,  3,  4,  6,  7,  8,  9, 10, 11, 12,  0,  1,  2,  3}, // major
     {0,  1,  2,  4,  5,  6,  7,  8, 10, 11, 12, 13,  0,  1,  2,  4}, // minor
-    {0,  1,  2,  4,  5,  6,  7,  8,  9, 10, 12, 13, 0, 1, 2, 4}, // dorian
+    {0,  1,  2,  4,  5,  6,  7,  8,  9, 10, 12, 13,  0,  1,  2,  4}, // dorian
     {0,  2,  3,  4,  5,  6,  7,  8, 10, 11, 12, 13,  0,  2,  3,  4}, // phrygian
     {0,  2,  4,  6,  8, 10, 12, 14, 16, 18, 20, 22,  0,  2,  4,  6}, // chromatic
     {0,  1,  2,  3,  4,  6,  7,  8,  9, 10, 11, 12, 14,  0,  1,  2}, // basic programming
@@ -184,4 +185,98 @@ uint8_t scale_step(uint8_t scale, uint8_t val) {
         return MOD_12[val];
     }
     return 0;
+}
+
+pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t modulus) {
+    pitch_interval_t value;
+    pitch_interval_t x, y;
+    x = get_degree(a);
+    y = get_degree(b);
+    x = (x + y);
+    if (modulus == 8) {
+        x = x & 0x07;
+    } else if (modulus == 7) {
+        x = MOD_7[x];
+    } else if (modulus == 12) {
+        x =  MOD_12[x];
+    }
+    x = x << 1;
+    value = a | b;
+    value = value & 0xe1;
+    value = value + x;
+    return value;
+}
+
+pitch_interval_t scale_sub(pitch_interval_t a, pitch_interval_t b, uint8_t modulus) {
+    pitch_interval_t value;
+    pitch_interval_t x, y;
+    x = get_degree(a);
+    y = get_degree(b);
+    x = (x - y);
+    if (modulus == 8) {
+        x = x & 0x07;
+    } else if (modulus == 7) {
+        x = MOD_7[x];
+    } else if (modulus == 12) {
+        x =  MOD_12[x];
+    }
+    x = x << 1;
+    value = a | b;
+    value = value & 0xe1;
+    value = value + x;
+    return value;
+}
+
+pitch_interval_t make_value(uint8_t octave, uint8_t degree, uint8_t sharp)
+{
+    return (uint8_t)(
+        ((octave & 7) << 5) |
+        ((degree & 15) << 1) |
+        (sharp & 1)
+    );
+}
+
+pitch_interval_t pitch_interval_from_event(uint8_t event, scale_t scale, uint8_t key)
+{
+    uint8_t octave;
+    if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+       event = event - ILT_RELATIVE_NOTE_RANGE_START;
+       return event << 1;
+    }
+    event = event - key - 1;
+    octave = DIV_12[event] + 1;
+    event = MOD_12[event];
+    event = INV_SCALES[scale][event];
+    event = event | (octave << 5);
+    return event;
+}
+
+pitch_interval_t event_from_pitch_interval(pitch_interval_t val, scale_t scale, uint8_t key)
+{
+    uint8_t octave, degree, sharp, event;
+    octave = get_octave(val);
+    degree = get_degree(val);
+    if (octave == 0) {
+        return ILT_RELATIVE_NOTE_RANGE_START + degree;
+    }
+    sharp = get_sharp(val);
+    event = SCALES[scale][degree];
+    event = event + (octave - 1) * 12;
+    event = event + 1 + sharp + key;
+    return event;
+}
+
+uint8_t get_octave(pitch_interval_t value)
+{
+    return (value >> 5);
+}
+
+uint8_t get_degree(pitch_interval_t value)
+{
+    return (value >> 1) & 0xf;
+}
+
+uint8_t get_sharp(pitch_interval_t value)
+{
+    return value & 1;
 }

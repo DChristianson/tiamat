@@ -52,8 +52,10 @@
 #define ILF_SUB_SEMI   0x05
 #define IL_OP_SUB_SEMI (IL_OP | ILF_ADD_SEMI)
 /* octave add/sub */
-#define ILD_ADD_OCTAVE 0x06
-#define ILD_SUB_OCTAVE 0x07
+#define ILF_ADD_OCTAVE 0x06
+#define IL_OP_ADD_OCTAVE (IL_OP | ILF_ADD_OCTAVE)
+#define ILF_SUB_OCTAVE 0x07
+#define IL_OP_SUB_OCTAVE (IL_OP | ILF_SUB_OCTAVE)
 /* assign value */
 #define ILF_SET        0x08
 #define IL_OP_SET      (IL_OP | ILF_SET)

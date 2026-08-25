@@ -116,8 +116,8 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, offset_t q
     channel_key[1] = ILT_KEY_DEFAULT;
     channel_scale[0] = 0;
     channel_scale[1] = 0;
-    channel_modulus[0] = SCALE_MODULUS[0];
-    channel_modulus[1] = SCALE_MODULUS[0];
+    channel_modulus[0] = SCALE_STEPS[0];
+    channel_modulus[1] = SCALE_STEPS[0];
     channel_adsr[0] = 0;
     channel_adsr[1] = 0;
     channel_tuning[0] = 1;
@@ -552,6 +552,25 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
+    if (op == '#') {
+        // SET OCTAVE operator, used to set the octave for subsequent notes
+        if (cycle_sp->instruction_count == 0) {
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;
+        }
+        prior = output_queue[output_queue_length-1];
+        if (prior >= ILT_CHANNEL_RANGE_END) {
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;
+        }
+        /* simple octave set event, modify the constant value */
+        output_queue[output_queue_length-1] = IL_OP | ILF_SET_OCTAVE;
+        output_queue[output_queue_length++] = prior;
+        cycle_sp->cycle_weight -= 1;
+        cycle_sp->instruction_count -= 1;
+        return 1;
+    }
+
     // error
     error(ERROR_UNSUPPORTED_OPERATOR, op, token_src_index);
     return -1;
@@ -751,7 +770,9 @@ void reset_playback_state() {
     global_clock = -BASE_CYCLE_FRACTION; // so first update increments to 0
 }
 
-uint8_t eval_note(uint8_t channel, uint8_t event) {
+
+/* BUGBUG: make sure this is inline */
+uint8_t eval_var(uint8_t channel, uint8_t event) {
     if (event == ILT_RAND_NOTE) {
         event = randbyte() % ILT_NOTE_RANGE_END;
     } else if (event == ILT_LAST_NOTE) {
@@ -771,73 +792,19 @@ uint8_t eval_note(uint8_t channel, uint8_t event) {
         event = channel_note[ch];
     } else if (event == ILT_MODULUS) {
         event = channel_modulus[channel];
-    } else if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
+    }
+    return event;
+}
+
+/* BUGBUG: make sure this is inline */
+uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
+    if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         event -= ILT_RELATIVE_NOTE_RANGE_START;
         event = SCALES[channel_scale[channel]][event];
         event = event + channel_key[channel];
     }
     return event;
 }
-
-uint8_t eval_relative(uint8_t channel, uint8_t event) {
-    if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-        event -= ILT_RELATIVE_NOTE_RANGE_START;
-        return event << 1;
-    }
-    if (event == ILT_RAND_NOTE) {
-        // BUGBUG: replace modulo
-        event = randbyte() % ILT_NOTE_RANGE_END;
-    } else if (event == ILT_LAST_NOTE) {
-        // copy last note
-        event = channel_last_note[channel];
-    } else if (event == ILT_ADSR) {
-        event = channel_adsr[channel];
-    } else if (event == ILT_KEY) {
-        event = channel_key[channel];
-    } else if (event == ILT_SCALE) {
-        event = channel_scale[channel];
-    } else if (event == ILT_TUNING) {
-        event = 0; // TODO: implement tuning
-    } else if (event == ILT_MODULUS) {
-        event = channel_modulus[channel];
-    } else if (event >= ILT_CHANNEL_RANGE_START) {
-        // channel sample
-        uint8_t ch = event - ILT_CHANNEL_RANGE_START;
-        event = channel_note[ch];
-    }
-    event = event - channel_key[channel];
-    if (channel_modulus[channel] == 13) {
-        event = MOD_13[event];
-    } else if (channel_modulus[channel] == 12) {
-        event = MOD_12[event];
-    }
-    event = INV_SCALES[channel_scale[channel]][event];
-    return event;
-}
-
-uint8_t eval_note_key(uint8_t channel, uint8_t event) {
-    uint8_t key = channel_key[channel];
-    if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-        return key;
-    } else if (event == ILT_LAST_NOTE) {
-        // copy last note
-        event = channel_last_note[channel];
-    } else if (event >= ILT_CHANNEL_RANGE_START) {
-        // BUGGBUG: second lookup (could be more efficient)
-        uint8_t ch = event - ILT_CHANNEL_RANGE_START;
-        event = channel_note[ch];
-    }  
-    event = event - key; 
-    if (event < channel_modulus[channel]) {
-        return key;
-    }
-    event = DIV_12[event];
-    event = event & 0x0f; // limit to 4 bits
-    event = MUL_12[event];
-    key += event;
-    return key;
-}
-
 
 int8_t update_channels() {
     uint8_t event;
@@ -873,41 +840,52 @@ int8_t update_channels() {
         while (1) {
             event = *(channel_playback_index[i]++);
             if (event < 0x80) {
+                if (event_flags == 0) {
+                    event = eval_var(i, event);
+                    break;
+                }
                 switch (event_flags) {
+                    case ILF_ADD_OCTAVE:
+                        // TODO: add octave to current pitch
+                        break;
+                    case ILF_SUB_OCTAVE:
+                        // TODO: sub octave from current pitch
+                        break;
+                    case ILF_SET_OCTAVE:
+                        // TODO: replace octave of current pitch
+                        break;
+                    case ILF_ADD_SEMI:
+                        // TODO: add semitone to current pitch
+                        break;
+                    case ILF_SUB_SEMI:
+                        // TODO: sub semitone from current pitch
+                        break;
                     case ILF_ADD:
-                        key = eval_note_key(i, prior_event);
-                        prior_event = eval_relative(i, prior_event);
-                        event = eval_relative(i, event);
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
 // #ifndef __CC65__
-// printf("ADD channel %d: prior_event=%d, event=%d, key=%d\n", i, prior_event, event, key);
+// printf("ADD channel %d: prior_event=%x, event=%x\n", i, prior_event, event);
 // #endif
-                        event = prior_event + event;
-                        prior_event = event & 1; // half-step remainder
-                        event = event >> 1;
-                        event = scale_step(channel_scale[i], event);
-                        event = SCALES[channel_scale[i]][event];
-                        event = event + prior_event + key;
+                        event = scale_add(prior_event, event, channel_modulus[i]);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SUB:
-                        key = eval_note_key(i, prior_event);
-                        prior_event = eval_relative(i, prior_event);
-                        event = eval_relative(i, event);
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
 // #ifndef __CC65__
-// printf("SUB channel %d: prior_event=%d, event=%d, key=%d\n", i, prior_event, event, key);
+// printf("SUB channel %d: prior_event=%x, event=%x\n", i, prior_event, event);
 // #endif
-                        event = prior_event - event;
-                        prior_event = event & 1; // half-step remainder
-                        if (event > 128) {
-                            event = event >> 1;
-                            event = event | 0x80; // negative 
-                        } else {
-                            event = event >> 1;
-                        }
-                        event = scale_step(channel_scale[i], event);
-                        event = SCALES[channel_scale[i]][event];
-                        event = event + prior_event + key;
+                        event = scale_sub(prior_event, event, channel_modulus[i]);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SET:
+                        event = eval_var(i, event);
                         if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
                             event -= ILT_RELATIVE_NOTE_RANGE_START; // BUGBUG could be more efficient
                         }
@@ -923,7 +901,7 @@ int8_t update_channels() {
                                 break;
                             case ILT_SCALE:
                                 channel_scale[i] = event;
-                                channel_modulus[i] = SCALE_MODULUS[event];
+                                channel_modulus[i] = SCALE_STEPS[event];
                                 break;
                             case ILT_MODULUS:
                                 channel_modulus[i] = event;
@@ -935,23 +913,19 @@ int8_t update_channels() {
                                 break;
                         }
 // #ifndef __CC65__
-// printf("SET channel %d: prior_event=%d, event=%d\n", i, prior_event, event);
+// printf("SET channel %d: prior_event=%x, event=%x\n", i, prior_event, event);
 // #endif
                         event_flags = 0;
                         prior_event = event;
                         continue;
-                    case IL_OP_ADD:
-                    case IL_OP_SUB:
-                    case IL_OP_SET:
+                    default:
+                        // operation, extract flags from operator
                         event_flags = event_flags & 0x0f;
                         prior_event = event;
                         continue;
-                    default:
-                        break;
                 }
                 event_flags = 0;
-                prior_event = event;
-                break; /* normal event */
+                break; /* push event */
             }
             event_flags = event & 0x0f;
             event_type = event & 0xf0;
@@ -1031,8 +1005,9 @@ int8_t update_channels() {
         if (event != 0 && !should_play_event(frame->skip)) {
             event = 0;
         } else {
-            // convert
-            event = eval_note(i, event);
+            // convert relative pitch
+            // BUGBUG: inline
+            event = relative_note_pitch(i, event);
         }
 
         // normal event

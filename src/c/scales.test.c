@@ -79,6 +79,135 @@ int main(void) {
             assert(0);
         }
     }
+
+    // test pitch interval encoding and decoding
+    for (int scale = 0; scale < SCALE_COUNT; scale++) {
+        uint8_t key = MOD_12[C_4 - 1];
+        uint8_t note = 1;
+        uint8_t octave = 1;
+        while (note < ILT_NOTE_RANGE_END) {
+            for (int degree = 0; degree < SCALE_STEPS[scale]; degree++) {
+                if (SCALES[scale][degree] >= 12) {
+                    // BUGBUG: skip test of overlapping scales
+                    continue;
+                }
+                uint8_t value = make_value(octave, degree, 0);
+                uint8_t next_note = note + SCALES[scale][degree];
+                uint8_t encoded_note = pitch_interval_from_event(next_note, scale, key);
+                if (encoded_note != value) {
+                    printf("Scale %d: pitch_interval_from_event(%d, %d, 0) = %d, expected %d = make_value(%d, %d, 0)\n",
+                           scale, next_note, scale, encoded_note, value, octave, degree);
+                    assert(0);
+                }
+                uint8_t decoded_octave = get_octave(value);
+                uint8_t decoded_degree = get_degree(value);
+                uint8_t decoded_sharp = get_sharp(value);
+                if (decoded_octave != octave || decoded_degree != degree || decoded_sharp != 0) {
+                    printf("Scale %d: Decoded value %d: octave=%d, degree=%d, sharp=%d, expected octave=%d, degree=%d, sharp=0\n",
+                           scale, value, decoded_octave, decoded_degree, decoded_sharp, octave, degree);                      
+                    assert(0);
+                }
+            }
+            note += 12;
+            octave += 1;
+        }
+        // relative degree
+        for (int degree = 0; degree < 16; degree++) {
+            uint8_t next_note = ILT_RELATIVE_NOTE_RANGE_START + degree;
+            uint8_t value = make_value(0, degree, 0);
+            uint8_t encoded_note = pitch_interval_from_event(next_note, scale, key);
+            if (encoded_note != value) {
+                printf("Scale %d: pitch_interval_from_event(%d, %d, 0) = %d, expected %d = make_value(%d, 0, 0)\n",
+                        scale, next_note, scale, encoded_note, value, degree);
+                assert(0);
+            }
+            uint8_t decoded_octave = get_octave(value);
+            uint8_t decoded_degree = get_degree(value);
+            uint8_t decoded_sharp = get_sharp(value);
+            if (decoded_octave != 0 || decoded_degree != degree || decoded_sharp != 0) {
+                printf("Scale %d: Decoded value %d: octave=%d, degree=%d, sharp=%d, expected octave=0, degree=%d, sharp=0\n",
+                        scale, value, decoded_octave, decoded_degree, decoded_sharp, degree);                      
+                assert(0);
+            }
+        }
+    }
+
+    // test pitch - interval modulo addition
+    for (int scale = 0; scale < SCALE_COUNT; scale++) {
+        for (int octave = 0; octave < 8; octave++) {
+            for (int a = 0; a < 16; a++) {
+                for (int b = 0; b < 16; b++) {
+                    uint8_t degree = scale_step(scale, a + b);
+                    uint8_t value = scale_add(make_value(octave, a, 0), make_value(0, b, 0), SCALE_STEPS[scale]);
+                    uint8_t decoded_octave = get_octave(value);
+                    uint8_t decoded_degree = get_degree(value);
+                    uint8_t decoded_sharp = get_sharp(value);
+                    if (decoded_octave != octave || decoded_degree != degree || decoded_sharp != 0) {
+                        printf("Scale %d: %d + %d, octave=%d, degree=%d, sharp=%d, expected octave=%d, degree=%d, sharp=0", scale, a, b, decoded_octave, decoded_degree, decoded_sharp, octave, degree);
+                        assert(0);
+                    }
+                }
+            }
+        }
+    }
+
+    // test interval - pitch modulo addition
+    for (int scale = 0; scale < SCALE_COUNT; scale++) {
+        for (int octave = 0; octave < 8; octave++) {
+            for (int a = 0; a < 16; a++) {
+                for (int b = 0; b < 16; b++) {
+                    uint8_t degree = scale_step(scale, a + b);
+                    uint8_t value = scale_add(make_value(0, a, 0), make_value(octave, b, 0), SCALE_STEPS[scale]);
+                    uint8_t decoded_octave = get_octave(value);
+                    uint8_t decoded_degree = get_degree(value);
+                    uint8_t decoded_sharp = get_sharp(value);
+                    if (decoded_octave != octave || decoded_degree != degree || decoded_sharp != 0) {
+                        printf("Scale %d: %d + %d, octave=%d, degree=%d, sharp=%d, expected octave=%d, degree=%d, sharp=0", scale, a, b, decoded_octave, decoded_degree, decoded_sharp, octave, degree);
+                        assert(0);
+                    }
+                }
+            }
+        }
+    }
+
+    // test pitch - interval modulo addition
+    for (int scale = 0; scale < SCALE_COUNT; scale++) {
+        for (int octave = 0; octave < 8; octave++) {
+            for (int a = 0; a < 16; a++) {
+                for (int b = 0; b < 16; b++) {
+                    uint8_t degree = scale_step(scale, a - b);
+                    uint8_t value = scale_sub(make_value(octave, a, 0), make_value(0, b, 0), SCALE_STEPS[scale]);
+                    uint8_t decoded_octave = get_octave(value);
+                    uint8_t decoded_degree = get_degree(value);
+                    uint8_t decoded_sharp = get_sharp(value);
+                    if (decoded_octave != octave || decoded_degree != degree || decoded_sharp != 0) {
+                        printf("Scale %d: %d - %d, octave=%d, degree=%d, sharp=%d, expected octave=%d, degree=%d, sharp=0", scale, a, b, decoded_octave, decoded_degree, decoded_sharp, octave, degree);
+                        assert(0);
+                    }
+                }
+            }
+        }
+    }
+
+    // test interval - pitch modulo addition
+    for (int scale = 0; scale < SCALE_COUNT; scale++) {
+        for (int octave = 0; octave < 8; octave++) {
+            for (int a = 0; a < 16; a++) {
+                for (int b = 0; b < 16; b++) {
+                    uint8_t degree = scale_step(scale, a - b);
+                    uint8_t value = scale_sub(make_value(0, a, 0), make_value(octave, b, 0), SCALE_STEPS[scale]);
+                    uint8_t decoded_octave = get_octave(value);
+                    uint8_t decoded_degree = get_degree(value);
+                    uint8_t decoded_sharp = get_sharp(value);
+                    if (decoded_octave != octave || decoded_degree != degree || decoded_sharp != 0) {
+                        printf("Scale %d: %d - %d, octave=%d, degree=%d, sharp=%d, expected octave=%d, degree=%d, sharp=0", scale, a, b, decoded_octave, decoded_degree, decoded_sharp, octave, degree);
+                        assert(0);
+                    }
+                }
+            }
+        }
+    }
+
     puts("scales.test: PASS");
     return 0;
 }
