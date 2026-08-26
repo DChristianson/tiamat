@@ -17,6 +17,7 @@ extern const uint8_t SCALE_STEPS[SCALE_COUNT];
 extern const uint8_t OCTAVE_OF[128];
 extern const uint8_t DIV_12[256];
 extern const uint8_t MUL_12[16];
+extern const uint8_t MOD_7[256];
 extern const uint8_t MOD_12[256];
 extern const uint8_t MOD_13[256];
 

@@ -12,30 +12,15 @@ int main(void) {
         uint8_t last_y = 0;
         for (int y = 0; y < SCALE_SIZE; y++) {
             uint8_t v = SCALES[x][y];
-            if (z > v) {
-                // stop when we wrap around, assume the rest of the scale is a repeat of the first part
-                break;
-            }
+            uint8_t octave = v / 12;
             while (z < v) {
                 last_y = last_y + 1;
                 inv[z] = last_y;
                 z++;
             }
-            last_y = y << 1;
+            last_y = (octave << 5) + (y << 1);
             inv[z] = last_y;
             z++;
-        }
-        while (z < SCALE_MODULUS[x]) {
-            last_y = last_y + 1;
-            inv[z] = last_y;
-            z++;
-        }
-        // copy remainder of inv to wrap around
-        for (int y = 0; z < SCALE_SIZE; y++, z++) {
-            if (y >= SCALE_SIZE) {
-                y = 0;
-            }
-            inv[z] = inv[y];
         }
         int fail = 0;
         for (int y = 0; y < SCALE_SIZE; y++) {

@@ -1,22 +1,25 @@
 #include "scales.h"
 #include "tiamat.h"
 
+#define OCTAVE_1 12
+#define OCTAVE_2 24
+
 const uint8_t SCALES[SCALE_COUNT][SCALE_SIZE] = {
-    {0, 2, 4, 5, 7, 9, 11, 0, 2, 4, 5, 7, 9, 11, 0, 2}, // major
-    {0, 2, 3, 5, 7, 8, 10, 0, 2, 3, 5, 7, 8, 10, 0, 2}, // minor
-    {0, 2, 3, 5, 7, 9, 10, 0, 2, 3, 5, 7, 9, 10, 0, 2}, // dorian
-    {0, 1, 3, 5, 7, 8, 10, 0, 1, 3, 5, 7, 8, 10, 0, 1}, // phrygian
-    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3}, // chromatic
-    {0, 2, 4, 5, 7, 9, 11, 12, 0, 2, 4, 5, 7, 9, 11, 12}, // basic programming
+    {0, 2, 4, 5, 7, 9, 11, OCTAVE_1 + 0, OCTAVE_1 + 2, OCTAVE_1 + 4, OCTAVE_1 + 5, OCTAVE_1 + 7, OCTAVE_1 + 9, OCTAVE_1 + 11, OCTAVE_2 + 0, OCTAVE_2 + 2}, // major
+    {0, 2, 3, 5, 7, 8, 10, OCTAVE_1 + 0, OCTAVE_1 + 2, OCTAVE_1 + 3, OCTAVE_1 + 5, OCTAVE_1 + 7, OCTAVE_1 + 8, OCTAVE_1 + 10, OCTAVE_2 + 0, OCTAVE_2 + 2}, // minor
+    {0, 2, 3, 5, 7, 9, 10, OCTAVE_1 + 0, OCTAVE_1 + 2, OCTAVE_1 + 3, OCTAVE_1 + 5, OCTAVE_1 + 7, OCTAVE_1 + 9, OCTAVE_1 + 10, OCTAVE_2 + 0, OCTAVE_2 + 2}, // dorian
+    {0, 1, 3, 5, 7, 8, 10, OCTAVE_1 + 0, OCTAVE_1 + 1, OCTAVE_1 + 3, OCTAVE_1 + 5, OCTAVE_1 + 7, OCTAVE_1 + 8, OCTAVE_1 + 10, OCTAVE_2 + 0, OCTAVE_2 + 1}, // phrygian
+    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, OCTAVE_1 + 0, OCTAVE_1 + 1, OCTAVE_1 + 2, OCTAVE_1 + 3}, // chromatic
+    {0, 2, 4, 5, 7, 9, 11, OCTAVE_1 + 0, OCTAVE_1 + 2, OCTAVE_1 + 4, OCTAVE_1 + 5, OCTAVE_1 + 7, OCTAVE_1 + 9, OCTAVE_1 + 11, OCTAVE_2 + 0, OCTAVE_2 + 2}, // basic programming
 };
 
 const uint8_t INV_SCALES[SCALE_COUNT][SCALE_SIZE] = {
-    {0,  1,  2,  3,  4,  6,  7,  8,  9, 10, 11, 12,  0,  1,  2,  3}, // major
-    {0,  1,  2,  4,  5,  6,  7,  8, 10, 11, 12, 13,  0,  1,  2,  4}, // minor
-    {0,  1,  2,  4,  5,  6,  7,  8,  9, 10, 12, 13,  0,  1,  2,  4}, // dorian
-    {0,  2,  3,  4,  5,  6,  7,  8, 10, 11, 12, 13,  0,  2,  3,  4}, // phrygian
-    {0,  2,  4,  6,  8, 10, 12, 14, 16, 18, 20, 22,  0,  2,  4,  6}, // chromatic
-    {0,  1,  2,  3,  4,  6,  7,  8,  9, 10, 11, 12, 14,  0,  1,  2}, // basic programming
+    {0,  1,  2,  3,  4,  6,  7,  8,  9, 10, 11, 12, 46, 47, 48, 49}, // major
+    {0,  1,  2,  4,  5,  6,  7,  8, 10, 11, 12, 13, 46, 47, 48, 50}, // minor
+    {0,  1,  2,  4,  5,  6,  7,  8,  9, 10, 12, 13, 46, 47, 48, 50}, // dorian
+    {0,  2,  3,  4,  5,  6,  7,  8, 10, 11, 12, 13, 46, 48, 49, 50}, // phrygian
+    {0,  2,  4,  6,  8, 10, 12, 14, 16, 18, 20, 22, 56, 58, 60, 62}, // chromatic
+    {0,  1,  2,  3,  4,  6,  7,  8,  9, 10, 11, 12, 46, 47, 48, 49}, // basic programming
 };
 
 const uint8_t OCTAVE_OF[128] = {
@@ -198,7 +201,7 @@ pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t modul
     } else if (modulus == 7) {
         x = MOD_7[x];
     } else if (modulus == 12) {
-        x =  MOD_12[x];
+        x = MOD_12[x];
     }
     x = x << 1;
     value = a | b;

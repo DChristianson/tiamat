@@ -1,0 +1,58 @@
+Source code (53 bytes):
+-----------
+mod=0 
+0+c5 1+e5 2+f5 3+g5 4+a5 5+b5 6+c2 7+c3 8+c1
+
+
+
+Compiled output (31 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 118 = var
+002: EVENT code: 96 = #00
+003: IL_OP_ADD
+004: EVENT code: 96 = #00
+005: EVENT code: 49 =  c5
+006: IL_OP_ADD
+007: EVENT code: 97 = #01
+008: EVENT code: 53 =  e5
+009: IL_OP_ADD
+010: EVENT code: 98 = #02
+011: EVENT code: 54 =  f5
+012: IL_OP_ADD
+013: EVENT code: 99 = #03
+014: EVENT code: 56 =  g5
+015: IL_OP_ADD
+016: EVENT code: 100 = #04
+017: EVENT code: 58 =  a5
+018: IL_OP_ADD
+019: EVENT code: 101 = #05
+020: EVENT code: 60 =  b5
+021: IL_OP_ADD
+022: EVENT code: 102 = #06
+023: EVENT code: 13 =  c2
+024: IL_OP_ADD
+025: EVENT code: 103 = #07
+026: EVENT code: 25 =  c3
+027: IL_OP_ADD
+028: EVENT code: 104 = #08
+029: EVENT code: 1 =  c1
+030: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  c5 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+060: Ch0:  f5 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0
+120: Ch0:  a5 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0
+180: Ch0:  c6 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0
+240: Ch0:  e6 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0
+256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+300: Ch0:  g6 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0
+360: Ch0:  b2 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0
+420: Ch0:  c4 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0
+480: Ch0:  d2 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0
+512: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+540: END

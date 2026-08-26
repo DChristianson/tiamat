@@ -798,8 +798,17 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
 
 /* BUGBUG: make sure this is inline */
 uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
+    uint8_t modulus;
     if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         event -= ILT_RELATIVE_NOTE_RANGE_START;
+        modulus = channel_modulus[channel];
+        if (modulus == 8) {
+            event = event & 0x07;
+        } else if (modulus == 7) {
+            event = MOD_7[event];
+        } else if (modulus == 12) {
+            event =  MOD_12[event];
+        } 
         event = SCALES[channel_scale[channel]][event];
         event = event + channel_key[channel];
     }
