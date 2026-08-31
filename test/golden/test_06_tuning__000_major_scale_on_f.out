@@ -9,7 +9,7 @@ scale=0
 Compiled output (20 bytes):
 ---------------
 000: IL_OP_SET
-001: EVENT code: 114 =  ke
+001: EVENT code: 114 = key
 002: EVENT code: 43 = f#4
 003: IL_OP_SET
 004: EVENT code: 115 = sca

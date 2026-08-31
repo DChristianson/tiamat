@@ -1,43 +1,39 @@
-Source code (45 bytes):
+Source code (38 bytes):
 -----------
-mod=0 
 a+0 b+1 c+2 d+3 e+4 f+5 g+6 c+7 b+8 
 
 
 
-Compiled output (31 bytes):
+Compiled output (28 bytes):
 ---------------
-000: IL_OP_SET
-001: EVENT code: 118 = var
+000: IL_OP_ADD
+001: EVENT code: 46 =  a4
 002: EVENT code: 96 = #00
 003: IL_OP_ADD
-004: EVENT code: 46 =  a4
-005: EVENT code: 96 = #00
+004: EVENT code: 48 =  b4
+005: EVENT code: 97 = #01
 006: IL_OP_ADD
-007: EVENT code: 48 =  b4
-008: EVENT code: 97 = #01
+007: EVENT code: 37 =  c4
+008: EVENT code: 98 = #02
 009: IL_OP_ADD
-010: EVENT code: 37 =  c4
-011: EVENT code: 98 = #02
+010: EVENT code: 39 =  d4
+011: EVENT code: 99 = #03
 012: IL_OP_ADD
-013: EVENT code: 39 =  d4
-014: EVENT code: 99 = #03
+013: EVENT code: 41 =  e4
+014: EVENT code: 100 = #04
 015: IL_OP_ADD
-016: EVENT code: 41 =  e4
-017: EVENT code: 100 = #04
+016: EVENT code: 42 =  f4
+017: EVENT code: 101 = #05
 018: IL_OP_ADD
-019: EVENT code: 42 =  f4
-020: EVENT code: 101 = #05
+019: EVENT code: 44 =  g4
+020: EVENT code: 102 = #06
 021: IL_OP_ADD
-022: EVENT code: 44 =  g4
-023: EVENT code: 102 = #06
+022: EVENT code: 37 =  c4
+023: EVENT code: 103 = #07
 024: IL_OP_ADD
-025: EVENT code: 37 =  c4
-026: EVENT code: 103 = #07
-027: IL_OP_ADD
-028: EVENT code: 48 =  b4
-029: EVENT code: 104 = #08
-030: IL_STOP
+025: EVENT code: 48 =  b4
+026: EVENT code: 104 = #08
+027: IL_STOP
 
 Test playback (cycles=2048):
 -------------

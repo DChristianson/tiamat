@@ -1,29 +1,29 @@
-Source code (102 bytes):
+Source code (105 bytes):
 -----------
 ; "Ring Tone" revisited
 ; https://www.youtube.com/watch?v=JliXJueItZY
 n=c4
 scale=5
-[n+5 n-3 n n-5]*2!4
+[n%+5 n%-3 n n%-5]*2!4
 
 Compiled output (25 bytes):
 ---------------
 000: IL_OP_SET
-001: EVENT code: 113 =    
+001: EVENT code: 113 =   n
 002: EVENT code: 37 =  c4
 003: IL_OP_SET
 004: EVENT code: 115 = sca
 005: EVENT code: 101 = #05
 006: IL_CYCLE speed: 8.000, count: 32, skip: 0
-011: IL_OP_ADD
-012: EVENT code: 113 =    
+011: IL_OP_ADD_MOD
+012: EVENT code: 113 =   n
 013: EVENT code: 101 = #05
-014: IL_OP_SUB
-015: EVENT code: 113 =    
+014: IL_OP_SUB_MOD
+015: EVENT code: 113 =   n
 016: EVENT code: 99 = #03
-017: EVENT code: 113 =    
-018: IL_OP_SUB
-019: EVENT code: 113 =    
+017: EVENT code: 113 =   n
+018: IL_OP_SUB_MOD
+019: EVENT code: 113 =   n
 020: EVENT code: 101 = #05
 021: IL_BCNE offset: 11
 024: IL_STOP

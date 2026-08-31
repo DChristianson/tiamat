@@ -62,8 +62,9 @@ int main(void) {
         "bd kd hh sn cr "
         "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
         "ch0 ch1 ch2 ch3 ch4 ch5 ch6 ch7 "
-        "rand n key scale adsr tuning modulus "
-        "= - + * @ ? < > <? [ ] |+ |- # #+ #-"
+        "rand n key scale adsr tuning "
+        "= - + * @ ? < > <? [ ] %+ %- |+ |- ^ ^+ ^- "
+        "n%+5 ch0^2 scale=3 [1]*2"
         ;
 
     uint8_t out[TEST_OUT_CAP];
@@ -172,30 +173,42 @@ int main(void) {
     expect_next_token_value("sca", ILT_SCALE);
     expect_next_token_value("ads", ILT_ADSR);
     expect_next_token_value("tun", ILT_TUNING);
-    expect_next_token_value("mod", ILT_MODULUS);
 
     /* Operators and Misc Syntax. */
-    expect_next_token_value("=", 0);
-    expect_next_token_value("-", 0);
-    expect_next_token_value("+", 0);
-    expect_next_token_value("*", 0);
-    expect_next_token_value("@", 0);
-    expect_next_token_value("?", 0);
-    expect_next_token_value("<", 0);
-    expect_next_token_value(">", 0);
-    expect_next_token_value("<", 0);
-    expect_next_token_value("?", 0);
-    expect_next_token_value("[", 0);
-    expect_next_token_value("]", 0);
-    expect_next_token_value("|", 0);
-    expect_next_token_value("+", 0);
-    expect_next_token_value("|", 0);
-    expect_next_token_value("-", 0);
-    expect_next_token_value("#", 0);
-    expect_next_token_value("#", 0);
-    expect_next_token_value("+", 0);
-    expect_next_token_value("#", 0);
-    expect_next_token_value("-", 0);
+    expect_next_token_value("=", TOKEN_CODE_ASSIGN);
+    expect_next_token_value("-", TOKEN_CODE_SUB);
+    expect_next_token_value("+", TOKEN_CODE_ADD);
+    expect_next_token_value("*", TOKEN_CODE_MULTIPLY);
+    expect_next_token_value("@", TOKEN_CODE_STRETCH);
+    expect_next_token_value("?", TOKEN_CODE_SKIP);
+    expect_next_token_value("<", TOKEN_CODE_OPEN_ALTER);
+    expect_next_token_value(">", TOKEN_CODE_CLOSE_ALTER);
+    expect_next_token_value("<?", TOKEN_CODE_OPEN_CHOOSE);
+    expect_next_token_value("[", TOKEN_CODE_OPEN_CYCLE);
+    expect_next_token_value("]", TOKEN_CODE_CLOSE_CYCLE);
+    expect_next_token_value("%+", TOKEN_CODE_ADD_MOD);
+    expect_next_token_value("%-", TOKEN_CODE_SUB_MOD);
+    expect_next_token_value("|+", TOKEN_CODE_ADD_SEMI);
+    expect_next_token_value("|-", TOKEN_CODE_SUB_SEMI);
+    expect_next_token_value("^", TOKEN_CODE_SET_OCTAVE);
+    expect_next_token_value("^+", TOKEN_CODE_ADD_OCTAVE);
+    expect_next_token_value("^-", TOKEN_CODE_SUB_OCTAVE);
+
+    /* a few simple expressions */
+    expect_next_token_value("n", ILT_LAST_NOTE);
+    expect_next_token_value("%+", TOKEN_CODE_ADD_MOD);
+    expect_next_token_value("5", 0x65);
+    expect_next_token_value("ch0", 0x78);
+    expect_next_token_value("^", TOKEN_CODE_SET_OCTAVE);
+    expect_next_token_value("2", 0x62);
+    expect_next_token_value("sca", ILT_SCALE);
+    expect_next_token_value("=", TOKEN_CODE_ASSIGN);
+    expect_next_token_value("3", 0x63);
+    expect_next_token_value("[", TOKEN_CODE_OPEN_CYCLE);
+    expect_next_token_value("1", 0x61);
+    expect_next_token_value("]", TOKEN_CODE_CLOSE_CYCLE);
+    expect_next_token_value("*", TOKEN_CODE_MULTIPLY);
+    expect_next_token_value("2", 0x62);
 
     assert(read_token() == 0);
     puts("token_parse_notes.test: PASS");

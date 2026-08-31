@@ -1,61 +1,61 @@
-Source code (68 bytes):
+Source code (84 bytes):
 -----------
 n
-n+1 n+1 n+1 n+1 n+1 n+1 n+1 n+1 
-n-1 n-1 n-1 n-1 n-1 n-1 n-1 n-1
+n%+1 n%+1 n%+1 n%+1 n%+1 n%+1 n%+1 n%+1 
+n%-1 n%-1 n%-1 n%-1 n%-1 n%-1 n%-1 n%-1
 
 
 
 Compiled output (50 bytes):
 ---------------
-000: EVENT code: 113 =    
-001: IL_OP_ADD
-002: EVENT code: 113 =    
+000: EVENT code: 113 =   n
+001: IL_OP_ADD_MOD
+002: EVENT code: 113 =   n
 003: EVENT code: 97 = #01
-004: IL_OP_ADD
-005: EVENT code: 113 =    
+004: IL_OP_ADD_MOD
+005: EVENT code: 113 =   n
 006: EVENT code: 97 = #01
-007: IL_OP_ADD
-008: EVENT code: 113 =    
+007: IL_OP_ADD_MOD
+008: EVENT code: 113 =   n
 009: EVENT code: 97 = #01
-010: IL_OP_ADD
-011: EVENT code: 113 =    
+010: IL_OP_ADD_MOD
+011: EVENT code: 113 =   n
 012: EVENT code: 97 = #01
-013: IL_OP_ADD
-014: EVENT code: 113 =    
+013: IL_OP_ADD_MOD
+014: EVENT code: 113 =   n
 015: EVENT code: 97 = #01
-016: IL_OP_ADD
-017: EVENT code: 113 =    
+016: IL_OP_ADD_MOD
+017: EVENT code: 113 =   n
 018: EVENT code: 97 = #01
-019: IL_OP_ADD
-020: EVENT code: 113 =    
+019: IL_OP_ADD_MOD
+020: EVENT code: 113 =   n
 021: EVENT code: 97 = #01
-022: IL_OP_ADD
-023: EVENT code: 113 =    
+022: IL_OP_ADD_MOD
+023: EVENT code: 113 =   n
 024: EVENT code: 97 = #01
-025: IL_OP_SUB
-026: EVENT code: 113 =    
+025: IL_OP_SUB_MOD
+026: EVENT code: 113 =   n
 027: EVENT code: 97 = #01
-028: IL_OP_SUB
-029: EVENT code: 113 =    
+028: IL_OP_SUB_MOD
+029: EVENT code: 113 =   n
 030: EVENT code: 97 = #01
-031: IL_OP_SUB
-032: EVENT code: 113 =    
+031: IL_OP_SUB_MOD
+032: EVENT code: 113 =   n
 033: EVENT code: 97 = #01
-034: IL_OP_SUB
-035: EVENT code: 113 =    
+034: IL_OP_SUB_MOD
+035: EVENT code: 113 =   n
 036: EVENT code: 97 = #01
-037: IL_OP_SUB
-038: EVENT code: 113 =    
+037: IL_OP_SUB_MOD
+038: EVENT code: 113 =   n
 039: EVENT code: 97 = #01
-040: IL_OP_SUB
-041: EVENT code: 113 =    
+040: IL_OP_SUB_MOD
+041: EVENT code: 113 =   n
 042: EVENT code: 97 = #01
-043: IL_OP_SUB
-044: EVENT code: 113 =    
+043: IL_OP_SUB_MOD
+044: EVENT code: 113 =   n
 045: EVENT code: 97 = #01
-046: IL_OP_SUB
-047: EVENT code: 113 =    
+046: IL_OP_SUB_MOD
+047: EVENT code: 113 =   n
 048: EVENT code: 97 = #01
 049: IL_STOP
 

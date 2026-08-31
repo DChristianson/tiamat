@@ -8,19 +8,19 @@ n+1 n+1 n-1 n-1
 Compiled output (16 bytes):
 ---------------
 000: IL_OP_SET
-001: EVENT code: 113 =    
+001: EVENT code: 113 =   n
 002: EVENT code: 17 =  e2
 003: IL_OP_ADD
-004: EVENT code: 113 =    
+004: EVENT code: 113 =   n
 005: EVENT code: 97 = #01
 006: IL_OP_ADD
-007: EVENT code: 113 =    
+007: EVENT code: 113 =   n
 008: EVENT code: 97 = #01
 009: IL_OP_SUB
-010: EVENT code: 113 =    
+010: EVENT code: 113 =   n
 011: EVENT code: 97 = #01
 012: IL_OP_SUB
-013: EVENT code: 113 =    
+013: EVENT code: 113 =   n
 014: EVENT code: 97 = #01
 015: IL_STOP
 

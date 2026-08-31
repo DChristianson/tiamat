@@ -53,6 +53,7 @@ offset_t output_queue_length;
 // BUGBUG: offset_t
 offset_t output_queue_capacity;
 char token[MAX_TOKEN_LEN];
+token_code_t token_code;
 
 uint8_t error_code;
 uint8_t error_op;
@@ -68,7 +69,6 @@ uint8_t channel_note[MAX_CHANNELS];
 uint8_t channel_last_note[MAX_CHANNELS];
 uint8_t channel_key[MAX_CHANNELS];
 uint8_t channel_scale[MAX_CHANNELS];
-uint8_t channel_modulus[MAX_CHANNELS];
 uint8_t channel_adsr[MAX_CHANNELS];
 uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
@@ -82,11 +82,179 @@ int16_t operator_sp;
 ParseContext parse_stack[PARSE_STACK_SIZE];
 ParseContext *cycle_sp;
 
-static const char *OPEN_CLOSE = "<>[]";
-static const char *OPERATORS = ":=@!*+-?";
-static const char *WHITESPACE = " \r\n\t";
 static const char COMMENT_CHAR = ';';
 static const char NEWLINE_TOKEN = '\n';
+
+#define CODE_TYPE_UNUSED 0
+#define CODE_TYPE_WHITESPACE 1
+#define CODE_TYPE_EVENT_VAR 2
+#define CODE_TYPE_OPEN_CLOSE 3
+#define CODE_TYPE_MODIFIER 4
+#define CODE_TYPE_OPERATOR 5
+#define CODE_TYPE_REST 6
+
+static const uint8_t CODE_TYPE[256] = {
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0,
+    CODE_TYPE_WHITESPACE, /* '\t' */
+    CODE_TYPE_WHITESPACE, /* '\n' */
+    0, 0,
+    CODE_TYPE_WHITESPACE, /* '\r' */
+    0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    CODE_TYPE_WHITESPACE, /* ' ' */
+    CODE_TYPE_OPERATOR,   /* '!' */
+    CODE_TYPE_UNUSED,     /* '"' */
+    CODE_TYPE_EVENT_VAR,  /* '#' */
+    CODE_TYPE_UNUSED,     /* '$' */
+    CODE_TYPE_MODIFIER,   /* '%' */
+    CODE_TYPE_WHITESPACE, /* '&' */
+    CODE_TYPE_WHITESPACE, /* '\'' */
+    CODE_TYPE_UNUSED,     /* '(' */
+    CODE_TYPE_UNUSED,     /* ')' */
+    CODE_TYPE_OPERATOR,   /* '*' */
+    CODE_TYPE_OPERATOR,   /* '+' */
+    CODE_TYPE_UNUSED,     /* ',' */
+    CODE_TYPE_OPERATOR,   /* '-' */
+    CODE_TYPE_UNUSED,     /* '.' */
+    CODE_TYPE_UNUSED,     /* '/' */
+
+    CODE_TYPE_EVENT_VAR,  /* '0' */
+    CODE_TYPE_EVENT_VAR,  /* '1' */
+    CODE_TYPE_EVENT_VAR,  /* '2' */
+    CODE_TYPE_EVENT_VAR,  /* '3' */
+    CODE_TYPE_EVENT_VAR,  /* '4' */
+    CODE_TYPE_EVENT_VAR,  /* '5' */
+    CODE_TYPE_EVENT_VAR,  /* '6' */
+    CODE_TYPE_EVENT_VAR,  /* '7' */
+    CODE_TYPE_EVENT_VAR,  /* '8' */
+    CODE_TYPE_EVENT_VAR,  /* '9' */
+    CODE_TYPE_OPERATOR,   /* ':' */
+    CODE_TYPE_UNUSED,     /* ';' */
+    CODE_TYPE_OPEN_CLOSE, /* '<' */
+    CODE_TYPE_OPERATOR,   /* '=' */
+    CODE_TYPE_OPEN_CLOSE, /* '>' */
+    CODE_TYPE_OPERATOR,   /* '?' */
+
+    CODE_TYPE_OPERATOR,   /* '@' */
+    CODE_TYPE_EVENT_VAR,  /* 'A' */
+    CODE_TYPE_EVENT_VAR,  /* 'B' */
+    CODE_TYPE_EVENT_VAR,  /* 'C' */
+    CODE_TYPE_EVENT_VAR,  /* 'D' */
+    CODE_TYPE_EVENT_VAR,  /* 'E' */
+    CODE_TYPE_EVENT_VAR,  /* 'F' */
+    CODE_TYPE_EVENT_VAR,  /* 'G' */
+    CODE_TYPE_EVENT_VAR,  /* 'H' */
+    CODE_TYPE_EVENT_VAR,  /* 'I' */
+    CODE_TYPE_EVENT_VAR,  /* 'J' */
+    CODE_TYPE_EVENT_VAR,  /* 'K' */
+    CODE_TYPE_EVENT_VAR,  /* 'L' */
+    CODE_TYPE_EVENT_VAR,  /* 'M' */
+    CODE_TYPE_EVENT_VAR,  /* 'N' */
+    CODE_TYPE_EVENT_VAR,  /* 'O' */
+
+    CODE_TYPE_EVENT_VAR,  /* 'P' */
+    CODE_TYPE_EVENT_VAR,  /* 'Q' */
+    CODE_TYPE_EVENT_VAR,  /* 'R' */
+    CODE_TYPE_EVENT_VAR,  /* 'S' */
+    CODE_TYPE_EVENT_VAR,  /* 'T' */
+    CODE_TYPE_EVENT_VAR,  /* 'U' */
+    CODE_TYPE_EVENT_VAR,  /* 'V' */
+    CODE_TYPE_EVENT_VAR,  /* 'W' */
+    CODE_TYPE_EVENT_VAR,  /* 'X' */
+    CODE_TYPE_EVENT_VAR,  /* 'Y' */
+    CODE_TYPE_EVENT_VAR,  /* 'Z' */
+    CODE_TYPE_OPEN_CLOSE, /* '[' */
+    CODE_TYPE_UNUSED,     /* '\\' */
+    CODE_TYPE_OPEN_CLOSE, /* ']' */
+    CODE_TYPE_MODIFIER,   /* '^' */
+    CODE_TYPE_UNUSED,     /* '_' */
+
+    CODE_TYPE_UNUSED,     /* '`' */
+    CODE_TYPE_EVENT_VAR,  /* 'a' */
+    CODE_TYPE_EVENT_VAR,  /* 'b' */
+    CODE_TYPE_EVENT_VAR,  /* 'c' */
+    CODE_TYPE_EVENT_VAR,  /* 'd' */
+    CODE_TYPE_EVENT_VAR,  /* 'e' */
+    CODE_TYPE_EVENT_VAR,  /* 'f' */
+    CODE_TYPE_EVENT_VAR,  /* 'g' */
+    CODE_TYPE_EVENT_VAR,  /* 'h' */
+    CODE_TYPE_EVENT_VAR,  /* 'i' */
+    CODE_TYPE_EVENT_VAR,  /* 'j' */
+    CODE_TYPE_EVENT_VAR,  /* 'k' */
+    CODE_TYPE_EVENT_VAR,  /* 'l' */
+    CODE_TYPE_EVENT_VAR,  /* 'm' */
+    CODE_TYPE_EVENT_VAR,  /* 'n' */
+    CODE_TYPE_EVENT_VAR,  /* 'o' */
+
+    CODE_TYPE_EVENT_VAR,  /* 'p' */
+    CODE_TYPE_EVENT_VAR,  /* 'q' */
+    CODE_TYPE_EVENT_VAR,  /* 'r' */
+    CODE_TYPE_EVENT_VAR,  /* 's' */
+    CODE_TYPE_EVENT_VAR,  /* 't' */
+    CODE_TYPE_EVENT_VAR,  /* 'u' */
+    CODE_TYPE_EVENT_VAR,  /* 'v' */
+    CODE_TYPE_EVENT_VAR,  /* 'w' */
+    CODE_TYPE_EVENT_VAR,  /* 'x' */
+    CODE_TYPE_EVENT_VAR,  /* 'y' */
+    CODE_TYPE_EVENT_VAR,  /* 'z' */
+    CODE_TYPE_UNUSED,     /* '{' */
+    CODE_TYPE_MODIFIER,   /* '|' */
+    CODE_TYPE_UNUSED,     /* '}' */
+    CODE_TYPE_REST,       /* '~' */
+    CODE_TYPE_UNUSED, /* DEL */
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0
+};
+
+
+static uint8_t precedence_of(char op) {
+    return op & 0x70;
+}
 
 static bool should_play_event(uint8_t skip) {
     if (skip == 0) {
@@ -116,8 +284,6 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, offset_t q
     channel_key[1] = ILT_KEY_DEFAULT;
     channel_scale[0] = 0;
     channel_scale[1] = 0;
-    channel_modulus[0] = SCALE_STEPS[0];
-    channel_modulus[1] = SCALE_STEPS[0];
     channel_adsr[0] = 0;
     channel_adsr[1] = 0;
     channel_tuning[0] = 1;
@@ -143,14 +309,6 @@ void reset_compiler_state() {
     // TODO: allow variable number of channels
     channel_compile_index[0] = 0;
     channel_compile_index[1] = -1;
-}
-
-static uint8_t instr(const char *s, uint8_t c) {
-    while (*s) {
-        if (*s == c) return 1;
-        s++;
-    }
-    return 0;
 }
 
 /* Tokenize: returns length of token read */
@@ -188,30 +346,51 @@ int8_t read_token() {
     }
 
     /* open/close characters are standalone tokens */
-    if (instr(OPEN_CLOSE, c)) {
+    if (CODE_TYPE[c] == CODE_TYPE_OPEN_CLOSE) {
         token[0] = c;
+        if (c == '<' && token_src_index < (REPL_BUFFER_SIZE - REPL_DISPLAY_COLS) && token_src[token_src_index] == '?') {
+            token[1] = '?';
+            token[2] = '\0';
+            token_src_index++; // consume '?'
+            return 1;
+        }
         token[1] = '\0';
         return 1;
     }
 
-    if (instr(WHITESPACE, c)) {
+    if (CODE_TYPE[c] == CODE_TYPE_WHITESPACE) {
         do {
             c = token_src[token_src_index++];
-        } while (instr(WHITESPACE, c));
+        } while (CODE_TYPE[c] == CODE_TYPE_WHITESPACE);
         --token_src_index; /* put back last read char */
         token[0] = ' ';
         token[1] = '\0';
         return 1;
     }
 
-    if (instr(OPERATORS, c)) {
+    if (CODE_TYPE[c] == CODE_TYPE_MODIFIER) {
+        token[0] = c;
+        if (token_src_index < (REPL_BUFFER_SIZE - REPL_DISPLAY_COLS)) {
+            c = token_src[token_src_index];
+            if (CODE_TYPE[c] == CODE_TYPE_OPERATOR) {
+                token[1] = c;
+                token[2] = '\0';
+                token_src_index++; // consume operator
+                return 2;
+            }
+        }
+        token[1] = '\0';
+        return 1;
+    }
+
+    if (CODE_TYPE[c] == CODE_TYPE_OPERATOR || CODE_TYPE[c] == CODE_TYPE_REST) {
         token[0] = c;
         token[1] = '\0';
         return 1;
     }
 
     tlen = 0;
-    while (c != 0 && !instr(OPEN_CLOSE, c) && !instr(WHITESPACE, c) && !instr(OPERATORS, c)) {
+    while (c != 0 && CODE_TYPE[c] == CODE_TYPE_EVENT_VAR) {
         if (tlen < MAX_TOKEN_LEN - 1) {
             token[tlen++] = c;
         }
@@ -222,28 +401,21 @@ int8_t read_token() {
     return tlen;
 }
 
-static int8_t precedence_of(char op) {
-    switch (op) {
-        case ' ': return 0;
-        case ':': return 0;
-        case '=': return 0;
-        case '+': return 1;
-        case '-': return 1;
-        case '?': return 2;
-        case '*': return 3;
-        case '@': return 3;
-        case '!': return 3;
-    }
-    return -1;
-}
-
-/* Helper to parse integer tokens (returns 0 on failure) */
-uint8_t parse_token() {
+/* Convert a token string to an 8-bit token code. Returns 0 for invalid tokens. */
+token_code_t parse_token() {
     char c;
     int8_t octave;
     uint8_t i;
     uint8_t v;
     c = token[0];
+
+    if (c == 0) {
+        return TOKEN_CODE_EOF; // end of input
+    }
+
+    if (c == ' ') {
+        return TOKEN_CODE_WHITESPACE;
+    }
 
     if (c == '~') {
         return 0;
@@ -275,8 +447,6 @@ uint8_t parse_token() {
         return ILT_TUNING;
     } else if (c == 's' && token[1] == 'c') {
         return ILT_SCALE;
-    } else if (c == 'm' && token[1] == 'o') {
-        return ILT_MODULUS;
     }
 
     if (token[0] == 'k' && token[1] == 'd') {
@@ -322,6 +492,31 @@ uint8_t parse_token() {
         return v;
     }
 
+    // operators and other tokens occupy the range 0x80-0xff
+
+    if (token[0] == '<' && token[1] == '\0') return TOKEN_CODE_OPEN_ALTER;
+    if (token[0] == '<' && token[1] == '?' && token[2] == '\0') return TOKEN_CODE_OPEN_CHOOSE;
+    if (token[0] == '>' && token[1] == '\0') return TOKEN_CODE_CLOSE_ALTER;
+    if (token[0] == '[' && token[1] == '\0') return TOKEN_CODE_OPEN_CYCLE;
+    if (token[0] == ']' && token[1] == '\0') return TOKEN_CODE_CLOSE_CYCLE;
+
+    if (token[0] == ':' && token[1] == '\0') return TOKEN_CODE_SECTION;
+    if (token[0] == '=' && token[1] == '\0') return TOKEN_CODE_ASSIGN;
+    if (token[0] == '+' && token[1] == '\0') return TOKEN_CODE_ADD;
+    if (token[0] == '-' && token[1] == '\0') return TOKEN_CODE_SUB;
+    if (token[0] == '?' && token[1] == '\0') return TOKEN_CODE_SKIP;
+    if (token[0] == '*' && token[1] == '\0') return TOKEN_CODE_MULTIPLY;
+    if (token[0] == '@' && token[1] == '\0') return TOKEN_CODE_STRETCH;
+    if (token[0] == '!' && token[1] == '\0') return TOKEN_CODE_REPEAT;
+
+    if (token[0] == '^' && token[1] == '\0') return TOKEN_CODE_SET_OCTAVE;
+    if (token[0] == '^' && token[1] == '+' && token[2] == '\0') return TOKEN_CODE_ADD_OCTAVE;
+    if (token[0] == '^' && token[1] == '-' && token[2] == '\0') return TOKEN_CODE_SUB_OCTAVE;
+    if (token[0] == '|' && token[1] == '+' && token[2] == '\0') return TOKEN_CODE_ADD_SEMI;
+    if (token[0] == '|' && token[1] == '-' && token[2] == '\0') return TOKEN_CODE_SUB_SEMI;
+    if (token[0] == '%' && token[1] == '+' && token[2] == '\0') return TOKEN_CODE_ADD_MOD;
+    if (token[0] == '%' && token[1] == '-' && token[2] == '\0') return TOKEN_CODE_SUB_MOD;
+
     return 0; // unrecognized token
 }
 
@@ -339,21 +534,20 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
     return speed * multiplier;
 }
 
-static int8_t apply_operator(uint8_t op) {
+static int8_t apply_operator(token_code_t op) {
     // BUGBUG: offset_t
     uint8_t *cycle_start;
     uint8_t multiplier;
     uint8_t evt;
     Cycle *cycle;
-    Alter *alter;
     Branch *bcne;
     uint8_t prior;
     
-    if (op == ' ') {
+    if (op == TOKEN_CODE_WHITESPACE) {
         return 0; /* no-op */
     }
 
-    if (op == '@') {
+    if (op == TOKEN_CODE_STRETCH) {
         /* weight */
         /* TODO: needs to trickle up? */
         /* TODO: should this be a divide? */
@@ -387,7 +581,7 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == '!') {
+    if (op == TOKEN_CODE_REPEAT) {
         /* repeat plays an event multiple times without increasing speed */
         multiplier = output_queue[--output_queue_length];
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
@@ -401,7 +595,7 @@ static int8_t apply_operator(uint8_t op) {
             evt = output_queue[--output_queue_length];
             cycle = (Cycle *)(output_queue + output_queue_length);
             cycle->il_code = IL_CYCLE;
-            cycle->speed = SPEED_1; // BUGBUG: speed_t
+            cycle->speed = SPEED_1;
             cycle->count = multiplier;
             cycle->skip = 0;
             output_queue_length += sizeof(Cycle);
@@ -419,7 +613,7 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == '*') {
+    if (op == TOKEN_CODE_MULTIPLY) {
         /* multiply plays an event multiple times within the space of one note */
         multiplier = output_queue[--output_queue_length];
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
@@ -427,7 +621,6 @@ static int8_t apply_operator(uint8_t op) {
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase cycle speed and number of repetitions */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
-            // BUGBUG: speed_t
             cycle->speed = cycle_speed_mul(cycle->speed, multiplier);
             cycle->count = cycle->count * multiplier;
         } else {
@@ -452,18 +645,12 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == '?') {
+    if (op == TOKEN_CODE_SKIP) {
         /* skip halves the chance of playing an event or a rest */
         if (cycle_sp->cycle_weight == 0) {
-            /* start of cycle, check if we are in a <? */
-            if (operator_sp == 0 || operator_stack[operator_sp-1] != '<') {
-                error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
-                return -1;
-            }
-            alter = (Alter *)(cycle_sp->cycle + 1);
-            alter->index = -1; // mark the branch index as random selection
-            return 1;
-
+            /* check that we aren't at the start of a cycle */
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;
         }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
@@ -490,7 +677,7 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == '=') {
+    if (op == TOKEN_CODE_ASSIGN) {
         /* variable assignment */
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
@@ -508,7 +695,7 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == ':') {
+    if (op == TOKEN_CODE_SECTION) {
         /* channel assignment */
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
@@ -533,7 +720,7 @@ static int8_t apply_operator(uint8_t op) {
         return 1;
     }
 
-    if (op == '+' || op == '-') {
+    if (op >= TOKEN_CODE_ADD || op <= TOKEN_CODE_SET_OCTAVE) {
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;            
@@ -545,14 +732,14 @@ static int8_t apply_operator(uint8_t op) {
             return -1;
         }
         /* simple note event, modify the constant value */
-        output_queue[output_queue_length-1] = IL_OP | (op == '+' ? ILF_ADD : ILF_SUB);
+        output_queue[output_queue_length-1] = IL_OP | (op & 0xf); //  these op codes match instrcution codes for add/sub/set octave
         output_queue[output_queue_length++] = prior;
         cycle_sp->cycle_weight -= 1;
         cycle_sp->instruction_count -= 1;
         return 1;
     }
 
-    if (op == '#') {
+    if (op == TOKEN_CODE_SET_OCTAVE) {
         // SET OCTAVE operator, used to set the octave for subsequent notes
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
@@ -579,9 +766,9 @@ static int8_t apply_operator(uint8_t op) {
 
 int8_t compile_token() {
     Cycle *cycle;
-    int8_t pre;
-    int8_t lastp;
-    char last;
+    uint8_t pre;
+    uint8_t lastp;
+    token_code_t last_token;
 
     if (read_token() == 0) {
         /* after all tokens processed, apply remaining operators */
@@ -599,9 +786,12 @@ int8_t compile_token() {
         return 1;
     }
 
-    if ((token[0] == '>' || token[0] == ']') && token[1] == '\0') {
-        uint8_t last_token = 0;
-        uint8_t open_token = (token[0] == '>') ? '<' : '[';
+    // parse the token into a canonical 8-bit token code
+    token_code = parse_token();
+
+    if (token_code == TOKEN_CODE_CLOSE_ALTER || token_code == TOKEN_CODE_CLOSE_CYCLE) {
+        uint8_t open_token = (token_code == TOKEN_CODE_CLOSE_ALTER) ? TOKEN_CODE_OPEN_ALTER : TOKEN_CODE_OPEN_CYCLE;
+        last_token = 0;
         while (operator_sp > 0) {
             last_token = operator_stack[--operator_sp];
             if (last_token == open_token) break;
@@ -611,16 +801,14 @@ int8_t compile_token() {
         }
         if (cycle_sp < parse_stack) return -1; // error
         cycle = cycle_sp->cycle;
-        if (token[0] == '>') {
-            cycle->speed = SPEED_1; // BUGBUG: speed_t
+        if (token_code == TOKEN_CODE_CLOSE_ALTER) {
+            cycle->speed = SPEED_1;
             cycle->count = 1;
-            // BUGBUG: offset_t
             if (cycle_sp->last_branch != 0) {
                 cycle_sp->last_branch->offset = (offset_t)(output_queue_length);
             }
             ((Alter *)(cycle + 1))->modulus = cycle_sp->instruction_count;
             ((Branch *)(output_queue + output_queue_length))->il_code = IL_BCNE;
-            // BUGBUG: offset_t
             ((Branch *)(output_queue + output_queue_length))->offset = (offset_t)((uint8_t *)cycle + sizeof(Cycle) + sizeof(Alter) - output_queue);
             output_queue_length += sizeof(Branch);
         } else {
@@ -637,32 +825,32 @@ int8_t compile_token() {
         return 1;
     }
 
-    if (instr(" :=*@!-+?", token[0]) && token[1] == '\0') {
-        pre = precedence_of(token[0]);
+    if (token_code >= TOKEN_CODE_OPERATOR_RANGE_START && token_code < TOKEN_CODE_OPERATOR_RANGE_END) {
+        pre = precedence_of(token_code);
         while (operator_sp > 0) {
-            last = operator_stack[operator_sp-1];
-            if (instr(OPEN_CLOSE, last)) break;
-            lastp = precedence_of(last);
+            last_token = operator_stack[operator_sp-1];
+            if (last_token >= TOKEN_CODE_OPERATOR_RANGE_END) break;
+            lastp = precedence_of(last_token);
             if (lastp >= pre) {
                 --operator_sp;
-                if (apply_operator(last) < 0) {
+                if (apply_operator(last_token) < 0) {
                    return -1;
                 }
             } else break;
         }
-        if (token[0] != ' ') {
-            operator_stack[operator_sp++] = token[0];
+        if (token_code != TOKEN_CODE_WHITESPACE) {
+            operator_stack[operator_sp++] = token_code;
         }
         return 1;
     }
 
     // apply unary operators here
     while (operator_sp > 0) {
-        last = operator_stack[operator_sp-1];
+        last_token = operator_stack[operator_sp-1];
         // KLUDGE: is this right?
-        if (instr(":=?+-", last)) {
+        if (last_token < TOKEN_CODE_UNARY_OPERATOR_RANGE_END) {
             --operator_sp;
-            if (apply_operator(last) < 0) {
+            if (apply_operator(last_token) < 0) {
                 return -1;
             }
         } else break;
@@ -670,7 +858,7 @@ int8_t compile_token() {
 
     // from here on there *will* be an event emitted
     // so check if we are computing an event chain
-    if (operator_sp > 0 && operator_stack[operator_sp-1] == '<') {
+    if (operator_sp > 0 && operator_stack[operator_sp-1] == TOKEN_CODE_OPEN_ALTER) {
         if (cycle_sp->last_branch != 0) {
             // BUGBUG: offset_t
             cycle_sp->last_branch->offset = (offset_t)(output_queue_length);
@@ -682,7 +870,7 @@ int8_t compile_token() {
         output_queue[output_queue_length++] = 0;
     }
 
-    if (token[0] == '<' && token[1] == '\0') {
+    if (token_code == TOKEN_CODE_OPEN_ALTER) {
         cycle_sp++;
         if (cycle_sp >= parse_stack + PARSE_STACK_SIZE) {
             error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
@@ -701,7 +889,7 @@ int8_t compile_token() {
         output_queue[output_queue_length++] = IL_ALTER;
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
-        operator_stack[operator_sp++] = token[0];
+        operator_stack[operator_sp++] = token_code;
         if (operator_sp >= OPERATOR_STACK_SIZE) {
             error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
             return -1;
@@ -709,7 +897,7 @@ int8_t compile_token() {
         return 1;
     }
 
-    if (token[0] == '[' && token[1] == '\0') {
+    if (token_code == TOKEN_CODE_OPEN_CYCLE) {
         cycle_sp++;
         if (cycle_sp >= parse_stack + PARSE_STACK_SIZE) {
             error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
@@ -730,14 +918,14 @@ int8_t compile_token() {
             error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
             return -1;
         }
-        operator_stack[operator_sp++] = token[0];
+        operator_stack[operator_sp++] = token_code;
         return 1;
     }
 
-    /* default: a normal token */
+    /* at this point we should have a normal event token */
     cycle_sp->instruction_count += 1;
     cycle_sp->cycle_weight += 1;
-    output_queue[output_queue_length++] = parse_token();
+    output_queue[output_queue_length++] = token_code;
     return 1;
 
 }
@@ -790,9 +978,7 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
         event = channel_note[ch];
-    } else if (event == ILT_MODULUS) {
-        event = channel_modulus[channel];
-    }
+    } 
     return event;
 }
 
@@ -801,7 +987,7 @@ uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
     uint8_t modulus;
     if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         event -= ILT_RELATIVE_NOTE_RANGE_START;
-        modulus = channel_modulus[channel];
+        modulus = SCALE_MODULUS[channel_scale[channel]];
         if (modulus == 8) {
             event = event & 0x07;
         } else if (modulus == 7) {
@@ -855,19 +1041,48 @@ int8_t update_channels() {
                 }
                 switch (event_flags) {
                     case ILF_ADD_OCTAVE:
-                        // TODO: add octave to current pitch
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = scale_add_octave(prior_event, event);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SUB_OCTAVE:
-                        // TODO: sub octave from current pitch
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = scale_sub_octave(prior_event, event);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SET_OCTAVE:
-                        // TODO: replace octave of current pitch
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = scale_set_octave(prior_event, event);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_ADD_SEMI:
-                        // TODO: add semitone to current pitch
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = get_degree(event);
+                        event = prior_event + event;
                         break;
                     case ILF_SUB_SEMI:
-                        // TODO: sub semitone from current pitch
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = get_degree(event);
+                        event = prior_event - event;
                         break;
                     case ILF_ADD:
                         key = MOD_12[channel_key[i] - 1];
@@ -875,10 +1090,11 @@ int8_t update_channels() {
                         prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
                         event = eval_var(i, event);
                         event = pitch_interval_from_event(event, channel_scale[i], key);
-// #ifndef __CC65__
-// printf("ADD channel %d: prior_event=%x, event=%x\n", i, prior_event, event);
-// #endif
-                        event = scale_add(prior_event, event, channel_modulus[i]);
+                        if (((event | prior_event) & 0xe0) == 0) {
+                            // if both events are relative notes, set the key octave
+                            prior_event = prior_event | ((DIV_12[channel_key[i] - 1] + 1) << 5);
+                        }
+                        event = scale_add(prior_event, event, channel_scale[i]);
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SUB:
@@ -887,10 +1103,29 @@ int8_t update_channels() {
                         prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
                         event = eval_var(i, event);
                         event = pitch_interval_from_event(event, channel_scale[i], key);
-// #ifndef __CC65__
-// printf("SUB channel %d: prior_event=%x, event=%x\n", i, prior_event, event);
-// #endif
-                        event = scale_sub(prior_event, event, channel_modulus[i]);
+                        if (((event | prior_event) & 0xe0) == 0) {
+                            // if both events are relative notes, set the key octave
+                            prior_event = prior_event | ((DIV_12[channel_key[i] - 1] + 1) << 5);
+                        }
+                        event = scale_sub(prior_event, event, channel_scale[i]);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
+                        break;
+                    case ILF_ADD_MOD:
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = scale_add_mod(prior_event, event, channel_scale[i]);
+                        event = event_from_pitch_interval(event, channel_scale[i], key);
+                        break;
+                    case ILF_SUB_MOD:
+                        key = MOD_12[channel_key[i] - 1];
+                        prior_event = eval_var(i, prior_event);
+                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
+                        event = eval_var(i, event);
+                        event = pitch_interval_from_event(event, channel_scale[i], key);
+                        event = scale_sub_mod(prior_event, event, channel_scale[i]);
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SET:
@@ -910,10 +1145,7 @@ int8_t update_channels() {
                                 break;
                             case ILT_SCALE:
                                 channel_scale[i] = event;
-                                channel_modulus[i] = SCALE_STEPS[event];
                                 break;
-                            case ILT_MODULUS:
-                                channel_modulus[i] = event;
                                 break;
                             case ILT_TUNING:
                                 channel_tuning[i] = event;
@@ -921,9 +1153,6 @@ int8_t update_channels() {
                             default:
                                 break;
                         }
-// #ifndef __CC65__
-// printf("SET channel %d: prior_event=%x, event=%x\n", i, prior_event, event);
-// #endif
                         event_flags = 0;
                         prior_event = event;
                         continue;

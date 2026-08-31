@@ -1,36 +1,36 @@
-Source code (46 bytes):
+Source code (55 bytes):
 -----------
-0+c5 1+e5 2+f5 3+g5 4+a5 5+b5 6+c2 7+c3 8+c1
+0%+c5 1%+e5 2%+f5 3%+g5 4%+a5 5%+b5 6%+c2 7%+c3 8%+c1
 
 
 
 Compiled output (28 bytes):
 ---------------
-000: IL_OP_ADD
+000: IL_OP_ADD_MOD
 001: EVENT code: 96 = #00
 002: EVENT code: 49 =  c5
-003: IL_OP_ADD
+003: IL_OP_ADD_MOD
 004: EVENT code: 97 = #01
 005: EVENT code: 53 =  e5
-006: IL_OP_ADD
+006: IL_OP_ADD_MOD
 007: EVENT code: 98 = #02
 008: EVENT code: 54 =  f5
-009: IL_OP_ADD
+009: IL_OP_ADD_MOD
 010: EVENT code: 99 = #03
 011: EVENT code: 56 =  g5
-012: IL_OP_ADD
+012: IL_OP_ADD_MOD
 013: EVENT code: 100 = #04
 014: EVENT code: 58 =  a5
-015: IL_OP_ADD
+015: IL_OP_ADD_MOD
 016: EVENT code: 101 = #05
 017: EVENT code: 60 =  b5
-018: IL_OP_ADD
+018: IL_OP_ADD_MOD
 019: EVENT code: 102 = #06
 020: EVENT code: 13 =  c2
-021: IL_OP_ADD
+021: IL_OP_ADD_MOD
 022: EVENT code: 103 = #07
 023: EVENT code: 25 =  c3
-024: IL_OP_ADD
+024: IL_OP_ADD_MOD
 025: EVENT code: 104 = #08
 026: EVENT code: 1 =  c1
 027: IL_STOP

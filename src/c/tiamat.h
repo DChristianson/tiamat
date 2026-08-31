@@ -34,7 +34,6 @@
 #define ILT_SCALE 0x73
 #define ILT_ADSR 0x74
 #define ILT_TUNING 0x75
-#define ILT_MODULUS 0x76
 
 /* IL codes 0x78 to 0x7f reserved for channel assignments */
 #define ILT_CHANNEL_RANGE_START 0x78
@@ -46,23 +45,88 @@
 #define IL_OP_ADD      (IL_OP | ILF_ADD)
 #define ILF_SUB        0x03
 #define IL_OP_SUB      (IL_OP | ILF_SUB)
+/* note add/sub */
+#define ILF_ADD_MOD    0x04
+#define IL_OP_ADD_MOD  (IL_OP | ILF_ADD_MOD)
+#define ILF_SUB_MOD    0x05
+#define IL_OP_SUB_MOD  (IL_OP | ILF_SUB_MOD)
 /* semitone add/sub */
-#define ILF_ADD_SEMI   0x04
+#define ILF_ADD_SEMI   0x06
 #define IL_OP_ADD_SEMI (IL_OP | ILF_ADD_SEMI)
-#define ILF_SUB_SEMI   0x05
+#define ILF_SUB_SEMI   0x07
 #define IL_OP_SUB_SEMI (IL_OP | ILF_ADD_SEMI)
 /* octave add/sub */
-#define ILF_ADD_OCTAVE 0x06
+#define ILF_ADD_OCTAVE 0x08
 #define IL_OP_ADD_OCTAVE (IL_OP | ILF_ADD_OCTAVE)
-#define ILF_SUB_OCTAVE 0x07
+#define ILF_SUB_OCTAVE 0x09
 #define IL_OP_SUB_OCTAVE (IL_OP | ILF_SUB_OCTAVE)
-/* assign value */
-#define ILF_SET        0x08
-#define IL_OP_SET      (IL_OP | ILF_SET)
 /* assign octave */
-#define ILF_SET_OCTAVE 0x09
+#define ILF_SET_OCTAVE 0x0a
 #define IL_OP_SET_OCTAVE (IL_OP | ILF_SET_OCTAVE)
+/* assign value */
+#define ILF_SET        0x0b
+#define IL_OP_SET      (IL_OP | ILF_SET)
 
+
+/*
+ * Source token values (keep all lexemes, including 2-char tokens).
+ */
+#define TOKEN_VAL_OPEN_ALTER       "<"
+#define TOKEN_VAL_OPEN_CHOOSE      "<?"
+#define TOKEN_VAL_CLOSE_ALTER      ">"
+#define TOKEN_VAL_OPEN_CYCLE       "["
+#define TOKEN_VAL_CLOSE_CYCLE      "]"
+
+#define TOKEN_VAL_SKIP             "?"
+#define TOKEN_VAL_ADD_SEMI         "|+"
+#define TOKEN_VAL_SUB_SEMI         "|-"
+#define TOKEN_VAL_SET_OCTAVE       "^"
+#define TOKEN_VAL_ADD_OCTAVE       "^+"
+#define TOKEN_VAL_SUB_OCTAVE       "^-"
+#define TOKEN_VAL_ADD              "+"
+#define TOKEN_VAL_SUB              "-"
+#define TOKEN_VAL_OPEN_SECTION     ":"
+#define TOKEN_VAL_OPEN_ASSIGN      "="
+#define TOKEN_VAL_OPEN_STRETCH     "@"
+#define TOKEN_VAL_OPEN_MULT        "*"
+#define TOKEN_VAL_OPEN_REPEAT      "!"
+
+/*
+ * operator codes
+ */
+
+// :=*@!-+?
+#define TOKEN_CODE_OPERATOR_RANGE_START 0x80
+//:=?+-
+#define TOKEN_CODE_UNARY_OPERATOR_RANGE_END 0xb0
+#define TOKEN_CODE_OPERATOR_RANGE_END   0xc0
+
+#define TOKEN_CODE_WHITESPACE      0x80
+#define TOKEN_CODE_SECTION         0x81
+#define TOKEN_CODE_ASSIGN          0x82
+
+#define TOKEN_CODE_ADD             0x92
+#define TOKEN_CODE_SUB             0x93
+#define TOKEN_CODE_ADD_MOD         0x94
+#define TOKEN_CODE_SUB_MOD         0x95
+#define TOKEN_CODE_ADD_SEMI        0x96
+#define TOKEN_CODE_SUB_SEMI        0x97
+#define TOKEN_CODE_ADD_OCTAVE      0x98
+#define TOKEN_CODE_SUB_OCTAVE      0x99
+#define TOKEN_CODE_SET_OCTAVE      0x9a
+
+#define TOKEN_CODE_SKIP            0xa0
+
+#define TOKEN_CODE_MULTIPLY        0xb0
+#define TOKEN_CODE_STRETCH         0xb1
+#define TOKEN_CODE_REPEAT          0xb2
+
+#define TOKEN_CODE_OPEN_ALTER      0xf0
+#define TOKEN_CODE_CLOSE_ALTER     0xf1
+#define TOKEN_CODE_OPEN_CYCLE      0xf2
+#define TOKEN_CODE_CLOSE_CYCLE     0xf3
+#define TOKEN_CODE_OPEN_CHOOSE     0xf4
+#define TOKEN_CODE_EOF             0xff
 
 /* Error codes */
 #define ERROR_UNEXPECTED_OPERATOR 1
@@ -75,6 +139,7 @@
 #define BASE_CYCLE_FRACTION 0x20
 
 /* custom typedefs */
+#define token_code_t uint8_t
 #define offset_t uint16_t
 #define speed_t uint16_t
 #define SPEED_1 0x100
@@ -108,7 +173,6 @@ extern uint8_t channel_note[MAX_CHANNELS];
 extern uint8_t channel_last_note[MAX_CHANNELS];
 extern uint8_t channel_key[MAX_CHANNELS];
 extern uint8_t channel_scale[MAX_CHANNELS];
-extern uint8_t channel_modulus[MAX_CHANNELS];
 extern uint8_t channel_adsr[MAX_CHANNELS];
 extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];

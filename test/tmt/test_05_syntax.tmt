@@ -19,11 +19,11 @@
 [a
 
 ;-------------------------------------------------
-; TEST: 
+; TEST: unopened cycle
 
 >
 
 ;-------------------------------------------------
-; TEST: empty program
+; TEST: questionable cycle
 
 [? 

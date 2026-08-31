@@ -10,23 +10,23 @@ n=c4
 Compiled output (32 bytes):
 ---------------
 000: IL_OP_SET
-001: EVENT code: 113 =    
+001: EVENT code: 113 =   n
 002: EVENT code: 49 =  c5
 003: IL_CYCLE speed: 4.000, count: 4, skip: 0
-008: EVENT code: 113 =    
-009: EVENT code: 113 =    
-010: EVENT code: 113 =    
-011: EVENT code: 113 =    
+008: EVENT code: 113 =   n
+009: EVENT code: 113 =   n
+010: EVENT code: 113 =   n
+011: EVENT code: 113 =   n
 012: IL_BCNE offset: 8
 015: IL_STOP
 016: IL_OP_SET
-017: EVENT code: 113 =    
+017: EVENT code: 113 =   n
 018: EVENT code: 37 =  c4
 019: IL_CYCLE speed: 4.000, count: 4, skip: 0
-024: EVENT code: 113 =    
-025: EVENT code: 113 =    
-026: EVENT code: 113 =    
-027: EVENT code: 113 =    
+024: EVENT code: 113 =   n
+025: EVENT code: 113 =   n
+026: EVENT code: 113 =   n
+027: EVENT code: 113 =   n
 028: IL_BCNE offset: 24
 031: IL_STOP
 

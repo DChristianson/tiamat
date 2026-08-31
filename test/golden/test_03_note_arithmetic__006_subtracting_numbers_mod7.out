@@ -1,55 +1,55 @@
-Source code (71 bytes):
+Source code (86 bytes):
 -----------
-0-1 2-1 3-2 4-3 5-4 6-5 7-6 8-7 9-8 
-10-7 11-15 12-13 13-4 14-0 15-7 
+0%-1 2%-1 3%-2 4%-3 5%-4 6%-5 7%-6 8%-7 9%-8 
+10%-7 11%-15 12%-13 13%-4 14%-0 15%-7 
 
 
 
 Compiled output (46 bytes):
 ---------------
-000: IL_OP_SUB
+000: IL_OP_SUB_MOD
 001: EVENT code: 96 = #00
 002: EVENT code: 97 = #01
-003: IL_OP_SUB
+003: IL_OP_SUB_MOD
 004: EVENT code: 98 = #02
 005: EVENT code: 97 = #01
-006: IL_OP_SUB
+006: IL_OP_SUB_MOD
 007: EVENT code: 99 = #03
 008: EVENT code: 98 = #02
-009: IL_OP_SUB
+009: IL_OP_SUB_MOD
 010: EVENT code: 100 = #04
 011: EVENT code: 99 = #03
-012: IL_OP_SUB
+012: IL_OP_SUB_MOD
 013: EVENT code: 101 = #05
 014: EVENT code: 100 = #04
-015: IL_OP_SUB
+015: IL_OP_SUB_MOD
 016: EVENT code: 102 = #06
 017: EVENT code: 101 = #05
-018: IL_OP_SUB
+018: IL_OP_SUB_MOD
 019: EVENT code: 103 = #07
 020: EVENT code: 102 = #06
-021: IL_OP_SUB
+021: IL_OP_SUB_MOD
 022: EVENT code: 104 = #08
 023: EVENT code: 103 = #07
-024: IL_OP_SUB
+024: IL_OP_SUB_MOD
 025: EVENT code: 105 = #09
 026: EVENT code: 104 = #08
-027: IL_OP_SUB
+027: IL_OP_SUB_MOD
 028: EVENT code: 106 = #10
 029: EVENT code: 103 = #07
-030: IL_OP_SUB
+030: IL_OP_SUB_MOD
 031: EVENT code: 107 = #11
 032: EVENT code: 111 = #15
-033: IL_OP_SUB
+033: IL_OP_SUB_MOD
 034: EVENT code: 108 = #12
 035: EVENT code: 109 = #13
-036: IL_OP_SUB
+036: IL_OP_SUB_MOD
 037: EVENT code: 109 = #13
 038: EVENT code: 100 = #04
-039: IL_OP_SUB
+039: IL_OP_SUB_MOD
 040: EVENT code: 110 = #14
 041: EVENT code: 96 = #00
-042: IL_OP_SUB
+042: IL_OP_SUB_MOD
 043: EVENT code: 111 = #15
 044: EVENT code: 103 = #07
 045: IL_STOP

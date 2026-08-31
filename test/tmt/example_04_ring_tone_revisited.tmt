@@ -2,4 +2,4 @@
 ; https://www.youtube.com/watch?v=JliXJueItZY
 n=c4
 scale=5
-[n+5 n-3 n n-5]*2!4
+[n%+5 n%-3 n n%-5]*2!4

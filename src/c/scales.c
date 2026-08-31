@@ -3,6 +3,8 @@
 
 #define OCTAVE_1 12
 #define OCTAVE_2 24
+#define MAX_NOTE_PITCH_INTERVAL 0xf6
+#define MIN_NOTE_PITCH_INTERVAL 0x20
 
 const uint8_t SCALES[SCALE_COUNT][SCALE_SIZE] = {
     {0, 2, 4, 5, 7, 9, 11, OCTAVE_1 + 0, OCTAVE_1 + 2, OCTAVE_1 + 4, OCTAVE_1 + 5, OCTAVE_1 + 7, OCTAVE_1 + 9, OCTAVE_1 + 11, OCTAVE_2 + 0, OCTAVE_2 + 2}, // major
@@ -68,15 +70,6 @@ const uint8_t MUL_12[16] = {
 };
 
 const uint8_t SCALE_MODULUS[SCALE_COUNT] = {
-    12, // major
-    12, // minor
-    12, // dorian
-    12, // phrygian
-    12, // chromatic
-    13, // basic programming
-};
-
-const uint8_t SCALE_STEPS[SCALE_COUNT] = {
     7, // major
     7, // minor
     7, // dorian
@@ -178,24 +171,72 @@ uint8_t scale_step(uint8_t scale, uint8_t val) {
     if (scale >= SCALE_COUNT) {
         return 0;
     }
-    if (SCALE_STEPS[scale] == 8) {
+    if (SCALE_MODULUS[scale] == 8) {
         return val & 0x07;
     }
-    if (SCALE_STEPS[scale] == 7) {
+    if (SCALE_MODULUS[scale] == 7) {
         return MOD_7[val];
     }
-    if (SCALE_STEPS[scale] == 12) {
+    if (SCALE_MODULUS[scale] == 12) {
         return MOD_12[val];
     }
     return 0;
 }
 
-pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t modulus) {
+
+pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t scale) {
+    uint8_t modulus;
+    pitch_interval_t value;
+    pitch_interval_t x, y;
+    value = a | b;
+    value = value & 0xe1;
+    x = get_degree(a);
+    y = get_degree(b);
+    x = (x + y);
+    modulus = SCALE_MODULUS[scale];
+    while (x >= modulus) {
+        value = value + 0x20;
+        if (value < 0x20) {
+            return MAX_NOTE_PITCH_INTERVAL;
+        }
+        x = x - modulus;
+    }
+    x = x << 1;
+    value = value + x;
+    return value;
+
+}
+
+pitch_interval_t scale_sub(pitch_interval_t a, pitch_interval_t b, uint8_t scale) {
+    uint8_t modulus;
+    pitch_interval_t value;
+    pitch_interval_t x, y;
+    value = a | b;
+    value = value & 0xe1;
+    x = get_degree(a);
+    y = get_degree(b);
+    modulus = SCALE_MODULUS[scale];
+    while (x < y) {
+        value = value - 0x20;
+        if (value < 0x20) {
+            return MIN_NOTE_PITCH_INTERVAL;
+        }
+        x = x + modulus;
+    }
+    x = (x - y);
+    x = x << 1;
+    value = value + x;
+    return value;
+}
+
+pitch_interval_t scale_add_mod(pitch_interval_t a, pitch_interval_t b, uint8_t scale) {
+    uint8_t modulus;
     pitch_interval_t value;
     pitch_interval_t x, y;
     x = get_degree(a);
     y = get_degree(b);
     x = (x + y);
+    modulus = SCALE_MODULUS[scale];
     if (modulus == 8) {
         x = x & 0x07;
     } else if (modulus == 7) {
@@ -210,12 +251,14 @@ pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t modul
     return value;
 }
 
-pitch_interval_t scale_sub(pitch_interval_t a, pitch_interval_t b, uint8_t modulus) {
+pitch_interval_t scale_sub_mod(pitch_interval_t a, pitch_interval_t b, uint8_t scale) {
+    uint8_t modulus;
     pitch_interval_t value;
     pitch_interval_t x, y;
     x = get_degree(a);
     y = get_degree(b);
     x = (x - y);
+    modulus = SCALE_MODULUS[scale];
     if (modulus == 8) {
         x = x & 0x07;
     } else if (modulus == 7) {
@@ -228,6 +271,34 @@ pitch_interval_t scale_sub(pitch_interval_t a, pitch_interval_t b, uint8_t modul
     value = value & 0xe1;
     value = value + x;
     return value;
+}
+
+pitch_interval_t scale_add_octave(pitch_interval_t a, pitch_interval_t b) {
+    b = b & 0x0e;
+    b = b << 4;
+    a = a + b;
+    return a;
+}
+
+pitch_interval_t scale_sub_octave(pitch_interval_t a, pitch_interval_t b) {
+    b = b & 0x0e;
+    b = b << 4;
+    if (a < b) {
+        a = a & 0x1f;
+        a = a | 0x20;
+        return a;
+    }
+    a = a - b;
+    return a;
+
+}
+
+pitch_interval_t scale_set_octave(pitch_interval_t a, pitch_interval_t b) {
+    b = b & 0x0e;
+    b = b << 4;
+    a = a & 0x1f;
+    a = a | b;
+    return a;
 }
 
 pitch_interval_t make_value(uint8_t octave, uint8_t degree, uint8_t sharp)

@@ -10,54 +10,54 @@ Compiled output (52 bytes):
 ---------------
 000: EVENT code: 53 =  e5
 001: EVENT code: 0 = ---
-002: EVENT code: 113 =    
+002: EVENT code: 113 =   n
 003: IL_OP_ADD
-004: EVENT code: 113 =    
+004: EVENT code: 113 =   n
 005: EVENT code: 97 = #01
 006: IL_OP_ADD
-007: EVENT code: 113 =    
+007: EVENT code: 113 =   n
 008: EVENT code: 97 = #01
 009: IL_OP_ADD
-010: EVENT code: 113 =    
+010: EVENT code: 113 =   n
 011: EVENT code: 97 = #01
 012: IL_OP_ADD
-013: EVENT code: 113 =    
+013: EVENT code: 113 =   n
 014: EVENT code: 97 = #01
 015: IL_OP_ADD
-016: EVENT code: 113 =    
+016: EVENT code: 113 =   n
 017: EVENT code: 97 = #01
 018: IL_OP_ADD
-019: EVENT code: 113 =    
+019: EVENT code: 113 =   n
 020: EVENT code: 97 = #01
 021: IL_OP_ADD
-022: EVENT code: 113 =    
+022: EVENT code: 113 =   n
 023: EVENT code: 97 = #01
 024: IL_OP_ADD
-025: EVENT code: 113 =    
+025: EVENT code: 113 =   n
 026: EVENT code: 97 = #01
 027: IL_OP_SUB
-028: EVENT code: 113 =    
+028: EVENT code: 113 =   n
 029: EVENT code: 97 = #01
 030: IL_OP_SUB
-031: EVENT code: 113 =    
+031: EVENT code: 113 =   n
 032: EVENT code: 97 = #01
 033: IL_OP_SUB
-034: EVENT code: 113 =    
+034: EVENT code: 113 =   n
 035: EVENT code: 97 = #01
 036: IL_OP_SUB
-037: EVENT code: 113 =    
+037: EVENT code: 113 =   n
 038: EVENT code: 97 = #01
 039: IL_OP_SUB
-040: EVENT code: 113 =    
+040: EVENT code: 113 =   n
 041: EVENT code: 97 = #01
 042: IL_OP_SUB
-043: EVENT code: 113 =    
+043: EVENT code: 113 =   n
 044: EVENT code: 97 = #01
 045: IL_OP_SUB
-046: EVENT code: 113 =    
+046: EVENT code: 113 =   n
 047: EVENT code: 97 = #01
 048: IL_OP_SUB
-049: EVENT code: 113 =    
+049: EVENT code: 113 =   n
 050: EVENT code: 97 = #01
 051: IL_STOP
 
@@ -74,15 +74,15 @@ Channel 1 queue_offset: -1
 256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
 300: Ch0:  a5 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0
 360: Ch0:  b5 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0
-420: Ch0:  c5 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0
-480: Ch0:  d5 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0
+420: Ch0:  c6 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0
+480: Ch0:  d6 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0
 512: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
-540: Ch0:  e5 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0
-600: Ch0:  f5 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0
-660: Ch0:  e5 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0
-720: Ch0:  d5 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0
+540: Ch0:  e6 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0
+600: Ch0:  f6 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0
+660: Ch0:  e6 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0
+720: Ch0:  d6 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0
 768: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
-780: Ch0:  c5 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0
+780: Ch0:  c6 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0
 840: Ch0:  b5 Co: -16 Sp:1.000 Ti:000 Tm:7080 Sd:0
 900: Ch0:  a5 Co: -17 Sp:1.000 Ti:000 Tm:7800 Sd:0
 960: Ch0:  g5 Co: -18 Sp:1.000 Ti:000 Tm:7f80 Sd:0

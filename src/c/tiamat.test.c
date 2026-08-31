@@ -1,6 +1,7 @@
 
 #include <assert.h>
 #include <getopt.h>
+
 #include "tiamat.h"
 
 static const int CYCLES_PER_SECOND = 60;
@@ -78,7 +79,7 @@ const char* _NOTES[] = {
 };
 
 const char* _VARS[] = {
-    "rand", "   n", " key", "scal", "adsr", "tune", "var6", "var7"
+    "rnd", "  n", "key", "sca", "ads", "tun", " v6", " v7"
 };
 
 char _ALL_NOTES[128][4];
@@ -183,7 +184,7 @@ int main(int argc, char *argv[]) {
     }
     free(src);
     if (error_code != 0) {
-        fprintf(stderr, "Error: %d (%c) at index %d\n", error_code, error_op, error_index);
+        fprintf(stderr, "Error: %d (%02x) at index %d\n", error_code, error_op, error_index);
         return 1;
     }
 
@@ -219,8 +220,22 @@ int main(int argc, char *argv[]) {
                 printf("IL_OP_ADD\n");
             } else if (c == IL_OP_SUB) {
                 printf("IL_OP_SUB\n");
+            } else if (c == IL_OP_ADD_MOD) {
+                printf("IL_OP_ADD_MOD\n");
+            } else if (c == IL_OP_SUB_MOD) {
+                printf("IL_OP_SUB_MOD\n");
+            } else if (c == IL_OP_ADD_OCTAVE) {
+                printf("IL_OP_ADD_OCTAVE\n");
+            } else if (c == IL_OP_SUB_OCTAVE) {
+                printf("IL_OP_SUB_OCTAVE\n");
+            } else if (c == IL_OP_ADD_SEMI) {
+                printf("IL_OP_ADD_SEMI\n");
+            } else if (c == IL_OP_SUB_SEMI) {
+                printf("IL_OP_SUB_SEMI\n");
             } else if (c == IL_OP_SET) {
                 printf("IL_OP_SET\n");
+            } else if (c == IL_OP_SET_OCTAVE) {
+                printf("IL_OP_SET_OCTAVE\n");
             } else {
                 printf("IL_UNKNOWN\n");
             }

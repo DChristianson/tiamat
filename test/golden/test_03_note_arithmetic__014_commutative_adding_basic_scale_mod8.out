@@ -1,7 +1,7 @@
-Source code (76 bytes):
+Source code (85 bytes):
 -----------
 scale=5
-0+c 1+c 2+c 3+c 4+c 5+c 6+c 7+c 8+c ; = c4 d4 e4 f4 g4 a4 b4 c5 c4
+0%+c 1%+c 2%+c 3%+c 4%+c 5%+c 6%+c 7%+c 8%+c ; = c4 d4 e4 f4 g4 a4 b4 c5 c4
 
 
 
@@ -10,31 +10,31 @@ Compiled output (31 bytes):
 000: IL_OP_SET
 001: EVENT code: 115 = sca
 002: EVENT code: 101 = #05
-003: IL_OP_ADD
+003: IL_OP_ADD_MOD
 004: EVENT code: 96 = #00
 005: EVENT code: 37 =  c4
-006: IL_OP_ADD
+006: IL_OP_ADD_MOD
 007: EVENT code: 97 = #01
 008: EVENT code: 37 =  c4
-009: IL_OP_ADD
+009: IL_OP_ADD_MOD
 010: EVENT code: 98 = #02
 011: EVENT code: 37 =  c4
-012: IL_OP_ADD
+012: IL_OP_ADD_MOD
 013: EVENT code: 99 = #03
 014: EVENT code: 37 =  c4
-015: IL_OP_ADD
+015: IL_OP_ADD_MOD
 016: EVENT code: 100 = #04
 017: EVENT code: 37 =  c4
-018: IL_OP_ADD
+018: IL_OP_ADD_MOD
 019: EVENT code: 101 = #05
 020: EVENT code: 37 =  c4
-021: IL_OP_ADD
+021: IL_OP_ADD_MOD
 022: EVENT code: 102 = #06
 023: EVENT code: 37 =  c4
-024: IL_OP_ADD
+024: IL_OP_ADD_MOD
 025: EVENT code: 103 = #07
 026: EVENT code: 37 =  c4
-027: IL_OP_ADD
+027: IL_OP_ADD_MOD
 028: EVENT code: 104 = #08
 029: EVENT code: 37 =  c4
 030: IL_STOP

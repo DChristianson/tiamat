@@ -1,13 +1,13 @@
-Source code (37 bytes):
+Source code (65 bytes):
 -----------
 ch0:
 [c3 d3 e3 f3 g3]
 ch1:
-ch0#-1*5
+[ch0^-1 ch0^-1 ch0^-1 ch0^-1 ch0^-1]
 
 
 
-Compiled output (26 bytes):
+Compiled output (38 bytes):
 ---------------
 000: IL_CYCLE speed: 5.000, count: 5, skip: 0
 005: EVENT code: 25 =  c3
@@ -17,12 +17,24 @@ Compiled output (26 bytes):
 009: EVENT code: 32 =  g3
 010: IL_BCNE offset: 5
 013: IL_STOP
-014: IL_OP_SUB
-015: EVENT code: 120 = ch0
-016: IL_CYCLE speed: 5.000, count: 5, skip: 0
+014: IL_CYCLE speed: 5.000, count: 5, skip: 0
+019: IL_OP_SUB_OCTAVE
+020: EVENT code: 120 = ch0
 021: EVENT code: 97 = #01
-022: IL_BCNE offset: 21
-025: IL_STOP
+022: IL_OP_SUB_OCTAVE
+023: EVENT code: 120 = ch0
+024: EVENT code: 97 = #01
+025: IL_OP_SUB_OCTAVE
+026: EVENT code: 120 = ch0
+027: EVENT code: 97 = #01
+028: IL_OP_SUB_OCTAVE
+029: EVENT code: 120 = ch0
+030: EVENT code: 97 = #01
+031: IL_OP_SUB_OCTAVE
+032: EVENT code: 120 = ch0
+033: EVENT code: 97 = #01
+034: IL_BCNE offset: 19
+037: IL_STOP
 
 Test playback (cycles=2048):
 -------------
