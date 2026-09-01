@@ -3,7 +3,6 @@
 
 #define OCTAVE_1 12
 #define OCTAVE_2 24
-#define MAX_NOTE_PITCH_INTERVAL 0xf6
 #define MIN_NOTE_PITCH_INTERVAL 0x20
 
 const uint8_t SCALES[SCALE_COUNT][SCALE_SIZE] = {
@@ -76,6 +75,15 @@ const uint8_t SCALE_MODULUS[SCALE_COUNT] = {
     7, // phrygian
     12, // chromatic
     8, // basic programming
+};
+
+const uint8_t SCALE_MAX[SCALE_COUNT] = {
+    0xec, // b7
+    0xec, // a#7
+    0xec, // a#7
+    0xec, // a#7
+    0xf6, // b7
+    0xec, // a#7
 };
 
 const uint8_t MOD_7[256] = {
@@ -197,7 +205,7 @@ pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t scale
     while (x >= modulus) {
         value = value + 0x20;
         if (value < 0x20) {
-            return MAX_NOTE_PITCH_INTERVAL;
+            return SCALE_MAX[scale];
         }
         x = x - modulus;
     }
@@ -274,28 +282,39 @@ pitch_interval_t scale_sub_mod(pitch_interval_t a, pitch_interval_t b, uint8_t s
 }
 
 pitch_interval_t scale_add_octave(pitch_interval_t a, pitch_interval_t b) {
-    b = b & 0x0e;
-    b = b << 4;
-    a = a + b;
+    octave_t octave;
+    octave = get_octave(a);
+    octave = octave + get_degree(b);
+    if (octave > 7) {
+        octave = 7;
+    }
+    octave = octave << 5;
+    a = a & 0x1f;
+    a = a | octave;
     return a;
 }
 
 pitch_interval_t scale_sub_octave(pitch_interval_t a, pitch_interval_t b) {
-    b = b & 0x0e;
-    b = b << 4;
-    if (a < b) {
-        a = a & 0x1f;
-        a = a | 0x20;
-        return a;
+    octave_t octave;
+    octave = get_octave(a);
+    octave = octave - get_degree(b);
+    if (octave == 0 || octave > 7) {
+        octave = 1;
     }
-    a = a - b;
+    octave = octave << 5;
+    a = a & 0x1f;
+    a = a | octave;
     return a;
-
 }
 
 pitch_interval_t scale_set_octave(pitch_interval_t a, pitch_interval_t b) {
-    b = b & 0x0e;
-    b = b << 4;
+    b = get_degree(b);
+    if (b == 0) {
+        b = 1;
+    } else if (b > 7) {
+        b = 7;
+    }
+    b = b << 5;
     a = a & 0x1f;
     a = a | b;
     return a;
@@ -320,6 +339,11 @@ pitch_interval_t pitch_interval_from_event(uint8_t event, scale_t scale, uint8_t
     event = event - key - 1;
     octave = DIV_12[event] + 1;
     event = MOD_12[event];
+    if (scale == 5 && octave == 5 && event == 0) {
+        // KLUDGE for basic scale, which has a 13th note in the 5th octave. 
+        // This is a hack to make sure that the 13th note is treated as the last note of the 4th octave.
+        return 0x9e;
+    }
     event = INV_SCALES[scale][event];
     event = event | (octave << 5);
     return event;
@@ -335,7 +359,7 @@ pitch_interval_t event_from_pitch_interval(pitch_interval_t val, scale_t scale, 
     }
     sharp = get_sharp(val);
     event = SCALES[scale][degree];
-    event = event + (octave - 1) * 12;
+    event = event + MUL_12[octave - 1];
     event = event + 1 + sharp + key;
     return event;
 }

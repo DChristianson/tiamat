@@ -220,6 +220,14 @@ int main(void) {
             printf("Scale %d: %d - 1 = %d, expected %d (%d) (%x - %x = %x, expected %x)\n", scale, first_note, pitch, last_note, a, b, value, pitch_interval_from_event(last_note, scale, 0));
             assert(0);
         }
+
+        a = make_value(7, SCALE_MODULUS[scale] - 1, 0);
+        b = make_value(0, 1, 0);
+        value = scale_add(a, b, scale);
+        if (value != a) {
+            printf("Scale %d: %d + 1 = %d, expected %d  (%x + %x = %x, expected %x)\n", scale, a, value, a, a, b, value, a);
+            assert(0);
+        }
     }
 
     puts("scales.test: PASS");

@@ -486,7 +486,7 @@ token_code_t parse_token() {
             octave = c - '0' - 1;
         }
         v += MUL_12[octave];
-        if (v < 1 || v > 84) {
+        if (v >= ILT_NOTE_RANGE_END) {
             return 0; // out of range
         }
         return v;
@@ -1111,7 +1111,8 @@ int8_t update_channels() {
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_ADD_MOD:
-                        key = MOD_12[channel_key[i] - 1];
+                        key = channel_key[i] - 1;
+                        key = MOD_12[key];
                         prior_event = eval_var(i, prior_event);
                         prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
                         event = eval_var(i, event);
@@ -1120,7 +1121,8 @@ int8_t update_channels() {
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_SUB_MOD:
-                        key = MOD_12[channel_key[i] - 1];
+                        key = channel_key[i] - 1;
+                        key = MOD_12[key];
                         prior_event = eval_var(i, prior_event);
                         prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
                         event = eval_var(i, event);
