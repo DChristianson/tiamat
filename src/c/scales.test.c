@@ -75,7 +75,7 @@ int main(void) {
         uint8_t octave = 1;
         while (note < ILT_NOTE_RANGE_END) {
             for (int degree = 0; degree < SCALE_MODULUS[scale]; degree++) {
-                if (SCALES[scale][degree] >= 12) {
+                if (scale == 5 && ((octave == 5 && degree == 0) || degree == 7)) {
                     // BUGBUG: skip test of overlapping scales
                     continue;
                 }

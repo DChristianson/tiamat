@@ -104,6 +104,7 @@ DONE
     - experiment 1: self modifying scale play with interrupt
     - experiment 3: two channel sound
     - experiment 4: extend syntax to set option?
+    - experiment 5: document and cleanup
    - get all examples to run
     - * not working
     - too long example not working
@@ -153,12 +154,42 @@ DONE
     - tiuning contrl
       - direct tia play
       - define tia wr
+    - semitone arithmetic
+    - octave arithmetic
  - calibration
    - implement phase accumulator
 MVP
+ - 7800 version
+   - set up online test site
+    - custom controls
+    - save/load songs 
+   - choose colors
+   - get all examples to run
+    - adsr setting
+    - scale and key setting
+    - tuning setting
+    - volume setting
+    - samples not tested
+   - can it run in 8-bit workshop?
+ - samples
+   - standard atari noises
+   - bell
+   - breakbeats
+   - guitar efx
+     Compression
+     Overdrive/Boost
+     Modulation (Chorus or Detune)
+     Delay
+     Reverb
+   - 90s riff
+   - samba hit
+ - testing gauntlet 
+  - validate all gold standard tests
+  - formulate gold standard tests for note generation
+     - samples
+     - advanced use of alternator expressions as args
+     - bytebeat
  - intermediate language operators
-    - semitone arithmetic
-    - octave arithmetic
     - volume
       - per note volume
       - master volume
@@ -175,14 +206,6 @@ MVP
     - bytebeat
     - user defined variable
     - call named seq
- - testing gauntlet 
-  - validate all gold standard tests
-  - formulate gold standard tests for note generation
-     - samples
-     - advanced use of alternator expressions as args
-     - bytebeat
-  - automated a78 test framework
-  - automated a26 test framework
  - code
    - c code: get rid of warnings
    - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
@@ -192,32 +215,6 @@ MVP
    - c code: linking of ELF missing some stdlib functions
    - within ELF split compile / repl / audio responsibilities
    - build system that can autobuild website
- - 7800 version
-   - get all examples to run
-    - adsr setting
-    - scale and key setting
-    - tuning setting
-    - volume setting
-    - samples not tested
-   - be able to use ring tuning
-    - experiment 5: document and cleanup
-   - can it run in 8-bit workshop?
-   - set up online test site
-    - custom controls
-    - save/load songs 
-   - choose colors
- - samples
-   - standard atari noises
-   - bell
-   - breakbeats
-   - guitar efx
-     Compression
-     Overdrive/Boost
-     Modulation (Chorus or Detune)
-     Delay
-     Reverb
-   - 90s riff
-   - samba hit
  - a26_elf version 
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up
@@ -266,6 +263,8 @@ STRETCH
  - test on mister
  - 3rd channel for sfx (2.5 channel)
  - compiler optimization pass
+ - automated a78 test framework
+ - automated a26 test framework
  - drivers
    - tiatune
     - https://github.com/utz82/tiatune/blob/master/main.asm

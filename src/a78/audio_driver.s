@@ -4,6 +4,7 @@
         .export         _update_audio
         .export         _clear_audio
         .import         _channel_note
+        .import         _channel_tuning
         .import         _channel_ticks
         .import         _audq0
         .import         _audq1
@@ -21,21 +22,29 @@ audfx = AUDF0
 
         .rodata
 
+; This routine clears audio state
 _clear_audio:
     lda #0
     sta AUDC0
     sta AUDC1
     rts
 
+; This routine computes the desired channel state for the upcoming frame and stores
+; it in shadow locations; the NMI handler later flushes those values into the TIA.
+
 _update_audio:
-; tia channel1
+; Channel 1 update: convert the current note index into a TIA channel setting.
+; If the channel is not resting and is not in sample mode, the code chooses a
+; tuning variant (flat or ring) and prepares the channel state for the NMI flush.
     ldy _channel_note+1
     beq _tm_play_rest_1
     cpy #NOTE_SAMPLE
     bpl _tm_play_sample_1
     lda SCALE_AUDCX_TIUNA,y
     sta audcx+1
-    ; TODO: allow change of tuning
+    ; select tuning channel 1
+    ldx _channel_tuning+1
+    bne _tm_flat_tuning_1
     jmp _tm_ring_tuning_1
 _tm_play_rest_1:
     sty audvx+1
@@ -46,7 +55,9 @@ _tm_update_note_0:
     bpl _tm_play_sample_0
     lda SCALE_AUDCX_TIUNA,y
     sta audcx
-    ; TODO: allow change of tuning
+    ; select tuning channel 0
+    ldx _channel_tuning
+    bne _tm_flat_tuning_0
     jmp _tm_ring_tuning_0
 _tm_play_rest_0:
     sty audvx
@@ -97,6 +108,8 @@ _tm_play_sample_0:
     inc _channel_ticks
     rts
 
+; Flat tuning is realized by setting an integer frequency
+; with no _audfq duty cycle
 _tm_flat_tuning_1:
     lda #128
     clc
@@ -106,22 +119,10 @@ _tm_flat_tuning_1:
     sta _audfq1
     adc SCALE_AUDFX_TIUNA,y
     sta _audf1
-    lda #15
-    sta audvx+1
-    jmp _tm_update_note_0
+    jmp _tm_adsr_1
 
-_tm_ring_tuning_1:
-    lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
-    sta _audfq1
-    lda #0                     ; OP=$A9 CYC=2 SUM=38
-    adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
-    sta _audf1
-    ldy _channel_ticks+1
-    lda BASIC_ADSR,y
-    sta audvx+1
-    inc _channel_ticks+1
-    jmp _tm_update_note_0
-
+; Flat tuning is realized by setting an integer frequency
+; with no _audfq duty cycle
 _tm_flat_tuning_0:
     lda #128
     clc
@@ -131,16 +132,37 @@ _tm_flat_tuning_0:
     sta _audfq0
     adc SCALE_AUDFX_TIUNA,y
     sta _audf0
-    lda #15
-    sta audvx
-    rts
+    jmp _tm_adsr_0
 
+; Ring tuning is a fractional-frequency + base-frequency combination. The
+; fractional part is stored in _audfq1 while the integer frequency remains in
+; _audf1. The ADSR value then establishes the effective output level, which is
+; how the TIA's duty-like on/off shape is perceived in the generated tone.
+_tm_ring_tuning_1:
+    lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
+    sta _audfq1
+    lda #0                     ; OP=$A9 CYC=2 SUM=38
+    adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
+    sta _audf1
+_tm_adsr_1:
+    ; update adsr
+    ldy _channel_ticks+1
+    lda BASIC_ADSR,y
+    sta audvx+1
+    inc _channel_ticks+1
+    jmp _tm_update_note_0
+
+; Channel 0 uses the same pattern as channel 1. The tuning code updates the
+; fractional and integer frequency shadow registers, then writes a volume/ADSR
+; value so the duty-like signal can be heard with the intended prominence.
 _tm_ring_tuning_0:
     lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
     sta _audfq0
     lda #0                     ; OP=$A9 CYC=2 SUM=38
     adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
     sta _audf0
+_tm_adsr_0:
+    ; update adsr
     ldy _channel_ticks
     lda BASIC_ADSR,y
     sta audvx
