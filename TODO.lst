@@ -109,6 +109,9 @@ DONE
     - * not working
     - too long example not working
  - testing gauntlet 
+  - validate basic gold standard tests
+     - multiply/repeat of arithmetic expression
+     - alternator 
    - build gold standard tests for note generation
      - second channel
      - cycle
@@ -159,34 +162,11 @@ DONE
  - calibration
    - implement phase accumulator
 MVP
- - 7800 version
-   - set up online test site
-    - custom controls
-    - save/load songs 
-   - choose colors
-   - get all examples to run
-    - adsr setting
-    - scale and key setting
-    - tuning setting
-    - volume setting
-    - samples not tested
-   - can it run in 8-bit workshop?
- - samples
-   - standard atari noises
-   - bell
-   - breakbeats
-   - guitar efx
-     Compression
-     Overdrive/Boost
-     Modulation (Chorus or Detune)
-     Delay
-     Reverb
-   - 90s riff
-   - samba hit
  - testing gauntlet 
-  - validate all gold standard tests
+  - validate basic gold standard tests
+     - skip
   - formulate gold standard tests for note generation
-     - samples
+     - use of samples
      - advanced use of alternator expressions as args
      - bytebeat
  - intermediate language operators
@@ -206,6 +186,30 @@ MVP
     - bytebeat
     - user defined variable
     - call named seq
+ - 7800 version
+   - set up online test site
+    - easy sample switching
+    - custom controls
+    - save/load songs 
+   - choose colors
+   - get all examples to run
+    - adsr setting
+    - scale and key setting
+    - tuning setting
+    - volume setting
+   - can it run in 8-bit workshop?
+ - samples
+   - standard atari noises
+   - bell
+   - breakbeats
+   - 90s riff
+   - samba hit
+ - effects
+   - Compression
+   - Overdrive/Boost
+   - Modulation (Chorus or Detune)
+   - Delay
+   - Reverb
  - code
    - c code: get rid of warnings
    - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
@@ -218,7 +222,8 @@ MVP
  - a26_elf version 
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up
-   - arpeggio example is wrong
+   - ring tuning
+   - arpeggio example is not working right
    - samples not implemented? for elf driver
    - need minimal ADSR, same freq notes indistinct from each other when played together
    - fry command in stella crashes game

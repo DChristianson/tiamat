@@ -534,7 +534,6 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
 }
 
 static int8_t apply_operator(token_code_t op) {
-    // BUGBUG: offset_t
     uint8_t *cycle_start;
     uint8_t multiplier;
     uint8_t evt;
@@ -681,7 +680,7 @@ static int8_t apply_operator(token_code_t op) {
             TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + output_queue_length);
             cycle->il_code = IL_CYCLE;
-            cycle->speed = SPEED_1; // BUGBUG: speed_t
+            cycle->speed = SPEED_1;
             cycle->count = 1;
             cycle->skip = 1;
             cycle_start = output_queue + output_queue_length;
@@ -859,12 +858,10 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
     if (operator_sp > 0 && operator_stack[operator_sp-1] == TOKEN_CODE_OPEN_ALTER) {
     TIAMAT_DEBUG("dbcne check, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
         if (cycle_sp->last_branch != 0) {
-            // BUGBUG: offset_t
             cycle_sp->last_branch->offset = (offset_t)(output_queue_length);
         }
         cycle_sp->last_branch = (Branch *)(output_queue + output_queue_length);
         output_queue[output_queue_length++] = IL_DBCNE;
-        // BUGBUG: offset_t?
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
     }
@@ -970,7 +967,6 @@ void reset_playback_state() {
         channel_playback_queue[i] = channel_compile_index[i] >= 0 ? playback_buffer + channel_compile_index[i] : NULL;
         channel_playback_index[i] = channel_playback_queue[i];
         frame = cycle_activations + (ACTIVATION_STACK_SIZE / MAX_CHANNELS) * i;
-        // BUGBUG: speed_t
         frame->speed = SPEED_1;
         frame->count = -1;
         frame->skip = 0;
@@ -1194,13 +1190,11 @@ int8_t update_channels() {
             if (event_type == IL_CYCLE) {
                 // push new cycle frame
                 next = frame + 1;
-                // BUGBUG: speed_t
                 speed = (speed_t)*((speed_t *)channel_playback_index[i]);
                 channel_playback_index[i] += sizeof(speed_t);
                 next->count = *(channel_playback_index[i]++);
                 next->skip = *(channel_playback_index[i]++);
                 next->skip += frame->skip;
-                // BUGBUG: speed_t multiply
                 time_increment = frame->speed;
                 time_increment *= speed;
                 next->speed = time_increment >> 8; // compose parent speed with branch speed
