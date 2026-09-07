@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import math
+import os
 import re
 import subprocess
 import sys
@@ -35,6 +36,20 @@ class Section:
 def slugify(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
     return slug or "section"
+
+
+def colorize(text: str, color: str, enabled: bool) -> str:
+    if not enabled:
+        return text
+    codes = {
+        "red": "\033[31m",
+        "green": "\033[32m",
+        "yellow": "\033[33m",
+        "cyan": "\033[36m",
+        "bold": "\033[1m",
+        "reset": "\033[0m",
+    }
+    return f"{codes[color]}{text}{codes['reset']}"
 
 
 def parse_sections(source_text: str) -> list[Section]:
@@ -374,7 +389,23 @@ def main() -> int:
         default=12,
         help="Maximum number of diff lines to print per failed test (default: 12)",
     )
+    parser.add_argument(
+        "--color",
+        dest="color",
+        action="store_true",
+        default=None,
+        help="Force ANSI color output.",
+    )
+    parser.add_argument(
+        "--no-color",
+        dest="color",
+        action="store_false",
+        help="Disable ANSI color output.",
+    )
     args = parser.parse_args()
+
+    if args.color is None:
+        args.color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
     binary = Path(args.binary)
     input_dir = Path(args.input_dir)
@@ -382,20 +413,20 @@ def main() -> int:
     output_dir = Path(args.output_dir)
 
     if not binary.exists():
-        print(f"ERROR: binary not found: {binary}", file=sys.stderr)
+        print(colorize(f"ERROR: binary not found: {binary}", "red", args.color), file=sys.stderr)
         return 2
     if not input_dir.exists():
-        print(f"ERROR: input dir not found: {input_dir}", file=sys.stderr)
+        print(colorize(f"ERROR: input dir not found: {input_dir}", "red", args.color), file=sys.stderr)
         return 2
     if not golden_dir.exists():
-        print(f"ERROR: golden dir not found: {golden_dir}", file=sys.stderr)
+        print(colorize(f"ERROR: golden dir not found: {golden_dir}", "red", args.color), file=sys.stderr)
         return 2
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
     test_files = sorted(input_dir.glob("*.tmt"))
     if not test_files:
-        print(f"ERROR: no .tmt files found in {input_dir}", file=sys.stderr)
+        print(colorize(f"ERROR: no .tmt files found in {input_dir}", "red", args.color), file=sys.stderr)
         return 2
 
     passed = 0
@@ -414,19 +445,17 @@ def main() -> int:
             return_code, output_text = run_one(binary, args.playback_cycles, str(test_file))
             out_file.write_text(output_text, encoding="utf-8")
 
-            if return_code != 0:
-                failed += 1
-                print(f"FAIL {stem}: tiamat_test exit code {return_code}")
-                continue
-
             golden_file = find_golden_file(golden_dir, stem)
             if golden_file is None:
-                if args.fail_on_missing_golden:
+                if return_code != 0:
                     failed += 1
-                    print(f"FAIL {stem}: no golden file found")
+                    print(colorize(f"FAIL {stem}: tiamat_test exit code {return_code}; no golden file found", "red", args.color))
+                elif args.fail_on_missing_golden:
+                    failed += 1
+                    print(colorize(f"FAIL {stem}: no golden file found", "red", args.color))
                 else:
                     skipped += 1
-                    print(f"SKIP {stem}: no golden file found")
+                    print(colorize(f"SKIP {stem}: no golden file found", "yellow", args.color))
                 continue
             used_golden_files.add(golden_file)
 
@@ -434,10 +463,16 @@ def main() -> int:
 
             if output_text == golden_text:
                 passed += 1
-                print(f"PASS {stem} (golden: {golden_file.name})")
+                if return_code != 0:
+                    print(colorize(f"PASS {stem}: exit code {return_code} with output match (golden: {golden_file.name})", "green", args.color))
+                else:
+                    print(colorize(f"PASS {stem} (golden: {golden_file.name})", "green", args.color))
             else:
                 failed += 1
-                print(f"FAIL {stem}: output mismatch (golden: {golden_file.name})")
+                if return_code != 0:
+                    print(colorize(f"FAIL {stem}: exit code {return_code}; output mismatch (golden: {golden_file.name})", "red", args.color))
+                else:
+                    print(colorize(f"FAIL {stem}: output mismatch (golden: {golden_file.name})", "red", args.color))
                 section_report = build_section_mismatch_report(golden_text, output_text)
                 for line in section_report:
                     print(line)
@@ -464,19 +499,17 @@ def main() -> int:
             return_code, output_text = run_one(binary, args.playback_cycles, "-", section.source)
             out_file.write_text(output_text, encoding="utf-8")
 
-            if return_code != 0:
-                failed += 1
-                print(f"FAIL {section_id}: tiamat_test exit code {return_code}")
-                continue
-
             golden_file = find_golden_file(golden_dir, section_id)
             if golden_file is None:
-                if args.fail_on_missing_golden:
+                if return_code != 0:
                     failed += 1
-                    print(f"FAIL {section_id}: no golden file found")
+                    print(colorize(f"FAIL {section_id}: tiamat_test exit code {return_code}; no golden file found", "red", args.color))
+                elif args.fail_on_missing_golden:
+                    failed += 1
+                    print(colorize(f"FAIL {section_id}: no golden file found", "red", args.color))
                 else:
                     skipped += 1
-                    print(f"SKIP {section_id}: no golden file found")
+                    print(colorize(f"SKIP {section_id}: no golden file found", "yellow", args.color))
                 continue
             used_golden_files.add(golden_file)
 
@@ -484,10 +517,16 @@ def main() -> int:
 
             if output_text == golden_text:
                 passed += 1
-                print(f"PASS {section_id} (golden: {golden_file.name})")
+                if return_code != 0:
+                    print(colorize(f"PASS {section_id}: exit code {return_code} with output match (golden: {golden_file.name})", "green", args.color))
+                else:
+                    print(colorize(f"PASS {section_id} (golden: {golden_file.name})", "green", args.color))
             else:
                 failed += 1
-                print(f"FAIL {section_id}: output mismatch (golden: {golden_file.name})")
+                if return_code != 0:
+                    print(colorize(f"FAIL {section_id}: exit code {return_code}; output mismatch (golden: {golden_file.name})", "red", args.color))
+                else:
+                    print(colorize(f"FAIL {section_id}: output mismatch (golden: {golden_file.name})", "red", args.color))
                 section_report = build_section_mismatch_report(golden_text, output_text)
                 for line in section_report:
                     print(line)
@@ -505,13 +544,15 @@ def main() -> int:
     all_golden_files = set(golden_dir.glob("*.golden")) | set(golden_dir.glob("*.golden.txt")) | set(golden_dir.glob("*.out")) | set(golden_dir.glob("*.txt"))
     unused_golden_files = all_golden_files - used_golden_files
     if unused_golden_files:
-        print("\nWARNING: unused golden files:")
+        print(colorize("\nWARNING: unused golden files:", "yellow", args.color))
         for golden_file in sorted(unused_golden_files):
             print(f"  {golden_file.name}")
 
-    print(
-        f"\nSummary: passed={passed} failed={failed} skipped={skipped} total={len(test_files)}"
-    )
+    summary_text = f"\nSummary: passed={passed} failed={failed} skipped={skipped} total={len(test_files)}"
+    if failed == 0:
+        print(colorize(summary_text, "green", args.color))
+    else:
+        print(colorize(summary_text, "red", args.color))
     return 0 if failed == 0 else 1
 
 

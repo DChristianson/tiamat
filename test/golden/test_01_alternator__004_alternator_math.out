@@ -1,0 +1,6 @@
+Error 1: unexpected operator 0x92 at index 14
+Source code (42 bytes):
+-----------
+[c e g]+<0 1> ; == error (not supported)
+
+

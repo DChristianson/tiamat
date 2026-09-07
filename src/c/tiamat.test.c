@@ -82,7 +82,17 @@ const char* _VARS[] = {
     "rnd", "  n", "key", "sca", "ads", "tun", " v6", " v7"
 };
 
-char _ALL_NOTES[128][4];
+static const char *const _ERROR_CODES[] = {
+    "OK",
+    "unexpected operator",
+    "channel assignment out of bounds",
+    "unsupported operator",
+    "cycle stack overflow",
+    "operator stack overflow",
+    "parse tree overflow"
+};
+
+char _ALL_NOTES[256][4];
 
 static void init_all_notes() {
     int n = 0;
@@ -101,7 +111,7 @@ static void init_all_notes() {
         n++;
     }
     while (n < ILT_RELATIVE_NOTE_RANGE_END) {
-        int note_idx = n - ILT_RELATIVE_NOTE_RANGE_START;
+        int note_idx = n & ILT_RELATIVE_NOTE_RANGE_MASK;
         snprintf(_ALL_NOTES[n], 4, "#%02d", note_idx);
         n++;
     }
@@ -113,6 +123,10 @@ static void init_all_notes() {
     while (n < ILT_CHANNEL_RANGE_END) {
         int channel_idx = n - ILT_CHANNEL_RANGE_START;
         snprintf(_ALL_NOTES[n], 4, "ch%02d", channel_idx);
+        n++;
+    }
+    while (n < 256) {
+        snprintf(_ALL_NOTES[n], 4, "x%02x", n);
         n++;
     }
 }
@@ -184,7 +198,7 @@ int main(int argc, char *argv[]) {
     }
     free(src);
     if (error_code != 0) {
-        fprintf(stderr, "Error: %d (%02x) at index %d\n", error_code, error_op, error_index);
+        fprintf(stderr, "Error %d: %s 0x%02x at index %d\n", error_code, _ERROR_CODES[error_code], error_op, error_index);
         return 1;
     }
 

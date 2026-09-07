@@ -24,6 +24,7 @@
 #define ILT_SAMPLE_RANGE_END 0x60
 #define ILT_RELATIVE_NOTE_RANGE_START 0x60
 #define ILT_RELATIVE_NOTE_RANGE_END 0x70
+#define ILT_RELATIVE_NOTE_RANGE_MASK 0x0f
 
 /* Overlap IL code 0x72 to 0x7 for system variables */
 #define ILT_VAR_RANGE_START 0x70
@@ -54,7 +55,7 @@
 #define ILF_ADD_SEMI   0x06
 #define IL_OP_ADD_SEMI (IL_OP | ILF_ADD_SEMI)
 #define ILF_SUB_SEMI   0x07
-#define IL_OP_SUB_SEMI (IL_OP | ILF_ADD_SEMI)
+#define IL_OP_SUB_SEMI (IL_OP | ILF_SUB_SEMI)
 /* octave add/sub */
 #define ILF_ADD_OCTAVE 0x08
 #define IL_OP_ADD_OCTAVE (IL_OP | ILF_ADD_OCTAVE)
@@ -85,7 +86,7 @@
 #define TOKEN_VAL_SUB_OCTAVE       "^-"
 #define TOKEN_VAL_ADD              "+"
 #define TOKEN_VAL_SUB              "-"
-#define TOKEN_VAL_OPEN_SECTION     ":"
+#define TOKEN_VAL_OPEN_CHANNEL     ":"
 #define TOKEN_VAL_OPEN_ASSIGN      "="
 #define TOKEN_VAL_OPEN_STRETCH     "@"
 #define TOKEN_VAL_OPEN_MULT        "*"
@@ -97,13 +98,16 @@
 
 // :=*@!-+?
 #define TOKEN_CODE_OPERATOR_RANGE_START 0x80
-//:=?+-
-#define TOKEN_CODE_UNARY_OPERATOR_RANGE_END 0xb0
+//:?=+-
 #define TOKEN_CODE_OPERATOR_RANGE_END   0xc0
 
 #define TOKEN_CODE_WHITESPACE      0x80
-#define TOKEN_CODE_SECTION         0x81
-#define TOKEN_CODE_ASSIGN          0x82
+#define TOKEN_CODE_CHANNEL         0x81
+// this may be overly complex/clever, there is purposely a gap in this sequence to allow binary operators to work right
+//  the high 4 bits are used to determine operator precedence
+//  the low 4 bits match the opcode
+//  therefore TOKEN_CODE_ASSIGN has to be 0xb
+#define TOKEN_CODE_ASSIGN          0x8b
 
 #define TOKEN_CODE_ADD             0x92
 #define TOKEN_CODE_SUB             0x93
@@ -134,6 +138,7 @@
 #define ERROR_UNSUPPORTED_OPERATOR 3
 #define ERROR_CYCLE_STACK_OVERFLOW 4
 #define ERROR_OPERATOR_STACK_OVERFLOW 5
+#define ERROR_PARSE_TREE_OVERFLOW 6
 
 #define BASE_CPS 60
 #define BASE_CYCLE_FRACTION 0x20

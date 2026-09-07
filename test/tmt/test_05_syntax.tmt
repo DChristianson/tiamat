@@ -27,3 +27,20 @@
 ; TEST: questionable cycle
 
 [? 
+
+;-------------------------------------------------
+; TEST:  unterminated cycle with channel
+
+[ c4 d4 
+
+ch1: 
+[ a5 b5 ]
+
+;-------------------------------------------------
+; TEST:  double channel
+
+ch1:
+[ c4 d4 ] 
+
+ch1: 
+[ a5 b5 ]

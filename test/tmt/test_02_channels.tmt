@@ -20,7 +20,7 @@ ch1:
 ch0:
 [c3 d3 e3 f3 g3]
 ch1:
-ch0^-1*5
+[ch0^-1]*5
 
 ;-------------------------------------------------
 ; TEST: timing note playing in another channel

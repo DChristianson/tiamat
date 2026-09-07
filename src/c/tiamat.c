@@ -37,9 +37,9 @@ typedef struct __PACKED__ {
 typedef struct __PACKED__ {
     uint8_t instruction_count;
     uint8_t cycle_weight;
-    Cycle* cycle;
+    Cycle*  cycle; // current cycle instruction
     Branch* last_branch;
-    // TODO: last and prior events
+    uint8_t parse_tree_offset; // offset of the last expression in the parse tree for this cycle
 } ParseContext;
 
 const uint8_t *token_src;
@@ -48,9 +48,7 @@ offset_t token_src_next_line_index;
 offset_t token_src_line_length;
 uint8_t *output_queue;
 uint8_t *playback_buffer;
-// BUGBUG: offset_t
 offset_t output_queue_length;
-// BUGBUG: offset_t
 offset_t output_queue_capacity;
 char token[MAX_TOKEN_LEN];
 token_code_t token_code;
@@ -78,9 +76,9 @@ uint16_t global_clock;
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
 int16_t operator_sp;
 
-
 ParseContext parse_stack[PARSE_STACK_SIZE];
 ParseContext *cycle_sp;
+offset_t parse_tree[PARSE_TREE_SIZE];
 
 static const char COMMENT_CHAR = ';';
 static const char NEWLINE_TOKEN = '\n';
@@ -305,6 +303,7 @@ void reset_compiler_state() {
     cycle_sp->cycle_weight = 0;
     cycle_sp->cycle = 0;
     cycle_sp->last_branch = 0;
+    cycle_sp->parse_tree_offset = 0;
 
     // TODO: allow variable number of channels
     channel_compile_index[0] = 0;
@@ -500,7 +499,7 @@ token_code_t parse_token() {
     if (token[0] == '[' && token[1] == '\0') return TOKEN_CODE_OPEN_CYCLE;
     if (token[0] == ']' && token[1] == '\0') return TOKEN_CODE_CLOSE_CYCLE;
 
-    if (token[0] == ':' && token[1] == '\0') return TOKEN_CODE_SECTION;
+    if (token[0] == ':' && token[1] == '\0') return TOKEN_CODE_CHANNEL;
     if (token[0] == '=' && token[1] == '\0') return TOKEN_CODE_ASSIGN;
     if (token[0] == '+' && token[1] == '\0') return TOKEN_CODE_ADD;
     if (token[0] == '-' && token[1] == '\0') return TOKEN_CODE_SUB;
@@ -543,6 +542,8 @@ static int8_t apply_operator(token_code_t op) {
     Branch *bcne;
     uint8_t prior;
     
+    TIAMAT_DEBUG("apply_operator: operator %02x at index %d, output_queue_length=%d, cycle_sp=%d\n", op, token_src_index, output_queue_length, (int)(cycle_sp - parse_stack));
+
     if (op == TOKEN_CODE_WHITESPACE) {
         return 0; /* no-op */
     }
@@ -552,16 +553,18 @@ static int8_t apply_operator(token_code_t op) {
         /* TODO: needs to trickle up? */
         /* TODO: should this be a divide? */
         multiplier = output_queue[--output_queue_length];
+        TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, reduce cycle speed */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
-            // BUGBUG: speed_t
+            TIAMAT_ASSERT(cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->speed = cycle_speed_div(cycle->speed, multiplier);
         } else {
             /* create a new cycle with one event */
             evt = output_queue[--output_queue_length];
+            TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + output_queue_length);
             cycle->il_code = IL_CYCLE;
             cycle->speed = cycle_speed_div(SPEED_1, multiplier);
@@ -578,21 +581,26 @@ static int8_t apply_operator(token_code_t op) {
         cycle_sp->instruction_count -= 1;
         // add the total event weight
         cycle_sp->cycle_weight += multiplier - 2;
+        // pop the multiplier from the parse tree (it's been folded into the cycle)
+        cycle_sp->parse_tree_offset -= 1; 
         return 1;
     }
 
     if (op == TOKEN_CODE_REPEAT) {
         /* repeat plays an event multiple times without increasing speed */
         multiplier = output_queue[--output_queue_length];
+        TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase count, leave speed */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
+            TIAMAT_ASSERT(cycle == (Cycle *)(parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue)); // sanity check
             cycle->count = cycle->count * multiplier;
         } else {
             /* create a new cycle with one event */
             evt = output_queue[--output_queue_length];
+            TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + output_queue_length);
             cycle->il_code = IL_CYCLE;
             cycle->speed = SPEED_1;
@@ -610,22 +618,29 @@ static int8_t apply_operator(token_code_t op) {
         cycle_sp->instruction_count -= 1;
         // add the number of events that will be repeated
         cycle_sp->cycle_weight += multiplier - 2;
+        // pop the multiplier from the parse tree (it's been folded into the cycle)
+        cycle_sp->parse_tree_offset -= 1; 
         return 1;
     }
 
     if (op == TOKEN_CODE_MULTIPLY) {
         /* multiply plays an event multiple times within the space of one note */
         multiplier = output_queue[--output_queue_length];
+        TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase cycle speed and number of repetitions */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
+            TIAMAT_DEBUG("multiply: existing cycle at offset %d, speed=%d, count=%d, multiplier=%d\n", bcne->offset - sizeof(Cycle), cycle->speed, cycle->count, multiplier);
+            TIAMAT_DEBUG("current cycle = %p, prior event offset = %d\n", (void *)cycle_sp->cycle, parse_tree[cycle_sp->parse_tree_offset - 2]);
+            TIAMAT_ASSERT(cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->speed = cycle_speed_mul(cycle->speed, multiplier);
             cycle->count = cycle->count * multiplier;
         } else {
             /* create a new cycle with one event */
             evt = output_queue[--output_queue_length];
+            TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length);
             cycle = (Cycle *)(output_queue + output_queue_length);
             cycle->il_code = IL_CYCLE;
             cycle->speed = ((speed_t)multiplier << 8); // BUGBUG: more efficient way?
@@ -641,7 +656,8 @@ static int8_t apply_operator(token_code_t op) {
         }
         cycle_sp->instruction_count -= 1;
         cycle_sp->cycle_weight -= 1;
-
+        // pop the multiplier from the parse tree (it's been folded into the cycle)
+        cycle_sp->parse_tree_offset -= 1; 
         return 1;
     }
 
@@ -656,11 +672,13 @@ static int8_t apply_operator(token_code_t op) {
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase speed and number of repetitions */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
+            TIAMAT_ASSERT(cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->skip = cycle->skip + 1;
 
         } else {
             /* create a new cycle with one event */
             evt = output_queue[--output_queue_length];
+            TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + output_queue_length);
             cycle->il_code = IL_CYCLE;
             cycle->speed = SPEED_1; // BUGBUG: speed_t
@@ -677,32 +695,16 @@ static int8_t apply_operator(token_code_t op) {
         return 1;
     }
 
-    if (op == TOKEN_CODE_ASSIGN) {
-        /* variable assignment */
-        if (cycle_sp->instruction_count == 0) {
-            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
-            return -1;            
-        } 
-        prior = output_queue[output_queue_length-1];
-        if (prior < ILT_VAR_RANGE_START || prior >= ILT_VAR_RANGE_END) {
-            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
-            return -1;
-        }
-        output_queue[output_queue_length-1] = IL_OP_SET;
-        output_queue[output_queue_length++] = prior;
-        cycle_sp->cycle_weight -= 2;
-        cycle_sp->instruction_count -= 1;
-        return 1;
-    }
-
-    if (op == TOKEN_CODE_SECTION) {
+    if (op == TOKEN_CODE_CHANNEL) {
         /* channel assignment */
+        // BUGBUG: if we are in the middle of a cycle, that is an error, we need to close that cycle out
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;            
         } 
         // check if the prior token is a channel assignment
         prior = output_queue[output_queue_length-1]; 
+        TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 1] == output_queue_length - 1); // sanity check
         if (prior < ILT_CHANNEL_RANGE_START || prior >= ILT_CHANNEL_RANGE_END) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
@@ -720,44 +722,34 @@ static int8_t apply_operator(token_code_t op) {
         return 1;
     }
 
-    if (op >= TOKEN_CODE_ADD || op <= TOKEN_CODE_SET_OCTAVE) {
+
+    if (op >= TOKEN_CODE_ASSIGN && op <= TOKEN_CODE_SET_OCTAVE) {
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;            
         } 
         // this should be legal or instruction count would have been 0
-        prior = output_queue[output_queue_length-1];
-        if (prior >= ILT_CHANNEL_RANGE_END) {
+        prior = cycle_sp->parse_tree_offset;
+        prior = prior - 1; // prior event
+        // hack to make sure the last two operations are simple events
+        if (parse_tree[prior - 1] != output_queue_length - 2) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
         /* simple note event, modify the constant value */
-        output_queue[output_queue_length-1] = IL_OP | (op & 0xf); //  these op codes match instrcution codes for add/sub/set octave
-        output_queue[output_queue_length++] = prior;
-        cycle_sp->cycle_weight -= 1;
+        cycle_sp->cycle_weight -= op == TOKEN_CODE_ASSIGN ? 2 : 1;
         cycle_sp->instruction_count -= 1;
+        parse_tree[prior] = output_queue_length - 2;
+        output_queue[output_queue_length] = output_queue[output_queue_length-1];
+        output_queue[output_queue_length-1] = output_queue[output_queue_length-2];
+        output_queue[output_queue_length-2] = IL_OP | (op & 0xf); //  these op codes match instrcution codes for add/sub/set octave
+        output_queue_length++;
+
+        TIAMAT_DEBUG("apply operator  at offset %d, current_event_offset=%d, prior_event_offset=%d, speed=%d, count=%d, instruction_count=%d, cycle_weight=%d\n", output_queue_length, parse_tree[cycle_sp->parse_tree_offset - 1], parse_tree[cycle_sp->parse_tree_offset - 2], cycle->speed, cycle->count, cycle_sp->instruction_count, cycle_sp->cycle_weight);
+
         return 1;
     }
-
-    if (op == TOKEN_CODE_SET_OCTAVE) {
-        // SET OCTAVE operator, used to set the octave for subsequent notes
-        if (cycle_sp->instruction_count == 0) {
-            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
-            return -1;
-        }
-        prior = output_queue[output_queue_length-1];
-        if (prior >= ILT_CHANNEL_RANGE_END) {
-            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
-            return -1;
-        }
-        /* simple octave set event, modify the constant value */
-        output_queue[output_queue_length-1] = IL_OP | ILF_SET_OCTAVE;
-        output_queue[output_queue_length++] = prior;
-        cycle_sp->cycle_weight -= 1;
-        cycle_sp->instruction_count -= 1;
-        return 1;
-    }
-
+TIAMAT_DEBUG("apply_operator: unsupported operator %c at index %d%s\n", op, token_src_index, op == TOKEN_CODE_ASSIGN ? " (add/sub/assign)" : "");
     // error
     error(ERROR_UNSUPPORTED_OPERATOR, op, token_src_index);
     return -1;
@@ -785,7 +777,7 @@ int8_t compile_token() {
     if (token[0] == NEWLINE_TOKEN && token[1] == '\0') {
         return 1;
     }
-
+TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=%d, cycle_sp=%d\n", token, token_src_index, output_queue_length, operator_sp, (int)(cycle_sp - parse_stack));
     // parse the token into a canonical 8-bit token code
     token_code = parse_token();
 
@@ -822,10 +814,14 @@ int8_t compile_token() {
         cycle_sp--;
         cycle_sp->cycle_weight += 1;
         cycle_sp->instruction_count += 1;
+        TIAMAT_DEBUG("closed cycle at offset %d, current_event_offset=%d, prior_event_offset=%d, speed=%d, count=%d, instruction_count=%d, cycle_weight=%d\n", output_queue_length, parse_tree[cycle_sp->parse_tree_offset - 1], parse_tree[cycle_sp->parse_tree_offset - 2], cycle->speed, cycle->count, cycle_sp->instruction_count, cycle_sp->cycle_weight);
         return 1;
     }
 
+    TIAMAT_DEBUG("APPLY token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=%d, cycle_sp=%d\n", token, token_src_index, output_queue_length, operator_sp, (int)(cycle_sp - parse_stack));
+
     if (token_code >= TOKEN_CODE_OPERATOR_RANGE_START && token_code < TOKEN_CODE_OPERATOR_RANGE_END) {
+    TIAMAT_DEBUG("op check, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
         pre = precedence_of(token_code);
         while (operator_sp > 0) {
             last_token = operator_stack[operator_sp-1];
@@ -846,9 +842,11 @@ int8_t compile_token() {
 
     // apply unary operators here
     while (operator_sp > 0) {
+    TIAMAT_DEBUG("unary check, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
+ 
         last_token = operator_stack[operator_sp-1];
         // KLUDGE: is this right?
-        if (last_token < TOKEN_CODE_UNARY_OPERATOR_RANGE_END) {
+        if (last_token == TOKEN_CODE_SKIP || last_token == TOKEN_CODE_CHANNEL) {
             --operator_sp;
             if (apply_operator(last_token) < 0) {
                 return -1;
@@ -859,6 +857,7 @@ int8_t compile_token() {
     // from here on there *will* be an event emitted
     // so check if we are computing an event chain
     if (operator_sp > 0 && operator_stack[operator_sp-1] == TOKEN_CODE_OPEN_ALTER) {
+    TIAMAT_DEBUG("dbcne check, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
         if (cycle_sp->last_branch != 0) {
             // BUGBUG: offset_t
             cycle_sp->last_branch->offset = (offset_t)(output_queue_length);
@@ -871,6 +870,14 @@ int8_t compile_token() {
     }
 
     if (token_code == TOKEN_CODE_OPEN_ALTER) {
+            TIAMAT_DEBUG("open alter, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
+
+        // will open an event here, so push a new cycle onto the stack
+        if (cycle_sp->parse_tree_offset >= PARSE_TREE_SIZE) {
+            error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
+            return -1;
+        }
+        parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
         cycle_sp++;
         if (cycle_sp >= parse_stack + PARSE_STACK_SIZE) {
             error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
@@ -880,6 +887,7 @@ int8_t compile_token() {
         cycle_sp->cycle_weight = 0;
         cycle_sp->cycle = (Cycle *)(output_queue + output_queue_length);
         cycle_sp->last_branch = 0;
+        cycle_sp->parse_tree_offset = (cycle_sp - 1)->parse_tree_offset;
         output_queue[output_queue_length++] = IL_CYCLE;
         // BUGBUG: better way to allocate?
         output_queue[output_queue_length++] = 0; // speed_t lo 
@@ -889,15 +897,22 @@ int8_t compile_token() {
         output_queue[output_queue_length++] = IL_ALTER;
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
-        operator_stack[operator_sp++] = token_code;
+        if (cycle_sp->parse_tree_offset >= PARSE_TREE_SIZE) {
+            error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
+            return -1;
+        }
+        parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
         if (operator_sp >= OPERATOR_STACK_SIZE) {
             error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
             return -1;
         }
+        operator_stack[operator_sp++] = token_code;
         return 1;
     }
 
     if (token_code == TOKEN_CODE_OPEN_CYCLE) {
+    TIAMAT_DEBUG("open cycle, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
+        parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
         cycle_sp++;
         if (cycle_sp >= parse_stack + PARSE_STACK_SIZE) {
             error(ERROR_CYCLE_STACK_OVERFLOW, 0, token_src_index);
@@ -907,6 +922,7 @@ int8_t compile_token() {
         cycle_sp->cycle_weight = 0;
         cycle_sp->cycle = (Cycle *)(output_queue + output_queue_length);
         cycle_sp->last_branch = 0;
+        cycle_sp->parse_tree_offset = (cycle_sp - 1)->parse_tree_offset;
         // emit event
         output_queue[output_queue_length++] = IL_CYCLE;
         // BUGBUG: better way to allocate?
@@ -914,6 +930,7 @@ int8_t compile_token() {
         output_queue[output_queue_length++] = 0; // speed_t hi
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
+        parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
         if (operator_sp >= OPERATOR_STACK_SIZE) {
             error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
             return -1;
@@ -925,6 +942,12 @@ int8_t compile_token() {
     /* at this point we should have a normal event token */
     cycle_sp->instruction_count += 1;
     cycle_sp->cycle_weight += 1;
+    TIAMAT_DEBUG("event at offset %d\n",cycle_sp->parse_tree_offset);
+    if (cycle_sp->parse_tree_offset >= PARSE_TREE_SIZE) {
+        error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
+        return -1;
+    }
+    parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
     output_queue[output_queue_length++] = token_code;
     return 1;
 
@@ -986,7 +1009,7 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
 uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
     uint8_t modulus;
     if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-        event -= ILT_RELATIVE_NOTE_RANGE_START;
+        event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
         modulus = SCALE_MODULUS[channel_scale[channel]];
         if (modulus == 8) {
             event = event & 0x07;
@@ -1068,21 +1091,20 @@ int8_t update_channels() {
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_ADD_SEMI:
-                        key = MOD_12[channel_key[i] - 1];
                         prior_event = eval_var(i, prior_event);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = get_degree(event);
+                        event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
                         event = prior_event + event;
+                        if (event >= ILT_NOTE_RANGE_END) {
+                            event = ILT_NOTE_RANGE_END - 1;
+                        }
                         break;
                     case ILF_SUB_SEMI:
-                        key = MOD_12[channel_key[i] - 1];
                         prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = get_degree(event);
+                        event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
                         event = prior_event - event;
+                        if (event >= ILT_NOTE_RANGE_END) {
+                            event = ILT_NOTE_RANGE_END - 1;
+                        }
                         break;
                     case ILF_ADD:
                         key = MOD_12[channel_key[i] - 1];
@@ -1133,7 +1155,7 @@ int8_t update_channels() {
                     case ILF_SET:
                         event = eval_var(i, event);
                         if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-                            event -= ILT_RELATIVE_NOTE_RANGE_START; // BUGBUG could be more efficient
+                            event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
                         }
                         switch (prior_event) {
                             case ILT_LAST_NOTE:

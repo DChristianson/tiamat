@@ -333,7 +333,7 @@ pitch_interval_t pitch_interval_from_event(uint8_t event, scale_t scale, uint8_t
 {
     uint8_t octave;
     if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
-       event = event - ILT_RELATIVE_NOTE_RANGE_START;
+       event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
        return event << 1;
     }
     event = event - key - 1;
@@ -361,6 +361,9 @@ pitch_interval_t event_from_pitch_interval(pitch_interval_t val, scale_t scale, 
     event = SCALES[scale][degree];
     event = event + MUL_12[octave - 1];
     event = event + 1 + sharp + key;
+    if (event >= ILT_NOTE_RANGE_END) {
+        event = ILT_NOTE_RANGE_END - 1;
+    }
     return event;
 }
 

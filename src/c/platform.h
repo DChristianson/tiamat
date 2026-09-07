@@ -11,6 +11,19 @@
 
 extern uint8_t randbyte(void);
 
+#ifndef __CC65__
+#include <assert.h>
+#define TIAMAT_ASSERT(expr) assert(expr)
+#else
+#define TIAMAT_ASSERT(expr) ((void)0)
+#endif
+
+#ifndef __CC65__
+#define TIAMAT_DEBUG(format, ...) //printf(format, __VA_ARGS__)
+#else
+#define TIAMAT_DEBUG(format, ...) //printf(format, __VA_ARGS__)
+#endif
+
 #ifdef __CC65__ 
 #define __PACKED__
 #else
@@ -20,6 +33,7 @@ extern uint8_t randbyte(void);
 
 #define OPERATOR_STACK_SIZE 1024
 #define PARSE_STACK_SIZE 8
+#define PARSE_TREE_SIZE 128
 #define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
 
 /* Configurable options, can be overridden via compiler -D flags */

@@ -15,11 +15,11 @@
 
 ;-------------------------------------------------
 ; TEST: stretch in alternator
-<cr@3 sn>!3 ; == ???
+<cr@3 sn>!3 ; == cr@3 sn cr@3
 
 ;-------------------------------------------------
 ; TEST: alternator math
-[c e g]+<0 1> ; == ???
+[c e g]+<0 1> ; == error (not supported)
 
 ;-------------------------------------------------
 ; TEST: repeat in alternator

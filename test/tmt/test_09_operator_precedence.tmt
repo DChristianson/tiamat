@@ -1,0 +1,13 @@
+;-------------------------------------------------
+; TEST: whitespace is significant
+
+n n+1 n + 1
+
+;-------------------------------------------------
+; TEST: mirroring the other channel by 1 octave down
+
+ch0:
+[c3 d3 e3 f3 g3]
+ch1:
+ch0^-1*5
+
