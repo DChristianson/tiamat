@@ -80,6 +80,7 @@ DONE
  - inputs
    - keyboard via KeyPortari
  - experiments
+   - tiamat x-5 adsr
    - tiamat x-6 ELF driver
    - tiamat x-7 keyboard support
    - tiamat x-1 full repl
@@ -108,27 +109,6 @@ DONE
    - get all examples to run
     - * not working
     - too long example not working
- - testing gauntlet 
-  - validate basic gold standard tests
-     - multiply/repeat of arithmetic expression
-     - alternator 
-   - build gold standard tests for note generation
-     - second channel
-     - cycle
-     - alter
-     - *
-     - @
-     - !
-     - key change
-     - tuning change
-     - volume change
-     - adsr control
-     - page boundary crossing
-     - skipping
-     - randomizer
-     - arithmetic +/-
-     - notes
-     - timing
  - stella emulator support
    - scroll lock in stella
  - code
@@ -161,14 +141,28 @@ DONE
     - octave arithmetic
  - calibration
    - implement phase accumulator
-MVP
  - testing gauntlet 
   - validate basic gold standard tests
+     - multiply/repeat of arithmetic expression
+     - alternator 
      - skip
-  - formulate gold standard tests for note generation
-     - use of samples
-     - advanced use of alternator expressions as args
-     - bytebeat
+   - build gold standard tests for note generation
+     - second channel
+     - cycle
+     - alter
+     - *
+     - @
+     - !
+     - key change
+     - page boundary crossing
+     - skipping
+     - randomizer
+     - arithmetic +/-
+     - notes
+     - timing
+MVP
+ - testing gauntlet 
+    - amen break should work
  - intermediate language operators
     - volume
       - per note volume
@@ -178,12 +172,19 @@ MVP
     - portamento
     - paddle input
     - keyboard input
+    - advanced use of alternator expressions as args
     - tiuning contrl
       - define WF
       - select WF
       - blend WF
       - slocum 1,2,3 (note mapped)
     - bytebeat
+    - effects
+      - Compression
+      - Overdrive/Boost
+      - Modulation (Chorus or Detune)
+      - Delay
+      - Reverb
     - user defined variable
     - call named seq
  - 7800 version
@@ -192,24 +193,20 @@ MVP
     - custom controls
     - save/load songs 
    - choose colors
-   - get all examples to run
-    - adsr setting
-    - scale and key setting
-    - tuning setting
-    - volume setting
+   - playback cursors
+   - status display
+   - sample song database
+    - manageable via web
+    - download songs from internet
+   - sample sound database
+    - download sound banks from internet
    - can it run in 8-bit workshop?
- - samples
+ - sample db
    - standard atari noises
    - bell
    - breakbeats
    - 90s riff
    - samba hit
- - effects
-   - Compression
-   - Overdrive/Boost
-   - Modulation (Chorus or Detune)
-   - Delay
-   - Reverb
  - code
    - c code: get rid of warnings
    - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
@@ -236,7 +233,6 @@ MVP
      - handle control chars?
    - tiamat x-2 program to force tia counter distortion experience
    - tiamat x-4 bytebeat function experiment
-   - tiamat x-5 adsr
    - tiamat x-8 paddle / keypad support
    - tiamat x-9 super repl
      - advanced edits: clear program, clear lines, undo
@@ -248,6 +244,7 @@ MVP
    - tiamat x-Z z80 et al support
      - Sharp SM83
  - tools
+   - be able to take a strudel or tidal loop and create a tiamat cycle
    - be able to take a furnace file and create a tiamat cycle
    - be able to take a music xml file and create a tiamat cycle
    - be able to take a tiamat pattern and suggest a tiuning
