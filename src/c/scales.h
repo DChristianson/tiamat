@@ -17,10 +17,18 @@ extern const uint8_t SCALE_MAX[SCALE_COUNT];
 extern const uint8_t OCTAVE_OF[128];
 extern const uint8_t DIV_12[256];
 extern const uint8_t MUL_12[16];
+extern const uint8_t MOD_3[256];
+extern const uint8_t MOD_5[256];
+extern const uint8_t MOD_6[256];
 extern const uint8_t MOD_7[256];
+extern const uint8_t MOD_9[256];
+extern const uint8_t MOD_11[256];
 extern const uint8_t MOD_12[256];
 extern const uint8_t MOD_13[256];
+extern const uint8_t MOD_14[256];
+extern const uint8_t MOD_15[256];
 
+uint8_t mod(int8_t value, uint8_t modulus);
 
 uint8_t scale_step(scale_t scale, uint8_t val);
 pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t scale);

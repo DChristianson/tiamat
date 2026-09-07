@@ -1,0 +1,63 @@
+Source code (22 bytes):
+-----------
+[c4? d4? e4? f4?]?!8
+
+
+
+Compiled output (45 bytes):
+---------------
+000: IL_CYCLE speed: 4.000, count: 32, skip: 1
+005: IL_CYCLE speed: 1.000, count: 1, skip: 1
+010: EVENT code: 37 =  c4
+011: IL_BCNE offset: 10
+014: IL_CYCLE speed: 1.000, count: 1, skip: 1
+019: EVENT code: 39 =  d4
+020: IL_BCNE offset: 19
+023: IL_CYCLE speed: 1.000, count: 1, skip: 1
+028: EVENT code: 41 =  e4
+029: IL_BCNE offset: 28
+032: IL_CYCLE speed: 1.000, count: 1, skip: 1
+037: EVENT code: 42 =  f4
+038: IL_BCNE offset: 37
+041: IL_BCNE offset: 5
+044: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:01e0 Sd:2
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+015: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:03c0 Sd:2
+030: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:05a0 Sd:2
+045: Ch0:  f4 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:2
+060: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:0960 Sd:2
+075: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:0b40 Sd:2
+090: Ch0:  e4 Co: 000 Sp:4.000 Ti:000 Tm:0d20 Sd:2
+105: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:0f00 Sd:2
+120: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:10e0 Sd:2
+135: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:12c0 Sd:2
+150: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:14a0 Sd:2
+165: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1680 Sd:2
+180: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1860 Sd:2
+195: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1a40 Sd:2
+210: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1c20 Sd:2
+225: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1e00 Sd:2
+240: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1fe0 Sd:2
+255: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:21c0 Sd:2
+256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+270: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:23a0 Sd:2
+285: Ch0:  f4 Co: 000 Sp:4.000 Ti:000 Tm:2580 Sd:2
+300: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:2760 Sd:2
+315: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:2940 Sd:2
+330: Ch0:  e4 Co: 000 Sp:4.000 Ti:000 Tm:2b20 Sd:2
+345: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:2d00 Sd:2
+360: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:2ee0 Sd:2
+375: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:30c0 Sd:2
+390: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:32a0 Sd:2
+405: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:3480 Sd:2
+420: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:3660 Sd:2
+435: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:3840 Sd:2
+450: Ch0:  e4 Co: 000 Sp:4.000 Ti:000 Tm:3a20 Sd:2
+465: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:3c00 Sd:2
+480: END

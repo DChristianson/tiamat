@@ -1,0 +1,7 @@
+Error 1: unexpected operator 0x92 at index 11
+Source code (14 bytes):
+-----------
+
+n n+1 n + 1
+
+
