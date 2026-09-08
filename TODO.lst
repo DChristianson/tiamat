@@ -142,6 +142,7 @@ DONE
  - calibration
    - implement phase accumulator
  - testing gauntlet 
+  - amen break should work
   - validate basic gold standard tests
      - multiply/repeat of arithmetic expression
      - alternator 
@@ -162,7 +163,8 @@ DONE
      - timing
 MVP
  - testing gauntlet 
-    - amen break should work
+     - long note test busted
+     - double channel test is weird
  - intermediate language operators
     - volume
       - per note volume

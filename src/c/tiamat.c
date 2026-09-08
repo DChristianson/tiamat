@@ -206,7 +206,7 @@ static const uint8_t CODE_TYPE[256] = {
     CODE_TYPE_MODIFIER,   /* '|' */
     CODE_TYPE_UNUSED,     /* '}' */
     CODE_TYPE_REST,       /* '~' */
-    CODE_TYPE_UNUSED, /* DEL */
+    CODE_TYPE_UNUSED,     /* DEL */
 
     0, 0, 0, 0,
     0, 0, 0, 0,
@@ -454,10 +454,12 @@ token_code_t parse_token() {
         return 85; // kick
     } else if (token[0] == 'h' && token[1] == 'h') {
         return 86; // hihat
-    } else if (token[0] == 's' && token[1] == 'n') {
+    } else if (token[0] == 's' && (token[1] == 'n' || token[1] == 'd')) {
         return 87; // snare
     } else if (token[0] == 'c' && token[1] == 'r') {
         return 88; // crash
+    } else if (token[0] == 'r' && token[1] == 'd') {
+        return 89; // ride
     } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] < '8') {
         v = token[2] - '0';
         return ILT_CHANNEL_RANGE_START + v;
@@ -1278,6 +1280,7 @@ int8_t update_channels() {
         time_increment = 0x78000; //(BASE_CPS * BASE_CYCLE_FRACTION * 256);
         time_increment = time_increment / speed;
         channel_timer[i] += time_increment;
+        TIAMAT_DEBUG("channel %d: event=%d, speed=%d, time_increment=%d, timer=%d, global_clock=%d\n", i, event, speed, time_increment, channel_timer[i], global_clock);
         // TODO: check if still wrapped (need to skip next event)?
         frame->count--;
     }

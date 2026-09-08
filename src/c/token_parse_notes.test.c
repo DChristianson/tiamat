@@ -59,7 +59,7 @@ int main(void) {
         "c# d# e# f# g# a# b# "
         "cs5 ds5 es5 fs5 gs5 as5 bs5 "
         "c#5 d#5 e#5 f#5 g#5 a#5 b#5 "
-        "bd kd hh sn cr "
+        "bd kd hh sn cr sd rd "
         "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
         "ch0 ch1 ch2 ch3 ch4 ch5 ch6 ch7 "
         "rand n key scale adsr tuning "
@@ -136,6 +136,8 @@ int main(void) {
     expect_next_token_value("hh", 86);
     expect_next_token_value("sn", 87);
     expect_next_token_value("cr", 88);
+    expect_next_token_value("sd", 87);
+    expect_next_token_value("rd", 89);
 
     /* Relative scale. */
     expect_next_token_value("0", 0x60); 

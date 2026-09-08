@@ -1,0 +1,26 @@
+Source code (14 bytes):
+-----------
+
+f5@11
+g5@12
+
+
+
+Compiled output (19 bytes):
+---------------
+000: IL_CYCLE speed: 0.090, count: 1, skip: 0
+005: EVENT code: 54 =  f5
+006: IL_BCNE offset: 5
+009: IL_CYCLE speed: 0.082, count: 1, skip: 0
+014: EVENT code: 56 =  g5
+015: IL_BCNE offset: 14
+018: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  f5 Co: 000 Sp:0.090 Ti:000 Tm:537a Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+668: Ch0:  g5 Co: 000 Sp:0.082 Ti:000 Tm:aee7 Sd:1
+1400: END

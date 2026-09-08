@@ -1,0 +1,19 @@
+Source code (6 bytes):
+-----------
+
+c6@15
+
+Compiled output (10 bytes):
+---------------
+000: IL_CYCLE speed: 0.066, count: 1, skip: 0
+005: EVENT code: 61 =  c6
+006: IL_BCNE offset: 5
+009: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  c6 Co: 000 Sp:0.066 Ti:000 Tm:70f0 Sd:1
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
+904: END

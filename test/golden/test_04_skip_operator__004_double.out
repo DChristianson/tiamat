@@ -21,7 +21,6 @@ Channel 1 queue_offset: -1
 120: Ch0: --- Co: 005 Sp:1.000 Ti:000 Tm:1680 Sd:1
 180: Ch0:  c4 Co: 004 Sp:1.000 Ti:000 Tm:1e00 Sd:1
 240: Ch0: --- Co: 003 Sp:1.000 Ti:000 Tm:2580 Sd:1
-256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
 300: Ch0: --- Co: 002 Sp:1.000 Ti:000 Tm:2d00 Sd:1
 360: Ch0:  c4 Co: 001 Sp:1.000 Ti:000 Tm:3480 Sd:1
 420: Ch0: --- Co: 000 Sp:1.000 Ti:000 Tm:3c00 Sd:1

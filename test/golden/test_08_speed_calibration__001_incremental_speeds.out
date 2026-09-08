@@ -86,7 +86,6 @@ Channel 1 queue_offset: -1
 225: Ch0:  f4 Co: 000 Sp:4.000 Ti:000 Tm:1e00 Sd:1
 240: Ch0:  g4 Co: 004 Sp:5.000 Ti:000 Tm:1f80 Sd:1
 252: Ch0:  g4 Co: 003 Sp:5.000 Ti:000 Tm:2100 Sd:1
-256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
 264: Ch0:  g4 Co: 002 Sp:5.000 Ti:000 Tm:2280 Sd:1
 276: Ch0:  g4 Co: 001 Sp:5.000 Ti:000 Tm:2400 Sd:1
 288: Ch0:  g4 Co: 000 Sp:5.000 Ti:000 Tm:2580 Sd:1
@@ -116,7 +115,6 @@ Channel 1 queue_offset: -1
 494: Ch0:  d5 Co: 006 Sp:9.000 Ti:000 Tm:3e7d Sd:1
 500: Ch0:  d5 Co: 005 Sp:9.000 Ti:000 Tm:3f52 Sd:1
 507: Ch0:  d5 Co: 004 Sp:9.000 Ti:000 Tm:4027 Sd:1
-512: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
 514: Ch0:  d5 Co: 003 Sp:9.000 Ti:000 Tm:40fc Sd:1
 520: Ch0:  d5 Co: 002 Sp:9.000 Ti:000 Tm:41d1 Sd:1
 527: Ch0:  d5 Co: 001 Sp:9.000 Ti:000 Tm:42a6 Sd:1
@@ -165,7 +163,6 @@ Channel 1 queue_offset: -1
 757: Ch0:  a5 Co: 004 Sp:13.000 Ti:000 Tm:5f20 Sd:1
 761: Ch0:  a5 Co: 003 Sp:13.000 Ti:000 Tm:5fb3 Sd:1
 766: Ch0:  a5 Co: 002 Sp:13.000 Ti:000 Tm:6046 Sd:1
-768: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
 771: Ch0:  a5 Co: 001 Sp:13.000 Ti:000 Tm:60d9 Sd:1
 775: Ch0:  a5 Co: 000 Sp:13.000 Ti:000 Tm:616c Sd:1
 780: Ch0:  b5 Co: 013 Sp:14.000 Ti:000 Tm:61f5 Sd:1

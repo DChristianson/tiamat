@@ -66,7 +66,6 @@ Channel 1 queue_offset: -1
 252: Ch0:  g4 Co: 025 Sp:32.000 Ti:000 Tm:1fa4 Sd:1
 254: Ch0:  g4 Co: 024 Sp:32.000 Ti:000 Tm:1fe0 Sd:1
 255: Ch0:  g4 Co: 023 Sp:32.000 Ti:000 Tm:201c Sd:1
-256: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
 257: Ch0:  g4 Co: 022 Sp:32.000 Ti:000 Tm:2058 Sd:1
 259: Ch0:  g4 Co: 021 Sp:32.000 Ti:000 Tm:2094 Sd:1
 261: Ch0:  g4 Co: 020 Sp:32.000 Ti:000 Tm:20d0 Sd:1

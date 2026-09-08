@@ -284,7 +284,9 @@ int main(int argc, char *argv[]) {
             state->ticks = channel_ticks[ch];
             state->timer = channel_timer[ch];
             state->stack_depth = stack_depth(frame, ch);
-            channel_ticks[ch]++;
+            if (channel_ticks[ch] != 0xff) {
+                channel_ticks[ch]++;
+            }
         }
     }
 
@@ -313,7 +315,6 @@ int main(int argc, char *argv[]) {
                 state->timer,
                 state->stack_depth
             );
-            channel_ticks[ch]++;
         }
         if (num_playing == 0) {
             printf("%03d: END\n", cycle);
