@@ -44,3 +44,12 @@ n=c5
 ch1:
 n=c4
 [n n n n]
+
+;-------------------------------------------------
+; TEST:  reverse channel assignment
+
+ch1:
+[ c4 d4 ] 
+
+ch0: 
+[ a5 b5 ]

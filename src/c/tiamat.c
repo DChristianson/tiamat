@@ -715,6 +715,14 @@ static int8_t apply_operator(token_code_t op) {
         if (output_queue_length == 1) {
             // pop the channel token if it's the only thing on the stack, since it won't be consumed by an event
             output_queue_length = 0; 
+            if (prior != 0) {
+                // if channel 0 is empty, we should reset the compile index
+                channel_compile_index[0] = -1;
+            }
+        } else if (channel_compile_index[prior] != -1) {
+            // cannot assign to a channel that already has a compile index, since that would overwrite the prior channel assignment
+            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            return -1;
         } else {
             // otherwise overwrite the token with the channel assignment
             output_queue[output_queue_length-1] = IL_STOP;

@@ -1,0 +1,10 @@
+Error 1: unexpected operator 0x81 at index 24
+Source code (34 bytes):
+-----------
+
+ch1:
+[ c4 d4 ] 
+
+ch1: 
+[ a5 b5 ]
+
