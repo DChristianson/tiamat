@@ -109,6 +109,8 @@ DONE
    - get all examples to run
     - * not working
     - too long example not working
+   - remove superfluous UX controls
+   - choose colors html
  - stella emulator support
    - scroll lock in stella
  - code
@@ -164,6 +166,28 @@ DONE
      - notes
      - timing
 MVP
+ - 7800 version
+   - status display
+   - playback cursors
+   - custom controls
+   - have 7800 palette track with html
+   - save/load songs 
+   - set up online test site
+   - sample song database
+    - manageable via web
+    - download songs from internet
+   - sample sound database
+    - download sound banks from internet
+   - can it run in 8-bit workshop?
+ - code
+   - c code: get rid of warnings
+   - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
+   - cc65 code: review assembly generated
+   - c code: look for space improvement use compile time macros
+   - make of ELF app not using lib correctly
+   - c code: linking of ELF missing some stdlib functions
+   - within ELF split compile / repl / audio responsibilities
+   - build system that can autobuild website
  - intermediate language operators
     - volume
       - per note volume
@@ -188,35 +212,12 @@ MVP
       - Reverb
     - user defined variable
     - call named seq
- - 7800 version
-   - set up online test site
-    - easy sample switching
-    - custom controls
-    - save/load songs 
-   - choose colors
-   - playback cursors
-   - status display
-   - sample song database
-    - manageable via web
-    - download songs from internet
-   - sample sound database
-    - download sound banks from internet
-   - can it run in 8-bit workshop?
  - sample db
    - standard atari noises
    - bell
    - breakbeats
    - 90s riff
    - samba hit
- - code
-   - c code: get rid of warnings
-   - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
-   - cc65 code: review assembly generated
-   - c code: look for space improvement use compile time macros
-   - make of ELF app not using lib correctly
-   - c code: linking of ELF missing some stdlib functions
-   - within ELF split compile / repl / audio responsibilities
-   - build system that can autobuild website
  - a26_elf version 
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up
