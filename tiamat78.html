@@ -8,13 +8,19 @@
     <meta name="description" content="Launch the Tiamat Atari 7800 build in a JavaScript emulator.">
     <style>
         :root {
-            color-scheme: dark;
-            --bg: #111827;
+            color-scheme: light;
+            --bg: #ffffff;
             --panel: #1f2937;
             --text: #f9fafb;
             --muted: #9ca3af;
             --accent: #60a5fa;
             --border: #374151;
+            --shell-bg: #e5e7eb;
+            --select-bg: #ffffff;
+            --select-text: #111827;
+            --button-text: #08111f;
+            --code: #1d4ed8;
+            --warning: #b45309;
         }
 
         * {
@@ -60,12 +66,34 @@
             align-items: center;
         }
 
+        .theme-controls {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .theme-controls label {
+            font-size: 0.95rem;
+            color: var(--muted);
+        }
+
+        .theme-controls select {
+            min-width: 220px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--select-bg);
+            color: var(--select-text);
+        }
+
         a.button,
         button {
             appearance: none;
             border: 1px solid var(--accent);
             background: var(--accent);
-            color: #08111f;
+            color: var(--button-text);
             font-weight: 700;
             text-decoration: none;
             padding: 10px 14px;
@@ -80,14 +108,26 @@
         }
 
         .emulator-shell {
-            background: #0b1220;
+            background: var(--shell-bg);
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 16px;
+            overflow: hidden;
         }
 
         #js7800__target {
+            width: 100%;
+            max-width: 100%;
             min-height: 560px;
+        }
+
+        #js7800__target #js7800__fullscreen-container,
+        #js7800__target canvas {
+            display: block;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            box-sizing: border-box;
         }
 
         .controls {
@@ -103,16 +143,16 @@
             padding: 10px 12px;
             border-radius: 8px;
             border: 1px solid var(--border);
-            background: #111827;
-            color: var(--text);
+            background: var(--select-bg);
+            color: var(--select-text);
         }
 
         code {
-            color: #bfdbfe;
+            color: var(--code);
         }
 
         .warning {
-            color: #fcd34d;
+            color: var(--warning);
         }
     </style>
 </head>
@@ -123,6 +163,10 @@
             <h1>Tiamat 7800</h1>
             <p>This page launches the Atari 7800 ROM from src/a78/main.a78 using the JS7800 JavaScript emulator.</p>
             <p id="status">Preparing emulator…</p>
+            <div class="theme-controls">
+                <label for="theme-select">Color scheme</label>
+                <select id="theme-select" aria-label="Select color scheme"></select>
+            </div>
         </div>
 
         <div class="emulator-shell">
@@ -145,6 +189,209 @@
         const romPath = './build/a78_6502/tiamat.a78';
         const romUrl = new URL(romPath, window.location.href).href;
         const status = document.getElementById('status');
+        const themeSelect = document.getElementById('theme-select');
+        const themeStorageKey = 'tiamat7800-theme';
+        const themeSchemes = [
+            {
+                id: 'polar',
+                name: 'Polar Paper',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#ffffff', '--panel': '#1f2937', '--text': '#f9fafb', '--muted': '#9ca3af',
+                    '--accent': '#60a5fa', '--border': '#374151', '--shell-bg': '#e5e7eb', '--select-bg': '#ffffff',
+                    '--select-text': '#111827', '--button-text': '#08111f', '--code': '#1d4ed8', '--warning': '#b45309'
+                }
+            },
+            {
+                id: 'mint-terminal',
+                name: 'Mint Terminal',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#f4fff9', '--panel': '#11382c', '--text': '#e9fff5', '--muted': '#9ed7bf',
+                    '--accent': '#34d399', '--border': '#1b5b46', '--shell-bg': '#daf5e9', '--select-bg': '#ffffff',
+                    '--select-text': '#0f2f24', '--button-text': '#062016', '--code': '#047857', '--warning': '#b45309'
+                }
+            },
+            {
+                id: 'sunset-arcade',
+                name: 'Sunset Arcade',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#fff8f1', '--panel': '#432818', '--text': '#fff3e0', '--muted': '#f4b183',
+                    '--accent': '#fb923c', '--border': '#7c2d12', '--shell-bg': '#ffe3cc', '--select-bg': '#fff7ed',
+                    '--select-text': '#7c2d12', '--button-text': '#3a1202', '--code': '#c2410c', '--warning': '#9a3412'
+                }
+            },
+            {
+                id: 'ocean-console',
+                name: 'Ocean Console',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#0b1f2a', '--panel': '#113a4d', '--text': '#e6f7ff', '--muted': '#8ec9dd',
+                    '--accent': '#38bdf8', '--border': '#1f5f7a', '--shell-bg': '#0f3141', '--select-bg': '#134358',
+                    '--select-text': '#e6f7ff', '--button-text': '#042030', '--code': '#7dd3fc', '--warning': '#fbbf24'
+                }
+            },
+            {
+                id: 'amber-crt',
+                name: 'Amber CRT',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#1a1408', '--panel': '#2e220c', '--text': '#ffe8b3', '--muted': '#d6b87b',
+                    '--accent': '#f59e0b', '--border': '#8b5e0b', '--shell-bg': '#241a0a', '--select-bg': '#3b2a0d',
+                    '--select-text': '#ffe8b3', '--button-text': '#2b1400', '--code': '#fbbf24', '--warning': '#f97316'
+                }
+            },
+            {
+                id: 'ice-byte',
+                name: 'Ice Byte',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#f1f8ff', '--panel': '#1e3a5f', '--text': '#eaf3ff', '--muted': '#aac7e6',
+                    '--accent': '#60a5fa', '--border': '#34557f', '--shell-bg': '#dcecff', '--select-bg': '#ffffff',
+                    '--select-text': '#1e3a5f', '--button-text': '#0d1f39', '--code': '#2563eb', '--warning': '#b45309'
+                }
+            },
+            {
+                id: 'forest-lab',
+                name: 'Forest Lab',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#0c1710', '--panel': '#1b2d1f', '--text': '#e8f7e8', '--muted': '#a6c8ab',
+                    '--accent': '#4ade80', '--border': '#3f6b4b', '--shell-bg': '#15261a', '--select-bg': '#223427',
+                    '--select-text': '#dff5df', '--button-text': '#05220b', '--code': '#86efac', '--warning': '#facc15'
+                }
+            },
+            {
+                id: 'rose-chip',
+                name: 'Rose Chip',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#fff6f8', '--panel': '#4a1d2d', '--text': '#ffeef4', '--muted': '#efb4c8',
+                    '--accent': '#fb7185', '--border': '#7a2f45', '--shell-bg': '#ffd9e4', '--select-bg': '#fff1f5',
+                    '--select-text': '#6b2137', '--button-text': '#3b0b1a', '--code': '#be123c', '--warning': '#c2410c'
+                }
+            },
+            {
+                id: 'slate-neon',
+                name: 'Slate Neon',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#101219', '--panel': '#1c2130', '--text': '#e8ecff', '--muted': '#aab4d6',
+                    '--accent': '#22d3ee', '--border': '#3a4668', '--shell-bg': '#171c29', '--select-bg': '#232b42',
+                    '--select-text': '#e8ecff', '--button-text': '#071429', '--code': '#67e8f9', '--warning': '#fbbf24'
+                }
+            },
+            {
+                id: 'desert-ops',
+                name: 'Desert Ops',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#fdf8ef', '--panel': '#5a3e26', '--text': '#fff5e6', '--muted': '#e5cba8',
+                    '--accent': '#f59e0b', '--border': '#8a6240', '--shell-bg': '#efe1cd', '--select-bg': '#fff7ed',
+                    '--select-text': '#5a3e26', '--button-text': '#2f1d09', '--code': '#b45309', '--warning': '#9a3412'
+                }
+            },
+            {
+                id: 'grape-soda',
+                name: 'Grape Soda',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#1b1330', '--panel': '#31214f', '--text': '#f3ebff', '--muted': '#c7b3e9',
+                    '--accent': '#a78bfa', '--border': '#574083', '--shell-bg': '#281d42', '--select-bg': '#3b2d61',
+                    '--select-text': '#f3ebff', '--button-text': '#180f2b', '--code': '#c4b5fd', '--warning': '#f59e0b'
+                }
+            },
+            {
+                id: 'mono-green',
+                name: 'Mono Green',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#0b0f0c', '--panel': '#101a12', '--text': '#d1ffd7', '--muted': '#84c88d',
+                    '--accent': '#4ade80', '--border': '#2f5a36', '--shell-bg': '#0d140f', '--select-bg': '#132017',
+                    '--select-text': '#d1ffd7', '--button-text': '#041106', '--code': '#86efac', '--warning': '#facc15'
+                }
+            },
+            {
+                id: 'violet-signal',
+                name: 'Violet Signal',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#100d1d', '--panel': '#2d2147', '--text': '#f3ebff', '--muted': '#c7b3e9',
+                    '--accent': '#a78bfa', '--border': '#65508d', '--shell-bg': '#1a1430', '--select-bg': '#34285a',
+                    '--select-text': '#f3ebff', '--button-text': '#130d22', '--code': '#d8b4fe', '--warning': '#fbbf24'
+                }
+            },
+            {
+                id: 'copper-glow',
+                name: 'Copper Glow',
+                colorScheme: 'light',
+                vars: {
+                    '--bg': '#fff7ed', '--panel': '#7a3f17', '--text': '#fff7ed', '--muted': '#f2b98c',
+                    '--accent': '#f59e0b', '--border': '#a05a2b', '--shell-bg': '#fee6c8', '--select-bg': '#fff3df',
+                    '--select-text': '#411d0b', '--button-text': '#2d1205', '--code': '#c2410c', '--warning': '#ea580c'
+                }
+            },
+            {
+                id: 'lime-grid',
+                name: 'Lime Grid',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#0b130f', '--panel': '#163221', '--text': '#ebffef', '--muted': '#a4d6ae',
+                    '--accent': '#84cc16', '--border': '#3f6b4b', '--shell-bg': '#0e1913', '--select-bg': '#1d3427',
+                    '--select-text': '#ebffef', '--button-text': '#0b1d11', '--code': '#bef264', '--warning': '#facc15'
+                }
+            },
+            {
+                id: 'graphite-ink',
+                name: 'Graphite Ink',
+                colorScheme: 'dark',
+                vars: {
+                    '--bg': '#111827', '--panel': '#374151', '--text': '#f9fafb', '--muted': '#d1d5db',
+                    '--accent': '#60a5fa', '--border': '#6b7280', '--shell-bg': '#1f2937', '--select-bg': '#2d3748',
+                    '--select-text': '#f9fafb', '--button-text': '#0f172a', '--code': '#93c5fd', '--warning': '#fbbf24'
+                }
+            }
+        ];
+
+        function applyTheme(themeId) {
+            var scheme = themeSchemes.find(function (theme) { return theme.id === themeId; }) || themeSchemes[0];
+            var root = document.documentElement;
+            root.style.colorScheme = scheme.colorScheme;
+            Object.keys(scheme.vars).forEach(function (key) {
+                root.style.setProperty(key, scheme.vars[key]);
+            });
+            if (themeSelect) {
+                themeSelect.value = scheme.id;
+            }
+            localStorage.setItem(themeStorageKey, scheme.id);
+        }
+
+        function initThemeSelector() {
+            if (!themeSelect) {
+                return;
+            }
+            themeSchemes.forEach(function (theme) {
+                var option = document.createElement('option');
+                option.value = theme.id;
+                option.textContent = theme.name;
+                themeSelect.appendChild(option);
+            });
+
+            var savedTheme = localStorage.getItem(themeStorageKey);
+            var selectedTheme = themeSchemes.some(function (theme) { return theme.id === savedTheme; })
+                ? savedTheme
+                : themeSchemes[0].id;
+
+            applyTheme(selectedTheme);
+
+            themeSelect.addEventListener('change', function (event) {
+                applyTheme(event.target.value);
+            });
+        }
+
+        initThemeSelector();
+
         const showMessage = function (message, timeout) {
             status.textContent = message;
             if (timeout) {
@@ -209,7 +456,7 @@
 
             // Configure and init js7800 module
             main.setErrorHandler(errorHandler);
-            main.init('js7800__target', { debug: debug });
+            main.init('js7800__target', { debug: debug, showControls: false });
 
             // js7800 parent element
             var parent = document.getElementById('js7800__fullscreen-container');
