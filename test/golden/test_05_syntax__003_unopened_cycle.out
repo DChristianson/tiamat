@@ -1,4 +1,4 @@
-Error 7: (null) 0xf1 at index 2
+Error 7: unmatched close 0xf1 at index 2
 Source code (4 bytes):
 -----------
 

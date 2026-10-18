@@ -73,141 +73,141 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
-060: Ch0:  d4 Co: 001 Sp:2.000 Ti:000 Tm:0b40 Sd:1
-090: Ch0:  d4 Co: 000 Sp:2.000 Ti:000 Tm:0f00 Sd:1
-120: Ch0:  e4 Co: 002 Sp:3.000 Ti:000 Tm:1180 Sd:1
-140: Ch0:  e4 Co: 001 Sp:3.000 Ti:000 Tm:1400 Sd:1
-160: Ch0:  e4 Co: 000 Sp:3.000 Ti:000 Tm:1680 Sd:1
-180: Ch0:  f4 Co: 003 Sp:4.000 Ti:000 Tm:1860 Sd:1
-195: Ch0:  f4 Co: 002 Sp:4.000 Ti:000 Tm:1a40 Sd:1
-210: Ch0:  f4 Co: 001 Sp:4.000 Ti:000 Tm:1c20 Sd:1
-225: Ch0:  f4 Co: 000 Sp:4.000 Ti:000 Tm:1e00 Sd:1
-240: Ch0:  g4 Co: 004 Sp:5.000 Ti:000 Tm:1f80 Sd:1
-252: Ch0:  g4 Co: 003 Sp:5.000 Ti:000 Tm:2100 Sd:1
-264: Ch0:  g4 Co: 002 Sp:5.000 Ti:000 Tm:2280 Sd:1
-276: Ch0:  g4 Co: 001 Sp:5.000 Ti:000 Tm:2400 Sd:1
-288: Ch0:  g4 Co: 000 Sp:5.000 Ti:000 Tm:2580 Sd:1
-300: Ch0:  a4 Co: 005 Sp:6.000 Ti:000 Tm:26c0 Sd:1
-310: Ch0:  a4 Co: 004 Sp:6.000 Ti:000 Tm:2800 Sd:1
-320: Ch0:  a4 Co: 003 Sp:6.000 Ti:000 Tm:2940 Sd:1
-330: Ch0:  a4 Co: 002 Sp:6.000 Ti:000 Tm:2a80 Sd:1
-340: Ch0:  a4 Co: 001 Sp:6.000 Ti:000 Tm:2bc0 Sd:1
-350: Ch0:  a4 Co: 000 Sp:6.000 Ti:000 Tm:2d00 Sd:1
-360: Ch0:  b4 Co: 006 Sp:7.000 Ti:000 Tm:2e12 Sd:1
-369: Ch0:  b4 Co: 005 Sp:7.000 Ti:000 Tm:2f24 Sd:1
-378: Ch0:  b4 Co: 004 Sp:7.000 Ti:000 Tm:3036 Sd:1
-386: Ch0:  b4 Co: 003 Sp:7.000 Ti:000 Tm:3148 Sd:1
-395: Ch0:  b4 Co: 002 Sp:7.000 Ti:000 Tm:325a Sd:1
-403: Ch0:  b4 Co: 001 Sp:7.000 Ti:000 Tm:336c Sd:1
-412: Ch0:  b4 Co: 000 Sp:7.000 Ti:000 Tm:347e Sd:1
-420: Ch0:  c5 Co: 007 Sp:8.000 Ti:000 Tm:356e Sd:1
-428: Ch0:  c5 Co: 006 Sp:8.000 Ti:000 Tm:365e Sd:1
-435: Ch0:  c5 Co: 005 Sp:8.000 Ti:000 Tm:374e Sd:1
-443: Ch0:  c5 Co: 004 Sp:8.000 Ti:000 Tm:383e Sd:1
-450: Ch0:  c5 Co: 003 Sp:8.000 Ti:000 Tm:392e Sd:1
-458: Ch0:  c5 Co: 002 Sp:8.000 Ti:000 Tm:3a1e Sd:1
-465: Ch0:  c5 Co: 001 Sp:8.000 Ti:000 Tm:3b0e Sd:1
-473: Ch0:  c5 Co: 000 Sp:8.000 Ti:000 Tm:3bfe Sd:1
-480: Ch0:  d5 Co: 008 Sp:9.000 Ti:000 Tm:3cd3 Sd:1
-487: Ch0:  d5 Co: 007 Sp:9.000 Ti:000 Tm:3da8 Sd:1
-494: Ch0:  d5 Co: 006 Sp:9.000 Ti:000 Tm:3e7d Sd:1
-500: Ch0:  d5 Co: 005 Sp:9.000 Ti:000 Tm:3f52 Sd:1
-507: Ch0:  d5 Co: 004 Sp:9.000 Ti:000 Tm:4027 Sd:1
-514: Ch0:  d5 Co: 003 Sp:9.000 Ti:000 Tm:40fc Sd:1
-520: Ch0:  d5 Co: 002 Sp:9.000 Ti:000 Tm:41d1 Sd:1
-527: Ch0:  d5 Co: 001 Sp:9.000 Ti:000 Tm:42a6 Sd:1
-534: Ch0:  d5 Co: 000 Sp:9.000 Ti:000 Tm:437b Sd:1
-540: Ch0:  e5 Co: 009 Sp:10.000 Ti:000 Tm:443b Sd:1
-546: Ch0:  e5 Co: 008 Sp:10.000 Ti:000 Tm:44fb Sd:1
-552: Ch0:  e5 Co: 007 Sp:10.000 Ti:000 Tm:45bb Sd:1
-558: Ch0:  e5 Co: 006 Sp:10.000 Ti:000 Tm:467b Sd:1
-564: Ch0:  e5 Co: 005 Sp:10.000 Ti:000 Tm:473b Sd:1
-570: Ch0:  e5 Co: 004 Sp:10.000 Ti:000 Tm:47fb Sd:1
-576: Ch0:  e5 Co: 003 Sp:10.000 Ti:000 Tm:48bb Sd:1
-582: Ch0:  e5 Co: 002 Sp:10.000 Ti:000 Tm:497b Sd:1
-588: Ch0:  e5 Co: 001 Sp:10.000 Ti:000 Tm:4a3b Sd:1
-594: Ch0:  e5 Co: 000 Sp:10.000 Ti:000 Tm:4afb Sd:1
-600: Ch0:  f5 Co: 010 Sp:11.000 Ti:000 Tm:4ba9 Sd:1
-606: Ch0:  f5 Co: 009 Sp:11.000 Ti:000 Tm:4c57 Sd:1
-611: Ch0:  f5 Co: 008 Sp:11.000 Ti:000 Tm:4d05 Sd:1
-617: Ch0:  f5 Co: 007 Sp:11.000 Ti:000 Tm:4db3 Sd:1
-622: Ch0:  f5 Co: 006 Sp:11.000 Ti:000 Tm:4e61 Sd:1
-628: Ch0:  f5 Co: 005 Sp:11.000 Ti:000 Tm:4f0f Sd:1
-633: Ch0:  f5 Co: 004 Sp:11.000 Ti:000 Tm:4fbd Sd:1
-638: Ch0:  f5 Co: 003 Sp:11.000 Ti:000 Tm:506b Sd:1
-644: Ch0:  f5 Co: 002 Sp:11.000 Ti:000 Tm:5119 Sd:1
-649: Ch0:  f5 Co: 001 Sp:11.000 Ti:000 Tm:51c7 Sd:1
-655: Ch0:  f5 Co: 000 Sp:11.000 Ti:000 Tm:5275 Sd:1
-660: Ch0:  g5 Co: 011 Sp:12.000 Ti:000 Tm:5315 Sd:1
-665: Ch0:  g5 Co: 010 Sp:12.000 Ti:000 Tm:53b5 Sd:1
-670: Ch0:  g5 Co: 009 Sp:12.000 Ti:000 Tm:5455 Sd:1
-675: Ch0:  g5 Co: 008 Sp:12.000 Ti:000 Tm:54f5 Sd:1
-680: Ch0:  g5 Co: 007 Sp:12.000 Ti:000 Tm:5595 Sd:1
-685: Ch0:  g5 Co: 006 Sp:12.000 Ti:000 Tm:5635 Sd:1
-690: Ch0:  g5 Co: 005 Sp:12.000 Ti:000 Tm:56d5 Sd:1
-695: Ch0:  g5 Co: 004 Sp:12.000 Ti:000 Tm:5775 Sd:1
-700: Ch0:  g5 Co: 003 Sp:12.000 Ti:000 Tm:5815 Sd:1
-705: Ch0:  g5 Co: 002 Sp:12.000 Ti:000 Tm:58b5 Sd:1
-710: Ch0:  g5 Co: 001 Sp:12.000 Ti:000 Tm:5955 Sd:1
-715: Ch0:  g5 Co: 000 Sp:12.000 Ti:000 Tm:59f5 Sd:1
-720: Ch0:  a5 Co: 012 Sp:13.000 Ti:000 Tm:5a88 Sd:1
-725: Ch0:  a5 Co: 011 Sp:13.000 Ti:000 Tm:5b1b Sd:1
-729: Ch0:  a5 Co: 010 Sp:13.000 Ti:000 Tm:5bae Sd:1
-734: Ch0:  a5 Co: 009 Sp:13.000 Ti:000 Tm:5c41 Sd:1
-739: Ch0:  a5 Co: 008 Sp:13.000 Ti:000 Tm:5cd4 Sd:1
-743: Ch0:  a5 Co: 007 Sp:13.000 Ti:000 Tm:5d67 Sd:1
-748: Ch0:  a5 Co: 006 Sp:13.000 Ti:000 Tm:5dfa Sd:1
-752: Ch0:  a5 Co: 005 Sp:13.000 Ti:000 Tm:5e8d Sd:1
-757: Ch0:  a5 Co: 004 Sp:13.000 Ti:000 Tm:5f20 Sd:1
-761: Ch0:  a5 Co: 003 Sp:13.000 Ti:000 Tm:5fb3 Sd:1
-766: Ch0:  a5 Co: 002 Sp:13.000 Ti:000 Tm:6046 Sd:1
-771: Ch0:  a5 Co: 001 Sp:13.000 Ti:000 Tm:60d9 Sd:1
-775: Ch0:  a5 Co: 000 Sp:13.000 Ti:000 Tm:616c Sd:1
-780: Ch0:  b5 Co: 013 Sp:14.000 Ti:000 Tm:61f5 Sd:1
-784: Ch0:  b5 Co: 012 Sp:14.000 Ti:000 Tm:627e Sd:1
-788: Ch0:  b5 Co: 011 Sp:14.000 Ti:000 Tm:6307 Sd:1
-793: Ch0:  b5 Co: 010 Sp:14.000 Ti:000 Tm:6390 Sd:1
-797: Ch0:  b5 Co: 009 Sp:14.000 Ti:000 Tm:6419 Sd:1
-801: Ch0:  b5 Co: 008 Sp:14.000 Ti:000 Tm:64a2 Sd:1
-806: Ch0:  b5 Co: 007 Sp:14.000 Ti:000 Tm:652b Sd:1
-810: Ch0:  b5 Co: 006 Sp:14.000 Ti:000 Tm:65b4 Sd:1
-814: Ch0:  b5 Co: 005 Sp:14.000 Ti:000 Tm:663d Sd:1
-818: Ch0:  b5 Co: 004 Sp:14.000 Ti:000 Tm:66c6 Sd:1
-823: Ch0:  b5 Co: 003 Sp:14.000 Ti:000 Tm:674f Sd:1
-827: Ch0:  b5 Co: 002 Sp:14.000 Ti:000 Tm:67d8 Sd:1
-831: Ch0:  b5 Co: 001 Sp:14.000 Ti:000 Tm:6861 Sd:1
-836: Ch0:  b5 Co: 000 Sp:14.000 Ti:000 Tm:68ea Sd:1
-840: Ch0:  c6 Co: 014 Sp:15.000 Ti:000 Tm:696a Sd:1
-844: Ch0:  c6 Co: 013 Sp:15.000 Ti:000 Tm:69ea Sd:1
-848: Ch0:  c6 Co: 012 Sp:15.000 Ti:000 Tm:6a6a Sd:1
-852: Ch0:  c6 Co: 011 Sp:15.000 Ti:000 Tm:6aea Sd:1
-856: Ch0:  c6 Co: 010 Sp:15.000 Ti:000 Tm:6b6a Sd:1
-860: Ch0:  c6 Co: 009 Sp:15.000 Ti:000 Tm:6bea Sd:1
-864: Ch0:  c6 Co: 008 Sp:15.000 Ti:000 Tm:6c6a Sd:1
-868: Ch0:  c6 Co: 007 Sp:15.000 Ti:000 Tm:6cea Sd:1
-872: Ch0:  c6 Co: 006 Sp:15.000 Ti:000 Tm:6d6a Sd:1
-876: Ch0:  c6 Co: 005 Sp:15.000 Ti:000 Tm:6dea Sd:1
-880: Ch0:  c6 Co: 004 Sp:15.000 Ti:000 Tm:6e6a Sd:1
-884: Ch0:  c6 Co: 003 Sp:15.000 Ti:000 Tm:6eea Sd:1
-888: Ch0:  c6 Co: 002 Sp:15.000 Ti:000 Tm:6f6a Sd:1
-892: Ch0:  c6 Co: 001 Sp:15.000 Ti:000 Tm:6fea Sd:1
-896: Ch0:  c6 Co: 000 Sp:15.000 Ti:000 Tm:706a Sd:1
-900: Ch0:  d6 Co: 015 Sp:16.000 Ti:000 Tm:70e2 Sd:1
-904: Ch0:  d6 Co: 014 Sp:16.000 Ti:000 Tm:715a Sd:1
-907: Ch0:  d6 Co: 013 Sp:16.000 Ti:000 Tm:71d2 Sd:1
-911: Ch0:  d6 Co: 012 Sp:16.000 Ti:000 Tm:724a Sd:1
-915: Ch0:  d6 Co: 011 Sp:16.000 Ti:000 Tm:72c2 Sd:1
-919: Ch0:  d6 Co: 010 Sp:16.000 Ti:000 Tm:733a Sd:1
-922: Ch0:  d6 Co: 009 Sp:16.000 Ti:000 Tm:73b2 Sd:1
-926: Ch0:  d6 Co: 008 Sp:16.000 Ti:000 Tm:742a Sd:1
-930: Ch0:  d6 Co: 007 Sp:16.000 Ti:000 Tm:74a2 Sd:1
-934: Ch0:  d6 Co: 006 Sp:16.000 Ti:000 Tm:751a Sd:1
-937: Ch0:  d6 Co: 005 Sp:16.000 Ti:000 Tm:7592 Sd:1
-941: Ch0:  d6 Co: 004 Sp:16.000 Ti:000 Tm:760a Sd:1
-945: Ch0:  d6 Co: 003 Sp:16.000 Ti:000 Tm:7682 Sd:1
-949: Ch0:  d6 Co: 002 Sp:16.000 Ti:000 Tm:76fa Sd:1
-952: Ch0:  d6 Co: 001 Sp:16.000 Ti:000 Tm:7772 Sd:1
-956: Ch0:  d6 Co: 000 Sp:16.000 Ti:000 Tm:77ea Sd:1
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:0000
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
+060: Ch0:  d4 Co: 001 Sp:2.000 Ti:000 Tm:0b40 Sd:1 Sp:0003
+090: Ch0:  d4 Co: 000 Sp:2.000 Ti:000 Tm:0f00 Sd:1 Sp:0003
+120: Ch0:  e4 Co: 002 Sp:3.000 Ti:000 Tm:1180 Sd:1 Sp:0008
+140: Ch0:  e4 Co: 001 Sp:3.000 Ti:000 Tm:1400 Sd:1 Sp:0008
+160: Ch0:  e4 Co: 000 Sp:3.000 Ti:000 Tm:1680 Sd:1 Sp:0008
+180: Ch0:  f4 Co: 003 Sp:4.000 Ti:000 Tm:1860 Sd:1 Sp:0013
+195: Ch0:  f4 Co: 002 Sp:4.000 Ti:000 Tm:1a40 Sd:1 Sp:0013
+210: Ch0:  f4 Co: 001 Sp:4.000 Ti:000 Tm:1c20 Sd:1 Sp:0013
+225: Ch0:  f4 Co: 000 Sp:4.000 Ti:000 Tm:1e00 Sd:1 Sp:0013
+240: Ch0:  g4 Co: 004 Sp:5.000 Ti:000 Tm:1f80 Sd:1 Sp:0018
+252: Ch0:  g4 Co: 003 Sp:5.000 Ti:000 Tm:2100 Sd:1 Sp:0018
+264: Ch0:  g4 Co: 002 Sp:5.000 Ti:000 Tm:2280 Sd:1 Sp:0018
+276: Ch0:  g4 Co: 001 Sp:5.000 Ti:000 Tm:2400 Sd:1 Sp:0018
+288: Ch0:  g4 Co: 000 Sp:5.000 Ti:000 Tm:2580 Sd:1 Sp:0018
+300: Ch0:  a4 Co: 005 Sp:6.000 Ti:000 Tm:26c0 Sd:1 Sp:0023
+310: Ch0:  a4 Co: 004 Sp:6.000 Ti:000 Tm:2800 Sd:1 Sp:0023
+320: Ch0:  a4 Co: 003 Sp:6.000 Ti:000 Tm:2940 Sd:1 Sp:0023
+330: Ch0:  a4 Co: 002 Sp:6.000 Ti:000 Tm:2a80 Sd:1 Sp:0023
+340: Ch0:  a4 Co: 001 Sp:6.000 Ti:000 Tm:2bc0 Sd:1 Sp:0023
+350: Ch0:  a4 Co: 000 Sp:6.000 Ti:000 Tm:2d00 Sd:1 Sp:0023
+360: Ch0:  b4 Co: 006 Sp:7.000 Ti:000 Tm:2e12 Sd:1 Sp:0028
+369: Ch0:  b4 Co: 005 Sp:7.000 Ti:000 Tm:2f24 Sd:1 Sp:0028
+378: Ch0:  b4 Co: 004 Sp:7.000 Ti:000 Tm:3036 Sd:1 Sp:0028
+386: Ch0:  b4 Co: 003 Sp:7.000 Ti:000 Tm:3148 Sd:1 Sp:0028
+395: Ch0:  b4 Co: 002 Sp:7.000 Ti:000 Tm:325a Sd:1 Sp:0028
+403: Ch0:  b4 Co: 001 Sp:7.000 Ti:000 Tm:336c Sd:1 Sp:0028
+412: Ch0:  b4 Co: 000 Sp:7.000 Ti:000 Tm:347e Sd:1 Sp:0028
+420: Ch0:  c5 Co: 007 Sp:8.000 Ti:000 Tm:356e Sd:1 Sp:0033
+428: Ch0:  c5 Co: 006 Sp:8.000 Ti:000 Tm:365e Sd:1 Sp:0033
+435: Ch0:  c5 Co: 005 Sp:8.000 Ti:000 Tm:374e Sd:1 Sp:0033
+443: Ch0:  c5 Co: 004 Sp:8.000 Ti:000 Tm:383e Sd:1 Sp:0033
+450: Ch0:  c5 Co: 003 Sp:8.000 Ti:000 Tm:392e Sd:1 Sp:0033
+458: Ch0:  c5 Co: 002 Sp:8.000 Ti:000 Tm:3a1e Sd:1 Sp:0033
+465: Ch0:  c5 Co: 001 Sp:8.000 Ti:000 Tm:3b0e Sd:1 Sp:0033
+473: Ch0:  c5 Co: 000 Sp:8.000 Ti:000 Tm:3bfe Sd:1 Sp:0033
+480: Ch0:  d5 Co: 008 Sp:9.000 Ti:000 Tm:3cd3 Sd:1 Sp:0038
+487: Ch0:  d5 Co: 007 Sp:9.000 Ti:000 Tm:3da8 Sd:1 Sp:0038
+494: Ch0:  d5 Co: 006 Sp:9.000 Ti:000 Tm:3e7d Sd:1 Sp:0038
+500: Ch0:  d5 Co: 005 Sp:9.000 Ti:000 Tm:3f52 Sd:1 Sp:0038
+507: Ch0:  d5 Co: 004 Sp:9.000 Ti:000 Tm:4027 Sd:1 Sp:0038
+514: Ch0:  d5 Co: 003 Sp:9.000 Ti:000 Tm:40fc Sd:1 Sp:0038
+520: Ch0:  d5 Co: 002 Sp:9.000 Ti:000 Tm:41d1 Sd:1 Sp:0038
+527: Ch0:  d5 Co: 001 Sp:9.000 Ti:000 Tm:42a6 Sd:1 Sp:0038
+534: Ch0:  d5 Co: 000 Sp:9.000 Ti:000 Tm:437b Sd:1 Sp:0038
+540: Ch0:  e5 Co: 009 Sp:10.000 Ti:000 Tm:443b Sd:1 Sp:0043
+546: Ch0:  e5 Co: 008 Sp:10.000 Ti:000 Tm:44fb Sd:1 Sp:0043
+552: Ch0:  e5 Co: 007 Sp:10.000 Ti:000 Tm:45bb Sd:1 Sp:0043
+558: Ch0:  e5 Co: 006 Sp:10.000 Ti:000 Tm:467b Sd:1 Sp:0043
+564: Ch0:  e5 Co: 005 Sp:10.000 Ti:000 Tm:473b Sd:1 Sp:0043
+570: Ch0:  e5 Co: 004 Sp:10.000 Ti:000 Tm:47fb Sd:1 Sp:0043
+576: Ch0:  e5 Co: 003 Sp:10.000 Ti:000 Tm:48bb Sd:1 Sp:0043
+582: Ch0:  e5 Co: 002 Sp:10.000 Ti:000 Tm:497b Sd:1 Sp:0043
+588: Ch0:  e5 Co: 001 Sp:10.000 Ti:000 Tm:4a3b Sd:1 Sp:0043
+594: Ch0:  e5 Co: 000 Sp:10.000 Ti:000 Tm:4afb Sd:1 Sp:0043
+600: Ch0:  f5 Co: 010 Sp:11.000 Ti:000 Tm:4ba9 Sd:1 Sp:0049
+606: Ch0:  f5 Co: 009 Sp:11.000 Ti:000 Tm:4c57 Sd:1 Sp:0049
+611: Ch0:  f5 Co: 008 Sp:11.000 Ti:000 Tm:4d05 Sd:1 Sp:0049
+617: Ch0:  f5 Co: 007 Sp:11.000 Ti:000 Tm:4db3 Sd:1 Sp:0049
+622: Ch0:  f5 Co: 006 Sp:11.000 Ti:000 Tm:4e61 Sd:1 Sp:0049
+628: Ch0:  f5 Co: 005 Sp:11.000 Ti:000 Tm:4f0f Sd:1 Sp:0049
+633: Ch0:  f5 Co: 004 Sp:11.000 Ti:000 Tm:4fbd Sd:1 Sp:0049
+638: Ch0:  f5 Co: 003 Sp:11.000 Ti:000 Tm:506b Sd:1 Sp:0049
+644: Ch0:  f5 Co: 002 Sp:11.000 Ti:000 Tm:5119 Sd:1 Sp:0049
+649: Ch0:  f5 Co: 001 Sp:11.000 Ti:000 Tm:51c7 Sd:1 Sp:0049
+655: Ch0:  f5 Co: 000 Sp:11.000 Ti:000 Tm:5275 Sd:1 Sp:0049
+660: Ch0:  g5 Co: 011 Sp:12.000 Ti:000 Tm:5315 Sd:1 Sp:0055
+665: Ch0:  g5 Co: 010 Sp:12.000 Ti:000 Tm:53b5 Sd:1 Sp:0055
+670: Ch0:  g5 Co: 009 Sp:12.000 Ti:000 Tm:5455 Sd:1 Sp:0055
+675: Ch0:  g5 Co: 008 Sp:12.000 Ti:000 Tm:54f5 Sd:1 Sp:0055
+680: Ch0:  g5 Co: 007 Sp:12.000 Ti:000 Tm:5595 Sd:1 Sp:0055
+685: Ch0:  g5 Co: 006 Sp:12.000 Ti:000 Tm:5635 Sd:1 Sp:0055
+690: Ch0:  g5 Co: 005 Sp:12.000 Ti:000 Tm:56d5 Sd:1 Sp:0055
+695: Ch0:  g5 Co: 004 Sp:12.000 Ti:000 Tm:5775 Sd:1 Sp:0055
+700: Ch0:  g5 Co: 003 Sp:12.000 Ti:000 Tm:5815 Sd:1 Sp:0055
+705: Ch0:  g5 Co: 002 Sp:12.000 Ti:000 Tm:58b5 Sd:1 Sp:0055
+710: Ch0:  g5 Co: 001 Sp:12.000 Ti:000 Tm:5955 Sd:1 Sp:0055
+715: Ch0:  g5 Co: 000 Sp:12.000 Ti:000 Tm:59f5 Sd:1 Sp:0055
+720: Ch0:  a5 Co: 012 Sp:13.000 Ti:000 Tm:5a88 Sd:1 Sp:0061
+725: Ch0:  a5 Co: 011 Sp:13.000 Ti:000 Tm:5b1b Sd:1 Sp:0061
+729: Ch0:  a5 Co: 010 Sp:13.000 Ti:000 Tm:5bae Sd:1 Sp:0061
+734: Ch0:  a5 Co: 009 Sp:13.000 Ti:000 Tm:5c41 Sd:1 Sp:0061
+739: Ch0:  a5 Co: 008 Sp:13.000 Ti:000 Tm:5cd4 Sd:1 Sp:0061
+743: Ch0:  a5 Co: 007 Sp:13.000 Ti:000 Tm:5d67 Sd:1 Sp:0061
+748: Ch0:  a5 Co: 006 Sp:13.000 Ti:000 Tm:5dfa Sd:1 Sp:0061
+752: Ch0:  a5 Co: 005 Sp:13.000 Ti:000 Tm:5e8d Sd:1 Sp:0061
+757: Ch0:  a5 Co: 004 Sp:13.000 Ti:000 Tm:5f20 Sd:1 Sp:0061
+761: Ch0:  a5 Co: 003 Sp:13.000 Ti:000 Tm:5fb3 Sd:1 Sp:0061
+766: Ch0:  a5 Co: 002 Sp:13.000 Ti:000 Tm:6046 Sd:1 Sp:0061
+771: Ch0:  a5 Co: 001 Sp:13.000 Ti:000 Tm:60d9 Sd:1 Sp:0061
+775: Ch0:  a5 Co: 000 Sp:13.000 Ti:000 Tm:616c Sd:1 Sp:0061
+780: Ch0:  b5 Co: 013 Sp:14.000 Ti:000 Tm:61f5 Sd:1 Sp:0067
+784: Ch0:  b5 Co: 012 Sp:14.000 Ti:000 Tm:627e Sd:1 Sp:0067
+788: Ch0:  b5 Co: 011 Sp:14.000 Ti:000 Tm:6307 Sd:1 Sp:0067
+793: Ch0:  b5 Co: 010 Sp:14.000 Ti:000 Tm:6390 Sd:1 Sp:0067
+797: Ch0:  b5 Co: 009 Sp:14.000 Ti:000 Tm:6419 Sd:1 Sp:0067
+801: Ch0:  b5 Co: 008 Sp:14.000 Ti:000 Tm:64a2 Sd:1 Sp:0067
+806: Ch0:  b5 Co: 007 Sp:14.000 Ti:000 Tm:652b Sd:1 Sp:0067
+810: Ch0:  b5 Co: 006 Sp:14.000 Ti:000 Tm:65b4 Sd:1 Sp:0067
+814: Ch0:  b5 Co: 005 Sp:14.000 Ti:000 Tm:663d Sd:1 Sp:0067
+818: Ch0:  b5 Co: 004 Sp:14.000 Ti:000 Tm:66c6 Sd:1 Sp:0067
+823: Ch0:  b5 Co: 003 Sp:14.000 Ti:000 Tm:674f Sd:1 Sp:0067
+827: Ch0:  b5 Co: 002 Sp:14.000 Ti:000 Tm:67d8 Sd:1 Sp:0067
+831: Ch0:  b5 Co: 001 Sp:14.000 Ti:000 Tm:6861 Sd:1 Sp:0067
+836: Ch0:  b5 Co: 000 Sp:14.000 Ti:000 Tm:68ea Sd:1 Sp:0067
+840: Ch0:  c6 Co: 014 Sp:15.000 Ti:000 Tm:696a Sd:1 Sp:0073
+844: Ch0:  c6 Co: 013 Sp:15.000 Ti:000 Tm:69ea Sd:1 Sp:0073
+848: Ch0:  c6 Co: 012 Sp:15.000 Ti:000 Tm:6a6a Sd:1 Sp:0073
+852: Ch0:  c6 Co: 011 Sp:15.000 Ti:000 Tm:6aea Sd:1 Sp:0073
+856: Ch0:  c6 Co: 010 Sp:15.000 Ti:000 Tm:6b6a Sd:1 Sp:0073
+860: Ch0:  c6 Co: 009 Sp:15.000 Ti:000 Tm:6bea Sd:1 Sp:0073
+864: Ch0:  c6 Co: 008 Sp:15.000 Ti:000 Tm:6c6a Sd:1 Sp:0073
+868: Ch0:  c6 Co: 007 Sp:15.000 Ti:000 Tm:6cea Sd:1 Sp:0073
+872: Ch0:  c6 Co: 006 Sp:15.000 Ti:000 Tm:6d6a Sd:1 Sp:0073
+876: Ch0:  c6 Co: 005 Sp:15.000 Ti:000 Tm:6dea Sd:1 Sp:0073
+880: Ch0:  c6 Co: 004 Sp:15.000 Ti:000 Tm:6e6a Sd:1 Sp:0073
+884: Ch0:  c6 Co: 003 Sp:15.000 Ti:000 Tm:6eea Sd:1 Sp:0073
+888: Ch0:  c6 Co: 002 Sp:15.000 Ti:000 Tm:6f6a Sd:1 Sp:0073
+892: Ch0:  c6 Co: 001 Sp:15.000 Ti:000 Tm:6fea Sd:1 Sp:0073
+896: Ch0:  c6 Co: 000 Sp:15.000 Ti:000 Tm:706a Sd:1 Sp:0073
+900: Ch0:  d6 Co: 015 Sp:16.000 Ti:000 Tm:70e2 Sd:1 Sp:0079
+904: Ch0:  d6 Co: 014 Sp:16.000 Ti:000 Tm:715a Sd:1 Sp:0079
+907: Ch0:  d6 Co: 013 Sp:16.000 Ti:000 Tm:71d2 Sd:1 Sp:0079
+911: Ch0:  d6 Co: 012 Sp:16.000 Ti:000 Tm:724a Sd:1 Sp:0079
+915: Ch0:  d6 Co: 011 Sp:16.000 Ti:000 Tm:72c2 Sd:1 Sp:0079
+919: Ch0:  d6 Co: 010 Sp:16.000 Ti:000 Tm:733a Sd:1 Sp:0079
+922: Ch0:  d6 Co: 009 Sp:16.000 Ti:000 Tm:73b2 Sd:1 Sp:0079
+926: Ch0:  d6 Co: 008 Sp:16.000 Ti:000 Tm:742a Sd:1 Sp:0079
+930: Ch0:  d6 Co: 007 Sp:16.000 Ti:000 Tm:74a2 Sd:1 Sp:0079
+934: Ch0:  d6 Co: 006 Sp:16.000 Ti:000 Tm:751a Sd:1 Sp:0079
+937: Ch0:  d6 Co: 005 Sp:16.000 Ti:000 Tm:7592 Sd:1 Sp:0079
+941: Ch0:  d6 Co: 004 Sp:16.000 Ti:000 Tm:760a Sd:1 Sp:0079
+945: Ch0:  d6 Co: 003 Sp:16.000 Ti:000 Tm:7682 Sd:1 Sp:0079
+949: Ch0:  d6 Co: 002 Sp:16.000 Ti:000 Tm:76fa Sd:1 Sp:0079
+952: Ch0:  d6 Co: 001 Sp:16.000 Ti:000 Tm:7772 Sd:1 Sp:0079
+956: Ch0:  d6 Co: 000 Sp:16.000 Ti:000 Tm:77ea Sd:1 Sp:0079
 960: END

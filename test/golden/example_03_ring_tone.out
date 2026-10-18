@@ -62,37 +62,37 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  a3 Co: 007 Sp:8.000 Ti:000 Tm:00f0 Sd:1
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
-008: Ch0:  e3 Co: 006 Sp:8.000 Ti:000 Tm:01e0 Sd:1
-015: Ch0:  e3 Co: 005 Sp:8.000 Ti:000 Tm:02d0 Sd:1
-023: Ch0:  a3 Co: 004 Sp:8.000 Ti:000 Tm:03c0 Sd:1
-030: Ch0:  e3 Co: 003 Sp:8.000 Ti:000 Tm:04b0 Sd:1
-038: Ch0:  c4 Co: 002 Sp:8.000 Ti:000 Tm:05a0 Sd:1
-045: Ch0:  c4 Co: 001 Sp:8.000 Ti:000 Tm:0690 Sd:1
-053: Ch0:  e3 Co: 000 Sp:8.000 Ti:000 Tm:0780 Sd:1
-060: Ch0:  c4 Co: 007 Sp:8.000 Ti:000 Tm:0870 Sd:1
-068: Ch0:  g3 Co: 006 Sp:8.000 Ti:000 Tm:0960 Sd:1
-075: Ch0:  g3 Co: 005 Sp:8.000 Ti:000 Tm:0a50 Sd:1
-083: Ch0:  c4 Co: 004 Sp:8.000 Ti:000 Tm:0b40 Sd:1
-090: Ch0:  g3 Co: 003 Sp:8.000 Ti:000 Tm:0c30 Sd:1
-098: Ch0:  d3 Co: 002 Sp:8.000 Ti:000 Tm:0d20 Sd:1
-105: Ch0:  d3 Co: 001 Sp:8.000 Ti:000 Tm:0e10 Sd:1
-113: Ch0:  g3 Co: 000 Sp:8.000 Ti:000 Tm:0f00 Sd:1
-120: Ch0:  d3 Co: 007 Sp:8.000 Ti:000 Tm:0ff0 Sd:1
-128: Ch0:  b3 Co: 006 Sp:8.000 Ti:000 Tm:10e0 Sd:1
-135: Ch0:  b3 Co: 005 Sp:8.000 Ti:000 Tm:11d0 Sd:1
-143: Ch0:  d3 Co: 004 Sp:8.000 Ti:000 Tm:12c0 Sd:1
-150: Ch0:  b3 Co: 003 Sp:8.000 Ti:000 Tm:13b0 Sd:1
-158: Ch0:  f3 Co: 002 Sp:8.000 Ti:000 Tm:14a0 Sd:1
-165: Ch0:  f3 Co: 001 Sp:8.000 Ti:000 Tm:1590 Sd:1
-173: Ch0:  b3 Co: 000 Sp:8.000 Ti:000 Tm:1680 Sd:1
-180: Ch0:  f3 Co: 007 Sp:8.000 Ti:000 Tm:1770 Sd:1
-188: Ch0:  c3 Co: 006 Sp:8.000 Ti:000 Tm:1860 Sd:1
-195: Ch0:  c3 Co: 005 Sp:8.000 Ti:000 Tm:1950 Sd:1
-203: Ch0:  f3 Co: 004 Sp:8.000 Ti:000 Tm:1a40 Sd:1
-210: Ch0:  c3 Co: 003 Sp:8.000 Ti:000 Tm:1b30 Sd:1
-218: Ch0:  a3 Co: 002 Sp:8.000 Ti:000 Tm:1c20 Sd:1
-225: Ch0:  a3 Co: 001 Sp:8.000 Ti:000 Tm:1d10 Sd:1
-233: Ch0:  c3 Co: 000 Sp:8.000 Ti:000 Tm:1e00 Sd:1
+000: Ch0:  a3 Co: 007 Sp:8.000 Ti:000 Tm:00f0 Sd:1 Sp:0206
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
+008: Ch0:  e3 Co: 006 Sp:8.000 Ti:000 Tm:01e0 Sd:1 Sp:0209
+015: Ch0:  e3 Co: 005 Sp:8.000 Ti:000 Tm:02d0 Sd:1 Sp:0212
+023: Ch0:  a3 Co: 004 Sp:8.000 Ti:000 Tm:03c0 Sd:1 Sp:0215
+030: Ch0:  e3 Co: 003 Sp:8.000 Ti:000 Tm:04b0 Sd:1 Sp:0218
+038: Ch0:  c4 Co: 002 Sp:8.000 Ti:000 Tm:05a0 Sd:1 Sp:0221
+045: Ch0:  c4 Co: 001 Sp:8.000 Ti:000 Tm:0690 Sd:1 Sp:0224
+053: Ch0:  e3 Co: 000 Sp:8.000 Ti:000 Tm:0780 Sd:1 Sp:0227
+060: Ch0:  c4 Co: 007 Sp:8.000 Ti:000 Tm:0870 Sd:1 Sp:0232
+068: Ch0:  g3 Co: 006 Sp:8.000 Ti:000 Tm:0960 Sd:1 Sp:0235
+075: Ch0:  g3 Co: 005 Sp:8.000 Ti:000 Tm:0a50 Sd:1 Sp:0238
+083: Ch0:  c4 Co: 004 Sp:8.000 Ti:000 Tm:0b40 Sd:1 Sp:0241
+090: Ch0:  g3 Co: 003 Sp:8.000 Ti:000 Tm:0c30 Sd:1 Sp:0244
+098: Ch0:  d3 Co: 002 Sp:8.000 Ti:000 Tm:0d20 Sd:1 Sp:0247
+105: Ch0:  d3 Co: 001 Sp:8.000 Ti:000 Tm:0e10 Sd:1 Sp:0250
+113: Ch0:  g3 Co: 000 Sp:8.000 Ti:000 Tm:0f00 Sd:1 Sp:0253
+120: Ch0:  d3 Co: 007 Sp:8.000 Ti:000 Tm:0ff0 Sd:1 Sp:0258
+128: Ch0:  b3 Co: 006 Sp:8.000 Ti:000 Tm:10e0 Sd:1 Sp:0261
+135: Ch0:  b3 Co: 005 Sp:8.000 Ti:000 Tm:11d0 Sd:1 Sp:0264
+143: Ch0:  d3 Co: 004 Sp:8.000 Ti:000 Tm:12c0 Sd:1 Sp:0267
+150: Ch0:  b3 Co: 003 Sp:8.000 Ti:000 Tm:13b0 Sd:1 Sp:0270
+158: Ch0:  f3 Co: 002 Sp:8.000 Ti:000 Tm:14a0 Sd:1 Sp:0273
+165: Ch0:  f3 Co: 001 Sp:8.000 Ti:000 Tm:1590 Sd:1 Sp:0276
+173: Ch0:  b3 Co: 000 Sp:8.000 Ti:000 Tm:1680 Sd:1 Sp:0279
+180: Ch0:  f3 Co: 007 Sp:8.000 Ti:000 Tm:1770 Sd:1 Sp:0284
+188: Ch0:  c3 Co: 006 Sp:8.000 Ti:000 Tm:1860 Sd:1 Sp:0287
+195: Ch0:  c3 Co: 005 Sp:8.000 Ti:000 Tm:1950 Sd:1 Sp:0290
+203: Ch0:  f3 Co: 004 Sp:8.000 Ti:000 Tm:1a40 Sd:1 Sp:0293
+210: Ch0:  c3 Co: 003 Sp:8.000 Ti:000 Tm:1b30 Sd:1 Sp:0296
+218: Ch0:  a3 Co: 002 Sp:8.000 Ti:000 Tm:1c20 Sd:1 Sp:0299
+225: Ch0:  a3 Co: 001 Sp:8.000 Ti:000 Tm:1d10 Sd:1 Sp:0302
+233: Ch0:  c3 Co: 000 Sp:8.000 Ti:000 Tm:1e00 Sd:1 Sp:0305
 240: END

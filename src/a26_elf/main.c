@@ -561,7 +561,6 @@ RAM_FUNC void vram_del_char_at(uint8_t col, uint8_t row){
     }
 }
 
-
 RAM_FUNC void vram_put_underscore(uint8_t col, uint8_t row) {
     // BUGBUG: Hacky
     uint8_t pair = col >> 1;
@@ -604,6 +603,17 @@ RAM_FUNC void vram_del_underscore(uint8_t col, uint8_t row) {
     }
 }
 
+RAM_FUNC void vram_del_channel_playback_cursor(uint16_t cursor) {
+    uint8_t col = cursor % ROW_LENGTH;
+    uint8_t row = cursor / ROW_LENGTH;
+    vram_del_underscore(col, row);
+}
+
+RAM_FUNC void vram_put_channel_playback_cursor(uint16_t cursor) {
+    uint8_t col = cursor % ROW_LENGTH;
+    uint8_t row = cursor / ROW_LENGTH;
+    vram_put_underscore(col, row);
+}
 
 RAM_FUNC void vram_write_uint16(uint8_t col, uint8_t row, uint16_t val) {
     vram_write_char_at(col + 0, row, '0' + (val / 10000));
@@ -729,15 +739,19 @@ int elf_main(uint32_t* args)
     vcsStartOverblank();
 
     repl_init();
-    init_context(repl_storage, progRAM0, progRAM1, MAX_PROGRAM_SIZE, ROW_LENGTH);
+    init_context(repl_storage, progRAM0, progRAM1, repl_index, MAX_PROGRAM_SIZE, ROW_LENGTH);
     reset_compiler_state();
     reset_playback_state();
 
     repl_load_data(example_library[0]);
 
     //refresh_source_display();
-    int last_col = cursor_col;
-    int last_row = cursor_row;
+    uint8_t last_col = cursor_col;
+    uint8_t last_row = cursor_row;
+    uint16_t last_channel_playback_cursor[MAX_CHANNELS];
+    for (int i = 0; i < MAX_CHANNELS; i++) {
+        last_channel_playback_cursor[i] = channel_playback_cursor[i];
+    }
 
     // run
 	uint16_t frameCount = 0;
@@ -777,6 +791,12 @@ int elf_main(uint32_t* args)
         last_col = cursor_col;
         last_row = cursor_row;
         vram_put_underscore(last_col, last_row);
+
+        for (int i = 0; i < MAX_CHANNELS; i++) {
+           vram_del_channel_playback_cursor(last_channel_playback_cursor[i]);
+           last_channel_playback_cursor[i] = channel_playback_cursor[i];
+           vram_put_channel_playback_cursor(last_channel_playback_cursor[i]);
+        }
 
         refresh_source_display();
         refresh_status_bar();

@@ -140,6 +140,11 @@
 #define ERROR_OPERATOR_STACK_OVERFLOW 5
 #define ERROR_PARSE_TREE_OVERFLOW 6
 #define ERROR_UNMATCHED_CLOSE 7
+#define ERROR_PROGRAM_TOO_LARGE 8
+
+/* upper bound on IL bytes a single token can emit (alternator open + branch + wrapped
+   skip, or closing operators + IL_STOP); compilation stops this far short of capacity */
+#define IL_MAX_TOKEN_BYTES 24
 
 #define BASE_CPS 60
 #define BASE_CYCLE_FRACTION 0x20
@@ -154,6 +159,7 @@ typedef struct __PACKED__ {
     speed_t speed;
     int8_t count;
     uint8_t skip;
+    uint16_t source_pos;
 } CycleActivation;
 
 extern const uint8_t *token_src;
@@ -164,11 +170,12 @@ extern char token[MAX_TOKEN_LEN];
 
 extern uint8_t error_code;
 extern uint8_t error_op;
-extern int8_t  error_index;
+extern offset_t error_index;
 
 extern uint8_t *playback_buffer;
 extern uint8_t *channel_playback_queue[MAX_CHANNELS];
 extern uint8_t *channel_playback_index[MAX_CHANNELS];
+extern uint16_t channel_playback_cursor[MAX_CHANNELS];
 
 // the cycle activation stack. 
 // each channel gets a stack of depth ACTIVATION_STACK_SIZE / MAX_CHANNELS 
@@ -183,9 +190,10 @@ extern uint8_t channel_adsr[MAX_CHANNELS];
 extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
+extern uint16_t channel_source_start_offset[MAX_CHANNELS];
 extern uint16_t global_clock;
 
-void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, offset_t queue_cap, offset_t line_length);
+void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, uint8_t *src_index, offset_t queue_cap, offset_t line_length);
 void reset_compiler_state();
 void swap_code_buffers();    
 void reset_playback_state();    

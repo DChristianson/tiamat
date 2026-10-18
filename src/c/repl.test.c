@@ -3,8 +3,8 @@
 
 static void print_screen()
 {
-    for (int16_t r = 0; r < REPL_DISPLAY_ROWS; ++r) {
-        for (int16_t c = 0; c < REPL_DISPLAY_COLS; ++c) {
+    for (int16_t r = 0; r < REPL_BUFFER_ROWS; ++r) {
+        for (int16_t c = 0; c < REPL_BUFFER_COLS; ++c) {
             uint8_t ch = repl_get_char(r, c);
             if (ch == ' ') putchar('.');
             else if (ch >= 32 && ch < 127) putchar((char)ch);
@@ -49,8 +49,8 @@ int16_t main(void)
     printf("After insert 'X' at start of row0 (insert mode):\n");
     print_screen();
 
-    for (int r = 0; r < REPL_DISPLAY_ROWS; ++r) {
-        for (int c = 0; c < REPL_DISPLAY_COLS; ++c) {
+    for (int r = 0; r < REPL_BUFFER_ROWS; ++r) {
+        for (int c = 0; c < REPL_BUFFER_COLS; ++c) {
             repl_process_key((uint8_t)'X');
        }
     }
@@ -75,7 +75,7 @@ int16_t main(void)
     print_screen();
 
     repl_set_cursor(0, 0);
-    for (int r = 0; r < REPL_DISPLAY_ROWS; ++r) {
+    for (int r = 0; r < REPL_BUFFER_ROWS; ++r) {
         repl_process_key(KEY_ESCAPE);
         repl_process_key('d');
     }

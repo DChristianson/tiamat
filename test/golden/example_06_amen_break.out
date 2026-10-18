@@ -11,131 +11,131 @@ ch1:
 [rd!5 <rd@3 cr> rd!2]
 
 
-Compiled output (273 bytes):
+Compiled output (293 bytes):
 ---------------
 000: IL_CYCLE speed: 4.000, count: 4, skip: 0
 005: IL_CYCLE speed: 1.000, count: 1, skip: 0
 010: IL_ALTER modulus: 2, index: 0
-013: IL_DBCNE offset: 26
-016: IL_CYCLE speed: 2.000, count: 6, skip: 0
-021: EVENT code: 85 = S01
-022: EVENT code: 85 = S01
-023: IL_BCNE offset: 21
-026: IL_DBCNE offset: 48
-029: IL_CYCLE speed: 4.000, count: 3, skip: 0
-034: EVENT code: 0 = ---
-035: EVENT code: 87 = S03
-036: IL_CYCLE speed: 1.000, count: 2, skip: 0
-041: EVENT code: 85 = S01
-042: IL_BCNE offset: 41
-045: IL_BCNE offset: 34
-048: IL_BCNE offset: 13
-051: IL_BCNE offset: 10
-054: IL_CYCLE speed: 4.000, count: 2, skip: 0
-059: IL_CYCLE speed: 0.332, count: 1, skip: 0
-064: EVENT code: 87 = S03
-065: IL_BCNE offset: 64
+013: IL_DBCNE offset: 28, next_source_pos: 31
+018: IL_CYCLE speed: 2.000, count: 6, skip: 0
+023: EVENT code: 85 = S01
+024: EVENT code: 85 = S01
+025: IL_BCNE offset: 23
+028: IL_DBCNE offset: 52, next_source_pos: 42
+033: IL_CYCLE speed: 4.000, count: 3, skip: 0
+038: EVENT code: 0 = ---
+039: EVENT code: 87 = S03
+040: IL_CYCLE speed: 1.000, count: 2, skip: 0
+045: EVENT code: 85 = S01
+046: IL_BCNE offset: 45
+049: IL_BCNE offset: 38
+052: IL_BCNE offset: 13
+055: IL_BCNE offset: 10
+058: IL_CYCLE speed: 4.000, count: 2, skip: 0
+063: IL_CYCLE speed: 0.332, count: 1, skip: 0
 068: EVENT code: 87 = S03
-069: IL_BCNE offset: 59
-072: IL_CYCLE speed: 1.000, count: 1, skip: 0
-077: IL_ALTER modulus: 2, index: 0
-080: IL_DBCNE offset: 102
-083: IL_CYCLE speed: 4.000, count: 6, skip: 0
-088: EVENT code: 0 = ---
-089: EVENT code: 87 = S03
-090: IL_CYCLE speed: 1.000, count: 2, skip: 0
-095: EVENT code: 85 = S01
-096: IL_BCNE offset: 95
-099: IL_BCNE offset: 88
-102: IL_DBCNE offset: 124
-105: IL_CYCLE speed: 4.000, count: 6, skip: 0
-110: EVENT code: 0 = ---
-111: EVENT code: 87 = S03
-112: IL_CYCLE speed: 0.500, count: 1, skip: 0
-117: EVENT code: 85 = S01
-118: IL_BCNE offset: 117
-121: IL_BCNE offset: 110
-124: IL_BCNE offset: 80
-127: IL_BCNE offset: 77
-130: IL_CYCLE speed: 1.000, count: 1, skip: 0
-135: IL_ALTER modulus: 4, index: 0
-138: IL_DBCNE offset: 159
-141: IL_CYCLE speed: 4.000, count: 2, skip: 0
-146: IL_CYCLE speed: 0.332, count: 1, skip: 0
-151: EVENT code: 87 = S03
-152: IL_BCNE offset: 151
-155: EVENT code: 87 = S03
-156: IL_BCNE offset: 146
-159: IL_DBCNE offset: 180
-162: IL_CYCLE speed: 4.000, count: 2, skip: 0
-167: IL_CYCLE speed: 0.332, count: 1, skip: 0
-172: EVENT code: 87 = S03
-173: IL_BCNE offset: 172
-176: EVENT code: 87 = S03
-177: IL_BCNE offset: 167
-180: IL_DBCNE offset: 193
-183: IL_CYCLE speed: 2.000, count: 2, skip: 0
-188: EVENT code: 0 = ---
-189: EVENT code: 87 = S03
-190: IL_BCNE offset: 188
-193: IL_DBCNE offset: 206
-196: IL_CYCLE speed: 2.000, count: 2, skip: 0
-201: EVENT code: 0 = ---
-202: EVENT code: 87 = S03
-203: IL_BCNE offset: 201
-206: IL_BCNE offset: 138
-209: IL_BCNE offset: 135
-212: IL_BCNE offset: 5
-215: IL_STOP
-216: IL_CYCLE speed: 8.000, count: 3, skip: 0
-221: IL_CYCLE speed: 1.000, count: 5, skip: 0
-226: EVENT code: 89 = S05
-227: IL_BCNE offset: 226
-230: IL_CYCLE speed: 1.000, count: 1, skip: 0
-235: IL_ALTER modulus: 2, index: 0
-238: IL_DBCNE offset: 250
-241: IL_CYCLE speed: 0.332, count: 1, skip: 0
-246: EVENT code: 89 = S05
-247: IL_BCNE offset: 246
-250: IL_DBCNE offset: 254
-253: EVENT code: 88 = S04
-254: IL_BCNE offset: 238
-257: IL_BCNE offset: 235
-260: IL_CYCLE speed: 1.000, count: 2, skip: 0
-265: EVENT code: 89 = S05
-266: IL_BCNE offset: 265
-269: IL_BCNE offset: 221
-272: IL_STOP
+069: IL_BCNE offset: 68
+072: EVENT code: 87 = S03
+073: IL_BCNE offset: 63
+076: IL_CYCLE speed: 1.000, count: 1, skip: 0
+081: IL_ALTER modulus: 2, index: 0
+084: IL_DBCNE offset: 108, next_source_pos: 71
+089: IL_CYCLE speed: 4.000, count: 6, skip: 0
+094: EVENT code: 0 = ---
+095: EVENT code: 87 = S03
+096: IL_CYCLE speed: 1.000, count: 2, skip: 0
+101: EVENT code: 85 = S01
+102: IL_BCNE offset: 101
+105: IL_BCNE offset: 94
+108: IL_DBCNE offset: 132, next_source_pos: 84
+113: IL_CYCLE speed: 4.000, count: 6, skip: 0
+118: EVENT code: 0 = ---
+119: EVENT code: 87 = S03
+120: IL_CYCLE speed: 0.500, count: 1, skip: 0
+125: EVENT code: 85 = S01
+126: IL_BCNE offset: 125
+129: IL_BCNE offset: 118
+132: IL_BCNE offset: 84
+135: IL_BCNE offset: 81
+138: IL_CYCLE speed: 1.000, count: 1, skip: 0
+143: IL_ALTER modulus: 4, index: 0
+146: IL_DBCNE offset: 169, next_source_pos: 98
+151: IL_CYCLE speed: 4.000, count: 2, skip: 0
+156: IL_CYCLE speed: 0.332, count: 1, skip: 0
+161: EVENT code: 87 = S03
+162: IL_BCNE offset: 161
+165: EVENT code: 87 = S03
+166: IL_BCNE offset: 156
+169: IL_DBCNE offset: 192, next_source_pos: 108
+174: IL_CYCLE speed: 4.000, count: 2, skip: 0
+179: IL_CYCLE speed: 0.332, count: 1, skip: 0
+184: EVENT code: 87 = S03
+185: IL_BCNE offset: 184
+188: EVENT code: 87 = S03
+189: IL_BCNE offset: 179
+192: IL_DBCNE offset: 207, next_source_pos: 115
+197: IL_CYCLE speed: 2.000, count: 2, skip: 0
+202: EVENT code: 0 = ---
+203: EVENT code: 87 = S03
+204: IL_BCNE offset: 202
+207: IL_DBCNE offset: 222, next_source_pos: 121
+212: IL_CYCLE speed: 2.000, count: 2, skip: 0
+217: EVENT code: 0 = ---
+218: EVENT code: 87 = S03
+219: IL_BCNE offset: 217
+222: IL_BCNE offset: 146
+225: IL_BCNE offset: 143
+228: IL_BCNE offset: 5
+231: IL_STOP
+232: IL_CYCLE speed: 8.000, count: 3, skip: 0
+237: IL_CYCLE speed: 1.000, count: 5, skip: 0
+242: EVENT code: 89 = S05
+243: IL_BCNE offset: 242
+246: IL_CYCLE speed: 1.000, count: 1, skip: 0
+251: IL_ALTER modulus: 2, index: 0
+254: IL_DBCNE offset: 268, next_source_pos: 142
+259: IL_CYCLE speed: 0.332, count: 1, skip: 0
+264: EVENT code: 89 = S05
+265: IL_BCNE offset: 264
+268: IL_DBCNE offset: 274, next_source_pos: 144
+273: EVENT code: 88 = S04
+274: IL_BCNE offset: 254
+277: IL_BCNE offset: 251
+280: IL_CYCLE speed: 1.000, count: 2, skip: 0
+285: EVENT code: 89 = S05
+286: IL_BCNE offset: 285
+289: IL_BCNE offset: 237
+292: IL_STOP
 
 Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
-Channel 1 queue_offset: 216
-000: Ch0: S01 Co: 005 Sp:8.000 Ti:000 Tm:00f0 Sd:4
-000: Ch1: S05 Co: 004 Sp:8.000 Ti:000 Tm:00f0 Sd:2
-008: Ch0: S01 Co: 004 Sp:8.000 Ti:000 Tm:01e0 Sd:4
-008: Ch1: S05 Co: 003 Sp:8.000 Ti:000 Tm:01e0 Sd:2
-015: Ch0: S01 Co: 003 Sp:8.000 Ti:000 Tm:02d0 Sd:4
-015: Ch1: S05 Co: 002 Sp:8.000 Ti:000 Tm:02d0 Sd:2
-023: Ch0: S01 Co: 002 Sp:8.000 Ti:000 Tm:03c0 Sd:4
-023: Ch1: S05 Co: 001 Sp:8.000 Ti:000 Tm:03c0 Sd:2
-030: Ch0: S01 Co: 001 Sp:8.000 Ti:000 Tm:04b0 Sd:4
-030: Ch1: S05 Co: 000 Sp:8.000 Ti:000 Tm:04b0 Sd:2
-038: Ch0: S01 Co: 000 Sp:8.000 Ti:000 Tm:05a0 Sd:4
-038: Ch1: S05 Co: 000 Sp:2.656 Ti:000 Tm:0782 Sd:4
-045: Ch0: S03 Co: 000 Sp:5.313 Ti:000 Tm:0709 Sd:3
-057: Ch0: S03 Co: 000 Sp:16.000 Ti:000 Tm:0781 Sd:2
-061: Ch0: --- Co: 005 Sp:16.000 Ti:000 Tm:07f9 Sd:4
-061: Ch1: S05 Co: 001 Sp:8.000 Ti:000 Tm:0872 Sd:2
-064: Ch0: S03 Co: 004 Sp:16.000 Ti:000 Tm:0871 Sd:4
-068: Ch0: S01 Co: 001 Sp:16.000 Ti:000 Tm:08e9 Sd:5
-068: Ch1: S05 Co: 000 Sp:8.000 Ti:000 Tm:0962 Sd:2
-072: Ch0: S01 Co: 000 Sp:16.000 Ti:000 Tm:0961 Sd:5
-076: Ch0: --- Co: 002 Sp:16.000 Ti:000 Tm:09d9 Sd:4
-076: Ch1: --- Co: -03 Sp:1.000 Ti:000 Tm:10e2 Sd:0
-079: Ch0: S03 Co: 001 Sp:16.000 Ti:000 Tm:0a51 Sd:4
-083: Ch0: S01 Co: 001 Sp:16.000 Ti:000 Tm:0ac9 Sd:5
-087: Ch0: S01 Co: 000 Sp:16.000 Ti:000 Tm:0b41 Sd:5
-091: Ch0: S03 Co: 000 Sp:5.313 Ti:000 Tm:0caa Sd:5
-102: Ch0: S03 Co: 000 Sp:16.000 Ti:000 Tm:0d22 Sd:4
+Channel 1 queue_offset: 232
+000: Ch0: S01 Co: 005 Sp:8.000 Ti:000 Tm:00f0 Sd:4 Sp:0023
+000: Ch1: S05 Co: 004 Sp:8.000 Ti:000 Tm:00f0 Sd:2 Sp:0132
+008: Ch0: S01 Co: 004 Sp:8.000 Ti:000 Tm:01e0 Sd:4 Sp:0026
+008: Ch1: S05 Co: 003 Sp:8.000 Ti:000 Tm:01e0 Sd:2 Sp:0132
+015: Ch0: S01 Co: 003 Sp:8.000 Ti:000 Tm:02d0 Sd:4 Sp:0023
+015: Ch1: S05 Co: 002 Sp:8.000 Ti:000 Tm:02d0 Sd:2 Sp:0132
+023: Ch0: S01 Co: 002 Sp:8.000 Ti:000 Tm:03c0 Sd:4 Sp:0026
+023: Ch1: S05 Co: 001 Sp:8.000 Ti:000 Tm:03c0 Sd:2 Sp:0132
+030: Ch0: S01 Co: 001 Sp:8.000 Ti:000 Tm:04b0 Sd:4 Sp:0023
+030: Ch1: S05 Co: 000 Sp:8.000 Ti:000 Tm:04b0 Sd:2 Sp:0132
+038: Ch0: S01 Co: 000 Sp:8.000 Ti:000 Tm:05a0 Sd:4 Sp:0026
+038: Ch1: S05 Co: 000 Sp:2.656 Ti:000 Tm:0782 Sd:4 Sp:0138
+045: Ch0: S03 Co: 000 Sp:5.313 Ti:000 Tm:0709 Sd:3 Sp:0048
+057: Ch0: S03 Co: 000 Sp:16.000 Ti:000 Tm:0781 Sd:2 Sp:0053
+061: Ch0: --- Co: 005 Sp:16.000 Ti:000 Tm:07f9 Sd:4 Sp:0059
+061: Ch1: S05 Co: 001 Sp:8.000 Ti:000 Tm:0872 Sd:2 Sp:0147
+064: Ch0: S03 Co: 004 Sp:16.000 Ti:000 Tm:0871 Sd:4 Sp:0061
+068: Ch0: S01 Co: 001 Sp:16.000 Ti:000 Tm:08e9 Sd:5 Sp:0064
+068: Ch1: S05 Co: 000 Sp:8.000 Ti:000 Tm:0962 Sd:2 Sp:0147
+072: Ch0: S01 Co: 000 Sp:16.000 Ti:000 Tm:0961 Sd:5 Sp:0064
+076: Ch0: --- Co: 002 Sp:16.000 Ti:000 Tm:09d9 Sd:4 Sp:0059
+076: Ch1: --- Co: -03 Sp:1.000 Ti:000 Tm:10e2 Sd:0 Sp:0147
+079: Ch0: S03 Co: 001 Sp:16.000 Ti:000 Tm:0a51 Sd:4 Sp:0061
+083: Ch0: S01 Co: 001 Sp:16.000 Ti:000 Tm:0ac9 Sd:5 Sp:0064
+087: Ch0: S01 Co: 000 Sp:16.000 Ti:000 Tm:0b41 Sd:5 Sp:0064
+091: Ch0: S03 Co: 000 Sp:5.313 Ti:000 Tm:0caa Sd:5 Sp:0090
+102: Ch0: S03 Co: 000 Sp:16.000 Ti:000 Tm:0d22 Sd:4 Sp:0095
 106: END

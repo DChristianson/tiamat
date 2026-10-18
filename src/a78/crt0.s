@@ -2,7 +2,7 @@
         .export     _exit
         .import     NMIHandler
         .import     __ROM_START__
-        .import     __RAM3_START__, __RAM3_SIZE__
+        .import     __CSTACK_START__, __CSTACK_SIZE__
         .import     initlib, donelib
         .import     zerobss, copydata
         .import     push0, _main
@@ -28,9 +28,9 @@ start:
         txs
 
         ; Set up parameter stack
-        lda     #<(__RAM3_START__ + __RAM3_SIZE__)
+        lda     #<(__CSTACK_START__ + __CSTACK_SIZE__)
         sta     c_sp
-        lda     #>(__RAM3_START__ + __RAM3_SIZE__)
+        lda     #>(__CSTACK_START__ + __CSTACK_SIZE__)
         sta     c_sp+1
 
         jsr     copydata

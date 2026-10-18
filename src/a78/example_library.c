@@ -1,7 +1,7 @@
 #include "repl.h"
 
 const uint8_t *example_library[] = {
-	"; TIAMAT 0.1\r" 
+	"; Korobeiniki\r" 
 	"ch0:\r"
 	"[e5 [b4 c5] d5 [c5 b4]]\r"
 	"[a4 [a4 c5] e5 [d5 c5]]\r"

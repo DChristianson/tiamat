@@ -85,5 +85,20 @@
 #define A_7 82
 #define As7 83
 #define B_7 84
+#define S01 85
+#define S02 86
+#define S03 87
+#define S04 88
+#define S05 89
+#define S06 90
+#define S07 91
+#define S08 92
+#define S09 93
+#define S10 94
+#define S11 95
+
+extern const char NOTES_0[96];
+extern const char NOTES_1[96];
+extern const char NOTES_2[96];
 
 #endif /* NOTES_H */

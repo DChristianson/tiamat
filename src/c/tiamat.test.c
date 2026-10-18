@@ -89,7 +89,9 @@ static const char *const _ERROR_CODES[] = {
     "unsupported operator",
     "cycle stack overflow",
     "operator stack overflow",
-    "parse tree overflow"
+    "parse tree overflow",
+    "unmatched close",
+    "program too large"
 };
 
 char _ALL_NOTES[256][4];
@@ -155,6 +157,7 @@ struct PlaybackState {
     uint8_t ticks;
     uint16_t timer;
     uint8_t stack_depth;
+    uint16_t source_pos;
 };
 
 int main(int argc, char *argv[]) {
@@ -178,8 +181,10 @@ int main(int argc, char *argv[]) {
     }
 
     uint8_t out[MAX_PROGRAM_SIZE * 2];
+    uint8_t src_index[SOURCE_INDEX_SIZE];
     memset(out, 0, sizeof(out));
-    init_context(src, out, out + MAX_PROGRAM_SIZE, MAX_PROGRAM_SIZE, 0);
+    memset(src_index, 0, sizeof(src_index));
+    init_context(src, out, out + MAX_PROGRAM_SIZE, src_index, MAX_PROGRAM_SIZE, 0);
     reset_compiler_state();
 
     printf("Source code (%d bytes):\n", src_len);
@@ -223,7 +228,9 @@ int main(int argc, char *argv[]) {
             } else if (c == IL_DBCNE) {
                 uint16_t offset = *((uint16_t *)(output_queue + i));
                 i += sizeof(uint16_t);
-                printf("IL_DBCNE offset: %d\n", offset);
+                uint16_t next_source_pos = *((uint16_t *)(output_queue + i));
+                i += sizeof(uint16_t);
+                printf("IL_DBCNE offset: %d, next_source_pos: %d\n", offset, (int16_t)next_source_pos);
             } else if (c == IL_BCNE) {
                 uint16_t offset = *((uint16_t *)(output_queue + i));
                 i += sizeof(uint16_t);
@@ -284,6 +291,7 @@ int main(int argc, char *argv[]) {
             state->ticks = channel_ticks[ch];
             state->timer = channel_timer[ch];
             state->stack_depth = stack_depth(frame, ch);
+            state->source_pos = channel_playback_cursor[ch];
             if (channel_ticks[ch] != 0xff) {
                 channel_ticks[ch]++;
             }
@@ -305,7 +313,7 @@ int main(int argc, char *argv[]) {
             char speed_text[16];
             format_q8_8(state->speed, speed_text, sizeof(speed_text));
             printf(
-                "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d\n",
+                "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d Sp:%04d\n",
                 cycle,
                 ch,
                 _ALL_NOTES[state->note],
@@ -313,7 +321,8 @@ int main(int argc, char *argv[]) {
                 speed_text,
                 state->ticks,
                 state->timer,
-                state->stack_depth
+                state->stack_depth,
+                state->source_pos
             );
         }
         if (num_playing == 0) {

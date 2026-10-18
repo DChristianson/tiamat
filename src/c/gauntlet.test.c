@@ -16,8 +16,10 @@ void test_run_cycles(const char * src, int sample_rate, const int *cycle_buffer,
     uint8_t out[MAX_OUT_BYTES];
     uint8_t backup[MAX_OUT_BYTES];
     memset(out, 0, sizeof(out));
+    uint8_t src_index[SOURCE_INDEX_SIZE];
     memset(backup, 0, sizeof(backup));
-    init_context(src, out, backup, MAX_PROGRAM_SIZE, 0);
+    memset(src_index, 0, sizeof(src_index));
+    init_context(src, out, backup, src_index, MAX_PROGRAM_SIZE, 0);
     reset_compiler_state();
     // compile
     while (compile_token() > 0) {

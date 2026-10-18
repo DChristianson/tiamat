@@ -70,9 +70,11 @@ int main(void) {
     uint8_t out[TEST_OUT_CAP];
     uint8_t play[TEST_OUT_CAP];
     memset(out, 0, sizeof(out));
+    uint8_t src_index[SOURCE_INDEX_SIZE];
     memset(play, 0, sizeof(play));
+    memset(src_index, 0, sizeof(src_index));
 
-    init_context(src, out, play, TEST_OUT_CAP, 0);
+    init_context(src, out, play, src_index, TEST_OUT_CAP, 0);
     reset_compiler_state();
 
     /* Naturals with no octave (default octave). */

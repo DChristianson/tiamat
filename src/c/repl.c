@@ -8,17 +8,19 @@ extern const uint8_t *example_library[];
 /* Contiguous storage and runtime pointers */
 #ifndef __CC65__
 uint8_t repl_storage[REPL_BUFFER_SIZE + 1]; /* +1 to ensure null termination for string ops */
+uint8_t repl_index[SOURCE_INDEX_SIZE]; /* index for source positions */
 #endif
 #ifdef __TRACK_ROW_STATUS__
-uint8_t row_status[REPL_DISPLAY_ROWS];
+uint8_t row_status[REPL_BUFFER_ROWS];
 #endif
-/* Pointer to logical start of buffer (may be adjusted in future) */
-uint8_t *display_start;
+
 /* Pointer to start of current line */
 uint8_t *current_line;
 
-int16_t cursor_row = 0;
-int16_t cursor_col = 0;
+int8_t viewport_top_row;
+int8_t viewport_bottom_row;
+int8_t cursor_row;
+int8_t cursor_col;
 
 uint8_t editor_mode = 0;
 uint8_t editor_command = 0;
@@ -26,12 +28,14 @@ uint8_t editor_command = 0;
 /* Initialize editor buffer (fills with spaces) */
 void repl_init(void)
 {
-    memset(repl_storage, ' ', (size_t)REPL_DISPLAY_ROWS * (size_t)REPL_DISPLAY_COLS + 1);
+    memset(repl_storage, ' ', (size_t)REPL_BUFFER_ROWS * (size_t)REPL_BUFFER_COLS + 1);
+    memset(repl_index, 0, (size_t)REPL_BUFFER_ROWS * (size_t)REPL_BUFFER_COLS / 8);
 #ifdef __TRACK_ROW_STATUS__
-    memset(row_status, 0, (size_t)REPL_DISPLAY_ROWS);
+    memset(row_status, 0, (size_t)REPL_BUFFER_ROWS);
 #endif
-    display_start = repl_storage;
     current_line = repl_storage;
+    viewport_top_row = 0;
+    viewport_bottom_row = REPL_VIEWPORT_ROWS - 1;
     cursor_row = 0;
     cursor_col = 0;
     editor_mode = 0;
@@ -39,13 +43,13 @@ void repl_init(void)
 
 static inline int16_t repl_display_index(int16_t r, int16_t c)
 {
-    return r * REPL_DISPLAY_COLS + c;
+    return r * REPL_BUFFER_COLS + c;
 }
 
 /* Return pointer to cell at row r, col c relative to logical buffer start */
 static inline uint8_t *repl_cell_ptr(int16_t r, int16_t c)
 {
-    return display_start + repl_display_index(r, c);
+    return repl_storage + repl_display_index(r, c);
 }
 
 /* Get character at (r,c). Returns 0 if out of bounds. */
@@ -68,22 +72,29 @@ void repl_set_cursor(int16_t r, int16_t c)
 {
     if (r < 0) r = 0;
     if (c < 0) c = 0;
-    if (r >= REPL_DISPLAY_ROWS) r = REPL_DISPLAY_ROWS - 1;
-    if (c >= REPL_DISPLAY_COLS) c = REPL_DISPLAY_COLS - 1;
+    if (r >= REPL_BUFFER_ROWS) r = REPL_BUFFER_ROWS - 1;
+    if (c >= REPL_BUFFER_COLS) c = REPL_BUFFER_COLS - 1;
     cursor_row = r;
     cursor_col = c;
+    /* update viewport top */
+    if (cursor_row < viewport_top_row) {
+        viewport_top_row = cursor_row;
+        viewport_bottom_row = viewport_top_row + REPL_VIEWPORT_ROWS - 1;
+    } else if (cursor_row >= viewport_bottom_row) {
+        viewport_top_row = cursor_row - REPL_VIEWPORT_ROWS + 1;
+        viewport_bottom_row = cursor_row;
+    }
     /* update line pointer to start of the cursor's row */
-    current_line = display_start + repl_display_index(cursor_row, 0);
+    current_line = repl_storage + repl_display_index(cursor_row, 0);
 }
 
 /* advance cursor right, wrapping to next line when needed. */
 void repl_advance_cursor(void)
 {
-    if (cursor_col < REPL_DISPLAY_COLS - 1) {
+    if (cursor_col < REPL_BUFFER_COLS - 1) {
         cursor_col++;
-    } else if (cursor_row < REPL_DISPLAY_ROWS - 1) {
-        cursor_col = 0;
-        cursor_row++;
+    } else if (cursor_row < REPL_BUFFER_ROWS - 1) {
+        repl_set_cursor(cursor_row + 1, 0);
     }
 }
 
@@ -95,7 +106,7 @@ void repl_delete_at_cursor(void)
     uint8_t *startp;
     int16_t x;
     startp = repl_cell_ptr(cursor_row, cursor_col);
-    x = REPL_DISPLAY_COLS - cursor_col - 1;
+    x = REPL_BUFFER_COLS - cursor_col - 1;
     while (x--) {
         *startp = *(startp + 1);
         startp++;
@@ -113,8 +124,8 @@ void repl_insert_at_cursor(uint8_t ch)
     // note this requires optimization turned off
     uint8_t *endp;
     int16_t x;
-    endp = repl_cell_ptr(cursor_row, REPL_DISPLAY_COLS - 1);
-    x = REPL_DISPLAY_COLS - cursor_col - 1;
+    endp = repl_cell_ptr(cursor_row, REPL_BUFFER_COLS - 1);
+    x = REPL_BUFFER_COLS - cursor_col - 1;
     while (x--) {
         *endp = *(endp - 1);
         endp--;
@@ -138,16 +149,16 @@ void repl_linefeed_at_cursor(void)
     uint8_t *srcsuffix;
     uint8_t *currow;
 
-    if (cursor_row < 0 || cursor_row >= REPL_DISPLAY_ROWS || cursor_col < 0 || cursor_col >= REPL_DISPLAY_COLS) return;
+    if (cursor_row < 0 || cursor_row >= REPL_BUFFER_ROWS || cursor_col < 0 || cursor_col >= REPL_BUFFER_COLS) return;
 
  
     /* If not last row, shift rows down to make room for a new row at r+1 */
-    if (cursor_row < REPL_DISPLAY_ROWS - 1) {
+    if (cursor_row < REPL_BUFFER_ROWS - 1) {
         /* move rows down: from bottom-1 down to r+1 */
-        for (i = REPL_DISPLAY_ROWS - 2; i >= cursor_row + 1; --i) {
+        for (i = REPL_BUFFER_ROWS - 2; i >= cursor_row + 1; --i) {
             uint8_t *dst = repl_cell_ptr(i + 1, 0);
             uint8_t *src = repl_cell_ptr(i, 0);
-            memcpy(dst, src, (size_t)REPL_DISPLAY_COLS);
+            memcpy(dst, src, (size_t)REPL_BUFFER_COLS);
 #ifdef __TRACK_ROW_STATUS__
             *(row_status + i + 1) = 1; /* mark row as modified */
 #endif
@@ -159,8 +170,8 @@ void repl_linefeed_at_cursor(void)
         
         /* fill new row r+1 with spaces, then copy suffix into it */
         nextrow = repl_cell_ptr(cursor_row + 1, 0);
-        for (i = 0; i < REPL_DISPLAY_COLS; ++i) nextrow[i] = ' ';
-        suffix_len = REPL_DISPLAY_COLS - (cursor_col + 1);
+        for (i = 0; i < REPL_BUFFER_COLS; ++i) nextrow[i] = ' ';
+        suffix_len = REPL_BUFFER_COLS - (cursor_col + 1);
         if (suffix_len > 0) {
             srcsuffix = repl_cell_ptr(cursor_row, cursor_col + 1);
             memcpy(nextrow, srcsuffix, (size_t)suffix_len);
@@ -170,13 +181,13 @@ void repl_linefeed_at_cursor(void)
     /* Clear the suffix in the current row (positions c+1..end) */
     currow = repl_cell_ptr(cursor_row, 0);
 
-    for (i = cursor_col + 1; i < REPL_DISPLAY_COLS; ++i) currow[i] = ' ';
+    for (i = cursor_col + 1; i < REPL_BUFFER_COLS; ++i) currow[i] = ' ';
 #ifdef __TRACK_ROW_STATUS__
     *(row_status + cursor_row) = 1; /* mark row as modified */
 #endif
 
     /* Move cursor to start of next line (or stay on last row if no room) */
-    if (cursor_row < REPL_DISPLAY_ROWS - 1) {
+    if (cursor_row < REPL_BUFFER_ROWS - 1) {
         cursor_row = cursor_row + 1;
     }
     cursor_col = 0;
@@ -193,12 +204,12 @@ void repl_delete_line(void)
     int16_t i;
 
     /* If not last row, shift rows up */
-    if (cursor_row < REPL_DISPLAY_ROWS - 1) {
+    if (cursor_row < REPL_BUFFER_ROWS - 1) {
         /* move rows up: from next to current */
-        for (i = cursor_row; i < REPL_DISPLAY_ROWS - 1; i++) {
+        for (i = cursor_row; i < REPL_BUFFER_ROWS - 1; i++) {
             dst = repl_cell_ptr(i, 0);
             src = repl_cell_ptr(i + 1, 0);
-            memcpy(dst, src, (size_t)REPL_DISPLAY_COLS);
+            memcpy(dst, src, (size_t)REPL_BUFFER_COLS);
 #ifdef __TRACK_ROW_STATUS__
             *(row_status + i + 1) = 1; /* mark row as modified */
 #endif
@@ -208,10 +219,10 @@ void repl_delete_line(void)
 #endif
     }
     /* fill last row with spaces */
-    lastrow = repl_cell_ptr(REPL_DISPLAY_ROWS - 1, 0);
-    for (i = 0; i < REPL_DISPLAY_COLS; ++i) lastrow[i] = ' ';
+    lastrow = repl_cell_ptr(REPL_BUFFER_ROWS - 1, 0);
+    for (i = 0; i < REPL_BUFFER_COLS; ++i) lastrow[i] = ' ';
 #ifdef __TRACK_ROW_STATUS__
-    *(row_status + REPL_DISPLAY_ROWS - 1) = 1; /* mark last row as modified */
+    *(row_status + REPL_BUFFER_ROWS - 1) = 1; /* mark last row as modified */
 #endif
 }
 

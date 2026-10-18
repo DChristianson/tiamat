@@ -3,9 +3,9 @@
 #include "audio_driver.h"
 #include "repl.h"
 #include "tiamat.h"
+#include "notes.h"
+#include "playback_cursor.h"
 
-#define ROW_LENGTH         40     // 40 characters per row
-#define NUM_OF_ROWS        23     // 23 rows
 #define STATUS_ROW 23
 
 // define basic types for convenience
@@ -16,6 +16,7 @@ typedef unsigned short word;	// 16-bit signed
 #define MSTAT_VBLANK	0x80
 
 extern uint8_t calls;
+extern uint8_t status_row[REPL_BUFFER_COLS];
 #pragma zpsym("calls")
 extern void refresh_source_display();
 
@@ -46,108 +47,80 @@ extern uint8_t progRAM1[MAX_PROGRAM_SIZE];
 extern uint8_t get_key();
 uint8_t input_code;
 
-const uint8_t _NOTES[] = {
-    'c', 'C', 'd', 'D', 'e', 'f', 'F', 'g', 'G', 'a', 'A', 'b'
-};
-
-static void vram_write_char_at(uint8_t col, uint8_t row, char c) {
-    repl_storage[row * ROW_LENGTH + col] = (uint8_t)c;
-}
-
-static uint8_t vram_write_uint8(uint8_t col, uint8_t row, uint8_t val) {
-    vram_write_char_at(col + 0, row, '0' + (val / 100));
-    vram_write_char_at(col + 1, row, '0' + ((val / 10) % 10));
-    vram_write_char_at(col + 2, row, '0' + (val % 10));
-    return col + 3;
-}
-
-static uint8_t vram_write_uint16(uint8_t col, uint8_t row, uint16_t val) {
-    vram_write_char_at(col + 4, row, '0' + (val % 10));
-    val = val / 10;
-    vram_write_char_at(col + 3, row, '0' + (val % 10));
-    val = val / 10;
-    vram_write_char_at(col + 2, row, '0' + (val % 10));
-    val = val / 10;
-    vram_write_char_at(col + 1, row, '0' + (val % 10));
-    val = val / 10;
-    vram_write_char_at(col, row, '0' + (val % 10));
-    return col + 5;
-}
-
-static uint8_t vram_write_str_at(uint8_t col, uint8_t row, const char *str) {
-    while (col < ROW_LENGTH) {
-        const char c = *(str++);
-        if (c == '\0') {
-            break;
-        }
-        vram_write_char_at(col++, row, c);
-    }
-    return col;
-}
-
 
 void refresh_status_bar() {
     uint8_t col;
-    uint8_t row;
+    // uint8_t row;
     uint8_t ch;
     uint8_t note;
-    uint8_t nc;
-    uint8_t no;
 
-    col = 0;
-    row = STATUS_ROW;
+    // col = 7;
+    // row = STATUS_ROW;
 
+    col = 11;
+    status_row[col++] = playback_buffer == progRAM0 ? 'A' : 'B';
+    status_row[col++] = test_mode(MF_UPDATE) ? 'U' : '.';
+    if (test_mode(MF_PLAY)) {
+        status_row[col++] = 'P';
+    } else if (test_mode(MF_SWAP)) {
+        status_row[col++] = 'S';
+    } else {
+        status_row[col++] = '.';
+    }
+    status_row[col++] = test_mode(MF_INSERT) ? 'I' : 'O';
 
+    col = 17;
     for (ch = 0; ch < MAX_CHANNELS; ch++) {
         note = channel_note[ch];
-        // vram_write_char_at(col++, row, 'N');
-        // vram_write_char_at(col++, row, '0' + ch);
-        // vram_write_char_at(col++, row, ':');
-        if (note == 0) {
-            vram_write_char_at(col++, row, '.');
-            vram_write_char_at(col++, row, '.');
-        } else {
-            note -= 1; // make it 0 indexed
-            nc = note % 12;
-            no = note / 12;
-            vram_write_char_at(col++, row, _NOTES[nc]);
-            vram_write_char_at(col++, row, '1' + no);
-        }
+        status_row[col++] = NOTES_0[note];
+        status_row[col++] = NOTES_1[note];
+        status_row[col++] = NOTES_2[note];
+        col++;
     }
 
-    // vram_write_char_at(col++, row, ' ');
-    // vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
-    // vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
-    // vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
-    // vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
-    // vram_write_char_at(col++, row, ' ');
-    // vram_write_char_at(col++, row, 'M');
-    // vram_write_uint16(col++, row, output_queue_length);
-    // col += 4;
-    // vram_write_char_at(col++, row, ' ');
-    // if (error_code > 0) {
-    //     vram_write_char_at(col++, row, 'E');
-    //     vram_write_uint8(col, row, error_code);
-    //     col += 3;
-    // } else {
-    //     vram_write_str_at(col, row, "    ");
-    //     col += 4;
-    // }
     // BUGBUG: checking run rate
     if (calls == 29) {
-        vram_write_char_at(20, row, '=');
+        status_row[REPL_BUFFER_COLS-1] = '=';
     } else if (calls > 29) {
-        vram_write_char_at(20, row, '!');
+        status_row[REPL_BUFFER_COLS-1] = '!';
     } else {
-        vram_write_char_at(20, row, '<');
+        status_row[REPL_BUFFER_COLS-1] = '<';
     }
     calls = 0;
-    // vram_write_uint8(col, row, calls);
-    // col += 3;
-    // calls = 0;
-    // while (col < ROW_LENGTH) {
-    //     vram_write_char_at(col++, row, ' ');
+
+    // // vram_write_char_at(col++, row, ' ');
+    // // vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
+    // // vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
+    // // vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
+    // // vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
+    // // vram_write_char_at(col++, row, ' ');
+    // // vram_write_char_at(col++, row, 'M');
+    // // vram_write_uint16(col++, row, output_queue_length);
+    // // col += 4;
+    // // vram_write_char_at(col++, row, ' ');
+    // // if (error_code > 0) {
+    // //     vram_write_char_at(col++, row, 'E');
+    // //     vram_write_uint8(col, row, error_code);
+    // //     col += 3;
+    // // } else {
+    // //     vram_write_str_at(col, row, "    ");
+    // //     col += 4;
+    // // }
+    // // BUGBUG: checking run rate
+    // if (calls == 29) {
+    //     vram_write_char_at(20, row, '=');
+    // } else if (calls > 29) {
+    //     vram_write_char_at(20, row, '!');
+    // } else {
+    //     vram_write_char_at(20, row, '<');
     // }
+    // calls = 0;
+    // // vram_write_uint8(col, row, calls);
+    // // col += 3;
+    // // calls = 0;
+    // // while (col < REPL_BUFFER_COLS) {
+    // //     vram_write_char_at(col++, row, ' ');
+    // // }
 
 }
 
@@ -155,9 +128,10 @@ void refresh_status_bar() {
 void main()
 {
     repl_init();
-    init_context(repl_storage, progRAM0, progRAM1, MAX_PROGRAM_SIZE, ROW_LENGTH);
+    init_context(repl_storage, progRAM0, progRAM1, repl_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
     reset_playback_state();
+    //init_status_bar();
 
     repl_load_data(example_library[0]);
 
@@ -194,6 +168,8 @@ void main()
         }
 
         refresh_source_display();
+        // BUGBUG: LOOKS OKAY BUT WAY TOO SLOW
+        refresh_playback_cursors();
         refresh_status_bar();
         
         if (test_mode(MF_PLAY)) {

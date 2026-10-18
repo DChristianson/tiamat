@@ -5,59 +5,59 @@ Source code (167 bytes):
 [d4 <fs3 gs3> b3 <fs3 gs3>]*2
 [ g4 b3 e4 b3 e4 a3 cs4 a3]
 
-Compiled output (71 bytes):
+Compiled output (79 bytes):
 ---------------
 000: IL_CYCLE speed: 8.000, count: 8, skip: 0
 005: EVENT code: 39 =  d4
 006: IL_CYCLE speed: 1.000, count: 1, skip: 0
 011: IL_ALTER modulus: 2, index: 0
-014: IL_DBCNE offset: 18
-017: EVENT code: 31 = f#3
-018: IL_DBCNE offset: 22
-021: EVENT code: 33 = g#3
-022: IL_BCNE offset: 14
-025: IL_BCNE offset: 11
-028: EVENT code: 36 =  b3
-029: IL_CYCLE speed: 1.000, count: 1, skip: 0
-034: IL_ALTER modulus: 2, index: 0
-037: IL_DBCNE offset: 41
-040: EVENT code: 31 = f#3
-041: IL_DBCNE offset: 45
-044: EVENT code: 33 = g#3
-045: IL_BCNE offset: 37
-048: IL_BCNE offset: 34
-051: IL_BCNE offset: 5
-054: IL_CYCLE speed: 8.000, count: 8, skip: 0
-059: EVENT code: 44 =  g4
-060: EVENT code: 36 =  b3
-061: EVENT code: 41 =  e4
-062: EVENT code: 36 =  b3
-063: EVENT code: 41 =  e4
-064: EVENT code: 34 =  a3
-065: EVENT code: 38 = c#4
-066: EVENT code: 34 =  a3
-067: IL_BCNE offset: 59
-070: IL_STOP
+014: IL_DBCNE offset: 20, next_source_pos: 118
+019: EVENT code: 31 = f#3
+020: IL_DBCNE offset: 26, next_source_pos: 121
+025: EVENT code: 33 = g#3
+026: IL_BCNE offset: 14
+029: IL_BCNE offset: 11
+032: EVENT code: 36 =  b3
+033: IL_CYCLE speed: 1.000, count: 1, skip: 0
+038: IL_ALTER modulus: 2, index: 0
+041: IL_DBCNE offset: 47, next_source_pos: 131
+046: EVENT code: 31 = f#3
+047: IL_DBCNE offset: 53, next_source_pos: 134
+052: EVENT code: 33 = g#3
+053: IL_BCNE offset: 41
+056: IL_BCNE offset: 38
+059: IL_BCNE offset: 5
+062: IL_CYCLE speed: 8.000, count: 8, skip: 0
+067: EVENT code: 44 =  g4
+068: EVENT code: 36 =  b3
+069: EVENT code: 41 =  e4
+070: EVENT code: 36 =  b3
+071: EVENT code: 41 =  e4
+072: EVENT code: 34 =  a3
+073: EVENT code: 38 = c#4
+074: EVENT code: 34 =  a3
+075: IL_BCNE offset: 67
+078: IL_STOP
 
 Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  d4 Co: 007 Sp:8.000 Ti:000 Tm:00f0 Sd:1
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0
-008: Ch0: f#3 Co: -01 Sp:8.000 Ti:000 Tm:01e0 Sd:3
-015: Ch0:  b3 Co: 005 Sp:8.000 Ti:000 Tm:02d0 Sd:1
-023: Ch0: f#3 Co: -01 Sp:8.000 Ti:000 Tm:03c0 Sd:3
-030: Ch0:  d4 Co: 003 Sp:8.000 Ti:000 Tm:04b0 Sd:1
-038: Ch0: g#3 Co: -01 Sp:8.000 Ti:000 Tm:05a0 Sd:3
-045: Ch0:  b3 Co: 001 Sp:8.000 Ti:000 Tm:0690 Sd:1
-053: Ch0: g#3 Co: -01 Sp:8.000 Ti:000 Tm:0780 Sd:3
-060: Ch0:  g4 Co: 007 Sp:8.000 Ti:000 Tm:0870 Sd:1
-068: Ch0:  b3 Co: 006 Sp:8.000 Ti:000 Tm:0960 Sd:1
-075: Ch0:  e4 Co: 005 Sp:8.000 Ti:000 Tm:0a50 Sd:1
-083: Ch0:  b3 Co: 004 Sp:8.000 Ti:000 Tm:0b40 Sd:1
-090: Ch0:  e4 Co: 003 Sp:8.000 Ti:000 Tm:0c30 Sd:1
-098: Ch0:  a3 Co: 002 Sp:8.000 Ti:000 Tm:0d20 Sd:1
-105: Ch0: c#4 Co: 001 Sp:8.000 Ti:000 Tm:0e10 Sd:1
-113: Ch0:  a3 Co: 000 Sp:8.000 Ti:000 Tm:0f00 Sd:1
+000: Ch0:  d4 Co: 007 Sp:8.000 Ti:000 Tm:00f0 Sd:1 Sp:0111
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
+008: Ch0: f#3 Co: -01 Sp:8.000 Ti:000 Tm:01e0 Sd:3 Sp:0115
+015: Ch0:  b3 Co: 005 Sp:8.000 Ti:000 Tm:02d0 Sd:1 Sp:0124
+023: Ch0: f#3 Co: -01 Sp:8.000 Ti:000 Tm:03c0 Sd:3 Sp:0128
+030: Ch0:  d4 Co: 003 Sp:8.000 Ti:000 Tm:04b0 Sd:1 Sp:0111
+038: Ch0: g#3 Co: -01 Sp:8.000 Ti:000 Tm:05a0 Sd:3 Sp:0119
+045: Ch0:  b3 Co: 001 Sp:8.000 Ti:000 Tm:0690 Sd:1 Sp:0124
+053: Ch0: g#3 Co: -01 Sp:8.000 Ti:000 Tm:0780 Sd:3 Sp:0132
+060: Ch0:  g4 Co: 007 Sp:8.000 Ti:000 Tm:0870 Sd:1 Sp:0142
+068: Ch0:  b3 Co: 006 Sp:8.000 Ti:000 Tm:0960 Sd:1 Sp:0145
+075: Ch0:  e4 Co: 005 Sp:8.000 Ti:000 Tm:0a50 Sd:1 Sp:0148
+083: Ch0:  b3 Co: 004 Sp:8.000 Ti:000 Tm:0b40 Sd:1 Sp:0151
+090: Ch0:  e4 Co: 003 Sp:8.000 Ti:000 Tm:0c30 Sd:1 Sp:0154
+098: Ch0:  a3 Co: 002 Sp:8.000 Ti:000 Tm:0d20 Sd:1 Sp:0157
+105: Ch0: c#4 Co: 001 Sp:8.000 Ti:000 Tm:0e10 Sd:1 Sp:0160
+113: Ch0:  a3 Co: 000 Sp:8.000 Ti:000 Tm:0f00 Sd:1 Sp:0164
 120: END

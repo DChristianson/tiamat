@@ -6,8 +6,10 @@ OUTDIR := $(BUILD_DIR)/$(TARGET)
 
 CC := ../../../cc65/bin/cl65
 AS := ../../../cc65/bin/ca65
-CFLAGS := -O -t atari7800 -I . -I ../c
-ASFLAGS := -t atari7800 -I . -I ../c
+include config.mk
+
+CFLAGS := -O -t atari7800 -I . -I ../c $(A78_DFLAGS)
+ASFLAGS := -t atari7800 -I . -I ../c $(A78_DFLAGS)
 LDFLAGS := -t atari7800
 BIN := $(OUTDIR)/tiamat.a78
 MAP := $(OUTDIR)/tiamat.map
@@ -23,15 +25,15 @@ ASM_OBJS := $(patsubst %.s,$(OUTDIR)/%.o,$(ASM_SRCS))
 .PHONY: all build clean
 all: build
 
-$(OUTDIR)/%.o: %.c
+$(OUTDIR)/%.o: %.c config.mk
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -l $(OUTDIR)/$*.l -o $@ $<
 
-$(OUTDIR)/%.o: %.s
+$(OUTDIR)/%.o: %.s config.mk
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<
 
-$(BIN): $(C_OBJS) $(ASM_OBJS) $(LIB)
+$(BIN): $(C_OBJS) $(ASM_OBJS) $(LIB) $(CFG)
 	@mkdir -p $(dir $(BIN))
 	$(CC) $(LDFLAGS) -C $(CFG) -m $(MAP) -o $(BIN) $(C_OBJS) $(ASM_OBJS) $(LIB)
 

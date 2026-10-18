@@ -11,7 +11,7 @@ Source code (37 bytes):
 
 
 
-Compiled output (158 bytes):
+Compiled output (164 bytes):
 ---------------
 000: IL_CYCLE speed: 0.000, count: 0, skip: 0
 005: IL_BCNE offset: 5
@@ -27,36 +27,36 @@ Compiled output (158 bytes):
 041: IL_BCNE offset: 27
 044: IL_CYCLE speed: 1.000, count: 1, skip: 0
 049: IL_ALTER modulus: 1, index: 0
-052: IL_DBCNE offset: 63
-055: IL_CYCLE speed: 0.000, count: 0, skip: 0
-060: IL_BCNE offset: 60
-063: IL_BCNE offset: 52
-066: IL_BCNE offset: 49
-069: IL_CYCLE speed: 1.000, count: 1, skip: 0
-074: IL_CYCLE speed: 0.000, count: 0, skip: 0
-079: IL_BCNE offset: 79
-082: IL_BCNE offset: 74
-085: IL_CYCLE speed: 2.000, count: 2, skip: 0
-090: IL_CYCLE speed: 0.000, count: 0, skip: 0
-095: IL_BCNE offset: 95
-098: IL_CYCLE speed: 0.000, count: 0, skip: 0
-103: IL_BCNE offset: 103
-106: IL_BCNE offset: 90
-109: IL_CYCLE speed: 1.000, count: 1, skip: 0
-114: IL_ALTER modulus: 2, index: 0
-117: IL_DBCNE offset: 134
-120: IL_CYCLE speed: 1.000, count: 1, skip: 0
-125: IL_ALTER modulus: 0, index: 0
-128: IL_BCNE offset: 128
-131: IL_BCNE offset: 125
-134: IL_DBCNE offset: 151
-137: IL_CYCLE speed: 1.000, count: 1, skip: 0
-142: IL_ALTER modulus: 0, index: 0
-145: IL_BCNE offset: 145
-148: IL_BCNE offset: 142
-151: IL_BCNE offset: 117
-154: IL_BCNE offset: 114
-157: IL_STOP
+052: IL_DBCNE offset: 65, next_source_pos: 14
+057: IL_CYCLE speed: 0.000, count: 0, skip: 0
+062: IL_BCNE offset: 62
+065: IL_BCNE offset: 52
+068: IL_BCNE offset: 49
+071: IL_CYCLE speed: 1.000, count: 1, skip: 0
+076: IL_CYCLE speed: 0.000, count: 0, skip: 0
+081: IL_BCNE offset: 81
+084: IL_BCNE offset: 76
+087: IL_CYCLE speed: 2.000, count: 2, skip: 0
+092: IL_CYCLE speed: 0.000, count: 0, skip: 0
+097: IL_BCNE offset: 97
+100: IL_CYCLE speed: 0.000, count: 0, skip: 0
+105: IL_BCNE offset: 105
+108: IL_BCNE offset: 92
+111: IL_CYCLE speed: 1.000, count: 1, skip: 0
+116: IL_ALTER modulus: 2, index: 0
+119: IL_DBCNE offset: 138, next_source_pos: 31
+124: IL_CYCLE speed: 1.000, count: 1, skip: 0
+129: IL_ALTER modulus: 0, index: 0
+132: IL_BCNE offset: 132
+135: IL_BCNE offset: 129
+138: IL_DBCNE offset: 157, next_source_pos: 33
+143: IL_CYCLE speed: 1.000, count: 1, skip: 0
+148: IL_ALTER modulus: 0, index: 0
+151: IL_BCNE offset: 151
+154: IL_BCNE offset: 148
+157: IL_BCNE offset: 119
+160: IL_BCNE offset: 116
+163: IL_STOP
 
 Test playback (cycles=2048):
 -------------

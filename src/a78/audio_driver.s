@@ -113,7 +113,7 @@ _tm_play_sample_0:
 _tm_flat_tuning_1:
     lda #128
     clc
-    adc SCALE_FRAQ_TIUNA,y
+    adc SCALE_FRAQ_TIUNA,y ; force a carry set depending on SCALE_FRAQ_TIUNA
     lda #0
     sta _audq1
     sta _audfq1
@@ -126,7 +126,7 @@ _tm_flat_tuning_1:
 _tm_flat_tuning_0:
     lda #128
     clc
-    adc SCALE_FRAQ_TIUNA,y
+    adc SCALE_FRAQ_TIUNA,y ; force a carry set depending on SCALE_FRAQ_TIUNA
     lda #0
     sta _audq0
     sta _audfq0
@@ -141,8 +141,7 @@ _tm_flat_tuning_0:
 _tm_ring_tuning_1:
     lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
     sta _audfq1
-    lda #0                     ; OP=$A9 CYC=2 SUM=38
-    adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
+    lda SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=40
     sta _audf1
 _tm_adsr_1:
     ; update adsr
@@ -158,8 +157,7 @@ _tm_adsr_1:
 _tm_ring_tuning_0:
     lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
     sta _audfq0
-    lda #0                     ; OP=$A9 CYC=2 SUM=38
-    adc SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=42
+    lda SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=40
     sta _audf0
 _tm_adsr_0:
     ; update adsr

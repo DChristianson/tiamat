@@ -19,8 +19,10 @@
 #define KEY_RIGHTARROW      21
 
 /* Contiguous storage and runtime pointers */
-extern int16_t cursor_row;
-extern int16_t cursor_col;
+extern int8_t viewport_top_row;
+extern int8_t viewport_bottom_row;
+extern int8_t cursor_row;
+extern int8_t cursor_col;
 
 extern uint8_t editor_mode;
 extern uint8_t editor_command;
@@ -61,7 +63,8 @@ inline uint8_t test_mode(uint8_t flag) {
 #endif
 
 extern uint8_t repl_storage[REPL_BUFFER_SIZE + 1];
-extern uint8_t row_status[REPL_DISPLAY_ROWS];
+extern uint8_t repl_index[SOURCE_INDEX_SIZE];
+extern uint8_t row_status[REPL_BUFFER_ROWS];
 
 /* Initialize editor (clears buffer, resets cursor and mode) */
 void repl_init(void);

@@ -18,7 +18,9 @@ ifeq ($(TARGET),a78_6502)
   CC := ../../../cc65/bin/cl65
   LINK := ../../../cc65/bin/ar65
   CFLAGS := -c -O -t atari7800 -I .
-  DFLAGS := -D REPL_DISPLAY_COLS=40 -D REPL_DISPLAY_ROWS=24
+  CONFIG_MK := ../a78/config.mk
+  include $(CONFIG_MK)
+  DFLAGS := $(A78_DFLAGS)
   LFLAGS := r
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build
@@ -27,6 +29,8 @@ else ifeq ($(TARGET),a26_elf)
   CC := arm-none-eabi-gcc
   LINK := arm-none-eabi-ar
   CFLAGS := -c -r -mlong-calls -fno-exceptions -march=armv6-m -I. -Wextra -O1 -Wall 
+  # the ELF loader has no __assert_func, so compile asserts out
+  DFLAGS := -D NDEBUG
   LFLAGS := rc
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build
@@ -47,6 +51,8 @@ SRCS := $(filter-out $(TEST_SRCS), $(wildcard *.c))
 OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(SRCS))
 TEST_OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(TEST_SRCS))
 TESTS := $(patsubst %.test.c,$(OUTDIR)/%_test,$(TEST_SRCS))
+# rebuild objects when the platform size configuration changes
+$(OBJS): $(CONFIG_MK)
 TOKEN_PARSE_NOTES_TEST := $(OUTDIR)/token_parse_notes_test
 SCALES_TEST := $(OUTDIR)/scales_test
 

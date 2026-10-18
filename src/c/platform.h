@@ -31,8 +31,17 @@ extern uint8_t randbyte(void);
 #define __PACKED__ __attribute__((packed))
 #endif
 
-#define OPERATOR_STACK_SIZE 1024
+/* read a little-endian 16-bit value from the byte-packed IL stream.
+   The 6502 has no alignment rules, so cc65 reads it directly; ARMv6-M faults on an
+   unaligned halfword load, so elsewhere it is assembled from bytes */
+#ifdef __CC65__
+#define IL_READ16(p) (*((const uint16_t *)(p)))
+#else
+#define IL_READ16(p) ((uint16_t)(((const uint8_t *)(p))[0] | (((const uint8_t *)(p))[1] << 8)))
+#endif
+
 #define PARSE_STACK_SIZE 8
+#define OPERATOR_STACK_SIZE (PARSE_STACK_SIZE * 5)
 #define PARSE_TREE_SIZE 128
 #define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
 
@@ -50,14 +59,17 @@ extern uint8_t randbyte(void);
 #ifndef MAX_PROGRAM_SIZE
 #define MAX_PROGRAM_SIZE 512
 #endif
-#ifndef REPL_DISPLAY_ROWS
-#define REPL_DISPLAY_ROWS 14
+#ifndef REPL_BUFFER_ROWS
+#define REPL_BUFFER_ROWS 14
 #endif
-#ifndef REPL_DISPLAY_COLS
-#define REPL_DISPLAY_COLS 36
+#ifndef REPL_BUFFER_COLS
+#define REPL_BUFFER_COLS 36
+#endif
+#ifndef REPL_VIEWPORT_ROWS
+#define REPL_VIEWPORT_ROWS 14
 #endif
 #ifndef REPL_BUFFER_SIZE
-#define REPL_BUFFER_SIZE REPL_DISPLAY_COLS * REPL_DISPLAY_ROWS
+#define REPL_BUFFER_SIZE REPL_BUFFER_COLS * REPL_BUFFER_ROWS
 #endif
-
+#define SOURCE_INDEX_SIZE REPL_BUFFER_SIZE / 8
 #endif
