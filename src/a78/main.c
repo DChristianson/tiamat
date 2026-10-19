@@ -78,6 +78,12 @@ void refresh_status_bar() {
         col++;
     }
 
+    // memory status
+    status_row[col++] = 'M'; // mark status with 'M'
+    status_row[col++] = output_queue_length == 0 ? '.' : '+';
+    status_row[col++] = output_queue_length > 0x0f ? '+' : '.';
+    status_row[col++] = output_queue_length > 0xff ? '+' : '.';
+
     // BUGBUG: checking run rate
     if (calls == 29) {
         status_row[REPL_BUFFER_COLS-1] = '=';
@@ -87,6 +93,8 @@ void refresh_status_bar() {
         status_row[REPL_BUFFER_COLS-1] = '<';
     }
     calls = 0;
+
+
 
     // // vram_write_char_at(col++, row, ' ');
     // // vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');

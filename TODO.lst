@@ -94,6 +94,7 @@ DONE
      - be able to type capital letters at least in comments?
      - load examples?
    - tiamat x-5 7800 version
+   - tiamat x-2 program to force tia counter distortion experience
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
  - 7800 version
@@ -111,8 +112,13 @@ DONE
     - too long example not working
    - remove superfluous UX controls
    - choose colors html
+   - status display updates while song plays
+   - playback cursors update while song plays
+   - status display changes modes with user keypress
+   - show memory usage when compiling
  - stella emulator support
    - scroll lock in stella
+   - ui button is in wrong place 
  - code
    - build system
      - plan to be able to build everything from one command
@@ -165,23 +171,44 @@ DONE
      - arithmetic +/-
      - notes
      - timing
+ - a26_elf version 
+   - needs playback cursor
+   - elf driver note display is wrong for e (shows f)
+   - elf driver unstable? does not always start up
 MVP
  - 7800 version
-   - status display
-   - playback cursors
-   - custom controls
+   - runs way too slow when playback cursors are enabled
+   - webpage is a bit jumpy
+   - input vars
+     - paddle
+     - keypad
+ - 7800 webapp
    - have 7800 palette track with html
-   - save/load songs 
-   - set up online test site
+   - save/load songs and examples
    - sample song database
     - manageable via web
     - download songs from internet
-   - sample sound database
+   - waveform tweaking
+   - sample management
     - download sound banks from internet
-   - can it run in 8-bit workshop?
+ - a26_elf version 
+   - need proper ring tuning
+   - arpeggio example is not working right
+   - samples not implemented? for elf driver
+   - need minimal ADSR, same freq notes indistinct from each other when played together
+   - in .a26 demo frame rate not stable with tones
+   - input vars
+     - paddle
+     - keypad
+ - standard samples
+   - standard atari noises
+   - bell
+   - breakbeats
+   - 90s riff
+   - samba hit
  - code
    - c code: get rid of warnings
-   - cc65:nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
+   - cc65: nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
    - cc65 code: review assembly generated
    - c code: look for space improvement use compile time macros
    - make of ELF app not using lib correctly
@@ -192,9 +219,10 @@ MVP
     - volume
       - per note volume
       - master volume
+    - standard waveforms db
     - arpeggio
     - echo effect
-    - portamento
+    - portamento operator
     - paddle input
     - keyboard input
     - advanced use of alternator expressions as args
@@ -212,28 +240,24 @@ MVP
       - Reverb
     - user defined variable
     - call named seq
- - sample db
-   - standard atari noises
-   - bell
-   - breakbeats
-   - 90s riff
-   - samba hit
- - a26_elf version 
-   - elf driver note display is wrong for e (shows f)
-   - elf driver unstable? does not always start up
-   - ring tuning
-   - arpeggio example is not working right
-   - samples not implemented? for elf driver
-   - need minimal ADSR, same freq notes indistinct from each other when played together
-   - fry command in stella crashes game
-   - in .a26 demo frame rate not stable with tones
- - stella emulator support
-   - fry is too close to delete
+ - ecosystem tools
+   - tool to take a strudel or tidal loop and create a tiamat cycle
+   - tool to take a furnace file and create a tiamat cycle
+   - tool to take a music xml file and create a tiamat cycle
+   - tool to take a tiamat pattern and suggest a tiuning
+   - tool to take an arbitrary sample sound and create a tia replica sample
+   - tool to take a register dump and create a tiamat cycle
+ - debugging
+   - need way to see encoded program
+   - autoplay mode export
+   - dump script
+   - compare script
+   - need to sort out compiler opts
+FRONTIER
  - experiments
    - tiamat x-1 full repl
      - handle del vs backspace, etc
      - handle control chars?
-   - tiamat x-2 program to force tia counter distortion experience
    - tiamat x-4 bytebeat function experiment
    - tiamat x-8 paddle / keypad support
    - tiamat x-9 super repl
@@ -245,22 +269,10 @@ MVP
      - SID
    - tiamat x-Z z80 et al support
      - Sharp SM83
- - tools
-   - be able to take a strudel or tidal loop and create a tiamat cycle
-   - be able to take a furnace file and create a tiamat cycle
-   - be able to take a music xml file and create a tiamat cycle
-   - be able to take a tiamat pattern and suggest a tiuning
-   - be able to take a sound and create a tia replica sample
-   - be able to take a register dump and create a tiamat cycle
- - inputs
-   - paddle
-   - keypad
- - debugging
-   - need way to see encoded program
-   - autoplay mode export
-   - dump script
-   - compare script
-   - need to sort out compiler opts
+ - stella emulator support
+   - tilde key is overloaded
+   - fry is too close to delete
+   - PR not merged / gets stale
 STRETCH
  - ai bytebeat generator
  - test get real hardware
@@ -269,6 +281,7 @@ STRETCH
  - compiler optimization pass
  - automated a78 test framework
  - automated a26 test framework
+ - can we run in 8-bit workshop?
  - drivers
    - tiatune
     - https://github.com/utz82/tiatune/blob/master/main.asm
