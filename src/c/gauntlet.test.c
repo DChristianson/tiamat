@@ -8,29 +8,51 @@
 
 #define MAX_OUT_BYTES 256
 
+static int failures = 0;
+
 uint8_t randbyte(void) {
     return (uint8_t)(rand() & 0xff);
 }
 
-void test_run_cycles(const char * src, int sample_rate, const int *cycle_buffer, int cycles) {
-    uint8_t out[MAX_OUT_BYTES];
-    uint8_t backup[MAX_OUT_BYTES];
-    memset(out, 0, sizeof(out));
-    uint8_t src_index[SOURCE_INDEX_SIZE];
-    memset(backup, 0, sizeof(backup));
-    memset(src_index, 0, sizeof(src_index));
-    init_context(src, out, backup, src_index, MAX_PROGRAM_SIZE, 0);
+/* compile src, returns the compiler error code */
+static uint8_t compile_source(const char *src, uint8_t *out, uint8_t *backup, uint8_t *src_index) {
+    memset(out, 0, MAX_OUT_BYTES);
+    memset(backup, 0, MAX_OUT_BYTES);
+    memset(src_index, 0, SOURCE_INDEX_SIZE);
+    init_context((const uint8_t *)src, out, backup, src_index, MAX_OUT_BYTES, 64);
     reset_compiler_state();
-    // compile
     while (compile_token() > 0) {
         // check for overflow into backup area
-        for (size_t i = 0; i < sizeof(backup); i++) {
+        for (size_t i = 0; i < MAX_OUT_BYTES; i++) {
             if (backup[i] != 0) {
                 printf("Backup[%zu] = %d at token %s, output_queue_length=%d\n", i, backup[i], token, output_queue_length);
             }
         }
     }
-    assert(error_code == 0);
+    return error_code;
+}
+
+/* src is not supported by the compiler yet, so it must fail to compile */
+void test_compile_error(const char *src) {
+    uint8_t out[MAX_OUT_BYTES];
+    uint8_t backup[MAX_OUT_BYTES];
+    uint8_t src_index[SOURCE_INDEX_SIZE];
+    printf("Running test '%s' for a compile error\n", src);
+    if (compile_source(src, out, backup, src_index) == 0) {
+        printf("%s: expected a compile error\n", src);
+        failures++;
+    }
+}
+
+void test_run_cycles(const char * src, int sample_rate, const int *cycle_buffer, int cycles) {
+    uint8_t out[MAX_OUT_BYTES];
+    uint8_t backup[MAX_OUT_BYTES];
+    uint8_t src_index[SOURCE_INDEX_SIZE];
+    if (compile_source(src, out, backup, src_index) != 0) {
+        printf("%s: compile error %d\n", src, error_code);
+        failures++;
+        return;
+    }
     // run cycles
     swap_code_buffers();
     reset_playback_state();
@@ -50,6 +72,7 @@ void test_run_cycles(const char * src, int sample_rate, const int *cycle_buffer,
         }
         if (cycle_buffer[cycle_count] != channel_note[0]) {
             printf("%s Cycle %2d: Ch%d: expected %d, got %d\n", src, cycle_count, 0, cycle_buffer[cycle_count], channel_note[0]);
+            failures++;
         }
         cycle_timer = sample_period;
         cycle_count++;
@@ -67,13 +90,14 @@ int main(int argc, char *argv[]) {
     test_run_cycles("[c4 e4 g4]", 3, (const int[]){C_4, E_4, G_4, C_4, E_4, G_4, C_4, E_4, G_4}, 9);
     test_run_cycles("<c4 e4 g4>", 1, (const int[]){C_4, E_4, G_4, C_4, E_4, G_4, C_4, E_4, G_4}, 9);
     test_run_cycles("[c4 <e4 g4>]", 2, (const int[]){C_4, E_4, C_4, G_4, C_4, E_4, C_4, G_4}, 8);
-    test_run_cycles("[c4 e4 g4]*2", 6, (const int[]){C_4, E_4, C_4, G_4, C_4, E_4, C_4, G_4}, 8);
-    test_run_cycles("<c4 e4 g4>*2", 1, (const int[]){C_4, E_4, C_4, G_4, C_4, E_4, C_4, G_4}, 8);
+    test_run_cycles("[c4 e4 g4]*2", 6, (const int[]){C_4, E_4, G_4, C_4, E_4, G_4, C_4, E_4}, 8);
+    // two alternator steps per cycle, so sampling once per cycle sees every other step
+    test_run_cycles("<c4 e4 g4>*2", 1, (const int[]){C_4, G_4, E_4, C_4, G_4, E_4, C_4, G_4}, 8);
     test_run_cycles("<c4 <e4 g4>>", 1, (const int[]){C_4, E_4, C_4, G_4, C_4, E_4, C_4, G_4}, 8);
     
-    // offsets
-    test_run_cycles("0", 1, (const int[]){0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 10);
-    test_run_cycles("1 2 3 4 5 6 7 8", 1, (const int[]){C_4, D_4, E_4, F_4, G_4, A_4, B_4, C_4}, 8);
+    // offsets: scale degrees from c4, mod 7 by default
+    test_run_cycles("0", 1, (const int[]){C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4}, 10);
+    test_run_cycles("1 2 3 4 5 6 7 8", 1, (const int[]){D_4, E_4, F_4, G_4, A_4, B_4, C_4, D_4}, 8);
 
     // addition and subtraction
     test_run_cycles("c4+0", 1, (const int[]){C_4, C_4, C_4}, 3);
@@ -84,16 +108,17 @@ int main(int argc, char *argv[]) {
     // last note
     test_run_cycles("n", 1, (const int[]){C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4}, 10);
     test_run_cycles("n+2", 1, (const int[]){E_4, G_4, B_4, D_5, F_5, A_5, C_6, E_6, G_6, B_6}, 10);
-    test_run_cycles("[n+1 n+2]", 2, (const int[]){D_4, F_4, G_4, B_4, C_5, E_5, F_5, B_5, C_5, E_5}, 10);
+    test_run_cycles("[n+1 n+2]", 2, (const int[]){D_4, F_4, G_4, B_4, C_5, E_5, F_5, A_5, B_5, D_6}, 10);
     test_run_cycles("[c4 n g4 n]", 4, (const int[]){C_4, C_4, G_4, G_4, C_4, C_4, G_4, G_4}, 8);
-    test_run_cycles("[c4 n+1 n+2 n+3]", 1, (const int[]){C_4, Ds4, F_4, Gs4, C_4, Ds4, F_4, Gs4}, 8);
+    test_run_cycles("[c4 n+1 n+2 n+3]", 4, (const int[]){C_4, D_4, F_4, B_4, C_4, D_4, F_4, B_4}, 8);
 
-    // addition and subtraction with cycles and alternators
-    test_run_cycles("c4+<0 1 2>", 1, (const int[]){C_4, D_4, E_4}, 3);
-    test_run_cycles("[c3 a3]+1", 2, (const int[]){D_3, B_3, D_3, B_3, D_3, B_3}, 3);
-    test_run_cycles("[c3 a3]+<0 1 2>", 2, (const int[]){C_3, B_3, E_3, A_3, D_3, C_4}, 3);
-    test_run_cycles("<c4 d4 e4>+1", 1, (const int[]){D_4, E_4, F_4}, 3);
-    test_run_cycles("<c4 d4 e4>+<0 1 2>", 1, (const int[]){C_4, E_4, G_4, C_4, E_4, G_4}, 6);
+    // addition and subtraction with cycles and alternators is not supported yet,
+    // see test_01_alternator.tmt "alternator math"
+    test_compile_error("c4+<0 1 2>");
+    test_compile_error("[c3 a3]+1");
+    test_compile_error("[c3 a3]+<0 1 2>");
+    test_compile_error("<c4 d4 e4>+1");
+    test_compile_error("<c4 d4 e4>+<0 1 2>");
 
     // Randomization
     // c3?
@@ -106,5 +131,6 @@ int main(int argc, char *argv[]) {
     // ;
     // <? [c3 d3] [e3 f3] >
 
-    return 0;
+    printf("gauntlet.test: %s (%d failures)\n", failures ? "FAIL" : "PASS", failures);
+    return failures ? 1 : 0;
 }

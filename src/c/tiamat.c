@@ -37,7 +37,7 @@ typedef struct __PACKED__ {
 typedef struct __PACKED__ {
     uint8_t il_code;
     offset_t offset; // jump offset to the next alternator branch
-    offset_t next_source_pos; // ending source position
+    Cursor next_source_pos; // ending source position
 } DBranch;
 
 typedef struct __PACKED__ {
@@ -49,6 +49,8 @@ typedef struct __PACKED__ {
 } ParseContext;
 
 const uint8_t *token_src;
+// source position of the first character of the current token
+Cursor token_src_cursor;
 offset_t token_src_index;
 offset_t token_src_next_line_index;
 offset_t token_src_line_length;
@@ -58,11 +60,9 @@ uint8_t *source_index;
 offset_t output_queue_length;
 offset_t output_queue_capacity;
 char token[MAX_TOKEN_LEN];
-// source position of the first character of the current token
-offset_t token_src_start;
 // source positions of the two most recent source index marks, so operands that
 // are folded into an operator can be unmarked
-offset_t last_source_marks[2];
+Cursor last_source_marks[2];
 // running count of playable events emitted, used to compute DBCNE event skip counts
 uint8_t source_event_count;
 token_code_t token_code;
@@ -75,7 +75,7 @@ int16_t channel_compile_index[MAX_CHANNELS];
 
 uint8_t *channel_playback_queue[MAX_CHANNELS];
 uint8_t *channel_playback_index[MAX_CHANNELS];
-uint16_t channel_playback_cursor[MAX_CHANNELS];
+Cursor channel_playback_cursor[MAX_CHANNELS];
 CycleActivation *channel_cycle_frame[MAX_CHANNELS];
 
 uint8_t channel_note[MAX_CHANNELS];
@@ -86,15 +86,24 @@ uint8_t channel_adsr[MAX_CHANNELS];
 uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
-uint16_t channel_source_start_offset[MAX_CHANNELS];
+Cursor channel_start_cursor[MAX_CHANNELS];
 uint16_t global_clock;
 
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
 int16_t operator_sp;
 
+#ifdef __CC65__
+#pragma bss-name (push, "TIAMAT")
+#endif
+
+
 ParseContext parse_stack[PARSE_STACK_SIZE];
 ParseContext *cycle_sp;
 offset_t parse_tree[PARSE_TREE_SIZE];
+
+#ifdef __CC65__
+#pragma bss-name (pop)
+#endif
 
 static const char COMMENT_CHAR = ';';
 static const char NEWLINE_TOKEN = '\n';
@@ -312,6 +321,8 @@ void reset_compiler_state() {
     operator_sp = 0;
     output_queue_length = 0;
     source_event_count = 0;
+    token_src_cursor.row = 0;
+    token_src_cursor.col = 0;
     token_src_index = 0;
     token_src_next_line_index = token_src_line_length;
 
@@ -329,8 +340,10 @@ void reset_compiler_state() {
     channel_compile_index[0] = 0;
     channel_compile_index[1] = -1;
     // just before position 0, so advancing the playback cursor finds an event at 0
-    channel_source_start_offset[0] = (offset_t)-1;
-    channel_source_start_offset[1] = (offset_t)-1;
+    channel_start_cursor[0].row = 0;
+    channel_start_cursor[0].col = -1;
+    channel_start_cursor[1].row = 0;
+    channel_start_cursor[1].col = -1;
 }
 
 /* Tokenize: returns length of token read */
@@ -339,6 +352,7 @@ int8_t read_token() {
     size_t tlen; 
 
     while (token_src_line_length > 0 && token_src_next_line_index <= token_src_index) {
+        token_src_cursor.row++;
         token_src_next_line_index += token_src_line_length;
     }
 
@@ -360,8 +374,9 @@ int8_t read_token() {
             } while (c != '\n' && c != '\0');
 
         }
+        token_src_cursor.row++;
     }
-    token_src_start = token_src_index - 1;
+    token_src_cursor.col = (token_src_index - 1) - (token_src_next_line_index - token_src_line_length);
 
     if (c == 0) {
         token[0] = 0;
@@ -563,9 +578,21 @@ static const uint8_t BIT_CLEAR[8] = {0xfe, 0xfd, 0xfb, 0xf7, 0xef, 0xdf, 0xbf, 0
 
 /* remove the most recent source index mark, for an event token folded into an operator */
 static void unmark_last_source_event(void) {
-    offset_t index = last_source_marks[0];
+    offset_t index = last_source_marks[0].row * token_src_line_length + last_source_marks[0].col;
     source_index[index >> 3] &= BIT_CLEAR[index & 7];
     last_source_marks[0] = last_source_marks[1];
+}
+
+
+static const uint8_t BIT_SET[8] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
+
+
+void mark_source_event(int8_t row, int8_t col) {
+    offset_t index = row * token_src_line_length + col;
+    last_source_marks[1] = last_source_marks[0];
+    last_source_marks[0].row = row;
+    last_source_marks[0].col = col;
+    source_index[index >> 3] |= BIT_SET[index & 7];
 }
 
 /* point the pending alternator branch at the current output position and
@@ -576,7 +603,8 @@ static void patch_last_branch(void) {
         branch->offset = (offset_t)(output_queue_length);
         // just before the current token, so advancing the playback cursor finds the
         // next branch's first event (wraps to 0xffff at position 0, advancing wraps back)
-        branch->next_source_pos = token_src_start - 1;
+        branch->next_source_pos = token_src_cursor;
+        branch->next_source_pos.col -= 1;
     }
 }
 
@@ -784,7 +812,8 @@ static int8_t apply_operator(token_code_t op) {
         unmark_last_source_event();
         /* mark the source position for this channel, just before the current token
            so advancing the playback cursor finds the channel's first event */
-        channel_source_start_offset[prior] = token_src_start - 1;
+        channel_start_cursor[prior] = token_src_cursor;
+        channel_start_cursor[prior].col -= 1;
         return 1;
     }
 
@@ -835,22 +864,11 @@ void clear_source_event(uint16_t index) {
     }
 }
 
-static const uint8_t BIT_SET[8] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
-
-
-void mark_source_event(uint16_t index) {
-    uint16_t pos = index / 8;
-    uint8_t bit = index % 8;
-    last_source_marks[1] = last_source_marks[0];
-    last_source_marks[0] = index;
-    source_index[pos] |= BIT_SET[bit];
-}
-
 static const uint8_t LOW_MASK[8] = {0xff, 0xfe, 0xfc, 0xf8, 0xf0, 0xe0, 0xc0, 0x80};
 
 void advance_playback_cursor(uint8_t i) {
     // find the next set bit in source index at or after the playback cursor for channel i
-    offset_t cursor = channel_playback_cursor[i] + 1;
+    offset_t cursor = channel_playback_cursor[i].row * token_src_line_length + channel_playback_cursor[i].col + 1;
     uint8_t pos = (uint8_t)(cursor >> 3);
     // mask off the bits below the cursor in the first byte
     uint8_t bits = source_index[pos] & LOW_MASK[cursor & 7];
@@ -863,7 +881,8 @@ void advance_playback_cursor(uint8_t i) {
         bits >>= 1;
         ++cursor;
     }
-    channel_playback_cursor[i] = cursor;
+    channel_playback_cursor[i].row = cursor / token_src_line_length;
+    channel_playback_cursor[i].col = cursor % token_src_line_length;
 }
 
 int8_t compile_token() {
@@ -980,7 +999,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
         cycle_sp->last_branch = (DBranch *)(output_queue + output_queue_length);
         cycle_sp->last_branch->il_code = IL_DBCNE;
         cycle_sp->last_branch->offset = 0;
-        cycle_sp->last_branch->next_source_pos = token_src_index;
+        cycle_sp->last_branch->next_source_pos = token_src_cursor;
         output_queue_length += sizeof(DBranch);
     }
 
@@ -1028,7 +1047,11 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
     }
 
     if (token_code == TOKEN_CODE_OPEN_CYCLE) {
-    TIAMAT_DEBUG("open cycle, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
+        TIAMAT_DEBUG("open cycle, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
+        if (cycle_sp->parse_tree_offset >= PARSE_TREE_SIZE) {
+            error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
+            return -1;
+        }
         parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
         cycle_sp++;
         if (cycle_sp >= parse_stack + PARSE_STACK_SIZE) {
@@ -1047,6 +1070,10 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
         output_queue[output_queue_length++] = 0; // speed_t hi
         output_queue[output_queue_length++] = 0;
         output_queue[output_queue_length++] = 0;
+        if (cycle_sp->parse_tree_offset >= PARSE_TREE_SIZE) {
+            error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
+            return -1;
+        }
         parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
         if (operator_sp >= OPERATOR_STACK_SIZE) {
             error(ERROR_OPERATOR_STACK_OVERFLOW, 0, token_src_index);
@@ -1062,7 +1089,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
     cycle_sp->cycle_weight += 1;
     TIAMAT_DEBUG("event at offset %d\n",cycle_sp->parse_tree_offset);
     /* mark the source index bit for this event */
-    mark_source_event(token_src_start);
+    mark_source_event(token_src_cursor.row, token_src_cursor.col);
     if (cycle_sp->parse_tree_offset >= PARSE_TREE_SIZE) {
         error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
         return -1;
@@ -1089,7 +1116,7 @@ void reset_playback_state() {
     for (i = 0; i < MAX_CHANNELS; i++) {
         channel_playback_queue[i] = channel_compile_index[i] >= 0 ? playback_buffer + channel_compile_index[i] : NULL;
         channel_playback_index[i] = channel_playback_queue[i];
-        channel_playback_cursor[i] = channel_source_start_offset[i];
+        channel_playback_cursor[i] = channel_start_cursor[i];
         frame = cycle_activations + (ACTIVATION_STACK_SIZE / MAX_CHANNELS) * i;
         frame->speed = SPEED_1;
         frame->count = -1;
@@ -1370,7 +1397,8 @@ int8_t update_channels() {
                 if (frame->count != 0) {
                     // consume one event and skip ahead
                     frame->count--;
-                    channel_playback_cursor[i] = IL_READ16(channel_playback_index[i]);
+                    channel_playback_cursor[i].row = (*channel_playback_index[i]++);
+                    channel_playback_cursor[i].col = (*channel_playback_index[i]);
                     channel_playback_index[i] = playback_buffer + cycle_start;
                 } else {
                     // go to next event after the branch

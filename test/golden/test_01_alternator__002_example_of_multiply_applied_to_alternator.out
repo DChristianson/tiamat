@@ -8,9 +8,9 @@ Compiled output (27 bytes):
 ---------------
 000: IL_CYCLE speed: 4.000, count: 4, skip: 0
 005: IL_ALTER modulus: 2, index: 0
-008: IL_DBCNE offset: 14, next_source_pos: 3
+008: IL_DBCNE offset: 14, next_source_pos: 00/03
 013: EVENT code: 86 = S02
-014: IL_DBCNE offset: 20, next_source_pos: 5
+014: IL_DBCNE offset: 20, next_source_pos: 00/05
 019: EVENT code: 87 = S03
 020: IL_BCNE offset: 8
 023: IL_BCNE offset: 5
@@ -20,9 +20,9 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0: S02 Co: -01 Sp:4.000 Ti:000 Tm:01e0 Sd:2 Sp:0001
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-015: Ch0: S03 Co: -01 Sp:4.000 Ti:000 Tm:03c0 Sd:2 Sp:0004
-030: Ch0: S02 Co: -01 Sp:4.000 Ti:000 Tm:05a0 Sd:2 Sp:0001
-045: Ch0: S03 Co: -01 Sp:4.000 Ti:000 Tm:0780 Sd:2 Sp:0004
+000: Ch0: S02 Co: -01 Sp:4.000 Ti:000 Tm:01e0 Sd:2 Sp:00/01
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+015: Ch0: S03 Co: -01 Sp:4.000 Ti:000 Tm:03c0 Sd:2 Sp:00/04
+030: Ch0: S02 Co: -01 Sp:4.000 Ti:000 Tm:05a0 Sd:2 Sp:00/01
+045: Ch0: S03 Co: -01 Sp:4.000 Ti:000 Tm:0780 Sd:2 Sp:00/04
 060: END

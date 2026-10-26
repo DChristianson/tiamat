@@ -15,13 +15,13 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0: --- Co: 007 Sp:1.000 Ti:000 Tm:0780 Sd:1 Sp:0000
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-060: Ch0: --- Co: 006 Sp:1.000 Ti:000 Tm:0f00 Sd:1 Sp:0000
-120: Ch0: --- Co: 005 Sp:1.000 Ti:000 Tm:1680 Sd:1 Sp:0000
-180: Ch0:  c4 Co: 004 Sp:1.000 Ti:000 Tm:1e00 Sd:1 Sp:0000
-240: Ch0:  c4 Co: 003 Sp:1.000 Ti:000 Tm:2580 Sd:1 Sp:0000
-300: Ch0:  c4 Co: 002 Sp:1.000 Ti:000 Tm:2d00 Sd:1 Sp:0000
-360: Ch0:  c4 Co: 001 Sp:1.000 Ti:000 Tm:3480 Sd:1 Sp:0000
-420: Ch0:  c4 Co: 000 Sp:1.000 Ti:000 Tm:3c00 Sd:1 Sp:0000
+000: Ch0: --- Co: 007 Sp:1.000 Ti:000 Tm:0780 Sd:1 Sp:00/00
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: Ch0: --- Co: 006 Sp:1.000 Ti:000 Tm:0f00 Sd:1 Sp:00/00
+120: Ch0: --- Co: 005 Sp:1.000 Ti:000 Tm:1680 Sd:1 Sp:00/00
+180: Ch0:  c4 Co: 004 Sp:1.000 Ti:000 Tm:1e00 Sd:1 Sp:00/00
+240: Ch0:  c4 Co: 003 Sp:1.000 Ti:000 Tm:2580 Sd:1 Sp:00/00
+300: Ch0:  c4 Co: 002 Sp:1.000 Ti:000 Tm:2d00 Sd:1 Sp:00/00
+360: Ch0:  c4 Co: 001 Sp:1.000 Ti:000 Tm:3480 Sd:1 Sp:00/00
+420: Ch0:  c4 Co: 000 Sp:1.000 Ti:000 Tm:3c00 Sd:1 Sp:00/00
 480: END

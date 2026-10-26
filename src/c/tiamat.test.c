@@ -74,6 +74,32 @@ uint8_t *read_source_file(const char *filename, size_t *out_len) {
     return buf;
 }
 
+/* lay source lines out on fixed width rows, as the REPL stores them */
+uint8_t *layout_source(const uint8_t *src, size_t src_len) {
+    static uint8_t grid[REPL_BUFFER_SIZE + 1];
+    size_t row = 0;
+    size_t col = 0;
+    memset(grid, ' ', REPL_BUFFER_SIZE);
+    grid[REPL_BUFFER_SIZE] = 0;
+    for (size_t i = 0; i < src_len && src[i] != 0; i++) {
+        if (src[i] == '\n') {
+            row++;
+            col = 0;
+            continue;
+        }
+        if (src[i] == '\r') {
+            continue;
+        }
+        /* the last row is end of input to the compiler */
+        if (row >= REPL_BUFFER_ROWS - 1 || col >= REPL_BUFFER_COLS) {
+            fprintf(stderr, "Error: source does not fit in %d x %d grid at line %zu\n", REPL_BUFFER_COLS, REPL_BUFFER_ROWS - 1, row + 1);
+            return NULL;
+        }
+        grid[row * REPL_BUFFER_COLS + col++] = src[i];
+    }
+    return grid;
+}
+
 const char* _NOTES[] = {
     " c", "c#", " d", "d#", " e", " f", "f#", " g", "g#", " a", "a#", " b"
 };
@@ -157,7 +183,7 @@ struct PlaybackState {
     uint8_t ticks;
     uint16_t timer;
     uint8_t stack_depth;
-    uint16_t source_pos;
+    Cursor source_pos;
 };
 
 int main(int argc, char *argv[]) {
@@ -184,7 +210,11 @@ int main(int argc, char *argv[]) {
     uint8_t src_index[SOURCE_INDEX_SIZE];
     memset(out, 0, sizeof(out));
     memset(src_index, 0, sizeof(src_index));
-    init_context(src, out, out + MAX_PROGRAM_SIZE, src_index, MAX_PROGRAM_SIZE, 0);
+    uint8_t *grid = layout_source(src, src_len);
+    if (!grid) {
+        return 1;
+    }
+    init_context(grid, out, out + MAX_PROGRAM_SIZE, src_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
 
     printf("Source code (%d bytes):\n", src_len);
@@ -228,9 +258,9 @@ int main(int argc, char *argv[]) {
             } else if (c == IL_DBCNE) {
                 uint16_t offset = *((uint16_t *)(output_queue + i));
                 i += sizeof(uint16_t);
-                uint16_t next_source_pos = *((uint16_t *)(output_queue + i));
-                i += sizeof(uint16_t);
-                printf("IL_DBCNE offset: %d, next_source_pos: %d\n", offset, (int16_t)next_source_pos);
+                Cursor next_source_pos = *((Cursor *)(output_queue + i));
+                i += sizeof(Cursor);
+                printf("IL_DBCNE offset: %d, next_source_pos: %02d/%02d\n", offset, next_source_pos.row, next_source_pos.col);
             } else if (c == IL_BCNE) {
                 uint16_t offset = *((uint16_t *)(output_queue + i));
                 i += sizeof(uint16_t);
@@ -313,7 +343,7 @@ int main(int argc, char *argv[]) {
             char speed_text[16];
             format_q8_8(state->speed, speed_text, sizeof(speed_text));
             printf(
-                "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d Sp:%04d\n",
+                "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d Sp:%02d/%02d\n",
                 cycle,
                 ch,
                 _ALL_NOTES[state->note],
@@ -322,7 +352,8 @@ int main(int argc, char *argv[]) {
                 state->ticks,
                 state->timer,
                 state->stack_depth,
-                state->source_pos
+                state->source_pos.row,
+                state->source_pos.col
             );
         }
         if (num_playing == 0) {

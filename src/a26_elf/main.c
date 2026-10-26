@@ -603,18 +603,6 @@ RAM_FUNC void vram_del_underscore(uint8_t col, uint8_t row) {
     }
 }
 
-RAM_FUNC void vram_del_channel_playback_cursor(uint16_t cursor) {
-    uint8_t col = cursor % ROW_LENGTH;
-    uint8_t row = cursor / ROW_LENGTH;
-    vram_del_underscore(col, row);
-}
-
-RAM_FUNC void vram_put_channel_playback_cursor(uint16_t cursor) {
-    uint8_t col = cursor % ROW_LENGTH;
-    uint8_t row = cursor / ROW_LENGTH;
-    vram_put_underscore(col, row);
-}
-
 RAM_FUNC void vram_write_uint16(uint8_t col, uint8_t row, uint16_t val) {
     vram_write_char_at(col + 0, row, '0' + (val / 10000));
     vram_write_char_at(col + 1, row, '0' + ((val / 1000) % 10));
@@ -746,9 +734,9 @@ int elf_main(uint32_t* args)
     repl_load_data(example_library[0]);
 
     //refresh_source_display();
-    uint8_t last_col = cursor_col;
-    uint8_t last_row = cursor_row;
-    uint16_t last_channel_playback_cursor[MAX_CHANNELS];
+    uint8_t last_col = repl_cursor.col;
+    uint8_t last_row = repl_cursor.row;
+    Cursor last_channel_playback_cursor[MAX_CHANNELS];
     for (int i = 0; i < MAX_CHANNELS; i++) {
         last_channel_playback_cursor[i] = channel_playback_cursor[i];
     }
@@ -788,14 +776,14 @@ int elf_main(uint32_t* args)
         }
 
         vram_del_underscore(last_col, last_row);
-        last_col = cursor_col;
-        last_row = cursor_row;
+        last_col = repl_cursor.col;
+        last_row = repl_cursor.row;
         vram_put_underscore(last_col, last_row);
 
         for (int i = 0; i < MAX_CHANNELS; i++) {
-           vram_del_channel_playback_cursor(last_channel_playback_cursor[i]);
+           vram_del_underscore(last_channel_playback_cursor[i].col, last_channel_playback_cursor[i].row);
            last_channel_playback_cursor[i] = channel_playback_cursor[i];
-           vram_put_channel_playback_cursor(last_channel_playback_cursor[i]);
+           vram_put_underscore(last_channel_playback_cursor[i].col, last_channel_playback_cursor[i].row);
         }
 
         refresh_source_display();

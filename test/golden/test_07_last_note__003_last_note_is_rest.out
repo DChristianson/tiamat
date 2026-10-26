@@ -65,24 +65,24 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  e5 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:0000
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-060: Ch0: --- Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:0003
-120: Ch0:  e5 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:0005
-180: Ch0:  f5 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:0008
-240: Ch0:  g5 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:0012
-300: Ch0:  a5 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:0016
-360: Ch0:  b5 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0 Sp:0020
-420: Ch0:  c6 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0 Sp:0024
-480: Ch0:  d6 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:0028
-540: Ch0:  e6 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0 Sp:0032
-600: Ch0:  f6 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0 Sp:0036
-660: Ch0:  e6 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0 Sp:0041
-720: Ch0:  d6 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0 Sp:0045
-780: Ch0:  c6 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0 Sp:0049
-840: Ch0:  b5 Co: -16 Sp:1.000 Ti:000 Tm:7080 Sd:0 Sp:0053
-900: Ch0:  a5 Co: -17 Sp:1.000 Ti:000 Tm:7800 Sd:0 Sp:0057
-960: Ch0:  g5 Co: -18 Sp:1.000 Ti:000 Tm:7f80 Sd:0 Sp:0061
-1020: Ch0:  f5 Co: -19 Sp:1.000 Ti:000 Tm:8700 Sd:0 Sp:0065
-1080: Ch0:  e5 Co: -20 Sp:1.000 Ti:000 Tm:8e80 Sd:0 Sp:0069
+000: Ch0:  e5 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/00
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: Ch0: --- Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/03
+120: Ch0:  e5 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:00/05
+180: Ch0:  f5 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:01/00
+240: Ch0:  g5 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:01/04
+300: Ch0:  a5 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:01/08
+360: Ch0:  b5 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0 Sp:01/12
+420: Ch0:  c6 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0 Sp:01/16
+480: Ch0:  d6 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:01/20
+540: Ch0:  e6 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0 Sp:01/24
+600: Ch0:  f6 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0 Sp:01/28
+660: Ch0:  e6 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0 Sp:02/00
+720: Ch0:  d6 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0 Sp:02/04
+780: Ch0:  c6 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0 Sp:02/08
+840: Ch0:  b5 Co: -16 Sp:1.000 Ti:000 Tm:7080 Sd:0 Sp:02/12
+900: Ch0:  a5 Co: -17 Sp:1.000 Ti:000 Tm:7800 Sd:0 Sp:02/16
+960: Ch0:  g5 Co: -18 Sp:1.000 Ti:000 Tm:7f80 Sd:0 Sp:02/20
+1020: Ch0:  f5 Co: -19 Sp:1.000 Ti:000 Tm:8700 Sd:0 Sp:02/24
+1080: Ch0:  e5 Co: -20 Sp:1.000 Ti:000 Tm:8e80 Sd:0 Sp:02/28
 1140: END

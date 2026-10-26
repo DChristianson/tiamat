@@ -39,6 +39,11 @@ else
   CC := gcc
   LINK := ar
   CFLAGS := -c -I. -Wall -Wextra -O2
+  # source grid for tiamat_test: wide enough for the longest test line, rows for the
+  # longest test section plus the end of input row; the source index must stay <= 256 bytes
+  DFLAGS := -D REPL_BUFFER_COLS=96 -D REPL_BUFFER_ROWS=21
+  # test objects are built by the implicit rule, which only sees CPPFLAGS
+  CPPFLAGS := $(DFLAGS)
   LFLAGS := rcs
   TFLAGS := -I. -Wall -Wextra -O2
   LIB := $(OUTDIR)/libtiamat.a
@@ -55,6 +60,10 @@ TESTS := $(patsubst %.test.c,$(OUTDIR)/%_test,$(TEST_SRCS))
 $(OBJS): $(CONFIG_MK)
 TOKEN_PARSE_NOTES_TEST := $(OUTDIR)/token_parse_notes_test
 SCALES_TEST := $(OUTDIR)/scales_test
+GAUNTLET_TEST := $(OUTDIR)/gauntlet_test
+REPL_TEST := $(OUTDIR)/repl_test
+# repl_test prints the editor buffer after each step; its golden depends on the host grid size
+REPL_GOLDEN := ../../test/repl/repl_test.out
 
 .PHONY: all build clean test
 all: $(OUTPUTS)
@@ -73,6 +82,10 @@ $(OUTDIR)/%_test: %.test.o $(LIB)
 test: $(TESTS)
 	$(TOKEN_PARSE_NOTES_TEST)
 	$(SCALES_TEST)
+	@$(GAUNTLET_TEST) > /dev/null || { $(GAUNTLET_TEST) | grep -v "^Running"; false; }
+	@echo "gauntlet.test: PASS"
+	@$(REPL_TEST) | diff -u $(REPL_GOLDEN) - > /dev/null || { $(REPL_TEST) | diff -u $(REPL_GOLDEN) - | head -40; false; }
+	@echo "repl.test: PASS"
 
 build: $(LIB)
 

@@ -18,11 +18,16 @@
 #define KEY_DOWNARROW       10
 #define KEY_RIGHTARROW      21
 
+typedef struct __PACKED__ {
+    int8_t row;
+    int8_t col;
+} Cursor;
+
 /* Contiguous storage and runtime pointers */
 extern int8_t viewport_top_row;
 extern int8_t viewport_bottom_row;
-extern int8_t cursor_row;
-extern int8_t cursor_col;
+
+extern Cursor repl_cursor;
 
 extern uint8_t editor_mode;
 extern uint8_t editor_command;
@@ -70,11 +75,11 @@ extern uint8_t row_status[REPL_BUFFER_ROWS];
 void repl_init(void);
 
 /* Get / set character at row/col (returns 0 for out-of-bounds) */
-uint8_t repl_get_char(int16_t r, int16_t c);
-void repl_set_char(int16_t r, int16_t c, uint8_t ch);
+uint8_t repl_get_char(int8_t r, int8_t c);
+void repl_set_char(int8_t r, int8_t c, uint8_t ch);
 
 /* Cursor control */
-void repl_set_cursor(int16_t r, int16_t c);
+void repl_set_cursor(int8_t r, int8_t c);
 void repl_process_key(uint8_t key);
 void repl_load_data(const uint8_t *data);
 

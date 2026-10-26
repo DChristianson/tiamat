@@ -30,11 +30,11 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  b1 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:0000
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-060: Ch0:  a1 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:0006
-120: Ch0:  c7 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:0012
-180: Ch0:  d7 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:0018
-240: Ch0:  b4 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:0024
-300: Ch0:  a4 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:0031
+000: Ch0:  b1 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/00
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: Ch0:  a1 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/06
+120: Ch0:  c7 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:00/12
+180: Ch0:  d7 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:00/18
+240: Ch0:  b4 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:00/24
+300: Ch0:  a4 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:00/31
 360: END

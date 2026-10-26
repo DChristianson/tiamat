@@ -27,7 +27,7 @@ Compiled output (164 bytes):
 041: IL_BCNE offset: 27
 044: IL_CYCLE speed: 1.000, count: 1, skip: 0
 049: IL_ALTER modulus: 1, index: 0
-052: IL_DBCNE offset: 65, next_source_pos: 14
+052: IL_DBCNE offset: 65, next_source_pos: 04/02
 057: IL_CYCLE speed: 0.000, count: 0, skip: 0
 062: IL_BCNE offset: 62
 065: IL_BCNE offset: 52
@@ -44,12 +44,12 @@ Compiled output (164 bytes):
 108: IL_BCNE offset: 92
 111: IL_CYCLE speed: 1.000, count: 1, skip: 0
 116: IL_ALTER modulus: 2, index: 0
-119: IL_DBCNE offset: 138, next_source_pos: 31
+119: IL_DBCNE offset: 138, next_source_pos: 07/02
 124: IL_CYCLE speed: 1.000, count: 1, skip: 0
 129: IL_ALTER modulus: 0, index: 0
 132: IL_BCNE offset: 132
 135: IL_BCNE offset: 129
-138: IL_DBCNE offset: 157, next_source_pos: 33
+138: IL_DBCNE offset: 157, next_source_pos: 07/04
 143: IL_CYCLE speed: 1.000, count: 1, skip: 0
 148: IL_ALTER modulus: 0, index: 0
 151: IL_BCNE offset: 151

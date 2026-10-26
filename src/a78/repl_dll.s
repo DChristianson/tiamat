@@ -1,6 +1,12 @@
         .include "atari7800.inc"
 
-        .constructor    initrepl
+; must match Cursor in repl.h
+.struct Cursor
+    row .byte
+    col .byte
+.endstruct
+
+        .export         initrepl
         .export         _zones
         .export         _dll
         .export         _repl_storage
@@ -9,16 +15,16 @@
         .export         _progRAM1
         .export         _refresh_source_display
         .export         _status_row
-        .export         _playback_zones
         .export         _display_lines := Displaylines
         .import         _viewport_top_row
         .import         _viewport_bottom_row
-        .import         _cursor_row
-        .import         _cursor_col
+        .import         _repl_cursor                ; Cursor
+        .import         _channel_playback_cursor    ; Cursor[MAX_CHANNELS]
         .import         _editor_mode
         .import         _editor_command
         .import         _repl_font
         .import         _set_palette
+
 
 ; buffer sizes are defined on the command line from config.mk
 .ifndef REPL_BUFFER_COLS
@@ -35,11 +41,15 @@
 .endif
 
       .zeropage
+
 _cursor_zone_addr: ; variable used to remember cursor zone location
-_cursor_zone_addr_lo:
-	.byte 0    
-_cursor_zone_addr_hi:
-	.byte 0  
+        .word 0
+
+_playback_cursor_0_zone_addr:
+        .word 0
+
+_playback_cursor_1_zone_addr:
+        .word 0
 
         .segment "REPL"
 _repl_storage:
@@ -56,11 +66,6 @@ _progRAM0:
         .res MAX_PROGRAM_SIZE
 _progRAM1:
         .res MAX_PROGRAM_SIZE
-; scratch zones for rows showing playback cursors, see playback_cursor.c
-PLAYBACK_CHANNELS = 2
-PLAYBACK_ZONE_SIZE = 10 + 4 * PLAYBACK_CHANNELS + 4 + 2
-_playback_zones:
-        .res PLAYBACK_CHANNELS * PLAYBACK_ZONE_SIZE
 
 .macro DLLentry offset, addr
         .byte   offset
@@ -102,13 +107,46 @@ _playback_zones:
         .byte   12
         .byte   (4 * REPL_BUFFER_COLS / 2)
         ; Cursor
-        .byte   <(_repl_font + 255)
-        .byte   0
-        .byte   >(_repl_font + 255)
+        .byte   <(_repl_font)
+        .byte   31
+        .byte   >(_repl_font)
+        .byte   row * 4 ;hpos
+        ; Cursor
+        .byte   <(_repl_font)
+        .byte   32
+        .byte   >(_repl_font)
+        .byte   row * 4 ;hpos
+        ; Cursor
+        .byte   <(_repl_font)
+        .byte   64
+        .byte   >(_repl_font)
         .byte   row * 4 ;hpos
 .endmacro
 
-
+.macro EmitCursor addr, row, col, offset
+        ldy #offset
+        lda #<(_repl_font)
+        sta (addr),y
+        ldy #offset+2
+        lda #>(_repl_font)
+        sta (addr),y
+        ldx row
+        lda _zones_lo,x
+        sta addr
+        lda _zones_hi,x
+        sta addr+1
+        ldy #offset
+        lda #<(_repl_font+255)
+        sta (addr),y
+        ldy #offset+2
+        lda #>(_repl_font+255)
+        sta (addr),y
+        lda col
+        asl
+        asl
+        ldy #offset+3
+        sta (addr),y
+.endmacro
 
 DLL_HEADER_INTERRUPT = $80
 DLL_HEADER_LINES_16 = 15
@@ -123,7 +161,6 @@ _zones:
 zone0:  TextZone 0
 nh:     NullHeader 0, 0
 zone1:  TextZone 1
-        .assert zone1 - zone0 = 16, error, "zone size must match ZONE_STRIDE in playback_cursor.c"
         NullHeader 0, 0
 zone2:  TextZone 2
         NullHeader 0, 0
@@ -264,8 +301,10 @@ TEXT_ZONE_ADDRESS_A_OFFSET_LO = 0
 TEXT_ZONE_ADDRESS_A_OFFSET_HI = 2
 TEXT_ZONE_ADDRESS_B_OFFSET_LO = 5
 TEXT_ZONE_ADDRESS_B_OFFSET_HI = 7
-CURSOR_DLL_WIDTH_OFFSET = 11
-CURSOR_DLL_HPOS_OFFSET = 13
+
+CURSOR_DLL_WIDTH_OFFSET = 10
+PLAYBACK_CURSOR_0_DLL_WIDTH_OFFSET = 14
+PLAYBACK_CURSOR_1_DLL_WIDTH_OFFSET = 18
 
 _zones_lo:
         .byte <zone0
@@ -335,22 +374,11 @@ _update_viewport_loop:
         dey
         bpl _update_viewport_loop
 
-; update cursor
-        ldy #CURSOR_DLL_WIDTH_OFFSET
-        lda #0
-        sta (_cursor_zone_addr),y
-        ldx _cursor_row
-        lda _zones_lo,x
-        sta _cursor_zone_addr_lo
-        lda _zones_hi,x
-        sta _cursor_zone_addr_hi
-        lda #31
-        sta (_cursor_zone_addr),y
-        lda _cursor_col
-        asl
-        asl
-        ldy #CURSOR_DLL_HPOS_OFFSET
-        sta (_cursor_zone_addr),y
+; update cursors
+        EmitCursor _cursor_zone_addr, _repl_cursor + Cursor::row, _repl_cursor + Cursor::col, CURSOR_DLL_WIDTH_OFFSET
+        EmitCursor _playback_cursor_0_zone_addr, _channel_playback_cursor + 0 * .sizeof(Cursor) + Cursor::row, _channel_playback_cursor + 0 * .sizeof(Cursor) + Cursor::col, PLAYBACK_CURSOR_0_DLL_WIDTH_OFFSET
+        EmitCursor _playback_cursor_1_zone_addr, _channel_playback_cursor + 1 * .sizeof(Cursor) + Cursor::row, _channel_playback_cursor + 1 * .sizeof(Cursor) + Cursor::col, PLAYBACK_CURSOR_1_DLL_WIDTH_OFFSET
+
 ; update status bar: find the page for the current editor mode and command
         ldx #0
 _status_page_loop:
@@ -413,9 +441,13 @@ PLAYBACK_CURSOR_COLOR_CH1 = $9c ; light blue
         sta P2C1
 
         lda #<zone0
-        sta _cursor_zone_addr_lo
+        sta _cursor_zone_addr
+        sta _playback_cursor_0_zone_addr
+        sta _playback_cursor_1_zone_addr
         lda #>zone0
-        sta _cursor_zone_addr_hi
+        sta _cursor_zone_addr+1
+        sta _playback_cursor_0_zone_addr+1
+        sta _playback_cursor_1_zone_addr+1
         
         lda #$40  ;Enable DMA, single byte characters
         sta CTRL

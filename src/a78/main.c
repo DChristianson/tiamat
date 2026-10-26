@@ -4,7 +4,6 @@
 #include "repl.h"
 #include "tiamat.h"
 #include "notes.h"
-#include "playback_cursor.h"
 
 #define STATUS_ROW 23
 
@@ -176,8 +175,6 @@ void main()
         }
 
         refresh_source_display();
-        // BUGBUG: LOOKS OKAY BUT WAY TOO SLOW
-        refresh_playback_cursors();
         refresh_status_bar();
         
         if (test_mode(MF_PLAY)) {
