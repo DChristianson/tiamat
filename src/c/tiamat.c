@@ -63,6 +63,8 @@ char token[MAX_TOKEN_LEN];
 // source positions of the two most recent source index marks, so operands that
 // are folded into an operator can be unmarked
 Cursor last_source_marks[2];
+// last row with a source index mark, so the playback cursor search stops at the end of the program
+uint8_t source_last_row;
 // running count of playable events emitted, used to compute DBCNE event skip counts
 uint8_t source_event_count;
 token_code_t token_code;
@@ -335,6 +337,7 @@ void reset_compiler_state() {
     cycle_sp->parse_tree_offset = 0;
 
     memset(source_index, 0, SOURCE_INDEX_SIZE);
+    source_last_row = 0;
 
     // TODO: allow variable number of channels
     channel_compile_index[0] = 0;
@@ -574,12 +577,24 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
     return speed * multiplier;
 }
 
+/* byte offset of each row in the source index, avoids a multiply on the 6502 */
+#define SRO(r) ((r) * SOURCE_ROW_BYTES)
+static const uint8_t SOURCE_ROW_OFFSET[32] = {
+    SRO(0),  SRO(1),  SRO(2),  SRO(3),  SRO(4),  SRO(5),  SRO(6),  SRO(7),
+    SRO(8),  SRO(9),  SRO(10), SRO(11), SRO(12), SRO(13), SRO(14), SRO(15),
+    SRO(16), SRO(17), SRO(18), SRO(19), SRO(20), SRO(21), SRO(22), SRO(23),
+    SRO(24), SRO(25), SRO(26), SRO(27), SRO(28), SRO(29), SRO(30), SRO(31)
+};
+#if REPL_BUFFER_ROWS > 32 || SOURCE_INDEX_SIZE > 256
+#error "SOURCE_ROW_OFFSET needs REPL_BUFFER_ROWS <= 32 and a source index of at most 256 bytes"
+#endif
+
 static const uint8_t BIT_CLEAR[8] = {0xfe, 0xfd, 0xfb, 0xf7, 0xef, 0xdf, 0xbf, 0x7f};
 
 /* remove the most recent source index mark, for an event token folded into an operator */
 static void unmark_last_source_event(void) {
-    offset_t index = last_source_marks[0].row * token_src_line_length + last_source_marks[0].col;
-    source_index[index >> 3] &= BIT_CLEAR[index & 7];
+    uint8_t col = last_source_marks[0].col;
+    source_index[SOURCE_ROW_OFFSET[(uint8_t)last_source_marks[0].row] + (col >> 3)] &= BIT_CLEAR[col & 7];
     last_source_marks[0] = last_source_marks[1];
 }
 
@@ -588,11 +603,13 @@ static const uint8_t BIT_SET[8] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x8
 
 
 void mark_source_event(int8_t row, int8_t col) {
-    offset_t index = row * token_src_line_length + col;
     last_source_marks[1] = last_source_marks[0];
     last_source_marks[0].row = row;
     last_source_marks[0].col = col;
-    source_index[index >> 3] |= BIT_SET[index & 7];
+    source_index[SOURCE_ROW_OFFSET[(uint8_t)row] + ((uint8_t)col >> 3)] |= BIT_SET[col & 7];
+    if ((uint8_t)row > source_last_row) {
+        source_last_row = row;
+    }
 }
 
 /* point the pending alternator branch at the current output position and
@@ -856,33 +873,44 @@ TIAMAT_DEBUG("apply_operator: unsupported operator %c at index %d%s\n", op, toke
     return -1;
 }
 
-void clear_source_event(uint16_t index) {
-    uint16_t pos = index / 8;
-    uint8_t bit = index % 8;
-    if (bit == 0) {
-        source_index[pos] = 0;
-    }
-}
-
 static const uint8_t LOW_MASK[8] = {0xff, 0xfe, 0xfc, 0xf8, 0xf0, 0xe0, 0xc0, 0x80};
 
 void advance_playback_cursor(uint8_t i) {
-    // find the next set bit in source index at or after the playback cursor for channel i
-    offset_t cursor = channel_playback_cursor[i].row * token_src_line_length + channel_playback_cursor[i].col + 1;
-    uint8_t pos = (uint8_t)(cursor >> 3);
-    // mask off the bits below the cursor in the first byte
-    uint8_t bits = source_index[pos] & LOW_MASK[cursor & 7];
-    while (bits == 0) {
-        if (++pos >= SOURCE_INDEX_SIZE) return; // no more events, leave the cursor alone
-        bits = source_index[pos];
+    // find the next set bit in source index after the playback cursor for channel i,
+    // scanning the rest of the cursor's row and then the following rows
+    // static: cc65 is much faster with these out of the C stack, and this is not reentrant
+    static Cursor *cursor;
+    static const uint8_t *line;
+    static uint8_t row;
+    static uint8_t col;
+    static uint8_t pos;
+    static uint8_t bits;
+    cursor = &channel_playback_cursor[i];
+    row = cursor->row;
+    col = cursor->col + 1;
+    pos = col >> 3;
+    line = source_index + SOURCE_ROW_OFFSET[row];
+    bits = 0;
+    if (pos < SOURCE_ROW_BYTES) {
+        // mask off the bits below the cursor in the first byte
+        bits = LOW_MASK[(uint8_t)(col & 7)];
+        bits &= line[pos];
     }
-    cursor = (offset_t)pos << 3;
+    while (bits == 0) {
+        if (++pos >= SOURCE_ROW_BYTES) {
+            if (++row > source_last_row) return; // no more events, leave the cursor alone
+            pos = 0;
+            line += SOURCE_ROW_BYTES;
+        }
+        bits = line[pos];
+    }
+    col = pos << 3;
     while ((bits & 1) == 0) {
         bits >>= 1;
-        ++cursor;
+        ++col;
     }
-    channel_playback_cursor[i].row = cursor / token_src_line_length;
-    channel_playback_cursor[i].col = cursor % token_src_line_length;
+    cursor->row = row;
+    cursor->col = col;
 }
 
 int8_t compile_token() {
