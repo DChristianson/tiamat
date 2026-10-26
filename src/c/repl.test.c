@@ -12,6 +12,7 @@ static void print_screen()
        }
        putchar('\n');
     }
+    printf("cursor: %d,%d mode: 0x%02x\n", repl_cursor.row, repl_cursor.col, editor_mode);
 }
 
 const uint8_t *example_library[] = {};
@@ -68,8 +69,10 @@ int16_t main(void)
     printf("delete first two char:\n");
     print_screen();
 
+    /* delete line is escape, 'd', then a second 'd' to confirm */
     repl_set_cursor(0, 0);
     repl_process_key(KEY_ESCAPE);
+    repl_process_key('d');
     repl_process_key('d');
     printf("delete one line:\n");
     print_screen();
@@ -77,6 +80,7 @@ int16_t main(void)
     repl_set_cursor(0, 0);
     for (int r = 0; r < REPL_BUFFER_ROWS; ++r) {
         repl_process_key(KEY_ESCAPE);
+        repl_process_key('d');
         repl_process_key('d');
     }
     printf("delete all lines line:\n");

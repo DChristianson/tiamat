@@ -58,20 +58,20 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  d4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:0000
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-060: Ch0:  f4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:0005
-120: Ch0:  a4 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:0010
-180: Ch0:  c4 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:0015
-240: Ch0:  e4 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:0020
-300: Ch0:  g4 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:0025
-360: Ch0:  b4 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0 Sp:0030
-420: Ch0:  d4 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0 Sp:0035
-480: Ch0:  f4 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:0040
-540: Ch0:  f4 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0 Sp:0046
-600: Ch0:  a4 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0 Sp:0052
-660: Ch0:  g4 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0 Sp:0059
-720: Ch0:  f4 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0 Sp:0066
-780: Ch0:  c4 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0 Sp:0072
-840: Ch0:  d4 Co: -16 Sp:1.000 Ti:000 Tm:7080 Sd:0 Sp:0078
+000: Ch0:  d4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/00
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: Ch0:  f4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/05
+120: Ch0:  a4 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:00/10
+180: Ch0:  c4 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:00/15
+240: Ch0:  e4 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:00/20
+300: Ch0:  g4 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:00/25
+360: Ch0:  b4 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0 Sp:00/30
+420: Ch0:  d4 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0 Sp:00/35
+480: Ch0:  f4 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:00/40
+540: Ch0:  f4 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0 Sp:01/00
+600: Ch0:  a4 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0 Sp:01/06
+660: Ch0:  g4 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0 Sp:01/13
+720: Ch0:  f4 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0 Sp:01/20
+780: Ch0:  c4 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0 Sp:01/26
+840: Ch0:  d4 Co: -16 Sp:1.000 Ti:000 Tm:7080 Sd:0 Sp:01/32
 900: END

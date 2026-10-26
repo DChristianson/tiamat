@@ -18,21 +18,21 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0: --- Co: 015 Sp:4.000 Ti:000 Tm:01e0 Sd:1 Sp:0001
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-015: Ch0: --- Co: 014 Sp:4.000 Ti:000 Tm:03c0 Sd:1 Sp:0004
-030: Ch0: --- Co: 013 Sp:4.000 Ti:000 Tm:05a0 Sd:1 Sp:0007
-045: Ch0:  f4 Co: 012 Sp:4.000 Ti:000 Tm:0780 Sd:1 Sp:0010
-060: Ch0:  c4 Co: 011 Sp:4.000 Ti:000 Tm:0960 Sd:1 Sp:0001
-075: Ch0:  d4 Co: 010 Sp:4.000 Ti:000 Tm:0b40 Sd:1 Sp:0004
-090: Ch0:  e4 Co: 009 Sp:4.000 Ti:000 Tm:0d20 Sd:1 Sp:0007
-105: Ch0:  f4 Co: 008 Sp:4.000 Ti:000 Tm:0f00 Sd:1 Sp:0010
-120: Ch0: --- Co: 007 Sp:4.000 Ti:000 Tm:10e0 Sd:1 Sp:0001
-135: Ch0: --- Co: 006 Sp:4.000 Ti:000 Tm:12c0 Sd:1 Sp:0004
-150: Ch0:  e4 Co: 005 Sp:4.000 Ti:000 Tm:14a0 Sd:1 Sp:0007
-165: Ch0: --- Co: 004 Sp:4.000 Ti:000 Tm:1680 Sd:1 Sp:0010
-180: Ch0:  c4 Co: 003 Sp:4.000 Ti:000 Tm:1860 Sd:1 Sp:0001
-195: Ch0:  d4 Co: 002 Sp:4.000 Ti:000 Tm:1a40 Sd:1 Sp:0004
-210: Ch0: --- Co: 001 Sp:4.000 Ti:000 Tm:1c20 Sd:1 Sp:0007
-225: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1e00 Sd:1 Sp:0010
+000: Ch0: --- Co: 015 Sp:4.000 Ti:000 Tm:01e0 Sd:1 Sp:00/01
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+015: Ch0: --- Co: 014 Sp:4.000 Ti:000 Tm:03c0 Sd:1 Sp:00/04
+030: Ch0: --- Co: 013 Sp:4.000 Ti:000 Tm:05a0 Sd:1 Sp:00/07
+045: Ch0:  f4 Co: 012 Sp:4.000 Ti:000 Tm:0780 Sd:1 Sp:00/10
+060: Ch0:  c4 Co: 011 Sp:4.000 Ti:000 Tm:0960 Sd:1 Sp:00/01
+075: Ch0:  d4 Co: 010 Sp:4.000 Ti:000 Tm:0b40 Sd:1 Sp:00/04
+090: Ch0:  e4 Co: 009 Sp:4.000 Ti:000 Tm:0d20 Sd:1 Sp:00/07
+105: Ch0:  f4 Co: 008 Sp:4.000 Ti:000 Tm:0f00 Sd:1 Sp:00/10
+120: Ch0: --- Co: 007 Sp:4.000 Ti:000 Tm:10e0 Sd:1 Sp:00/01
+135: Ch0: --- Co: 006 Sp:4.000 Ti:000 Tm:12c0 Sd:1 Sp:00/04
+150: Ch0:  e4 Co: 005 Sp:4.000 Ti:000 Tm:14a0 Sd:1 Sp:00/07
+165: Ch0: --- Co: 004 Sp:4.000 Ti:000 Tm:1680 Sd:1 Sp:00/10
+180: Ch0:  c4 Co: 003 Sp:4.000 Ti:000 Tm:1860 Sd:1 Sp:00/01
+195: Ch0:  d4 Co: 002 Sp:4.000 Ti:000 Tm:1a40 Sd:1 Sp:00/04
+210: Ch0: --- Co: 001 Sp:4.000 Ti:000 Tm:1c20 Sd:1 Sp:00/07
+225: Ch0: --- Co: 000 Sp:4.000 Ti:000 Tm:1e00 Sd:1 Sp:00/10
 240: END

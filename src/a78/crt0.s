@@ -3,7 +3,7 @@
         .import     NMIHandler
         .import     __ROM_START__
         .import     __CSTACK_START__, __CSTACK_SIZE__
-        .import     initlib, donelib
+        .import     initrepl
         .import     zerobss, copydata
         .import     push0, _main
         .include    "atari7800.inc"
@@ -35,7 +35,7 @@ start:
 
         jsr     copydata
         jsr     zerobss
-        jsr     initlib
+        jsr     initrepl
 
         ; Call main program (pass empty command line)
         jsr     push0           ; argc
@@ -44,7 +44,6 @@ start:
         jsr     _main
 
 _exit:
-        jsr     donelib
         jmp     start
 
 ; NMIHandler:

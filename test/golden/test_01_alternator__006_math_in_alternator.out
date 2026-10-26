@@ -6,11 +6,11 @@ Compiled output (31 bytes):
 ---------------
 000: IL_CYCLE speed: 5.000, count: 5, skip: 0
 005: IL_ALTER modulus: 2, index: 0
-008: IL_DBCNE offset: 16, next_source_pos: 4
+008: IL_DBCNE offset: 16, next_source_pos: 00/04
 013: IL_OP_ADD
 014: EVENT code: 37 =  c4
 015: EVENT code: 99 = #03
-016: IL_DBCNE offset: 24, next_source_pos: 7
+016: IL_DBCNE offset: 24, next_source_pos: 00/07
 021: IL_OP_ADD
 022: EVENT code: 37 =  c4
 023: EVENT code: 101 = #05
@@ -22,10 +22,10 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: Ch0:  f4 Co: -01 Sp:5.000 Ti:000 Tm:0180 Sd:2 Sp:0001
-000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:65535
-012: Ch0:  a4 Co: -01 Sp:5.000 Ti:000 Tm:0300 Sd:2 Sp:0005
-024: Ch0:  f4 Co: -01 Sp:5.000 Ti:000 Tm:0480 Sd:2 Sp:0001
-036: Ch0:  a4 Co: -01 Sp:5.000 Ti:000 Tm:0600 Sd:2 Sp:0005
-048: Ch0:  f4 Co: -01 Sp:5.000 Ti:000 Tm:0780 Sd:2 Sp:0001
+000: Ch0:  f4 Co: -01 Sp:5.000 Ti:000 Tm:0180 Sd:2 Sp:00/01
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+012: Ch0:  a4 Co: -01 Sp:5.000 Ti:000 Tm:0300 Sd:2 Sp:00/05
+024: Ch0:  f4 Co: -01 Sp:5.000 Ti:000 Tm:0480 Sd:2 Sp:00/01
+036: Ch0:  a4 Co: -01 Sp:5.000 Ti:000 Tm:0600 Sd:2 Sp:00/05
+048: Ch0:  f4 Co: -01 Sp:5.000 Ti:000 Tm:0780 Sd:2 Sp:00/01
 060: END

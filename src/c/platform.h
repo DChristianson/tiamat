@@ -42,7 +42,7 @@ extern uint8_t randbyte(void);
 
 #define PARSE_STACK_SIZE 8
 #define OPERATOR_STACK_SIZE (PARSE_STACK_SIZE * 5)
-#define PARSE_TREE_SIZE 128
+#define PARSE_TREE_SIZE 64
 #define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
 
 /* Configurable options, can be overridden via compiler -D flags */
