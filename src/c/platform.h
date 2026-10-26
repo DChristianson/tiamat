@@ -71,5 +71,7 @@ extern uint8_t randbyte(void);
 #ifndef REPL_BUFFER_SIZE
 #define REPL_BUFFER_SIZE REPL_BUFFER_COLS * REPL_BUFFER_ROWS
 #endif
-#define SOURCE_INDEX_SIZE REPL_BUFFER_SIZE / 8
+/* source index bitmap: one bit per source cell, each row padded to whole bytes */
+#define SOURCE_ROW_BYTES ((REPL_BUFFER_COLS + 7) / 8)
+#define SOURCE_INDEX_SIZE (REPL_BUFFER_ROWS * SOURCE_ROW_BYTES)
 #endif

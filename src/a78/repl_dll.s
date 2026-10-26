@@ -60,8 +60,8 @@ _status_row:
         .res REPL_BUFFER_COLS
 
         .segment "TIAMAT"
-_repl_index:
-        .res REPL_BUFFER_ROWS * REPL_BUFFER_COLS / 8
+_repl_index: ; SOURCE_INDEX_SIZE in platform.h, each row padded to whole bytes
+        .res REPL_BUFFER_ROWS * ((REPL_BUFFER_COLS + 7) / 8)
 _progRAM0:
         .res MAX_PROGRAM_SIZE
 _progRAM1:
@@ -113,12 +113,12 @@ _progRAM1:
         .byte   row * 4 ;hpos
         ; Cursor
         .byte   <(_repl_font)
-        .byte   32
+        .byte   63
         .byte   >(_repl_font)
         .byte   row * 4 ;hpos
         ; Cursor
         .byte   <(_repl_font)
-        .byte   64
+        .byte   95
         .byte   >(_repl_font)
         .byte   row * 4 ;hpos
 .endmacro
