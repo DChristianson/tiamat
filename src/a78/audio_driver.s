@@ -581,7 +581,10 @@ SCALE_FRAQ_TIUNA = _SCALE_FRAQ_TIUNA - 1
     .byte 0 ; tun
     .byte 0 ; te
 
-SAMPLE_OFFSET_TABLE:
+; indexed by the raw note number (NOTE_SAMPLE..), so the label sits NOTE_SAMPLE
+; bytes before the table
+_SAMPLE_OFFSET_TABLE:
+SAMPLE_OFFSET_TABLE = _SAMPLE_OFFSET_TABLE - NOTE_SAMPLE
     .byte SAMPLE_KICK
     .byte SAMPLE_HIHAT
     .byte SAMPLE_SNARE
