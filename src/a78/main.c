@@ -57,7 +57,7 @@ extern uint8_t get_key();
 uint8_t input_code;
 static uint8_t paddle_phase = 0;
 // DLIs counted over the last main loop pass, and DLIs not yet turned into ticks
-uint8_t loop_dlis = DLIS_PER_FRAME;
+static uint8_t loop_dlis = DLIS_PER_FRAME;
 static uint8_t pending_dlis = DLIS_PER_FRAME;
 
 
