@@ -17,7 +17,7 @@ OUTDIR := $(BUILD_DIR)/$(TARGET)
 ifeq ($(TARGET),a78_6502)
   CC := ../../../cc65/bin/cl65
   LINK := ../../../cc65/bin/ar65
-  CFLAGS := -c -O -t atari7800 -I .
+  CFLAGS := -c -Oirs -t atari7800 -I .
   CONFIG_MK := ../a78/config.mk
   include $(CONFIG_MK)
   DFLAGS := $(A78_DFLAGS)

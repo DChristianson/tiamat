@@ -9,6 +9,10 @@ _key_restrainer:
 
     .rodata
 
+; emulators scan the ROM for this signature to enable KeyPortari input
+_keyportari_autodetect:
+    .byte "KEYPORTARI"
+
     .proc _get_key
     
     .byte $af, <SWCHA, >SWCHA ; lax SWCHA

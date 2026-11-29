@@ -27,6 +27,8 @@ const uint8_t *example_library[] = {
 	"; simple beat\r"
 	"; example of multiple and alternator\r"
 	"[kd <hh sn>]*4",
+	"; Paddle input example\r"
+	"[p0 p1]",
 	// "; tiamat 0.1",
 	// "; tiamat 0.1",
 	// "; tiamat 0.1",
