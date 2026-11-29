@@ -3,10 +3,14 @@
 
 #include "platform.h"
 
-/* Stella+KeyPortari key codes */
+/* 
+  KeyPortari Ascii key codes 
+  see: https://github.com/Al-Nafuur/KeyPortari/blob/main/PS2Keymaps.h
+*/
+
 #define KEY_TAB              9
 #define KEY_RETURN          13
-#define KEY_BACKSPACE      127
+#define KEY_BACKSPACE        8
 #define KEY_ESCAPE          27
 #define KEY_DELETE         127
 #define KEY_HOME             2
@@ -14,7 +18,7 @@
 #define KEY_PAGEUP          25
 #define KEY_PAGEDOWN        26
 #define KEY_UPARROW         11
-#define KEY_LEFTARROW        8
+#define KEY_LEFTARROW        4
 #define KEY_DOWNARROW       10
 #define KEY_RIGHTARROW      21
 

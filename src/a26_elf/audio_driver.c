@@ -379,10 +379,14 @@ const uint8_t BASIC_ADSR[] = {
 };
 #define ADSR_LAST (sizeof(BASIC_ADSR) - 1)
 
-/* Fractional tuning state, read by audio_dither() (see audio_driver.h). */
-uint8_t audio_freq[MAX_CHANNELS];  // base AUDF value
-uint8_t audio_fraq[MAX_CHANNELS];  // fractional part added each dither step
-uint8_t audio_accum[MAX_CHANNELS]; // fractional accumulator
+/* Shadow TIA state, computed by update_audio() during overblank and written
+ * to the TIA by write_audio()/audio_dither() (see audio_driver.h). */
+uint8_t audio_control[MAX_CHANNELS]; // AUDC
+uint8_t audio_volume[MAX_CHANNELS];  // AUDV
+uint8_t audio_freq[MAX_CHANNELS];    // base AUDF value
+uint8_t audio_fraq[MAX_CHANNELS];    // fractional part added each dither step
+uint8_t audio_accum[MAX_CHANNELS];   // fractional accumulator
+uint8_t audio_steps[AUDIO_STEPS][MAX_CHANNELS]; // AUDF value for each dither step
 
 /* Envelope index for a note: the attack steps play one per frame; the decay
  * steps advance once every 2^decay_shift frames so long notes decay over their
@@ -395,46 +399,38 @@ static uint8_t adsr_index(uint8_t ticks, uint8_t decay_shift) {
     return index > ADSR_LAST ? ADSR_LAST : (uint8_t)index;
 }
 
-/* Compute each channel's state for the upcoming frame: AUDC/AUDV are written
- * now, AUDF is written by audio_dither() here and at points through the frame. */
+/* Compute each channel's state for the upcoming frame into the shadow
+ * registers. Touches no 6502 bus, so it must run during overblank: doing this
+ * work between bus writes leaves the ARM late to feed the 6502. */
 void update_audio() {
     for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
         uint8_t note = channel_note[ch];
-        uint8_t control;
-        uint8_t volume;
+        audio_volume[ch] = 0;
 
         if (note == 0) {
-            // rest
-            vcsLda2(0);
-            vcsSta3(AUDV0 + ch);
-            continue;
+            continue; // rest
         }
 
         if (note >= ILT_SAMPLE_RANGE_START) {
             uint8_t sample = note - ILT_SAMPLE_RANGE_START;
             if (sample >= SAMPLE_COUNT) {
-                vcsLda2(0);
-                vcsSta3(AUDV0 + ch);
                 continue;
             }
             uint16_t i = SAMPLE_OFFSET_TABLE[sample] + channel_ticks[ch];
             uint8_t fx = SAMPLE_FX_TABLE[i];
             if (fx == 0xff) {
-                // end of sample: hold silent on the terminator
-                vcsLda2(0);
-                vcsSta3(AUDV0 + ch);
-                continue;
+                continue; // end of sample: hold silent on the terminator
             }
             uint8_t cxvx = SAMPLE_CXVX_TABLE[i];
             audio_freq[ch] = fx;
             audio_fraq[ch] = 0;
             audio_accum[ch] = 0;
-            control = cxvx >> 4;
-            volume = cxvx & 0x0f;
+            audio_control[ch] = cxvx >> 4;
+            audio_volume[ch] = cxvx & 0x0f;
             channel_ticks[ch]++;
         } else {
             uint8_t index = note - 1;
-            control = SCALE_AUDCX_TIUNA[index];
+            audio_control[ch] = SCALE_AUDCX_TIUNA[index];
             if (channel_tuning[ch]) {
                 // flat tuning: round to the nearest integer frequency
                 audio_freq[ch] = SCALE_AUDFX_TIUNA[index] + (SCALE_FRAQ_TIUNA[index] >= 128 ? 1 : 0);
@@ -446,22 +442,30 @@ void update_audio() {
                 audio_freq[ch] = SCALE_AUDFX_TIUNA[index];
                 audio_fraq[ch] = SCALE_FRAQ_TIUNA[index];
             }
-            volume = BASIC_ADSR[adsr_index(channel_ticks[ch], channel_decay_shift[ch])];
+            audio_volume[ch] = BASIC_ADSR[adsr_index(channel_ticks[ch], channel_decay_shift[ch])];
             if (channel_ticks[ch] != 255) {
                 channel_ticks[ch]++; // hold at 255 rather than wrap
             }
         }
-
-        vcsLda2(control);
-        vcsSta3(AUDC0 + ch);
-        vcsLda2(volume);
-        vcsSta3(AUDV0 + ch);
     }
-    audio_dither();
+
+    // precompute this frame's dither steps: add the fractional part to the
+    // accumulator each step and use AUDF + 1 on a carry
+    for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
+        uint8_t accum = audio_accum[ch];
+        uint8_t fraq = audio_fraq[ch];
+        uint8_t freq = audio_freq[ch];
+        for (uint8_t step = 0; step < AUDIO_STEPS; step++) {
+            uint8_t next = accum + fraq;
+            audio_steps[step][ch] = freq + (next < accum ? 1 : 0);
+            accum = next;
+        }
+        audio_accum[ch] = accum;
+    }
 }
 
+/* Silence both channels (shadow state only; written by write_audio()). */
 void clear_audio() {
-    vcsLda2(0);
-    vcsSta3(AUDV0);
-    vcsSta3(AUDV1);
+    audio_volume[0] = 0;
+    audio_volume[1] = 0;
 }

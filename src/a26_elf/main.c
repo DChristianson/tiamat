@@ -434,7 +434,7 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
     // restore A (2) + sleep (sleep parity unchanged, so the vcsJmp3 placement
     // is the same as before)
     PADDLE_SAMPLE();
-    audio_dither();
+    audio_dither(AUDIO_STEP_TOP);
     vcsLda2(colubk);
     vcsSleep(42 + evenFrame); // we skip 14 (odd frame) 15(even frame)
                               // cycles of bankswitching code here
@@ -500,7 +500,7 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
                 // 57 cycles: paddle sample (8) + audio dither (10) + sleep; A
                 // is reloaded below
                 PADDLE_SAMPLE();
-                audio_dither();
+                audio_dither(AUDIO_STEP_ROW(row));
                 vcsSleep(39);
 
                 vcsLda2(LEFT74_8);
@@ -555,7 +555,7 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
                 // A (2) + sleep; the next KERNEL_2_line stores A before
                 // loading it
                 PADDLE_SAMPLE();
-                audio_dither();
+                audio_dither(AUDIO_STEP_ROW(row));
                 vcsLda2(colubk);
                 vcsSleep(44);
 
@@ -847,12 +847,15 @@ int elf_main(uint32_t* args)
         refresh_source_display();
         refresh_status_bar();
 
-		vcsEndOverblank();
+        // compute audio while the ARM is free; only bus writes after overblank
         if (test_mode(MF_PLAY)) {
             update_audio();
         } else {
             clear_audio();
         }
+
+		vcsEndOverblank();
+        write_audio();
 
         renderDisplayFrame(frameCount & 1);
 
