@@ -87,9 +87,11 @@ uint8_t channel_scale[MAX_CHANNELS];
 uint8_t channel_adsr[MAX_CHANNELS];
 uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
+uint8_t channel_decay_shift[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
 Cursor channel_start_cursor[MAX_CHANNELS];
 uint16_t global_clock;
+uint8_t global_inputs[2]; // hardware inputs
 
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
 int16_t operator_sp;
@@ -488,6 +490,10 @@ token_code_t parse_token() {
         return ILT_TUNING;
     } else if (c == 's' && token[1] == 'c') {
         return ILT_SCALE;
+    } else if (c == 'p' && token[1] == '0') {
+        return ILT_INPUT_0;
+    } else if (c == 'p' && token[1] == '1') {
+        return ILT_INPUT_1; 
     }
 
     if (token[0] == 'k' && token[1] == 'd') {
@@ -1139,19 +1145,27 @@ void swap_code_buffers() {
 
 void reset_playback_state() {
     // start engine
-    uint8_t i;
-    CycleActivation *frame;
+    // kept simple for cc65: no struct copies or index multiplies, the frame
+    // pointer steps through each channel's slice of the activation stack.
+    // static: cc65 is much faster with these out of the C stack, and this is not reentrant
+    static uint8_t i;
+    static int16_t start;
+    static uint8_t *queue;
+    static CycleActivation *frame;
+    frame = cycle_activations;
     for (i = 0; i < MAX_CHANNELS; i++) {
-        channel_playback_queue[i] = channel_compile_index[i] >= 0 ? playback_buffer + channel_compile_index[i] : NULL;
-        channel_playback_index[i] = channel_playback_queue[i];
-        channel_playback_cursor[i] = channel_start_cursor[i];
-        frame = cycle_activations + (ACTIVATION_STACK_SIZE / MAX_CHANNELS) * i;
+        start = channel_compile_index[i];
+        queue = start >= 0 ? playback_buffer + start : NULL;
+        channel_playback_queue[i] = queue;
+        channel_playback_index[i] = queue;
+        channel_playback_cursor[i].row = channel_start_cursor[i].row;
+        channel_playback_cursor[i].col = channel_start_cursor[i].col;
         frame->speed = SPEED_1;
         frame->count = -1;
         frame->skip = 0;
         channel_cycle_frame[i] = frame;
-        channel_timer[i] = 0;;
-
+        channel_timer[i] = 0;
+        frame += ACTIVATION_STACK_SIZE / MAX_CHANNELS;
     }
     global_clock = -BASE_CYCLE_FRACTION; // so first update increments to 0
 }
@@ -1172,6 +1186,10 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
         event = channel_scale[channel];
     } else if (event == ILT_TUNING) {
         event = 0; // TODO: implement tuning
+    } else if (event == ILT_INPUT_0) {
+        event = global_inputs[0];
+    } else if (event == ILT_INPUT_1) {
+        event = global_inputs[1];
     } else if (event >= ILT_CHANNEL_RANGE_START) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
@@ -1199,6 +1217,72 @@ uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
     return event;
 }
 
+// Timer increment per event is 0x78000 / speed (BASE_CPS * BASE_CYCLE_FRACTION * 256
+// over a Q8.8 speed). 0x78000 == 1920 * 256, so for whole-number speeds (n << 8,
+// which is what sequences, *n and their nesting produce) the increment is exactly
+// 1920 / n. The 32-bit divide costs over half a frame on the 7800, so look those up.
+#define SPEED_INCREMENT_SIZE 64
+static const uint16_t SPEED_INCREMENT[SPEED_INCREMENT_SIZE] = {
+       0, 1920,  960,  640,  480,  384,  320,  274,
+     240,  213,  192,  174,  160,  147,  137,  128,
+     120,  112,  106,  101,   96,   91,   87,   83,
+      80,   76,   73,   71,   68,   66,   64,   61,
+      60,   58,   56,   54,   53,   51,   50,   49,
+      48,   46,   45,   44,   43,   42,   41,   40,
+      40,   39,   38,   37,   36,   36,   35,   34,
+      34,   33,   33,   32,   32,   31,   30,   30,
+};
+
+// Decay shift: the smallest shift that fits the note's last frame within the
+// decay steps, (frames - 1 - ADSR_ATTACK_TICKS) >> shift <= ADSR_DECAY_TICKS.
+// It depends only on the increment (frames * BASE_CYCLE_FRACTION), so compare
+// against the increment where each shift stops fitting: no divide, no loop.
+#define DECAY_LIMIT(shift) ((uint16_t)(ADSR_ATTACK_TICKS + 1 + ((ADSR_DECAY_TICKS + 1) << (shift))) * BASE_CYCLE_FRACTION)
+
+static uint8_t decay_shift(uint16_t increment) {
+    if (increment < DECAY_LIMIT(0)) return 0;
+    if (increment < DECAY_LIMIT(1)) return 1;
+    if (increment < DECAY_LIMIT(2)) return 2;
+    if (increment < DECAY_LIMIT(3)) return 3;
+    if (increment < DECAY_LIMIT(4)) return 4;
+    return 5; // notes are capped at 255 frames' worth of decay
+}
+
+// Decay shift for whole-number speeds 0..3; speeds 4 and up give notes of at most
+// 1920 / 4 = 480 = 15 frames, under DECAY_LIMIT(0), so their shift is 0.
+#define DECAY_SHIFT_SIZE 4
+static const uint8_t DECAY_SHIFT[DECAY_SHIFT_SIZE] = { 0, 3, 1, 1 };
+
+// fractional speeds (from '/') fall back to the divide; cache the last one per
+// channel since a pattern usually repeats the same speed
+static speed_t last_div_speed[MAX_CHANNELS];
+static uint16_t last_div_increment[MAX_CHANNELS];
+static uint8_t last_div_shift[MAX_CHANNELS];
+
+// returns the timer increment for one event at `speed` and sets the channel's
+// decay shift to match
+static uint16_t speed_increment(uint8_t channel, speed_t speed) {
+    uint32_t increment;
+    uint8_t whole;
+    if ((uint8_t)speed == 0) {
+        whole = speed >> 8;
+        if (whole < SPEED_INCREMENT_SIZE) {
+            channel_decay_shift[channel] = whole < DECAY_SHIFT_SIZE ? DECAY_SHIFT[whole] : 0;
+            return SPEED_INCREMENT[whole];
+        }
+    }
+    if (speed != last_div_speed[channel]) {
+        // BUGBUG:  CC65 doesn't do this math correctly
+        increment = 0x78000; //(BASE_CPS * BASE_CYCLE_FRACTION * 256);
+        increment = increment / speed;
+        last_div_speed[channel] = speed;
+        last_div_increment[channel] = (uint16_t)increment;
+        last_div_shift[channel] = decay_shift((uint16_t)increment);
+    }
+    channel_decay_shift[channel] = last_div_shift[channel];
+    return last_div_increment[channel];
+}
+
 int8_t update_channels() {
     uint8_t event;
     uint8_t prior_event;
@@ -1211,7 +1295,7 @@ int8_t update_channels() {
     CycleActivation *next;
     offset_t cycle_start;
     uint8_t playing_channels = MAX_CHANNELS;
-    int8_t i;
+    uint8_t i;
     uint16_t delta; // BUGBUG: remove
     global_clock += BASE_CYCLE_FRACTION;
     for (i = 0; i < MAX_CHANNELS; i++) {
@@ -1374,9 +1458,20 @@ int8_t update_channels() {
                 next->count = *(channel_playback_index[i]++);
                 next->skip = *(channel_playback_index[i]++);
                 next->skip += frame->skip;
-                time_increment = frame->speed;
-                time_increment *= speed;
-                next->speed = time_increment >> 8; // compose parent speed with branch speed
+                // compose parent speed with branch speed: (parent * speed) >> 8 in Q8.8.
+                // The 32-bit multiply is slow on the 7800; whole-number speeds (low
+                // byte 0) give exactly the same result from an 8x8 multiply.
+                if (frame->speed == SPEED_1) {
+                    next->speed = speed;
+                } else if (speed == SPEED_1) {
+                    next->speed = frame->speed;
+                } else if ((uint8_t)frame->speed == 0 && (uint8_t)speed == 0) {
+                    next->speed = (speed_t)((uint8_t)(frame->speed >> 8) * (uint8_t)(speed >> 8)) << 8;
+                } else {
+                    time_increment = frame->speed;
+                    time_increment *= speed;
+                    next->speed = time_increment >> 8;
+                }
                 next->source_pos = channel_playback_cursor[i];
                 frame = next;
 
@@ -1443,6 +1538,12 @@ int8_t update_channels() {
             }
             channel_cycle_frame[i] = frame;
         }
+        if (channel_playback_queue[i] == NULL) {
+            // stopped: go silent; no timer, cursor or count to advance
+            channel_note[i] = 0;
+            channel_ticks[i] = 0;
+            continue;
+        }
         // transpose 
         if (event != 0 && !should_play_event(frame->skip)) {
             event = 0;
@@ -1456,9 +1557,7 @@ int8_t update_channels() {
         channel_note[i] = event;
         channel_ticks[i] = 0;
         speed = frame->speed;
-        // BUGBUG:  CC65 doesn't do this math correctly
-        time_increment = 0x78000; //(BASE_CPS * BASE_CYCLE_FRACTION * 256);
-        time_increment = time_increment / speed;
+        time_increment = speed_increment(i, speed); // also sets channel_decay_shift[i]
         channel_timer[i] += time_increment;
         advance_playback_cursor(i);
         TIAMAT_DEBUG("channel %d: event=%d, speed=%d, time_increment=%d, timer=%d, global_clock=%d\n", i, event, speed, time_increment, channel_timer[i], global_clock);

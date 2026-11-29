@@ -62,7 +62,7 @@ int main(void) {
         "bd kd hh sn cr sd rd "
         "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
         "ch0 ch1 ch2 ch3 ch4 ch5 ch6 ch7 "
-        "rand n key scale adsr tuning "
+        "rand n key scale adsr tuning p0 p1 "
         "= - + * @ ? < > <? [ ] %+ %- |+ |- ^ ^+ ^- "
         "n%+5 ch0^2 scale=3 [1]*2"
         ;
@@ -177,6 +177,8 @@ int main(void) {
     expect_next_token_value("sca", ILT_SCALE);
     expect_next_token_value("ads", ILT_ADSR);
     expect_next_token_value("tun", ILT_TUNING);
+    expect_next_token_value("p0", ILT_INPUT_0);
+    expect_next_token_value("p1", ILT_INPUT_1);
 
     /* Operators and Misc Syntax. */
     expect_next_token_value("=", TOKEN_CODE_ASSIGN);

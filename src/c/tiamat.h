@@ -36,6 +36,8 @@
 #define ILT_SCALE 0x73
 #define ILT_ADSR 0x74
 #define ILT_TUNING 0x75
+#define ILT_INPUT_0 0x76 // read: input 0 
+#define ILT_INPUT_1 0x77 // read: input 1
 
 /* IL codes 0x78 to 0x7f reserved for channel assignments */
 #define ILT_CHANNEL_RANGE_START 0x78
@@ -190,9 +192,18 @@ extern uint8_t channel_scale[MAX_CHANNELS];
 extern uint8_t channel_adsr[MAX_CHANNELS];
 extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];
+// Envelope stretch for long notes: the driver plays the first ADSR_ATTACK_TICKS
+// envelope steps one per frame, then advances the decay steps once every
+// 2^channel_decay_shift frames, so a long note's decay spans the whole note.
+// ADSR_DECAY_TICKS is the number of decay steps before the envelope reaches 0.
+#define ADSR_ATTACK_TICKS 4
+#define ADSR_DECAY_TICKS 12
+extern uint8_t channel_decay_shift[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
 extern Cursor channel_start_cursor[MAX_CHANNELS];
+
 extern uint16_t global_clock;
+extern uint8_t global_inputs[2]; // hardware inputs
 
 void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, uint8_t *src_index, offset_t queue_cap, offset_t line_length);
 void reset_compiler_state();

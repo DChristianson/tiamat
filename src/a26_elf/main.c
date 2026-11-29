@@ -345,9 +345,42 @@ RAM_FUNC void KERNEL_2_line(const uint8_t *linePointer, uint8_t use_enam, uint8_
 #endif
 }
 
+//---------------------------------
+//   Paddles (left port: INPT0 / INPT1 -> p0 / p1)
+//
+// Same scheme as the 7800 build: dump the caps (VBLANK D7) every other frame,
+// release them at the top of the next frame, and sample INPT0/1 at fixed
+// points until the next dump. Each latch holds the last sample index at which
+// its paddle was still uncharged, i.e. the paddle position. The kernel lines
+// have no spare cycles, so samples ride in the existing sleeps: once at the top
+// of the frame and once per row-to-row filler line (14 per frame, ~13 lines
+// apart). The ARM can't see INPTx during overblank, so those lines aren't
+// counted.
+//---------------------------------
+#define PADDLE_MAX 31
+
+uint8_t paddle_count = 0;
+uint8_t paddle_latch[2] = {0, 0};
+
+// 8 cycles on the bus (2x lda abs); clobbers A
+#define PADDLE_SAMPLE() do { \
+        if (!(vcsRead4(INPT0) & 0x80)) paddle_latch[0] = paddle_count; \
+        if (!(vcsRead4(INPT1) & 0x80)) paddle_latch[1] = paddle_count; \
+        if (paddle_count != 255) paddle_count++; \
+    } while (0)
+
 RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
     const uint8_t *linePtr = videoRAM;
     bool kernel_a = false;
+    uint8_t colubk;
+
+    // odd frames start a paddle cycle: the caps were dumped at the end of the
+    // previous frame and are released by the VBLANK write below
+    if (!evenFrame) {
+        paddle_count = 0;
+        paddle_latch[0] = 0;
+        paddle_latch[1] = 0;
+    }
 
     positioningTiaElement(1, P1_POSITION);
     uint8_t missle_offset = evenFrame ? M0_POS : (M0_POS + 4);
@@ -392,11 +425,16 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
     vcsSta3(WSYNC);
     vcsSta3(WSYNC);
 
-    vcsLda2(bkColorRAM[0]);
+    colubk = bkColorRAM[0];
+    vcsLda2(colubk);
     vcsSta3(COLUBK);
 
     // DELAY_X_CYCLES 48
-    vcsSleep(62 + evenFrame); // we skip 14 (odd frame) 15(even frame) 
+    // 62 + evenFrame cycles total: paddle sample (8) + restore A (2) + sleep
+    // (sleep parity unchanged, so the vcsJmp3 placement is the same as before)
+    PADDLE_SAMPLE();
+    vcsLda2(colubk);
+    vcsSleep(52 + evenFrame); // we skip 14 (odd frame) 15(even frame)
                               // cycles of bankswitching code here
 
     if (evenFrame){
@@ -457,7 +495,9 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
                 vcsSta3(COLUBK);
                 // DELAY_X_CYCLES {3}
 //              	vcsJmp3();
-                vcsSleep(57);
+                // 57 cycles: paddle sample (8) + sleep; A is reloaded below
+                PADDLE_SAMPLE();
+                vcsSleep(49);
 
                 vcsLda2(LEFT74_8);
                 vcsSta3(HMP1);
@@ -503,10 +543,15 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
 #endif
                 vcsSta3(WSYNC);
 
-                vcsLda2( bkColorRAM[(row + 1) * (TEXT_HEIGHT + 1 )] );
+                colubk = bkColorRAM[(row + 1) * (TEXT_HEIGHT + 1 )];
+                vcsLda2(colubk);
                 vcsSta3(COLUBK);
                 // DELAY_X_CYCLES {2}
-                vcsSleep(64);
+                // 64 cycles: paddle sample (8) + restore A (2) + sleep; the
+                // next KERNEL_2_line stores A before loading it
+                PADDLE_SAMPLE();
+                vcsLda2(colubk);
+                vcsSleep(54);
 
                 vcsLdx2(RIGHT_8);
                 vcsStx3(HMP1);
@@ -514,7 +559,14 @@ RAM_FUNC void renderDisplayFrame(uint8_t evenFrame) {
         }
         kernel_a = !kernel_a;
     }
-    vcsWrite5(VBLANK, 2); // enter blanking
+    if (evenFrame) {
+        vcsWrite5(VBLANK, 0x82); // enter blanking, dump paddle caps
+        // end of a 2-frame paddle cycle: publish the readings
+        global_inputs[0] = paddle_latch[0] > PADDLE_MAX ? PADDLE_MAX : paddle_latch[0];
+        global_inputs[1] = paddle_latch[1] > PADDLE_MAX ? PADDLE_MAX : paddle_latch[1];
+    } else {
+        vcsWrite5(VBLANK, 2); // enter blanking
+    }
 }
 
 const uint8_t uls[ROW_LENGTH / 2] = {3,4,5,4,5,4,5,5,5,5,5,5,5,4,5,4,5,4};

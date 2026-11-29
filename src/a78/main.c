@@ -14,6 +14,16 @@ typedef unsigned short word;	// 16-bit signed
 
 #define MSTAT_VBLANK	0x80
 
+// paddle readings (NMI counts, raw range ~0-42) are clamped to 0..PADDLE_MAX
+#define PADDLE_MAX	31
+
+// DLIs per frame; the NMI handler bumps `calls` once per DLI. repl_dll.s flags
+// 29 zones, but they total 252 lines, past the end of the displayed lines, so
+// the last zone's DLI never fires (measured 28 per frame in js7800).
+#define DLIS_PER_FRAME	28
+// most playback ticks to catch up in one pass after a slow iteration
+#define MAX_CATCHUP_TICKS	4
+
 extern uint8_t calls;
 extern uint8_t status_row[REPL_BUFFER_COLS];
 #pragma zpsym("calls")
@@ -45,6 +55,10 @@ extern uint8_t progRAM1[MAX_PROGRAM_SIZE];
 
 extern uint8_t get_key();
 uint8_t input_code;
+static uint8_t paddle_phase = 0;
+// DLIs counted over the last main loop pass, and DLIs not yet turned into ticks
+static uint8_t loop_dlis = DLIS_PER_FRAME;
+static uint8_t pending_dlis = DLIS_PER_FRAME;
 
 
 void refresh_status_bar() {
@@ -83,15 +97,24 @@ void refresh_status_bar() {
     status_row[col++] = output_queue_length > 0x0f ? '+' : '.';
     status_row[col++] = output_queue_length > 0xff ? '+' : '.';
 
-    // BUGBUG: checking run rate
-    if (calls == 29) {
+    // paddles
+    status_row[col++] = NOTES_0[global_inputs[0]];
+    status_row[col++] = NOTES_1[global_inputs[0]];
+    status_row[col++] = NOTES_2[global_inputs[0]];
+    col++;
+    status_row[col++] = NOTES_0[global_inputs[1]];
+    status_row[col++] = NOTES_1[global_inputs[1]];
+    status_row[col++] = NOTES_2[global_inputs[1]];
+
+
+    // BUGBUG: checking run rate ('!' = last pass took more than one frame)
+    if (loop_dlis == DLIS_PER_FRAME) {
         status_row[REPL_BUFFER_COLS-1] = '=';
-    } else if (calls > 29) {
+    } else if (loop_dlis > DLIS_PER_FRAME) {
         status_row[REPL_BUFFER_COLS-1] = '!';
     } else {
         status_row[REPL_BUFFER_COLS-1] = '<';
     }
-    calls = 0;
 
 
 
@@ -144,6 +167,7 @@ void main()
 
     // run
   	while (1) {
+        
         if (test_mode(MF_UPDATE)) {
             // load program
             int state = compile_token();
@@ -160,13 +184,27 @@ void main()
         }
 
         if (test_mode(MF_PLAY)) {
-            // run program
-            if (update_channels() <= 0) {
-                if (test_mode(MF_SWAP)) {
-                    clear_mode(MF_SWAP);
-                    swap_code_buffers();
+            // run program: one playback tick per elapsed frame, so a pass
+            // that overruns a frame doesn't stretch the music
+            uint8_t ticks = 0;
+            while (pending_dlis >= DLIS_PER_FRAME) {
+                pending_dlis -= DLIS_PER_FRAME;
+                ticks++;
+            }
+            if (ticks > MAX_CATCHUP_TICKS) {
+                ticks = MAX_CATCHUP_TICKS;
+            }
+            while (ticks--) {
+                if (update_channels() <= 0) {
+                    if (test_mode(MF_SWAP)) {
+                        clear_mode(MF_SWAP);
+                        swap_code_buffers();
+                    }
+                    reset_playback_state();
+                    // start the next pass on this same tick, so the loop
+                    // point doesn't add a silent frame
+                    update_channels();
                 }
-                reset_playback_state();
             }
         } else if (test_mode(MF_SWAP)) {
             clear_mode(MF_SWAP);
@@ -174,20 +212,43 @@ void main()
             reset_playback_state();
         }
 
-        refresh_source_display();
-        refresh_status_bar();
-        
+        // set up the TIA before the display work, so a pass that runs long
+        // doesn't delay the new note into the next frame
         if (test_mode(MF_PLAY)) {
             update_audio();
         } else {
             clear_audio();
         }
 
+        refresh_source_display();
+        refresh_status_bar();
+
         // wait for vblank to end
         while ((MARIA.mstat & MSTAT_VBLANK) != 0) ;
 
         // wait for vblank to start
         while ((MARIA.mstat & MSTAT_VBLANK) == 0) ;
+
+        // No NMIs fire in vblank, so `calls` is stable here: a whole number
+        // of frames' worth of DLIs since the last pass.
+        loop_dlis = calls;
+        calls = 0;
+        pending_dlis += loop_dlis;
+        if (!test_mode(MF_PLAY)) {
+            pending_dlis = DLIS_PER_FRAME;
+        }
+
+        // Paddles take up to ~380 scanlines to charge, more than one frame, so
+        // read them every other pass: take the latched values, then dump the
+        // caps. The NMI handler releases the dump on the first DLI of the next
+        // frame and counts NMIs until each paddle charges. No NMIs fire in
+        // vblank, so the latches are stable here.
+        if (paddle_phase ^= 1) {
+            global_inputs[0] = input0_latch > PADDLE_MAX ? PADDLE_MAX : input0_latch;
+            global_inputs[1] = input1_latch > PADDLE_MAX ? PADDLE_MAX : input1_latch;
+            TIA.vblank = 0x80;
+            paddle_dump = 1;
+        }
 
   	}
 

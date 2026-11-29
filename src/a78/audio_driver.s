@@ -6,6 +6,7 @@
         .import         _channel_note
         .import         _channel_tuning
         .import         _channel_ticks
+        .import         _channel_decay_shift
         .import         _audq0
         .import         _audq1
         .import         _audfq0
@@ -145,11 +146,15 @@ _tm_ring_tuning_1:
     sta _audf1
 _tm_adsr_1:
     ; update adsr
-    ldy _channel_ticks+1
+    lda _channel_ticks+1
+    ldx _channel_decay_shift+1
+    jsr _tm_adsr_index
     lda BASIC_ADSR,y
     sta audvx+1
     inc _channel_ticks+1
-    jmp _tm_update_note_0
+    bne :+
+    dec _channel_ticks+1      ; hold at 255 rather than wrap
+:   jmp _tm_update_note_0
 
 ; Channel 0 uses the same pattern as channel 1. The tuning code updates the
 ; fractional and integer frequency shadow registers, then writes a volume/ADSR
@@ -161,10 +166,39 @@ _tm_ring_tuning_0:
     sta _audf0
 _tm_adsr_0:
     ; update adsr
-    ldy _channel_ticks
+    lda _channel_ticks
+    ldx _channel_decay_shift
+    jsr _tm_adsr_index
     lda BASIC_ADSR,y
     sta audvx
     inc _channel_ticks
+    bne :+
+    dec _channel_ticks        ; hold at 255 rather than wrap
+:   rts
+
+; Envelope index for a note: A = ticks since the note started, X = decay shift
+; (set per note by update_channels, see ADSR_* in tiamat.h). The attack steps
+; play one per frame; the decay steps advance once every 2^X frames so long
+; notes decay over their whole length. Clamped to the last table entry so a
+; long note never reads past BASIC_ADSR. Returns the index in Y; clobbers A, X.
+_tm_adsr_index:
+    cmp #ADSR_ATTACK_TICKS
+    bcc @done                 ; attack: one step per frame
+    sbc #ADSR_ATTACK_TICKS    ; carry is set
+    cpx #0
+    beq @add
+@shift:
+    lsr
+    dex
+    bne @shift
+@add:
+    clc
+    adc #ADSR_ATTACK_TICKS
+    cmp #ADSR_LAST
+    bcc @done
+    lda #ADSR_LAST
+@done:
+    tay
     rts
 
         .segment "AUDIO_DATA"
@@ -743,5 +777,9 @@ SAMPLE_TE_CXVX = * - SAMPLE_CXVX_TABLE
     .byte $cf,  $1f,  $ff
 
 
+; first ADSR_ATTACK_TICKS entries are the attack, the next ADSR_DECAY_TICKS the
+; decay down to 0 (keep in sync with tiamat.h)
+ADSR_ATTACK_TICKS = 4
 BASIC_ADSR:
     .byte 5,10,15,15,15,12,12,12,8,7,6,5,4,3,2,1,0,0,0,0,0,0
+ADSR_LAST = * - BASIC_ADSR - 1

@@ -1,0 +1,8 @@
+;-------------------------------------------------
+; TEST: paddle inputs to create a theremin
+
+ch0:
+vol=p1
+p0
+
+
