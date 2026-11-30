@@ -3,3 +3,4 @@
 build/
 test/output/
 local.mk
+publish/

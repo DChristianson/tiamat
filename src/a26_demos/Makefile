@@ -6,8 +6,6 @@ INCS = $(wildcard _*.asm) $(wildcard include/*.h)
 ASMS = tiamat.asm keytest.asm
 SYSTEMS = NTSC PAL60
 ROMS = $(foreach ASM, $(ASMS), $(foreach SYSTEM,$(SYSTEMS),$(ASM:.asm=)_$(SYSTEM).a26))
-TIMESTAMP = `date +"%Y%m%d"`
-PUBLISHDIR = ../../publish
 
 # DASM, CA65 and LD65 come from the shared toolchain config
 include ../../tools.mk
@@ -25,11 +23,7 @@ tonesync_DEFINES = -D SYNC_PATTERN
 CA65_SRCS = $(sort $(foreach ASM,$(CA65_ASMS),$(or $($(ASM)_SRC),$(ASM).s)))
 AUDIO_OBJS = $(sort $(foreach ASM,$(CA65_ASMS),$($(ASM)_OBJS)))
 
-all: $(PUBLISHDIR) $(ROMDIR) $(ROMS) $(CA65_ROMS)
-
-$(PUBLISHDIR):
-	mkdir -p $@
-	touch $@
+all: $(ROMDIR) $(ROMS) $(CA65_ROMS)
 
 $(ROMDIR):
 	mkdir -p $@
@@ -41,7 +35,6 @@ $(ROMS): $(ASMS) $(INCS)
 	$(call require_tool,$(DASM))
 	$(DASM) $(ASM).asm -Iinclude -p10 -f3 -v4 -o$(ROMDIR)/$@ -s$(ROMDIR)/$(@:.a26=.sym) -l$(ROMDIR)/$(@:.a26=.lst) -MSYSTEM=$(SYSTEM) > $(ROMDIR)/$(@:.a26=.log)
 	cat $(SYSTEM).script > $(ROMDIR)/$(@:.a26=.script)
-	cp $(ROMDIR)/$@ $(PUBLISHDIR)/$(ASM)_$(SYSTEM)_$(TIMESTAMP).a26
 
 $(OBJDIR)/%.o: %.s
 	$(call require_tool,$(CA65))
@@ -53,11 +46,10 @@ $(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg $(AUDIO_OBJS)
 	$(eval SYSTEM := $(word 2,$(subst _, ,$(@:.a26=))))
 	$(call require_tool,$(CA65))
 	$(call require_tool,$(LD65))
-	@mkdir -p $(OBJDIR) $(ROMDIR) $(PUBLISHDIR)
+	@mkdir -p $(OBJDIR) $(ROMDIR)
 	$(CA65) -t atari2600 -D SYSTEM_$(SYSTEM) -l $(ROMDIR)/$(@:.a26=.lst) $($(ASM)_DEFINES) -o $(OBJDIR)/$(@:.a26=.o) $(or $($(ASM)_SRC),$(ASM).s)
 	$(LD65) -C a26_ca65.cfg -m $(ROMDIR)/$(@:.a26=.map) -Ln $(ROMDIR)/$(@:.a26=.sym) -o $(ROMDIR)/$@ $(OBJDIR)/$(@:.a26=.o) $($(ASM)_OBJS)
 	cat $(SYSTEM).script > $(ROMDIR)/$(@:.a26=.script)
-	cp $(ROMDIR)/$@ $(PUBLISHDIR)/$(ASM)_$(SYSTEM)_$(TIMESTAMP).a26
 
 .PHONY: clean
 clean:
