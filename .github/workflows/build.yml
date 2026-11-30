@@ -53,6 +53,8 @@ jobs:
         if: steps.tools-cache.outputs.cache-hit != 'true'
         run: |
           make -C .tools/cc65 -j"$(nproc)" bin
+          # building a single target skips libsrc's own ../lib setup, so create it first
+          mkdir -p .tools/cc65/lib
           make -C .tools/cc65/libsrc -j"$(nproc)" atari7800
           make -C .tools/dasm-src -j"$(nproc)"
           mkdir -p .tools/bin
