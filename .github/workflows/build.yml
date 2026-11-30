@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install ARM toolchain
         run: |
@@ -35,7 +35,7 @@ jobs:
 
       - name: Check out cc65
         if: steps.tools-cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.CC65_REPO }}
           ref: ${{ env.CC65_REF }}
@@ -43,7 +43,7 @@ jobs:
 
       - name: Check out dasm
         if: steps.tools-cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.DASM_REPO }}
           ref: ${{ env.DASM_REF }}
