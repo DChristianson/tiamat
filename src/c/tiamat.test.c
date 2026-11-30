@@ -17,8 +17,17 @@ static void format_q8_8(speed_t value, char *out, size_t out_size) {
     snprintf(out, out_size, "%u.%03u", whole, frac);
 }
 
+// Fixed-seed 16-bit Galois LFSR (the polynomial the cartridges use, without their input mixing),
+// so random operators give the same golden output on every host; libc rand() differs by platform.
+static uint16_t rng_state = 0xace1u;
+
 uint8_t randbyte(void) {
-    return (uint8_t)(rand() & 0xff);
+    if (rng_state & 1u) {
+        rng_state = (rng_state >> 1) ^ 0xb400u;
+    } else {
+        rng_state >>= 1;
+    }
+    return (uint8_t)rng_state;
 }
 
 uint8_t *read_source_stream(FILE *f, size_t *out_len) {
