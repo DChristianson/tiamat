@@ -26,13 +26,13 @@ Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
 000: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:0780 Sd:2 Sp:00/05
 000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
-060: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:0f00 Sd:2 Sp:00/02
-120: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:1680 Sd:2 Sp:00/02
+060: Ch0:  e4 Co: -01 Sp:1.000 Ti:000 Tm:0f00 Sd:2 Sp:00/08
+120: Ch0:  e4 Co: -01 Sp:1.000 Ti:000 Tm:1680 Sd:2 Sp:00/08
 180: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:1e00 Sd:2 Sp:00/02
 240: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:2580 Sd:2 Sp:00/02
 300: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:2d00 Sd:2 Sp:00/05
-360: Ch0:  e4 Co: -01 Sp:1.000 Ti:000 Tm:3480 Sd:2 Sp:00/08
-420: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:3c00 Sd:2 Sp:00/05
-480: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:4380 Sd:2 Sp:00/05
+360: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:3480 Sd:2 Sp:00/05
+420: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:3c00 Sd:2 Sp:00/02
+480: Ch0:  e4 Co: -01 Sp:1.000 Ti:000 Tm:4380 Sd:2 Sp:00/08
 540: Ch0:  e4 Co: -01 Sp:1.000 Ti:000 Tm:4b00 Sd:2 Sp:00/08
 600: END

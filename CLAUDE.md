@@ -1,0 +1,155 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+TIAMAT is a music programming language and runtime for the Atari 2600/7800 (TIA sound chip). The
+core compiler/interpreter is portable C, cross-compiled to three targets: a native host binary (for
+testing), an Atari 2600 "ELF" cartridge (ARM, via vcs2600's ELF loader), and an Atari 7800 cartridge
+(6502, via cc65). Language design notes and syntax exploration live in `README.md`, `reference.md`,
+`note_arithmetic.md`, and `ring_tuning.md` — these describe both implemented and aspirational
+(Strudel/Tidal-inspired) syntax, so check the compiler source (`src/c/tiamat.c`) to see what is
+actually implemented versus proposed.
+
+## Build
+
+Top-level `Makefile` orchestrates everything:
+
+```
+make build            # build-host, build-a26-lib, build-a78-lib, build-a26-elf, build-a78, build-a26-demos, build-tests
+make build-host       # host (gcc) library, for running tests
+make build-a26-elf    # Atari 2600 ELF cartridge (requires arm-none-eabi-gcc)
+make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
+make build-a26-demos  # DASM-assembled .a26 ROMs (tiamat.asm, keytest.asm) for NTSC/PAL60
+make build-tests      # builds and runs the C unit tests
+make test-golden      # host build + unit tests + golden-file regression suite
+make check-tools      # prints the resolved path and version of every external tool
+make clean            # rm -rf build/
+```
+
+The core library `src/c/` is built by a parametric Makefile keyed on `TARGET`:
+
+```
+make -C src/c build                  # TARGET defaults to <platform>_<arch>, e.g. darwin_arm64 (gcc)
+make -C src/c build TARGET=a78_6502  # cc65 toolchain (cl65/ar65)
+make -C src/c build TARGET=a26_elf   # arm-none-eabi-gcc, ARMv6-M
+```
+
+Each target's objects/libs land in `build/<TARGET>/`. `a78_6502` and `a26_elf` builds pass extra
+`-D` flags (e.g. `REPL_BUFFER_COLS`/`REPL_BUFFER_ROWS`) and only produce `build-a26-elf`/`libtiamat.a`
+(no host tests). The a78 and a26_elf platform directories (`src/a78/`, `src/a26_elf/`) each link their
+own `main.c`/drivers against `libtiamat.a` from `src/c`.
+
+The `.a26` demo ROMs (`src/a26_demos/Makefile`) are assembled with `dasm` (not part of the C
+toolchain) or ca65/ld65 into `build/a26_demos/`. `publish/` is a gitignored folder of old dated ROM
+snapshots that the build no longer writes; leave it alone unless asked.
+
+### Toolchain
+
+External tools are declared once in `tools.mk` (included by every Makefile) and found on PATH by
+default. Per-machine locations go in a gitignored `local.mk` at the repo root (absolute paths; see
+`local.mk.example`), or on the make command line. `make check-tools` shows what resolved. Always build
+through `make`, never by invoking a tool found elsewhere on disk, and never download or clone a missing
+tool without asking. If a tool is missing, report it; new tools get added to `tools.mk`, here, and to
+the CI workflow.
+
+- `cc65` (`CL65`/`CA65`/`LD65`/`AR65`, or `CC65_BIN` for their directory). Needs a git build newer
+  than the V2.19 release, which has no `atari7800` target (Homebrew's stable `cc65` is too old).
+- `dasm` (`DASM`), 2.20.x.
+- `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
+
+CI (`.github/workflows/build.yml`) builds cc65 and dasm from pinned commits, writes a `local.mk`
+pointing at them, then runs `make build` and `make test-golden` and uploads the ROMs. Bump the pins
+there when the toolchain version changes.
+
+## Tests
+
+Unit tests are host-only (`gcc` target). From `src/c`:
+
+```
+make -C src/c test                       # builds and runs token_parse_notes_test and scales_test
+```
+
+`src/c/Makefile`'s `test` target explicitly runs only `token_parse_notes_test` and `scales_test`,
+even though other `*.test.c` files (e.g. `tiamat.test.c`, `repl.test.c`, `gauntlet.test.c`) build into
+their own `_test` binaries in `build/<TARGET>/`. To run a specific one directly:
+
+```
+make -C src/c build && build/darwin_arm64/tiamat_test -n 2048 test/tmt/example_00_korobeiniki.tmt
+```
+
+(`darwin_arm64` here is the default host TARGET — substitute your platform's if different.)
+
+### Golden/regression tests
+
+The real functional test suite is golden-file based, driven by `scripts/run_tmt_golden_tests.py`
+against the `tiamat_test` binary:
+
+```
+python3 scripts/run_tmt_golden_tests.py \
+    --binary build/darwin_arm64/tiamat_test \
+    --input-dir test/tmt --golden-dir test/golden --output-dir test/output
+```
+
+- `test/tmt/*.tmt` are TIAMAT source programs. A `.tmt` file with no `; TEST: ...` / `;----` section
+  markers is run as a whole program against a golden file named after its stem; a file with markers
+  (see `test_05_syntax.tmt` for the format) is split into named sub-sections, each compiled/run and
+  compared independently against `test/golden/<stem>__<slugified_section_name>.out`.
+- Output is written to `test/output/` and diffed against `test/golden/`. On mismatch the script prints
+  a section-by-section diff plus playback note/timing analysis (per-channel note sequence diffing and
+  an affine fit of expected-vs-actual frame timing) to make timing regressions legible.
+- Golden files are the source of truth for compiler/runtime *behavior* — when intentionally changing
+  compiled output or playback timing, regenerate/update the specific golden file(s) rather than hand-editing,
+  and check the diff explains itself (note sequence and/or timing shift) before assuming it's correct.
+- The script warns about unused golden files and fails (nonzero exit) on any mismatch; treat a nonzero
+  exit as a real regression signal.
+
+## Architecture
+
+### Compiler/runtime core (`src/c/`)
+
+- `tiamat.c`/`tiamat.h` — the compiler and IL (intermediate language) interpreter. TIAMAT source is
+  compiled token-by-token into a compact byte-coded IL (`IL_CYCLE`, `IL_ALTER`, `IL_OP`, `IL_BCNE`,
+  `IL_STOP`, etc. — see `tiamat.h`) representing patterns as loops with skip/branch instructions
+  (`SKIP`/`GATE0`/`GATE1`/`BCNE`/`CYCLE`, documented informally in `README.md`). `[...]` sequences and
+  `<...>` alternators both compile to cycle/branch structures; operators like `*` (repeat), `@`/`!`
+  (stretch), and `?` (skip) rewrite the most-recently-emitted cycle in place rather than emitting new
+  code, which is why the compiler tracks an operator-precedence stack alongside the output IL queue
+  (mirrored in the Python prototype `scripts/compile_tiamat.py`, which is a reference/experimental
+  implementation of the same compilation scheme, not something the C code depends on).
+- `scales.c`/`scales.h`, `notes.h` — note/pitch tables, scale definitions, and note arithmetic
+  (semitone/octave add-sub, mod-N key arithmetic).
+- `repl.c`/`repl.h` — shared REPL/editor logic (cursor movement, buffer editing, status display) used
+  by both cartridge frontends.
+- `platform.h` — central place for cross-target config: `MAX_CHANNELS`, `MAX_PROGRAM_SIZE`,
+  `REPL_BUFFER_ROWS/COLS`, buffer sizes, and macros that shim out `assert`/`packed`/debug printing
+  differently for `__CC65__` vs. host/ARM builds. Most "why is this behavind a flag" questions about
+  the core lib are answered here.
+- `*.test.c` — each compiles to its own standalone test binary (see Tests above); `tiamat.test.c` in
+  particular doubles as the `tiamat_test` CLI used by the golden test runner (`-n`/`--playback-cycles`
+  flag, reads a `.tmt` file or `-` for stdin).
+
+### Platform frontends
+
+- `src/a26_elf/` — Atari 2600 cartridge using the ELF/vcs2600 execution model (`vcsLib.h`,
+  `audio_driver.c`, `main.c`). Links against `libtiamat.a` built with `TARGET=a26_elf`.
+- `src/a78/` — Atari 7800 cartridge, mixed C/6502-assembly (`audio_driver.s`, `audio_interrupt.s`,
+  `crt0.s`, `repl_dll.s`, `repl_font.s`, `palette.s`). Built with cc65 (`cl65`/`ca65`), linked via
+  `tiamat.cfg`. Links against `libtiamat.a` built with `TARGET=a78_6502`.
+- `src/a26_demos/` — standalone DASM assembly demos/ROMs (`tiamat.asm`, `keytest.asm`)
+  independent of the C library, built straight to `.a26` with `dasm`.
+- `056_korobeiniki/`, `tiuna/`, `study/` — older/experimental assembly demos, sample players, and
+  scratch work; not part of the main build graph.
+
+### Supporting scripts (`scripts/`)
+
+Standalone Python tools, run individually as needed (no shared test/build wiring beyond the golden
+test runner above): `compile_tiamat.py` (Python reference compiler prototype), `midi_2_tiamat.py`,
+`parse_furnace.py`, `parse_tiuna_export.py`, `parse_frequencies.py`, `parse_tunings.py`,
+`tiamat_compile_pitch_table.py`, `cycle_count.py`, `spritify.py`.
+
+### Web/emulator front end
+
+`index.html`, `js/tiamat.js`, `css/` — a browser harness embedding the Stella (`stellerator*.js`) and
+js7800 (`js7800.min.js`) emulators to run/preview built `.a26`/`.a78` ROMs in-browser.

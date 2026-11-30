@@ -1,0 +1,6 @@
+# Per-machine toolchain locations. Copy to local.mk (gitignored) and edit.
+# Leave anything that is already on PATH commented out. Paths must be absolute.
+
+# CC65_BIN := $(HOME)/src/cc65/bin
+# DASM := /opt/homebrew/bin/dasm
+# ARM_BIN := /Applications/ArmGNUToolchain/15.2.rel1/arm-none-eabi/bin

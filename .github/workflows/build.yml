@@ -1,0 +1,84 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned toolchain sources. cc65 must be newer than the V2.19 release (atari7800 target).
+  CC65_REPO: cc65/cc65
+  CC65_REF: a29ce64fb51c97b7dda58dc5818f8c64b6b6f3ce
+  DASM_REPO: dasm-assembler/dasm
+  DASM_REF: 09270863f5f70e5200c30d2778f654ff7a40adba  # tag 2.20.14.1
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Cache cc65 and dasm
+        id: tools-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-cc65-${{ env.CC65_REF }}-dasm-${{ env.DASM_REF }}
+
+      - name: Check out cc65
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.CC65_REPO }}
+          ref: ${{ env.CC65_REF }}
+          path: .tools/cc65
+
+      - name: Check out dasm
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.DASM_REPO }}
+          ref: ${{ env.DASM_REF }}
+          path: .tools/dasm-src
+
+      - name: Build cc65 and dasm
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          make -C .tools/cc65 -j"$(nproc)" bin
+          # building a single target skips libsrc's own ../lib setup, so create it first
+          mkdir -p .tools/cc65/lib
+          make -C .tools/cc65/libsrc -j"$(nproc)" atari7800
+          make -C .tools/dasm-src -j"$(nproc)"
+          mkdir -p .tools/bin
+          cp "$(find .tools/dasm-src -type f -name dasm -perm -u+x | head -1)" .tools/bin/dasm
+
+      - name: Point the build at the tools
+        run: |
+          {
+            echo "CC65_BIN := $GITHUB_WORKSPACE/.tools/cc65/bin"
+            echo "DASM := $GITHUB_WORKSPACE/.tools/bin/dasm"
+          } > local.mk
+          make check-tools
+
+      - name: Build all targets and run unit tests
+        run: make build
+
+      - name: Golden tests
+        run: make test-golden
+
+      - name: Upload ROMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: roms
+          path: |
+            build/a26_demos/*.a26
+            build/a26_elf/tiamat_elf.a26
+            build/a78_6502/tiamat.a78
