@@ -7,7 +7,7 @@ OUTDIR := $(BUILD_DIR)/$(TARGET)
 include ../../tools.mk
 CC := $(ARM_CC)
 CFLAGS := -r -mlong-calls -fno-exceptions -march=armv6-m -I. -I../c -O1 -Wall -lgcc
-BIN := $(OUTDIR)/tiamat.a26
+BIN := $(OUTDIR)/tiamat_elf.a26
 OUTPUTS := build
 LIB := $(OUTDIR)/libtiamat.a
 # objects first so the archives are searched for only what the objects reference;

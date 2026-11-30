@@ -78,5 +78,5 @@ jobs:
           name: roms
           path: |
             build/a26_demos/*.a26
-            build/a26_elf/tiamat.a26
+            build/a26_elf/tiamat_elf.a26
             build/a78_6502/tiamat.a78
