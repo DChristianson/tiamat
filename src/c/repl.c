@@ -97,8 +97,8 @@ void repl_advance_cursor(void)
     }
 }
 
-/* Delete character at cursor: shift remainder of the row left and fill with space. */
-void repl_delete_at_cursor(void)
+/* Forward delete character at cursor: shift remainder of the row left and fill with space. */
+void repl_forward_delete_at_cursor(void)
 {
     // move characters left from cursor to end of row
     // note this requires optimization turned off
@@ -115,6 +115,28 @@ void repl_delete_at_cursor(void)
     *(row_status + repl_cursor.row) = 1; /* mark row as modified */
 #endif
 }
+
+/* Backward delete character at cursor: shift remainder of the row left and fill with space. */
+void repl_backward_delete_at_cursor(void)
+{
+    // move characters left from one position before cursor to end of row
+    // note this requires optimization turned off
+    uint8_t *startp;
+    int8_t x;
+    if (repl_cursor.col <= 0) return; /* nothing to delete if at start of row */
+    startp = repl_cell_ptr(repl_cursor.row, repl_cursor.col - 1);
+    x = REPL_BUFFER_COLS - repl_cursor.col;
+    while (x--) {
+        *startp = *(startp + 1);
+        startp++;
+    }
+    *startp = ' ';
+#ifdef __TRACK_ROW_STATUS__
+    *(row_status + repl_cursor.row) = 1; /* mark row as modified */
+#endif
+    repl_set_cursor(repl_cursor.row, repl_cursor.col - 1);
+}
+
 
 /* Insert character at cursor: shift remainder of the row right (dropping last), place ch. */
 void repl_insert_at_cursor(uint8_t ch)
@@ -325,8 +347,12 @@ void repl_process_key(uint8_t key)
             set_mode(MF_ESCAPE);
             return;
 
+        case KEY_BACKSPACE:
+            repl_backward_delete_at_cursor();
+            return;
+
         case KEY_DELETE:
-            repl_delete_at_cursor();
+            repl_forward_delete_at_cursor();
             return;
 
         case KEY_RETURN: 

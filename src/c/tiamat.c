@@ -314,8 +314,8 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *d
     channel_scale[1] = 0;
     channel_adsr[0] = 0;
     channel_adsr[1] = 0;
-    channel_tuning[0] = 1;
-    channel_tuning[1] = 1;
+    channel_tuning[0] = 0;
+    channel_tuning[1] = 0;
     memset(channel_playback_queue, 0, sizeof(channel_playback_queue));
 }
 
@@ -1185,7 +1185,7 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
     } else if (event == ILT_SCALE) {
         event = channel_scale[channel];
     } else if (event == ILT_TUNING) {
-        event = 0; // TODO: implement tuning
+        event = channel_tuning[channel];
     } else if (event == ILT_INPUT_0) {
         event = global_inputs[0];
     } else if (event == ILT_INPUT_1) {

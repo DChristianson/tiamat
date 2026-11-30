@@ -278,40 +278,194 @@ const uint8_t SCALE_FRAQ_TIUNA[] = {
     0  // snare
 };
 
-uint8_t audio_fraq[MAX_CHANNELS] = {0};
+/* Percussion samples, converted from src/a78/audio_driver.s. Per frame, each
+ * sample has an AUDF value (0xff terminates) and an AUDC/AUDV byte (AUDC in the
+ * high nibble, AUDV in the low nibble). Indexed by note - ILT_SAMPLE_RANGE_START. */
+const uint8_t SAMPLE_OFFSET_TABLE[] = {0, 14, 27, 40, 84, 136, 170, 182, 210};
 
+const uint8_t SAMPLE_FX_TABLE[] = {
+    // KICK (0)
+    0x1b, 0x0f, 0x07, 0x0f, 0x0f, 0x0f, 0x07, 0x0f,
+    0x1b, 0x0f, 0x0f, 0x07, 0x0f, 0xff,
+    // HIHAT (14)
+    0x0a, 0x12, 0x09, 0x11, 0x08, 0x10, 0x07, 0x0f,
+    0x06, 0x0e, 0x05, 0x0d, 0xff,
+    // SNARE (27)
+    0x07, 0x07, 0x07, 0x09, 0x0c, 0x09, 0x0c, 0x09,
+    0x0d, 0x0e, 0x09, 0x09, 0xff,
+    // DHA (40)
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x12,
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x12,
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0f, 0x0f, 0xff,
+    // DHIN (84)
+    0x03, 0x0a, 0x0f, 0x0f, 0x12, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0a, 0x12, 0x0a, 0x0a, 0x12, 0x12, 0x12,
+    0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x0f,
+    0x12, 0x12, 0x0f, 0x12, 0x12, 0x0f, 0x12, 0x12,
+    0x0f, 0x12, 0x12, 0x0f, 0x12, 0x12, 0x0f, 0x0f,
+    0x12, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0f, 0x1e, 0xff,
+    // NA (136)
+    0x12, 0x12, 0x1e, 0x12, 0x12, 0x0f, 0x12, 0x12,
+    0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12,
+    0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12,
+    0x12, 0x0f, 0x0f, 0x12, 0x0f, 0x0f, 0x12, 0x0f,
+    0x1e, 0xff,
+    // TI (170)
+    0x1b, 0x17, 0x1e, 0x1e, 0x1e, 0x1e, 0x1e, 0x0f,
+    0x1e, 0x1e, 0x1e, 0xff,
+    // TUN (182)
+    0x04, 0x16, 0x10, 0x10, 0x10, 0x12, 0x10, 0x10,
+    0x10, 0x10, 0x0a, 0x10, 0x10, 0x10, 0x10, 0x1c,
+    0x10, 0x10, 0x10, 0x10, 0x17, 0x10, 0x10, 0x10,
+    0x10, 0x10, 0x10, 0xff,
+    // TE (210)
+    0x14, 0x1f, 0xff,
+};
+
+const uint8_t SAMPLE_CXVX_TABLE[] = {
+    // KICK (0)
+    0xcf, 0x6c, 0x6e, 0x6f, 0x6f, 0x6f, 0x66, 0x6f,
+    0xc4, 0x65, 0x66, 0x61, 0x63, 0xff,
+    // HIHAT (14)
+    0x84, 0x86, 0x88, 0x88, 0x8a, 0x8a, 0x8a, 0x8a,
+    0x88, 0x86, 0x84, 0x82, 0xff,
+    // SNARE (27)
+    0x84, 0x86, 0x88, 0x88, 0x8a, 0x8a, 0x8a, 0x8a,
+    0x88, 0x86, 0x84, 0x82, 0xff,
+    // DHA (40)
+    0x6b, 0x6f, 0x6f, 0x6f, 0x6f, 0x6f, 0x6f, 0xc4,
+    0x6f, 0x6f, 0x6d, 0x65, 0x6f, 0x6f, 0x6e, 0xc1,
+    0x6c, 0x6f, 0x6c, 0x61, 0x68, 0x6d, 0x6c, 0x66,
+    0x63, 0x69, 0x69, 0x64, 0x62, 0x68, 0x68, 0x64,
+    0x60, 0x64, 0x65, 0x62, 0x62, 0x65, 0x65, 0x62,
+    0x61, 0x63, 0x62, 0xff,
+    // DHIN (84)
+    0x6f, 0x6f, 0x6f, 0x6f, 0xcf, 0x6f, 0x6f, 0x6f,
+    0x6f, 0x6f, 0xcf, 0x6b, 0x69, 0xcf, 0xc6, 0xc8,
+    0xcd, 0xc3, 0xc7, 0xca, 0xc2, 0xc6, 0xc7, 0x61,
+    0xc5, 0xc5, 0x61, 0xc4, 0xc4, 0x61, 0xc3, 0xc3,
+    0x61, 0xc2, 0xc2, 0x61, 0xc1, 0xc2, 0x61, 0x61,
+    0xc2, 0x61, 0x61, 0x61, 0x61, 0x61, 0x61, 0x61,
+    0x61, 0x61, 0x61, 0xff,
+    // NA (136)
+    0xcf, 0xcf, 0x6b, 0xcf, 0xcf, 0x65, 0xcf, 0xcf,
+    0xc5, 0xcf, 0xcf, 0xc9, 0xcf, 0xca, 0xc8, 0xcf,
+    0xc7, 0xc8, 0xcd, 0xc4, 0xc6, 0xc9, 0xc3, 0xc5,
+    0xc7, 0x64, 0x64, 0xc5, 0x64, 0x63, 0xc4, 0x63,
+    0x61, 0xff,
+    // TI (170)
+    0xcf, 0xcf, 0x63, 0x6a, 0x6c, 0x6a, 0x66, 0x60,
+    0x63, 0x65, 0x61, 0xff,
+    // TUN (182)
+    0x7f, 0x1f, 0xcf, 0xcf, 0xcf, 0xcf, 0xcf, 0xcf,
+    0xcf, 0xcf, 0xff, 0xcf, 0xcf, 0xcf, 0xcf, 0x7d,
+    0xcd, 0xcd, 0xcd, 0xc6, 0x76, 0xc6, 0xc6, 0xc6,
+    0xc6, 0xc6, 0xc6, 0xff,
+    // TE (210)
+    0xcf, 0x1f, 0xff,
+};
+
+#define SAMPLE_COUNT (sizeof(SAMPLE_OFFSET_TABLE) / sizeof(SAMPLE_OFFSET_TABLE[0]))
+
+/* Envelope: the first ADSR_ATTACK_TICKS entries are the attack, the next
+ * ADSR_DECAY_TICKS the decay down to 0 (keep in sync with tiamat.h and the
+ * 7800 driver). */
+const uint8_t BASIC_ADSR[] = {
+    5, 10, 15, 15, 15, 12, 12, 12, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0
+};
+#define ADSR_LAST (sizeof(BASIC_ADSR) - 1)
+
+/* Shadow TIA state, computed by update_audio() during overblank and written
+ * to the TIA by write_audio()/audio_dither() (see audio_driver.h). */
+uint8_t audio_control[MAX_CHANNELS]; // AUDC
+uint8_t audio_volume[MAX_CHANNELS];  // AUDV
+uint8_t audio_freq[MAX_CHANNELS];    // base AUDF value
+uint8_t audio_fraq[MAX_CHANNELS];    // fractional part added each dither step
+uint8_t audio_accum[MAX_CHANNELS];   // fractional accumulator
+uint8_t audio_steps[AUDIO_STEPS][MAX_CHANNELS]; // AUDF value for each dither step
+
+/* Envelope index for a note: the attack steps play one per frame; the decay
+ * steps advance once every 2^decay_shift frames so long notes decay over their
+ * whole length. Clamped to the last table entry. */
+static uint8_t adsr_index(uint8_t ticks, uint8_t decay_shift) {
+    if (ticks < ADSR_ATTACK_TICKS) {
+        return ticks;
+    }
+    uint16_t index = ADSR_ATTACK_TICKS + ((ticks - ADSR_ATTACK_TICKS) >> decay_shift);
+    return index > ADSR_LAST ? ADSR_LAST : (uint8_t)index;
+}
+
+/* Compute each channel's state for the upcoming frame into the shadow
+ * registers. Touches no 6502 bus, so it must run during overblank: doing this
+ * work between bus writes leaves the ARM late to feed the 6502. */
 void update_audio() {
-    for (int ch = 0; ch < MAX_CHANNELS; ch++) {
-        // set audio registers based on current note
+    for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
         uint8_t note = channel_note[ch];
-        if (note == 0) {
-            // rest or out of range: disable sound
-            vcsLda2(0);
-            vcsSta3(AUDV0 + ch);
-            continue;
-        }
-        note--;
-        uint8_t freq = SCALE_AUDFX_TIUNA[note];
-        uint8_t control = SCALE_AUDCX_TIUNA[note];
-        uint8_t fraq = audio_fraq[ch] + SCALE_FRAQ_TIUNA[note];
-        if (fraq < audio_fraq[ch]) {
-            freq++;
-        }
-        audio_fraq[ch] = fraq;
+        audio_volume[ch] = 0;
 
-        // set audio registers
-        vcsLda2(freq);
-        vcsSta3(AUDF0 + ch);
-        vcsLda2(control);
-        vcsSta3(AUDC0 + ch);
-        vcsLda2(15); // example volume
-        vcsSta3(AUDV0 + ch);
+        if (note == 0) {
+            continue; // rest
+        }
+
+        if (note >= ILT_SAMPLE_RANGE_START) {
+            uint8_t sample = note - ILT_SAMPLE_RANGE_START;
+            if (sample >= SAMPLE_COUNT) {
+                continue;
+            }
+            uint16_t i = SAMPLE_OFFSET_TABLE[sample] + channel_ticks[ch];
+            uint8_t fx = SAMPLE_FX_TABLE[i];
+            if (fx == 0xff) {
+                continue; // end of sample: hold silent on the terminator
+            }
+            uint8_t cxvx = SAMPLE_CXVX_TABLE[i];
+            audio_freq[ch] = fx;
+            audio_fraq[ch] = 0;
+            audio_accum[ch] = 0;
+            audio_control[ch] = cxvx >> 4;
+            audio_volume[ch] = cxvx & 0x0f;
+            channel_ticks[ch]++;
+        } else {
+            uint8_t index = note - 1;
+            audio_control[ch] = SCALE_AUDCX_TIUNA[index];
+            if (channel_tuning[ch]) {
+                // flat tuning: round to the nearest integer frequency
+                audio_freq[ch] = SCALE_AUDFX_TIUNA[index] + (SCALE_FRAQ_TIUNA[index] >= 128 ? 1 : 0);
+                audio_fraq[ch] = 0;
+                audio_accum[ch] = 0;
+            } else {
+                // ring tuning: dither between AUDF and AUDF + 1 through the
+                // frame, so the average lands on the fractional frequency
+                audio_freq[ch] = SCALE_AUDFX_TIUNA[index];
+                audio_fraq[ch] = SCALE_FRAQ_TIUNA[index];
+            }
+            audio_volume[ch] = BASIC_ADSR[adsr_index(channel_ticks[ch], channel_decay_shift[ch])];
+            if (channel_ticks[ch] != 255) {
+                channel_ticks[ch]++; // hold at 255 rather than wrap
+            }
+        }
+    }
+
+    // precompute this frame's dither steps: add the fractional part to the
+    // accumulator each step and use AUDF + 1 on a carry
+    for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
+        uint8_t accum = audio_accum[ch];
+        uint8_t fraq = audio_fraq[ch];
+        uint8_t freq = audio_freq[ch];
+        for (uint8_t step = 0; step < AUDIO_STEPS; step++) {
+            uint8_t next = accum + fraq;
+            audio_steps[step][ch] = freq + (next < accum ? 1 : 0);
+            accum = next;
+        }
+        audio_accum[ch] = accum;
     }
 }
 
+/* Silence both channels (shadow state only; written by write_audio()). */
 void clear_audio() {
-    // rest or out of range: disable sound
-    vcsLda2(0);
-    vcsSta3(AUDV0);
-    vcsSta3(AUDV1);
+    audio_volume[0] = 0;
+    audio_volume[1] = 0;
 }
