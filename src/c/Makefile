@@ -79,7 +79,7 @@ $(LIB): $(OBJS)
 	$(LINK) $(LFLAGS) $(LIB) $^
 
 $(OUTDIR)/%_test: %.test.o $(LIB)
-	$(CC) $(TFLAGS) -L$(OUTDIR) -ltiamat $< -o $@
+	$(CC) $(TFLAGS) $< -L$(OUTDIR) -ltiamat -o $@
 
 test: $(TESTS)
 	$(TOKEN_PARSE_NOTES_TEST)
