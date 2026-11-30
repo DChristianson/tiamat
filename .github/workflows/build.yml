@@ -13,7 +13,7 @@ env:
   CC65_REPO: cc65/cc65
   CC65_REF: a29ce64fb51c97b7dda58dc5818f8c64b6b6f3ce
   DASM_REPO: dasm-assembler/dasm
-  DASM_REF: 2.20.14.1  # TODO: replace the tag with its commit SHA
+  DASM_REF: 09270863f5f70e5200c30d2778f654ff7a40adba  # tag 2.20.14.1
 
 jobs:
   build:
