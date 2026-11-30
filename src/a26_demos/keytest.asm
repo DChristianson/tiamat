@@ -23,7 +23,9 @@ SYSTEM = NTSC
 ;       P1 = SWCHA lo nibble + INPT5), drawn as a cross: up/down bars,
 ;       left/right bars, fire in the middle; corner dots mark the glyph
 ;   2 - key code + four paddles (INPT0..INPT3, one hex byte per row)
-;       + two switch indicators (INPT4 / INPT5, filled box = pressed)
+;       + the four paddle buttons (SWCHA bits 7, 6, 3, 2; filled box =
+;       pressed), as a pair of boxes per port: P0 = paddles 0 | 1,
+;       P1 = paddles 2 | 3
 ;
 ; Frame layout (262 lines, NTSC and PAL60):
 ;   3 lines VSYNC, 21 lines prep (timer), 16 lines VBLANK sampling,
@@ -79,8 +81,8 @@ S_P2H = 6
 S_P2L = 7
 S_P3H = 8
 S_P3L = 9
-S_SW0 = 10
-S_SW1 = 11
+S_PB0 = 10              ; paddle 0 | 1 buttons
+S_PB1 = 11              ; paddle 2 | 3 buttons
 S_J0  = 12
 S_J1  = 13
 S_BL  = 14
@@ -245,19 +247,24 @@ _no_select
 _key_idle
             sta keycol
 
-            ; switches
-            lda #<BOX_OFF
-            bit INPT4
-            bmi _sw0
-            lda #<BOX_ON
-_sw0
-            sta src_lo+S_SW0
-            lda #<BOX_OFF
-            bit INPT5
-            bmi _sw1
-            lda #<BOX_ON
-_sw1
-            sta src_lo+S_SW1
+            ; paddle buttons: pick one of the four PAIRS glyphs per port,
+            ; index = left pressed * 2 + right pressed (SWCHA bit = 0 when pressed)
+            lda key
+            eor #$ff
+            and #$c0          ; paddle 0 (bit 7), paddle 1 (bit 6)
+            lsr
+            lsr
+            lsr               ; index * 8
+            clc
+            adc #<PAIRS
+            sta src_lo+S_PB0
+            lda key
+            eor #$ff
+            and #$0c          ; paddle 2 (bit 3), paddle 3 (bit 2)
+            asl               ; index * 8
+            clc
+            adc #<PAIRS
+            sta src_lo+S_PB1
             lda #joy_gfx
             sta src_lo+S_J0
             lda #joy_gfx+8
@@ -512,7 +519,7 @@ SRC_HI
     byte >HEXDIGITS, >HEXDIGITS                         ; key
     byte >HEXDIGITS, >HEXDIGITS, >HEXDIGITS, >HEXDIGITS ; paddles 0, 1
     byte >HEXDIGITS, >HEXDIGITS, >HEXDIGITS, >HEXDIGITS ; paddles 2, 3
-    byte >HEXDIGITS, >HEXDIGITS                         ; switches
+    byte >PAIRS, >PAIRS                                 ; paddle buttons
     byte 0, 0                                           ; joysticks
     byte >BLANK                                         ; blank
 
@@ -522,8 +529,8 @@ LAYOUT
     byte S_BL, S_BL,  S_BL, S_BL,  S_KH, S_KL,  S_BL, S_BL,  S_BL, S_BL,  S_BL, S_BL
     ; 1: key code + joysticks
     byte S_BL, S_BL,  S_BL, S_BL,  S_KH, S_KL,  S_J0, S_J1,  S_BL, S_BL,  S_BL, S_BL
-    ; 2: key code + paddles + switches
-    byte S_KH, S_KL,  S_P0H, S_P0L,  S_P1H, S_P1L,  S_P2H, S_P2L,  S_P3H, S_P3L,  S_SW0, S_SW1
+    ; 2: key code + paddles + paddle buttons
+    byte S_KH, S_KL,  S_P0H, S_P0L,  S_P1H, S_P1L,  S_P2H, S_P2L,  S_P3H, S_P3L,  S_PB0, S_PB1
 
     ; slot holding the key code per mode (colored by key activity)
 KEY_SLOT
@@ -682,24 +689,50 @@ DIGIT_F
 
 BLANK
     byte 0, 0, 0, 0, 0, 0, 0, 0
-BOX_OFF
+    ; two button boxes per glyph (left | right), filled = pressed;
+    ; indexed by left * 2 + right, 8 bytes each
+PAIRS
+PAIR_OFF_OFF
     byte %00000000
-    byte %11111111
-    byte %10000001
-    byte %10000001
-    byte %10000001
-    byte %10000001
-    byte %10000001
-    byte %11111111
-BOX_ON
+    byte %11100111
+    byte %10100101
+    byte %10100101
+    byte %10100101
+    byte %10100101
+    byte %10100101
+    byte %11100111
+PAIR_OFF_ON
     byte %00000000
-    byte %11111111
-    byte %11111111
-    byte %11111111
-    byte %11111111
-    byte %11111111
-    byte %11111111
-    byte %11111111
+    byte %11100111
+    byte %10100111
+    byte %10100111
+    byte %10100111
+    byte %10100111
+    byte %10100111
+    byte %11100111
+PAIR_ON_OFF
+    byte %00000000
+    byte %11100111
+    byte %11100101
+    byte %11100101
+    byte %11100101
+    byte %11100101
+    byte %11100101
+    byte %11100111
+PAIR_ON_ON
+    byte %00000000
+    byte %11100111
+    byte %11100111
+    byte %11100111
+    byte %11100111
+    byte %11100111
+    byte %11100111
+    byte %11100111
+    ; the glyph pointers share one hi byte per source, so every glyph must stay in this page
+    IF (>PAIR_ON_ON) != (>HEXDIGITS)
+        ECHO "keytest: font page overflow"
+        ERR
+    ENDIF
 
 ;-----------------------------------------------------------------------------------
 ; the CPU reset vectors
