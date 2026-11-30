@@ -760,8 +760,9 @@ void refresh_status_bar() {
     if (error_code > 0) {
         vram_write_char_at(col++, row, 'E');
         vram_write_uint8(col++, row, error_code);
-    } else {
-        vram_write_str_at(col, row, "    ");
+    } 
+    while (col < ROW_LENGTH) {
+        vram_write_char_at(col++, row, ' ');
     }
 
 }
