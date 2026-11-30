@@ -1,7 +1,7 @@
 
 DEFAULT_TARGET: all
 
-ROMDIR = ../../build/roms
+ROMDIR = ../../build/a26_demos
 INCS = $(wildcard _*.asm) $(wildcard include/*.h)
 ASMS = ttbbdd.asm tiamat.asm keytest.asm
 SYSTEMS = NTSC PAL60
@@ -9,11 +9,12 @@ ROMS = $(foreach ASM, $(ASMS), $(foreach SYSTEM,$(SYSTEMS),$(ASM:.asm=)_$(SYSTEM
 TIMESTAMP = `date +"%Y%m%d"`
 PUBLISHDIR = ../../publish
 
-# ca65 ROMs, linked with the 2600 copies of the a78 audio driver and interrupt handler
-CC65_BIN = ../../../cc65/bin
-CA65 = $(CC65_BIN)/ca65
-LD65 = $(CC65_BIN)/ld65
-OBJDIR = ../../build/a26_demos
+# DASM, CA65 and LD65 come from the shared toolchain config
+include ../../tools.mk
+
+# ca65 ROMs, linked with the 2600 copies of the a78 audio driver and interrupt handler.
+# These copies diverge from src/a78 on purpose (demo/test variants); don't sync them.
+OBJDIR = $(ROMDIR)/obj
 CA65_ASMS = notetest portamento tone tonesync desync interstitial
 CA65_ROMS = $(foreach ASM,$(CA65_ASMS),$(foreach SYSTEM,$(SYSTEMS),$(ASM)_$(SYSTEM).a26))
 notetest_OBJS = $(OBJDIR)/audio_driver.o $(OBJDIR)/audio_interrupt.o
@@ -37,17 +38,21 @@ $(ROMDIR):
 $(ROMS): $(ASMS) $(INCS)
 	$(eval ASM := $(word 1,$(subst _, ,$(subst /, ,$@))))
 	$(eval SYSTEM := $(word 2,$(subst ., ,$(subst _, ,$@))))
-	dasm $(ASM).asm -Iinclude -p10 -f3 -v4 -o$(ROMDIR)/$@ -s$(ROMDIR)/$(@:.a26=.sym) -l$(ROMDIR)/$(@:.a26=.lst) -MSYSTEM=$(SYSTEM) > $(ROMDIR)/$(@:.a26=.log)
+	$(call require_tool,$(DASM))
+	$(DASM) $(ASM).asm -Iinclude -p10 -f3 -v4 -o$(ROMDIR)/$@ -s$(ROMDIR)/$(@:.a26=.sym) -l$(ROMDIR)/$(@:.a26=.lst) -MSYSTEM=$(SYSTEM) > $(ROMDIR)/$(@:.a26=.log)
 	cat $(SYSTEM).script > $(ROMDIR)/$(@:.a26=.script)
 	cp $(ROMDIR)/$@ $(PUBLISHDIR)/$(ASM)_$(SYSTEM)_$(TIMESTAMP).a26
 
 $(OBJDIR)/%.o: %.s
+	$(call require_tool,$(CA65))
 	@mkdir -p $(dir $@)
 	$(CA65) -t atari2600 -o $@ $<
 
 $(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg $(AUDIO_OBJS)
 	$(eval ASM := $(word 1,$(subst _, ,$(@:.a26=))))
 	$(eval SYSTEM := $(word 2,$(subst _, ,$(@:.a26=))))
+	$(call require_tool,$(CA65))
+	$(call require_tool,$(LD65))
 	@mkdir -p $(OBJDIR) $(ROMDIR) $(PUBLISHDIR)
 	$(CA65) -t atari2600 -D SYSTEM_$(SYSTEM) -l $(ROMDIR)/$(@:.a26=.lst) $($(ASM)_DEFINES) -o $(OBJDIR)/$(@:.a26=.o) $(or $($(ASM)_SRC),$(ASM).s)
 	$(LD65) -C a26_ca65.cfg -m $(ROMDIR)/$(@:.a26=.map) -Ln $(ROMDIR)/$(@:.a26=.sym) -o $(ROMDIR)/$@ $(OBJDIR)/$(@:.a26=.o) $($(ASM)_OBJS)
@@ -56,4 +61,4 @@ $(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg $(AUDIO_OBJS)
 
 .PHONY: clean
 clean:
-	rm $(ROMDIR)/*
+	rm -rf ../../build/a26_demos

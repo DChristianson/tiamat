@@ -4,8 +4,9 @@ TARGET ?= a78_6502
 BUILD_DIR ?= ../../build
 OUTDIR := $(BUILD_DIR)/$(TARGET)
 
-CC := ../../../cc65/bin/cl65
-AS := ../../../cc65/bin/ca65
+include ../../tools.mk
+CC := $(CL65)
+AS := $(CA65)
 include config.mk
 
 CFLAGS := -O -t atari7800 -I . -I ../c $(A78_DFLAGS)
@@ -26,10 +27,12 @@ ASM_OBJS := $(patsubst %.s,$(OUTDIR)/%.o,$(ASM_SRCS))
 all: build
 
 $(OUTDIR)/%.o: %.c config.mk
+	$(call require_tool,$(CC))
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -l $(OUTDIR)/$*.l -o $@ $<
 
 $(OUTDIR)/%.o: %.s config.mk
+	$(call require_tool,$(AS))
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<
 

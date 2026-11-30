@@ -11,12 +11,13 @@ ARCH ?= $(shell uname -m)
 TARGET ?= ${PLATFORM}_${ARCH}
 
 BUILD_DIR ?= ../../build
+include ../../tools.mk
 OUTDIR := $(BUILD_DIR)/$(TARGET)
 
 
 ifeq ($(TARGET),a78_6502)
-  CC := ../../../cc65/bin/cl65
-  LINK := ../../../cc65/bin/ar65
+  CC := $(CL65)
+  LINK := $(AR65)
   CFLAGS := -c -Oirs -t atari7800 -I .
   CONFIG_MK := ../a78/config.mk
   include $(CONFIG_MK)
@@ -26,8 +27,8 @@ ifeq ($(TARGET),a78_6502)
   OUTPUTS := build
 
 else ifeq ($(TARGET),a26_elf)
-  CC := arm-none-eabi-gcc
-  LINK := arm-none-eabi-ar
+  CC := $(ARM_CC)
+  LINK := $(ARM_AR)
   CFLAGS := -c -r -mlong-calls -fno-exceptions -march=armv6-m -I. -Wextra -O1 -Wall 
   # the ELF loader has no __assert_func, so compile asserts out
   DFLAGS := -D NDEBUG
@@ -69,6 +70,7 @@ REPL_GOLDEN := ../../test/repl/repl_test.out
 all: $(OUTPUTS)
 
 $(OUTDIR)/%.o: %.c
+	$(call require_tool,$(CC))
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(DFLAGS) -o $@ $< 
 

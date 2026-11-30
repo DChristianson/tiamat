@@ -1,0 +1,82 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned toolchain sources. cc65 must be newer than the V2.19 release (atari7800 target).
+  CC65_REPO: cc65/cc65
+  CC65_REF: a29ce64fb51c97b7dda58dc5818f8c64b6b6f3ce
+  DASM_REPO: dasm-assembler/dasm
+  DASM_REF: 2.20.14.1  # TODO: replace the tag with its commit SHA
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Cache cc65 and dasm
+        id: tools-cache
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-cc65-${{ env.CC65_REF }}-dasm-${{ env.DASM_REF }}
+
+      - name: Check out cc65
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CC65_REPO }}
+          ref: ${{ env.CC65_REF }}
+          path: .tools/cc65
+
+      - name: Check out dasm
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DASM_REPO }}
+          ref: ${{ env.DASM_REF }}
+          path: .tools/dasm-src
+
+      - name: Build cc65 and dasm
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          make -C .tools/cc65 -j"$(nproc)" bin
+          make -C .tools/cc65/libsrc -j"$(nproc)" atari7800
+          make -C .tools/dasm-src -j"$(nproc)"
+          mkdir -p .tools/bin
+          cp "$(find .tools/dasm-src -type f -name dasm -perm -u+x | head -1)" .tools/bin/dasm
+
+      - name: Point the build at the tools
+        run: |
+          {
+            echo "CC65_BIN := $GITHUB_WORKSPACE/.tools/cc65/bin"
+            echo "DASM := $GITHUB_WORKSPACE/.tools/bin/dasm"
+          } > local.mk
+          make check-tools
+
+      - name: Build all targets and run unit tests
+        run: make build
+
+      - name: Golden tests
+        run: make test-golden
+
+      - name: Upload ROMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: roms
+          path: |
+            build/a26_demos/*.a26
+            build/a26_elf/tiamat.a26
+            build/a78_6502/tiamat.a78
