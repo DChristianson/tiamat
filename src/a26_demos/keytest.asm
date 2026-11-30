@@ -27,9 +27,13 @@ SYSTEM = NTSC
 ;       pressed), as a pair of boxes per port: P0 = paddles 0 | 1,
 ;       P1 = paddles 2 | 3
 ;
+; Each indicator has a small grey label above it: KEY (keyportari code),
+; J0/J1 (joysticks), P0..P3 (paddles) and 0 1 / 2 3 over the paddle buttons.
+;
 ; Frame layout (262 lines, NTSC and PAL60):
 ;   3 lines VSYNC, 21 lines prep (timer), 16 lines VBLANK sampling,
-;   192 visible lines (6 slots x 32 lines: 16 gap + 8 glyph rows x 2),
+;   192 visible lines (6 slots x 32 lines: 16 gap (2 setup, 10 label,
+;   4 spacer) + 8 glyph rows x 2),
 ;   30 lines overscan sampling
 ;
 ; Paddles: caps are dumped (VBLANK D7) during vblank of every other frame
@@ -51,6 +55,7 @@ YELLOW = $1f
 WHITE = $0f
 BLACK = 0
 BROWN = $F1
+GREY = $08
 SCANLINES = 262
 #else
 ; PAL Colors
@@ -60,6 +65,7 @@ YELLOW = $2E
 WHITE = $0E
 BLACK = 0
 BROWN = $21
+GREY = $08
 SCANLINES = 262
 #endif
 
@@ -113,6 +119,10 @@ src_lo    ds NUM_SRCS   ; glyph pointer lo byte per source id
 slot_ptr  ds NUM_SLOTS * 4 ; per slot: p0 lo, p0 hi, p1 lo, p1 hi
 slot_col  ds NUM_SLOTS  ; per slot color
 joy_gfx   ds 16         ; joystick 0 glyph (8 rows) then joystick 1 glyph
+lp0       ds 2          ; current P0 label pointer
+lp1       ds 2          ; current P1 label pointer
+lbl_ix    ds 1          ; LABELS index during the visible kernel
+cur_col   ds 1          ; current slot color
 
 ; ----------------------------------
 ; macros
@@ -157,6 +167,10 @@ CleanStart
             jsr resp_obj
             sta WSYNC
             sta HMOVE
+            ; labels live in the font page
+            lda #>LABEL_FONT
+            sta lp0+1
+            sta lp1+1
 
 ;--------------------
 ; Program
@@ -305,6 +319,7 @@ _fire1
             asl
             adc lay_ix
             sta lay_ix        ; mode * 12
+            sta lbl_ix
             ldy #0
 _layout_loop
             ldx lay_ix
@@ -385,18 +400,47 @@ _slot_loop
             lsr
             tax
             lda slot_col,x
+            sta cur_col
+            lda #GREY
             sta COLUP0
             sta COLUP1
+            ; gap pair 0, line B: load this slot's labels
             sta WSYNC
+            ldx lbl_ix
+            lda LABELS,x
+            sta lp0
+            lda LABELS+1,x
+            sta lp1
+            inx
+            inx
+            stx lbl_ix
             SAMPLE
-            ; gap pairs 1..7
-            ldy #6
-_gap_loop
+            ; gap pairs 1..5: label rows, 2 lines each
+            ldy #4
+_label_loop
             sta WSYNC
+            lda (lp0),y
+            sta GRP0
+            lda (lp1),y
+            sta GRP1
             SAMPLE
             dey
             sta WSYNC
-            bpl _gap_loop
+            bpl _label_loop
+            ; gap pair 6: blank, switch to the slot color
+            sta WSYNC
+            lda #0
+            sta GRP0
+            sta GRP1
+            lda cur_col
+            sta COLUP0
+            sta COLUP1
+            SAMPLE
+            sta WSYNC
+            ; gap pair 7
+            sta WSYNC
+            SAMPLE
+            sta WSYNC
             ; glyph rows, 2 lines each
             ldy #7
 _glyph_loop
@@ -531,6 +575,15 @@ LAYOUT
     byte S_BL, S_BL,  S_BL, S_BL,  S_KH, S_KL,  S_J0, S_J1,  S_BL, S_BL,  S_BL, S_BL
     ; 2: key code + paddles + paddle buttons
     byte S_KH, S_KL,  S_P0H, S_P0L,  S_P1H, S_P1L,  S_P2H, S_P2L,  S_P3H, S_P3L,  S_PB0, S_PB1
+
+    ; per mode, per slot: P0 label, P1 label (lo bytes in the font page)
+LABELS
+    ; 0: key code
+    byte <BLANK, <BLANK,  <BLANK, <BLANK,  <L_KE, <L_Y,  <BLANK, <BLANK,  <BLANK, <BLANK,  <BLANK, <BLANK
+    ; 1: key code + joysticks
+    byte <BLANK, <BLANK,  <BLANK, <BLANK,  <L_KE, <L_Y,  <L_J0, <L_J1,  <BLANK, <BLANK,  <BLANK, <BLANK
+    ; 2: key code + paddles + paddle buttons
+    byte <L_KE, <L_Y,  <L_P0, <BLANK,  <L_P1, <BLANK,  <L_P2, <BLANK,  <L_P3, <BLANK,  <L_01, <L_23
 
     ; slot holding the key code per mode (colored by key activity)
 KEY_SLOT
@@ -728,8 +781,73 @@ PAIR_ON_ON
     byte %11100111
     byte %11100111
     byte %11100111
-    ; the glyph pointers share one hi byte per source, so every glyph must stay in this page
-    IF (>PAIR_ON_ON) != (>HEXDIGITS)
+    ; 3x5 labels, two characters per player (bits 7-5 and 2-0, matching the
+    ; button boxes), 5 rows each, bottom row first
+LABEL_FONT
+L_KE
+    byte %10100111
+    byte %10100100
+    byte %11000110
+    byte %10100100
+    byte %10100111
+L_Y
+    byte %01000000
+    byte %01000000
+    byte %01000000
+    byte %10100000
+    byte %10100000
+L_J0
+    byte %11100111
+    byte %10100101
+    byte %00100101
+    byte %00100101
+    byte %00100111
+L_J1
+    byte %11100111
+    byte %10100010
+    byte %00100010
+    byte %00100110
+    byte %00100010
+L_P0
+    byte %10000111
+    byte %10000101
+    byte %11000101
+    byte %10100101
+    byte %11000111
+L_P1
+    byte %10000111
+    byte %10000010
+    byte %11000010
+    byte %10100110
+    byte %11000010
+L_P2
+    byte %10000111
+    byte %10000100
+    byte %11000010
+    byte %10100001
+    byte %11000110
+L_P3
+    byte %10000110
+    byte %10000001
+    byte %11000010
+    byte %10100001
+    byte %11000110
+L_01
+    byte %11100111
+    byte %10100010
+    byte %10100010
+    byte %10100110
+    byte %11100010
+L_23
+    byte %11100110
+    byte %10000001
+    byte %01000010
+    byte %00100001
+    byte %11000110
+FONT_END
+
+    ; the glyph and label pointers share one hi byte, so everything must stay in this page
+    IF (>(FONT_END-1)) != (>HEXDIGITS)
         ECHO "keytest: font page overflow"
         ERR
     ENDIF
