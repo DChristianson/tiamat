@@ -3,7 +3,7 @@ DEFAULT_TARGET: all
 
 ROMDIR = ../../build/a26_demos
 INCS = $(wildcard _*.asm) $(wildcard include/*.h)
-ASMS = ttbbdd.asm tiamat.asm keytest.asm
+ASMS = tiamat.asm keytest.asm
 SYSTEMS = NTSC PAL60
 ROMS = $(foreach ASM, $(ASMS), $(foreach SYSTEM,$(SYSTEMS),$(ASM:.asm=)_$(SYSTEM).a26))
 TIMESTAMP = `date +"%Y%m%d"`
