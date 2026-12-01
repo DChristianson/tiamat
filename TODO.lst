@@ -116,6 +116,10 @@ DONE
    - playback cursors update while song plays
    - status display changes modes with user keypress
    - show memory usage when compiling
+   - runs way too slow when playback cursors are enabled
+   - input vars
+     - paddle
+   - webpage is a bit jumpy
  - stella emulator support
    - scroll lock in stella
    - ui button is in wrong place 
@@ -147,6 +151,7 @@ DONE
       - define tia wr
     - semitone arithmetic
     - octave arithmetic
+    - paddle input
  - calibration
    - implement phase accumulator
  - testing gauntlet 
@@ -175,13 +180,19 @@ DONE
    - needs playback cursor
    - elf driver note display is wrong for e (shows f)
    - elf driver unstable? does not always start up
-MVP
- - 7800 version
-   - runs way too slow when playback cursors are enabled
-   - webpage is a bit jumpy
    - input vars
      - paddle
-     - keypad
+   - need proper ring tuning
+   - samples not implemented? for elf driver
+   - need minimal ADSR, same freq notes indistinct from each other when played together
+   - in .a26 demo frame rate not stable with tones
+MVP
+ - 7800 glitches
+   - the cursor is off by a note (look at any short sequence)
+   - library examples could be better
+   - generally need way more examples
+   - demos could be pruned
+ - 7800 version
  - 7800 webapp
    - have 7800 palette track with html
    - save/load songs and examples
@@ -192,14 +203,7 @@ MVP
    - sample management
     - download sound banks from internet
  - a26_elf version 
-   - need proper ring tuning
-   - arpeggio example is not working right
-   - samples not implemented? for elf driver
-   - need minimal ADSR, same freq notes indistinct from each other when played together
-   - in .a26 demo frame rate not stable with tones
-   - input vars
-     - paddle
-     - keypad
+   - arpeggio example is not working right?
  - standard samples
    - standard atari noises
    - bell
@@ -214,17 +218,16 @@ MVP
    - make of ELF app not using lib correctly
    - c code: linking of ELF missing some stdlib functions
    - within ELF split compile / repl / audio responsibilities
-   - build system that can autobuild website
+   - ci/cd system that can autobuild website
  - intermediate language operators
     - volume
       - per note volume
       - master volume
+    - frequency set
+    - sample db
     - standard waveforms db
     - arpeggio
-    - echo effect
     - portamento operator
-    - paddle input
-    - keyboard input
     - advanced use of alternator expressions as args
     - tiuning contrl
       - define WF
@@ -234,12 +237,11 @@ MVP
     - bytebeat
     - effects
       - Compression
+      - echo effect
       - Overdrive/Boost
       - Modulation (Chorus or Detune)
       - Delay
       - Reverb
-    - user defined variable
-    - call named seq
  - ecosystem tools
    - tool to take a strudel or tidal loop and create a tiamat cycle
    - tool to take a furnace file and create a tiamat cycle
@@ -253,7 +255,7 @@ MVP
    - dump script
    - compare script
    - need to sort out compiler opts
-FRONTIER
+STRETCH
  - experiments
    - tiamat x-1 full repl
      - handle del vs backspace, etc
@@ -269,11 +271,14 @@ FRONTIER
      - SID
    - tiamat x-Z z80 et al support
      - Sharp SM83
+ - intermediate operators
+    - keypad input
+    - user defined variable
+    - call named seq
  - stella emulator support
    - tilde key is overloaded
    - fry is too close to delete
    - PR not merged / gets stale
-STRETCH
  - ai bytebeat generator
  - test get real hardware
  - test on mister
