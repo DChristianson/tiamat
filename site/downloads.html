@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TIAMAT · downloads</title>
+    <meta name="description" content="Download the TIAMAT ROMs for the Atari 7800 and 2600.">
+    <link rel="icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/site.css">
+    <script src="js/theme.js"></script>
+    <script src="js/analytics.js"></script>
+    <style>
+        .page { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 40px 40px 64px; display: flex; flex-direction: column; gap: 36px; }
+        .intro { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+        .intro h1 { margin: 0; font-size: 34px; }
+        .intro p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--muted); }
+        section { display: flex; flex-direction: column; gap: 12px; }
+        section .head { display: flex; align-items: center; gap: 12px; }
+        section h2 { margin: 0; font-size: 20px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: 15px; }
+        tr { border-top: 1px solid var(--border); }
+        th { width: 260px; text-align: left; padding: 14px 16px 14px 0; font-family: var(--font-code); font-size: 14px; font-weight: 600; }
+        td { padding: 14px 16px 14px 0; line-height: 1.5; color: var(--muted); }
+        td.get { width: 150px; padding: 10px 0; text-align: right; }
+        .c7800 th { color: var(--accent-text); }
+        .c2600 th { color: var(--alt-text); }
+        @media (max-width: 640px) { .page { padding: 24px 16px 48px; } }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <a class="wordmark" href="index.html">TIAMAT</a>
+        <nav class="site-nav" aria-label="Main">
+            <a href="index.html">Home</a>
+            <a href="tiamat78.html">Tiamat 7800</a>
+            <a href="demos.html">Demos</a>
+            <a href="downloads.html" aria-current="page">Downloads</a>
+            <a href="https://github.com/DChristianson/tiamat">GitHub</a>
+        </nav>
+    </header>
+    <div class="tia-stripe" aria-hidden="true"></div>
+
+    <main class="page">
+        <div class="intro">
+            <h1 class="wide">Downloads</h1>
+            <p>Every ROM is rebuilt from main on each merge. Run them in an emulator such as a7800 or Stella, or on a flash cart on real hardware.</p>
+        </div>
+
+        <section class="c7800" aria-labelledby="h7800">
+            <div class="head"><span class="badge px">7800</span><h2 id="h7800" class="wide">Atari 7800</h2></div>
+            <div class="table-wrap"><table><tbody>
+                <tr><th scope="row">tiamat.a78</th><td>The full Tiamat editor and player. Keyboard input through KeyPortari, two paddles.</td>
+                    <td class="get"><a class="btn px" href="roms/tiamat.a78" download>Download</a></td></tr>
+            </tbody></table></div>
+        </section>
+
+        <section class="c2600" aria-labelledby="h2600">
+            <div class="head"><span class="badge alt px">2600</span><h2 id="h2600" class="wide">Atari 2600</h2></div>
+            <div class="table-wrap"><table><tbody>
+                <tr><th scope="row">tiamat_NTSC.a26</th><td>The original live-coding harness, for NTSC consoles and TVs.</td>
+                    <td class="get"><a class="btn px" href="roms/tiamat_NTSC.a26" download>Download</a></td></tr>
+                <tr><th scope="row">tiamat_elf.a26</th><td>The Tiamat C core on an ARM cartridge. Needs an ELF-capable emulator or cart.</td>
+                    <td class="get"><a class="btn px" href="roms/tiamat_elf.a26" download>Download</a></td></tr>
+            </tbody></table></div>
+        </section>
+
+        <section aria-labelledby="htest">
+            <div class="head"><span class="badge plain px">TEST</span><h2 id="htest" class="wide">Test and diagnostic ROMs</h2></div>
+            <div class="table-wrap"><table><tbody>
+                <tr><th scope="row">portamento_NTSC.a26</th><td>Sweeps one tone smoothly down and back up. Hex labels show every AUDF value, with an arrow and a bar at the current pitch.</td>
+                    <td class="get"><a class="btn px" href="roms/portamento_NTSC.a26" download>Download</a></td></tr>
+                <tr><th scope="row">keytest_NTSC.a26</th><td>Joystick, paddle and KeyPortari key tester. Game Select cycles the screens.</td>
+                    <td class="get"><a class="btn px" href="roms/keytest_NTSC.a26" download>Download</a></td></tr>
+                <tr><th scope="row">notetest_NTSC.a26</th><td>Plays C4 and G4 in turn on the two channels through the 7800 audio driver, to check the note table and fine tuning.</td>
+                    <td class="get"><a class="btn px" href="roms/notetest_NTSC.a26" download>Download</a></td></tr>
+                <tr><th scope="row">freqsync_NTSC.a26</th><td>Switches between two AUDF values every PERIOD scanlines, to test whether well-timed AUDF writes make the frequency divider hit or miss a cycle. The joystick edits AUDC, F1, F2 and PERIOD on screen.</td>
+                    <td class="get"><a class="btn px" href="roms/freqsync_NTSC.a26" download>Download</a></td></tr>
+            </tbody></table></div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <span>ROMs built from main.</span>
+        <a href="https://github.com/DChristianson/tiamat">Source on GitHub</a>
+    </footer>
+</body>
+</html>

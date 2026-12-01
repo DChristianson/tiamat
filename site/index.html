@@ -3,13 +3,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>TIAMAT</title>
+    <title>TIAMAT · live coding on the Atari 2600/7800 TIA </title>
+    <meta name="description" content="TIAMAT is a tiny pattern language for making music on the Atari 2600 and 7800. Play it in your browser.">
+    <link rel="icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/site.css">
+    <script src="js/theme.js"></script>
+    <script src="js/analytics.js"></script>
+    <style>
+        .hero {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 96px 24px 72px;
+        }
+        .hero-inner {
+            width: 100%;
+            max-width: 760px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 28px;
+        }
+        .hero h1 { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+        .hero .big {
+            font-family: var(--font-pixel);
+            font-weight: 700;
+            font-size: clamp(64px, 12vw, 132px);
+            line-height: 0.9;
+            letter-spacing: 0.08em;
+        }
+        .hero .tagline { font-size: clamp(22px, 3vw, 32px); line-height: 1.15; }
+        .hero .lead { margin: 0; max-width: 620px; font-size: 19px; line-height: 1.6; color: var(--muted); }
+        .hero .actions {
+            align-self: center;
+            width: 100%;
+            max-width: 480px;
+            margin-top: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .hero .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin-top: 20px; font-size: 15px; }
+        .hero .more a { color: var(--accent-text); min-height: 44px; display: inline-flex; align-items: center; }
+    </style>
 </head>
 <body>
-    <h1>TIAMAT</h1>
-    <p>TIAMAT is a music programming language and runtime for the Atari 2600 and 7800 TIA sound chip.
-    Write patterns, hear them play on the real hardware's sound chip, here in an emulator.</p>
-    <p><a href="tiamat78.html"><strong>Play TIAMAT on the Atari 7800</strong></a></p>
-    <p><a href="demos.html">Demos</a></p>
+    <header class="site-header">
+        <a class="wordmark" href="index.html">TIAMAT</a>
+        <nav class="site-nav" aria-label="Main">
+            <a href="tiamat78.html">Tiamat 7800</a>
+            <a href="demos.html">Demos</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="https://github.com/DChristianson/tiamat">GitHub</a>
+        </nav>
+    </header>
+    <div class="tia-stripe" aria-hidden="true"></div>
+
+    <main class="hero">
+        <div class="hero-inner">
+            <h1>
+                <span class="big">TIAMAT</span>
+                <span class="tagline wide">live coding on the Atari 2600/7800 TIA</span>
+            </h1>
+            <p class="lead">TIAMAT is a tiny pattern language for making music on the Atari 2600 and 7800. It's inspired by <a href="https://strudel.cc">Strudel</a> and <a href="https://tidalcycles.org">Tidal Cycles</a>. You type in patterns, the cartridge compiles them in a background thread, and your new patterns start playing without stopping.</p>
+            <div class="actions">
+                <a class="btn-big primary px wide" href="tiamat78.html">Play Tiamat 7800 in your browser
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>
+                </a>
+                <a class="btn-big px wide" href="downloads.html">Downloads
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v11M5 9l5 5 5-5M3 18h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>
+                </a>
+                <a class="btn-big px wide" href="demos.html">2600 demos
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/></svg>
+                </a>
+            </div>
+            <nav class="more" aria-label="More">
+                <a href="https://github.com/DChristianson/tiamat">Source on GitHub</a>
+                <a href="https://github.com/DChristianson/tiamat#readme">Language reference</a>
+            </nav>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <p>Thanks to the AtariAge community, the authors of TIATracker and TIUNA, and the writers of the TIA sound documentation this project builds on.</p>
+    </footer>
 </body>
 </html>

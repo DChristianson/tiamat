@@ -13,13 +13,12 @@ include ../../tools.mk
 # ca65 ROMs, linked with the 2600 copies of the a78 audio driver and interrupt handler.
 # These copies diverge from src/a78 on purpose (demo/test variants); don't sync them.
 OBJDIR = $(ROMDIR)/obj
-CA65_ASMS = notetest portamento tone tonesync desync interstitial
+CA65_ASMS = notetest portamento freqsync
 CA65_ROMS = $(foreach ASM,$(CA65_ASMS),$(foreach SYSTEM,$(SYSTEMS),$(ASM)_$(SYSTEM).a26))
 notetest_OBJS = $(OBJDIR)/audio_driver.o $(OBJDIR)/audio_interrupt.o
 portamento_OBJS = $(OBJDIR)/audio_interrupt.o
-# a ROM can build from another ROM's source with extra defines; the default is <name>.s
-tonesync_SRC = tone.s
-tonesync_DEFINES = -D SYNC_PATTERN
+# a ROM can set <name>_SRC to build from another ROM's source and <name>_DEFINES for
+# extra ca65 defines; the default source is <name>.s
 CA65_SRCS = $(sort $(foreach ASM,$(CA65_ASMS),$(or $($(ASM)_SRC),$(ASM).s)))
 AUDIO_OBJS = $(sort $(foreach ASM,$(CA65_ASMS),$($(ASM)_OBJS)))
 

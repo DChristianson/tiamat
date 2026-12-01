@@ -1,529 +1,404 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tiamat 7800</title>
-    <meta name="description" content="Launch the Tiamat Atari 7800 build in a JavaScript emulator.">
+    <meta name="description" content="Live-code music on the Atari 7800 TIA chip in your browser, in the JS7800 emulator.">
+    <link rel="icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/site.css">
+    <script src="js/theme.js"></script>
+    <script src="js/analytics.js"></script>
     <style>
-        :root {
-            color-scheme: light;
-            --bg: #ffffff;
-            --panel: #1f2937;
-            --text: #f9fafb;
-            --muted: #9ca3af;
-            --accent: #60a5fa;
-            --border: #374151;
-            --shell-bg: #e5e7eb;
-            --select-bg: #ffffff;
-            --select-text: #111827;
-            --button-text: #08111f;
-            --code: #1d4ed8;
-            --warning: #b45309;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: Arial, Helvetica, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-        }
-
-        .page {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 24px;
-        }
-
-        .panel {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 16px;
-        }
-
-        h1 {
-            margin: 0 0 8px;
-            font-size: 1.8rem;
-        }
-
-        p {
-            margin: 0 0 10px;
-            line-height: 1.5;
-            color: var(--muted);
-        }
-
-        .row {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-
-        .theme-controls {
-            margin-top: 12px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .theme-controls label {
-            font-size: 0.95rem;
-            color: var(--muted);
-        }
-
-        .theme-controls select {
-            min-width: 220px;
-            padding: 8px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--select-bg);
-            color: var(--select-text);
-        }
-
-        a.button,
-        button {
-            appearance: none;
-            border: 1px solid var(--accent);
-            background: var(--accent);
-            color: var(--button-text);
-            font-weight: 700;
-            text-decoration: none;
-            padding: 10px 14px;
-            border-radius: 8px;
-            cursor: pointer;
-        }
-
-        a.secondary {
-            background: transparent;
-            color: var(--text);
-            border-color: var(--border);
-        }
-
-        .emulator-shell {
-            background: var(--shell-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 16px;
-            overflow: hidden;
-        }
-
-        #js7800__target {
+        .workspace {
+            flex: 1;
             width: 100%;
-            max-width: 100%;
-            min-height: 560px;
+            max-width: 1680px;
+            margin: 0 auto;
+            padding: 20px 40px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 28px;
         }
 
+        /* left: emulator */
+        .stage {
+            position: relative;
+            flex: 999 1 640px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* the screen: no bezel, as big as the viewport allows at 4:3 */
+        .screen-row { display: flex; flex-direction: column; gap: 14px; }
+        .screen { width: 100%; }
+        #js7800__target, #js7800__target #js7800 { width: 100% !important; max-width: 100%; margin: 0; }
         #js7800__target #js7800__fullscreen-container,
         #js7800__target canvas {
             display: block;
             width: 100% !important;
             max-width: 100% !important;
             height: auto !important;
-            box-sizing: border-box;
         }
 
-        .controls {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
+        .controls { position: relative; margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+        .controls #keys-toggle { margin-left: auto; }
+        .controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+
+        /* paddles: a row of sliders on narrow screens, wheels beside the screen on wide ones */
+        .wheels { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+        .wheel { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+        .wheel label { font-family: var(--font-code); font-weight: 600; color: var(--ink); }
+        .wheel input { width: 140px; margin: 0; }
+        .wheel output { font-family: var(--font-code); font-size: 13px; min-width: 4ch; text-align: center; }
+        .spring {
+            display: inline-flex;
             align-items: center;
-            margin-top: 16px;
-        }
-
-        .cartselect select {
-            min-width: 280px;
-            padding: 10px 12px;
-            border-radius: 8px;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
             border: 1px solid var(--border);
-            background: var(--select-bg);
-            color: var(--select-text);
+            background: transparent;
+            color: var(--muted);
+        }
+        .spring[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+        @media (min-width: 901px) {
+            /* the stage is only as wide as screen + wheels (52+12+52 + 18 gap), so the
+               heading and controls line up with the screen's left edge */
+            .workspace { justify-content: center; }
+            .stage { max-width: calc((100vh - 250px) * 4 / 3 + 134px); }
+            .screen-row { flex-direction: row; align-items: stretch; gap: 18px; }
+            /* 4:3, and short enough that the controls under it stay on screen */
+            .screen { flex: 0 1 auto; min-width: 0; width: min(100%, calc((100vh - 250px) * 4 / 3)); }
+            .wheels { flex: none; flex-wrap: nowrap; gap: 12px; }
+            .wheel { flex-direction: column; gap: 8px; }
+            .wheel input {
+                flex: 1;
+                min-height: 180px;
+                width: 52px;
+                writing-mode: vertical-lr;
+                direction: rtl; /* max at the top */
+                -webkit-appearance: none;
+                appearance: none;
+                background:
+                    linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat,
+                    repeating-linear-gradient(to bottom, var(--raised) 0 3px, transparent 3px 9px),
+                    var(--surface);
+                border: 1px solid var(--border);
+                cursor: ns-resize;
+            }
+            .wheel input::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                appearance: none;
+                width: 52px;
+                height: 22px;
+                background: var(--ink);
+                border: 0;
+                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+            }
+            .wheel input::-moz-range-thumb {
+                width: 50px;
+                height: 22px;
+                background: var(--ink);
+                border: 0;
+                border-radius: 0;
+                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+            }
+            .wheel input::-moz-range-track { background: transparent; }
         }
 
-        .paddles {
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
+        .keyline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--muted); }
+        .toast {
+            margin-left: auto;
+            display: inline-flex;
             align-items: center;
-            margin-top: 16px;
-            color: var(--select-text);
+            gap: 10px;
+            padding: 4px 4px 4px 12px;
+            min-height: 32px;
+            background: var(--raised);
+            color: var(--ink);
         }
+        .toast button { min-height: 28px; }
 
-        .paddles label {
+        .keys-pop {
+            position: absolute;
+            bottom: calc(100% + 8px); /* opens upward from the Keys button */
+            right: 0;
+            z-index: 3;
+            width: 400px;
+            max-width: 100%;
+            padding: 16px 18px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+        }
+        .keys-pop .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+        .keys-pop h2 { margin: 0; font-family: var(--font-pixel); font-size: 14px; letter-spacing: 0.08em; }
+        .keys-pop table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .keys-pop tr { border-top: 1px solid var(--border); }
+        .keys-pop th { text-align: left; padding: 8px 14px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--accent-text); }
+        .keys-pop td { padding: 8px 0; color: var(--muted); }
+
+        /* right: sidebar */
+        .sidebar {
+            flex: 1 1 360px;
+            max-width: 480px;
+            min-width: 0;
+            height: calc(100vh - 140px);
+            min-height: 560px;
+            position: sticky;
+            top: 20px;
             display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            border: 1px solid var(--border);
+        }
+        .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
+        .tabs button {
+            min-height: 52px;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            font-family: var(--font-pixel);
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+        .tabs button[aria-selected="true"] { background: var(--bg); color: var(--ink); border-bottom-color: var(--accent); }
+        .tabs .count { font-family: var(--font-code); font-size: 11px; font-weight: 400; letter-spacing: 0; }
+
+        .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .panel-top { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--border); }
+        .tank-intro { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); cursor: help; }
+        .panel-top .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .panel-top .opts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: 13px; color: var(--muted); }
+        .segmented { display: inline-flex; border: 1px solid var(--border); }
+        .segmented button { min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-weight: 600; }
+        .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+        .check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+        .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+        .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+        .panel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+
+        .snippet { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--bg); border: 1px solid var(--border); }
+        .snippet.sending { border-color: var(--accent); }
+        .snippet .row { display: flex; align-items: center; gap: 8px; }
+        .snippet .name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .snippet .title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .snippet .tag { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.06em; color: var(--muted); }
+        .snippet .tag.capture { color: var(--alt-text); }
+        .snippet .tag.retired { color: var(--alt-text); }
+        .snippet pre.code { max-height: 106px; overflow: hidden; padding: 0; background: transparent; }
+        .snippet .progress { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+        .snippet .bar { flex: 1; height: 6px; background: var(--raised); }
+        .snippet .bar div { height: 6px; width: 0; background: var(--accent); }
+        .snippet label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+        .snippet input, .snippet textarea { padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+        .snippet input { min-height: 40px; font-size: 14px; font-weight: 600; }
+        .snippet textarea { font-family: var(--font-code); font-size: 13px; line-height: 1.55; color: var(--accent-text); resize: vertical; }
+        .snippet .actions { display: flex; gap: 8px; justify-content: flex-end; }
+        .play {
+            flex: none;
+            width: 44px;
+            height: 44px;
+            border: 0;
+            background: var(--accent);
+            color: var(--accent-ink);
+            display: inline-flex;
             align-items: center;
-            gap: 8px;
+            justify-content: center;
         }
+        .play:disabled { opacity: .45; cursor: default; }
 
-        .paddles input[type=range] {
-            width: 240px;
-        }
+        .guide { padding: 16px; gap: 14px; }
+        .guide h2 { margin: 0; font-size: 18px; }
+        .guide > p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+        .guide article { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--bg); border: 1px solid var(--border); }
+        .guide h3 { margin: 0; font-size: 15px; }
+        .guide article p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+        .guide .row { display: flex; gap: 8px; }
 
-        .paddles output {
-            font-family: monospace;
-            min-width: 3ch;
-            text-align: right;
-        }
-
-        code {
-            color: var(--code);
-        }
-
-        .warning {
-            color: var(--warning);
+        @media (max-width: 900px) {
+            .workspace { padding: 16px; }
+            .sidebar { max-width: none; position: static; height: 640px; }
         }
     </style>
 </head>
-
 <body>
-    <div class="page">
-        <div class="panel">
-            <h1>Tiamat 7800</h1>
-            <p>This page launches the Atari 7800 ROM from src/a78/main.a78 using the JS7800 JavaScript emulator.</p>
-            <p id="status">Preparing emulator…</p>
-            <div class="theme-controls">
-                <label for="theme-select">Color scheme</label>
-                <select id="theme-select" aria-label="Select color scheme"></select>
-            </div>
+    <header class="site-header">
+        <div class="brand">
+            <a class="wordmark" href="index.html">TIAMAT</a>
+            <span class="badge px">7800</span>
         </div>
+        <nav class="site-nav" aria-label="Main">
+            <a href="index.html">Home</a>
+            <a href="tiamat78.html" aria-current="page">Tiamat 7800</a>
+            <a href="demos.html">Demos</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="https://github.com/DChristianson/tiamat">GitHub</a>
+            <label>Theme <select class="select" data-theme-select></select></label>
+        </nav>
+    </header>
+    <div class="tia-stripe" aria-hidden="true"></div>
 
-        <div class="emulator-shell">
-            <div id="content">
-                <div class="drop__div"></div>
-                <div id="js7800__target"></div>
-                <div class="controls">
-                    <div class="cartselect">
-                        <select id="cartselect__select"></select>
-                    </div>
-                    <div id="select-local-file"></div>
-                    <div id="select-remote-file"></div>
+    <main class="workspace">
+        <section class="stage" aria-label="Emulator">
+            <h1 class="sr">Tiamat 7800</h1>
+
+            <div class="screen-row">
+                <div class="screen scan">
+                    <div class="drop__div"></div>
+                    <div id="js7800__target"></div>
                 </div>
-                <!-- Port 0 paddles A/B (INPT0/INPT1) = p0/p1. 0 = min resistance (charges fastest). -->
-                <div class="paddles">
-                    <label>p0 <input type="range" id="paddle0" min="0" max="1000" value="500"><output id="paddle0-value">500</output></label>
-                    <label>p1 <input type="range" id="paddle1" min="0" max="1000" value="500"><output id="paddle1-value">500</output></label>                </div>
+                <!-- Port 0 paddles A/B (INPT0/INPT1) = p0/p1. 0 = min resistance (charges fastest).
+                     Wide screens show them as vertical wheels beside the screen. -->
+                <div class="wheels" role="group" aria-label="Paddles">
+                    <div class="wheel">
+                        <label for="paddle0">p0</label>
+                        <input type="range" id="paddle0" min="0" max="1000" value="500">
+                        <output id="paddle0-value" for="paddle0">500</output>
+                        <button class="spring" id="paddle0-spring" aria-pressed="true" title="Spring back to the center when let go">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M11.5 7A4.5 4.5 0 1 1 7 2.5h3M8 0l2.5 2.5L8 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="sr">Spring back</span></button>
+                    </div>
+                    <div class="wheel">
+                        <label for="paddle1">p1</label>
+                        <input type="range" id="paddle1" min="0" max="1000" value="500">
+                        <output id="paddle1-value" for="paddle1">500</output>
+                        <button class="spring" id="paddle1-spring" aria-pressed="false" title="Spring back to the center when let go">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M11.5 7A4.5 4.5 0 1 1 7 2.5h3M8 0l2.5 2.5L8 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="sr">Spring back</span></button>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
+
+            <div class="controls">
+                <button class="btn alt px" id="flash-clear">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1 3 9h4l-1 6 6-8H8z" fill="currentColor"/></svg>Flash clear</button>
+                <button class="btn px" id="compile">Update <span class="hint">Esc U</span></button>
+                <button class="btn px" id="play-pause">Play / pause <span class="hint">Esc P</span></button>
+                <label>Library
+                    <select class="select" id="library">
+                        <option value="">Load example…</option>
+                        <option value="0">0 · Korobeiniki</option>
+                        <option value="1">1 · Four on the floor</option>
+                        <option value="2">2 · Simple beat</option>
+                        <option value="3">3 · Paddle input</option>
+                    </select>
+                </label>
+                <button class="btn px" id="keys-toggle" aria-expanded="false" aria-controls="keys-pop">
+                    <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 5h2M8 5h2M12 5h2M5 9h8" stroke="currentColor" stroke-width="1.6"/></svg>Keys</button>
+                <div class="keys-pop" id="keys-pop" role="dialog" aria-label="Editor keys" hidden>
+                    <div class="head">
+                        <h2>EDITOR KEYS</h2>
+                        <button class="iconbtn" id="keys-close" aria-label="Close editor keys">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2"/></svg>
+                        </button>
+                    </div>
+                    <table>
+                        <tbody>
+                            <tr><th scope="row">Esc U</th><td>Update. The new pattern swaps in at the end of the cycle.</td></tr>
+                            <tr><th scope="row">Esc P</th><td>Play or pause.</td></tr>
+                            <tr><th scope="row">Esc I</th><td>Switch between insert and overwrite.</td></tr>
+                            <tr><th scope="row">Esc D D</th><td>Delete the current line.</td></tr>
+                            <tr><th scope="row">Esc C C</th><td>Clear the whole editor. The music keeps playing.</td></tr>
+                            <tr><th scope="row">Esc L 0–9</th><td>Load a library example.</td></tr>
+                            <tr><th scope="row">Esc R</th><td>Redraw the screen.</td></tr>
+                            <tr><th scope="row">Arrows</th><td>Move the cursor.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="keyline">
+                <span>Click the screen and type. Esc then U updates.</span>
+                <span>·</span>
+                <span id="status">Preparing emulator…</span>
+                <span>· Last keys sent</span>
+                <span id="last-keys"></span>
+                <span class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button class="btn ghost" id="toast-undo" hidden>Undo</button></span>
+            </div>
+        </section>
+
+        <aside class="sidebar" aria-label="Macro tank and guide">
+            <div class="tabs" role="tablist" aria-label="Sidebar panels">
+                <button role="tab" id="tab-guide" aria-controls="panel-guide" aria-selected="true">GUIDE</button>
+                <button role="tab" id="tab-tank" aria-controls="panel-tank" aria-selected="false" tabindex="-1" title="Save and load your patterns here. Capture editor copies what is on the 7800 screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates. Snippets are kept in this browser; use Export to back them up.">MACRO TANK <span class="count" id="tank-count"></span></button>
+            </div>
+
+            <div class="panel" role="tabpanel" id="panel-tank" aria-labelledby="tab-tank" hidden>
+                <div class="panel-top">
+                    <p class="tank-intro" title="Save and load your patterns here. Capture editor copies what is on the 7800 screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates. Snippets are kept in this browser; use Export to back them up.">Save and load your patterns here.</p>
+                    <div class="pair">
+                        <button class="btn primary px" id="capture">
+                            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5" y="5" width="6" height="6" fill="currentColor"/></svg>Capture editor</button>
+                        <button class="btn px" id="new-snippet">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2"/></svg>New snippet</button>
+                    </div>
+                    <div class="opts">
+                        <div class="segmented" role="group" aria-label="When typing a snippet">
+                            <button id="mode-replace" aria-pressed="true">Replace editor</button>
+                            <button id="mode-cursor" aria-pressed="false">At cursor</button>
+                        </div>
+                        <label class="check"><input type="checkbox" id="compile-after" checked>Update after</label>
+                    </div>
+                </div>
+                <div class="scroll" id="tank-list"></div>
+                <div class="panel-foot">
+                    <span>Saved in this browser</span>
+                    <span>
+                        <button class="btn link" id="export">Export</button>
+                        <button class="btn link" id="import">Import</button>
+                        <input type="file" id="import-file" accept="application/json,.json" hidden>
+                        <button class="btn link muted" id="reset">Reset examples</button>
+                    </span>
+                </div>
+            </div>
+
+            <div class="panel scroll guide" role="tabpanel" id="panel-guide" aria-labelledby="tab-guide">
+                <h2 class="wide">The language, in six patterns</h2>
+                <p>If you know <a href="https://strudel.cc">Strudel</a> or <a href="https://tidalcycles.org">Tidal Cycles</a> the shape will be familiar: square brackets make sequences, angle brackets alternate, star repeats, question mark skips.</p>
+                <article data-code="[c4 e4 g4 ~]">
+                    <h3>Notes and rests</h3>
+                    <p>A note is a letter, an optional sharp (cs or c#) and an octave: c4, fs3, g#2. A tilde is a rest. Drum names such as kd, sn, hh, bd, sd, rd and cr play the percussion voices.</p>
+                </article>
+                <article data-code="[e5 [b4 c5] d5 [c5 b4]]">
+                    <h3>Sequences [ ]</h3>
+                    <p>Square brackets squeeze everything inside into one step. Nest them to subdivide a step further.</p>
+                </article>
+                <article data-code="[kd &lt;hh sn&gt;]*4">
+                    <h3>Alternation &lt; &gt;</h3>
+                    <p>Angle brackets play one item each time round, taking turns: kick, hi-hat, kick, snare.</p>
+                </article>
+                <article data-code="&lt;cr@3 sn&gt;!3&#10;c!8?">
+                    <h3>Repeat, stretch, skip</h3>
+                    <p>* repeats inside one step, ! repeats as new steps, @ stretches a step across several, and ? makes a step skip some of its hits.</p>
+                </article>
+                <article data-code="ch0:&#10;[e5 [b4 c5] d5 [c5 b4]]&#10;ch1:&#10;[[e2 e3]*4]">
+                    <h3>Channels</h3>
+                    <p>ch0: and ch1: each start a voice. Each channel runs its own pattern against the same clock.</p>
+                </article>
+                <article data-code="ch0:&#10;[p0 p1]">
+                    <h3>Paddles</h3>
+                    <p>p0 and p1 read the paddles as values. Here paddle 0 and paddle 1 alternate playing notes based on their positions.</p>
+                </article>
+            </div>
+        </aside>
+    </main>
+
+    <footer class="site-footer">
+        <span>Runs in the JS7800 emulator.</span>
+        <a href="roms/tiamat.a78">Download tiamat.a78</a>
+    </footer>
 
     <script src="js/js7800.min.js"></script>
-    <script>
-        const romPath = './roms/tiamat.a78';
-        const romUrl = new URL(romPath, window.location.href).href;
-        const status = document.getElementById('status');
-        const themeSelect = document.getElementById('theme-select');
-        const themeStorageKey = 'tiamat7800-theme';
-        const themeSchemes = [
-            {
-                id: 'polar',
-                name: 'Polar Paper',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#ffffff', '--panel': '#1f2937', '--text': '#f9fafb', '--muted': '#9ca3af',
-                    '--accent': '#60a5fa', '--border': '#374151', '--shell-bg': '#e5e7eb', '--select-bg': '#ffffff',
-                    '--select-text': '#111827', '--button-text': '#08111f', '--code': '#1d4ed8', '--warning': '#b45309'
-                }
-            },
-            {
-                id: 'mint-terminal',
-                name: 'Mint Terminal',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#f4fff9', '--panel': '#11382c', '--text': '#e9fff5', '--muted': '#9ed7bf',
-                    '--accent': '#34d399', '--border': '#1b5b46', '--shell-bg': '#daf5e9', '--select-bg': '#ffffff',
-                    '--select-text': '#0f2f24', '--button-text': '#062016', '--code': '#047857', '--warning': '#b45309'
-                }
-            },
-            {
-                id: 'sunset-arcade',
-                name: 'Sunset Arcade',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#fff8f1', '--panel': '#432818', '--text': '#fff3e0', '--muted': '#f4b183',
-                    '--accent': '#fb923c', '--border': '#7c2d12', '--shell-bg': '#ffe3cc', '--select-bg': '#fff7ed',
-                    '--select-text': '#7c2d12', '--button-text': '#3a1202', '--code': '#c2410c', '--warning': '#9a3412'
-                }
-            },
-            {
-                id: 'ocean-console',
-                name: 'Ocean Console',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#0b1f2a', '--panel': '#113a4d', '--text': '#e6f7ff', '--muted': '#8ec9dd',
-                    '--accent': '#38bdf8', '--border': '#1f5f7a', '--shell-bg': '#0f3141', '--select-bg': '#134358',
-                    '--select-text': '#e6f7ff', '--button-text': '#042030', '--code': '#7dd3fc', '--warning': '#fbbf24'
-                }
-            },
-            {
-                id: 'amber-crt',
-                name: 'Amber CRT',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#1a1408', '--panel': '#2e220c', '--text': '#ffe8b3', '--muted': '#d6b87b',
-                    '--accent': '#f59e0b', '--border': '#8b5e0b', '--shell-bg': '#241a0a', '--select-bg': '#3b2a0d',
-                    '--select-text': '#ffe8b3', '--button-text': '#2b1400', '--code': '#fbbf24', '--warning': '#f97316'
-                }
-            },
-            {
-                id: 'ice-byte',
-                name: 'Ice Byte',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#f1f8ff', '--panel': '#1e3a5f', '--text': '#eaf3ff', '--muted': '#aac7e6',
-                    '--accent': '#60a5fa', '--border': '#34557f', '--shell-bg': '#dcecff', '--select-bg': '#ffffff',
-                    '--select-text': '#1e3a5f', '--button-text': '#0d1f39', '--code': '#2563eb', '--warning': '#b45309'
-                }
-            },
-            {
-                id: 'forest-lab',
-                name: 'Forest Lab',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#0c1710', '--panel': '#1b2d1f', '--text': '#e8f7e8', '--muted': '#a6c8ab',
-                    '--accent': '#4ade80', '--border': '#3f6b4b', '--shell-bg': '#15261a', '--select-bg': '#223427',
-                    '--select-text': '#dff5df', '--button-text': '#05220b', '--code': '#86efac', '--warning': '#facc15'
-                }
-            },
-            {
-                id: 'rose-chip',
-                name: 'Rose Chip',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#fff6f8', '--panel': '#4a1d2d', '--text': '#ffeef4', '--muted': '#efb4c8',
-                    '--accent': '#fb7185', '--border': '#7a2f45', '--shell-bg': '#ffd9e4', '--select-bg': '#fff1f5',
-                    '--select-text': '#6b2137', '--button-text': '#3b0b1a', '--code': '#be123c', '--warning': '#c2410c'
-                }
-            },
-            {
-                id: 'slate-neon',
-                name: 'Slate Neon',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#101219', '--panel': '#1c2130', '--text': '#e8ecff', '--muted': '#aab4d6',
-                    '--accent': '#22d3ee', '--border': '#3a4668', '--shell-bg': '#171c29', '--select-bg': '#232b42',
-                    '--select-text': '#e8ecff', '--button-text': '#071429', '--code': '#67e8f9', '--warning': '#fbbf24'
-                }
-            },
-            {
-                id: 'desert-ops',
-                name: 'Desert Ops',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#fdf8ef', '--panel': '#5a3e26', '--text': '#fff5e6', '--muted': '#e5cba8',
-                    '--accent': '#f59e0b', '--border': '#8a6240', '--shell-bg': '#efe1cd', '--select-bg': '#fff7ed',
-                    '--select-text': '#5a3e26', '--button-text': '#2f1d09', '--code': '#b45309', '--warning': '#9a3412'
-                }
-            },
-            {
-                id: 'grape-soda',
-                name: 'Grape Soda',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#1b1330', '--panel': '#31214f', '--text': '#f3ebff', '--muted': '#c7b3e9',
-                    '--accent': '#a78bfa', '--border': '#574083', '--shell-bg': '#281d42', '--select-bg': '#3b2d61',
-                    '--select-text': '#f3ebff', '--button-text': '#180f2b', '--code': '#c4b5fd', '--warning': '#f59e0b'
-                }
-            },
-            {
-                id: 'mono-green',
-                name: 'Mono Green',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#0b0f0c', '--panel': '#101a12', '--text': '#d1ffd7', '--muted': '#84c88d',
-                    '--accent': '#4ade80', '--border': '#2f5a36', '--shell-bg': '#0d140f', '--select-bg': '#132017',
-                    '--select-text': '#d1ffd7', '--button-text': '#041106', '--code': '#86efac', '--warning': '#facc15'
-                }
-            },
-            {
-                id: 'violet-signal',
-                name: 'Violet Signal',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#100d1d', '--panel': '#2d2147', '--text': '#f3ebff', '--muted': '#c7b3e9',
-                    '--accent': '#a78bfa', '--border': '#65508d', '--shell-bg': '#1a1430', '--select-bg': '#34285a',
-                    '--select-text': '#f3ebff', '--button-text': '#130d22', '--code': '#d8b4fe', '--warning': '#fbbf24'
-                }
-            },
-            {
-                id: 'copper-glow',
-                name: 'Copper Glow',
-                colorScheme: 'light',
-                vars: {
-                    '--bg': '#fff7ed', '--panel': '#7a3f17', '--text': '#fff7ed', '--muted': '#f2b98c',
-                    '--accent': '#f59e0b', '--border': '#a05a2b', '--shell-bg': '#fee6c8', '--select-bg': '#fff3df',
-                    '--select-text': '#411d0b', '--button-text': '#2d1205', '--code': '#c2410c', '--warning': '#ea580c'
-                }
-            },
-            {
-                id: 'lime-grid',
-                name: 'Lime Grid',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#0b130f', '--panel': '#163221', '--text': '#ebffef', '--muted': '#a4d6ae',
-                    '--accent': '#84cc16', '--border': '#3f6b4b', '--shell-bg': '#0e1913', '--select-bg': '#1d3427',
-                    '--select-text': '#ebffef', '--button-text': '#0b1d11', '--code': '#bef264', '--warning': '#facc15'
-                }
-            },
-            {
-                id: 'graphite-ink',
-                name: 'Graphite Ink',
-                colorScheme: 'dark',
-                vars: {
-                    '--bg': '#111827', '--panel': '#374151', '--text': '#f9fafb', '--muted': '#d1d5db',
-                    '--accent': '#60a5fa', '--border': '#6b7280', '--shell-bg': '#1f2937', '--select-bg': '#2d3748',
-                    '--select-text': '#f9fafb', '--button-text': '#0f172a', '--code': '#93c5fd', '--warning': '#fbbf24'
-                }
-            }
-        ];
-
-        function applyTheme(themeId) {
-            var scheme = themeSchemes.find(function (theme) { return theme.id === themeId; }) || themeSchemes[0];
-            var root = document.documentElement;
-            root.style.colorScheme = scheme.colorScheme;
-            Object.keys(scheme.vars).forEach(function (key) {
-                root.style.setProperty(key, scheme.vars[key]);
-            });
-            if (themeSelect) {
-                themeSelect.value = scheme.id;
-            }
-            localStorage.setItem(themeStorageKey, scheme.id);
-        }
-
-        function initThemeSelector() {
-            if (!themeSelect) {
-                return;
-            }
-            themeSchemes.forEach(function (theme) {
-                var option = document.createElement('option');
-                option.value = theme.id;
-                option.textContent = theme.name;
-                themeSelect.appendChild(option);
-            });
-
-            var savedTheme = localStorage.getItem(themeStorageKey);
-            var selectedTheme = themeSchemes.some(function (theme) { return theme.id === savedTheme; })
-                ? savedTheme
-                : themeSchemes[0].id;
-
-            applyTheme(selectedTheme);
-
-            themeSelect.addEventListener('change', function (event) {
-                applyTheme(event.target.value);
-            });
-        }
-
-        initThemeSelector();
-
-        const showMessage = function (message, timeout) {
-            status.textContent = message;
-            if (timeout) {
-                setTimeout(function () { status.textContent = ''; }, timeout);
-            }
-        };
-        const errorHandler = function (error, logToConsole) {
-            if (logToConsole == undefined) {
-                logToConsole = true;
-            }
-            if (logToConsole) {
-                console.error(error);
-            }
-        };
-
-        function startEmulation(blob) {
-            var reader = new FileReader();
-            reader.readAsBinaryString(blob);
-            reader.onloadend = function () {
-                var result = reader.result;
-                var len = result.length;
-                var cart = new Array(len);
-                for (var i = 0; i < len; i++) {
-                    cart[i] = result.charCodeAt(i);
-                }
-                js7800.Main.startEmulation(cart);
-            };
-        }
-        var onEmulationStartedCb = null;
-        function loadFromUrl(url) {
-
-            if (!onEmulationStartedCb) {
-                onEmulationStartedCb = new js7800.Events.Listener(
-                    "onEmulationStarted",
-                    function () { showMessage("Emulation started", 3000); }
-                );
-                js7800.Events.addListener(onEmulationStartedCb);
-            }
-
-            var xhr = new XMLHttpRequest();
-            xhr.open('GET', url);
-            xhr.responseType = 'blob';
-            xhr.onload = function () {
-                try {
-                    startEmulation(xhr.response);
-                } catch (e) {
-                    errorHandler(url + " (" + e + ")");
-                }
-            }
-            xhr.onerror = function () {
-                console.log("Failed to load " + url);
-            };
-            xhr.send();
-        }
-
-        // Sliders drive port 0 paddles A/B. Positions persist across ROM reloads
-        // because js7800 keeps them in ProSystem state, not per cartridge.
-        function initPaddleSliders() {
-            // sliders own the paddles; keep mouse movement over the screen from overriding p0
-            js7800.Mouse.setPaddleEnabled(false);
-
-            [0, 1].forEach(function (index) {
-                var slider = document.getElementById('paddle' + index);
-                var output = document.getElementById('paddle' + index + '-value');
-                var update = function () {
-                    output.textContent = slider.value;
-                    js7800.ProSystem.SetPaddlePosition(index, slider.value / 1000);
-                };
-                slider.addEventListener('input', update);
-                update();
-            });
-        }
-
-        const siteInit = function (in7800) {
-            js7800 = in7800;
-            var main = js7800.Main;
-            var cbar = js7800.ControlsBar;
-            var debug = true;
-            //js7800.Events.setParentEvents(main.Events);
-
-            // Configure and init js7800 module
-            main.setErrorHandler(errorHandler);
-            main.init('js7800__target', { debug: debug, showControls: false });
-
-            // js7800 parent element
-            var parent = document.getElementById('js7800__fullscreen-container');
-
-            initPaddleSliders();
-
-            // Show error event listener
-            js7800.Events.addListener(new js7800.Events.Listener("showError",
-                function (message) { errorHandler(message); }));
-
-        };
-        (function () {
-            if (typeof js7800 !== 'undefined') {
-                siteInit(js7800);
-                loadFromUrl(romUrl);
-            } else {
-                status.textContent = 'Unable to load JS7800 assets.';
-            }
-        }());
-    </script>
+    <script src="js/tiamat78.js"></script>
 </body>
-
 </html>
