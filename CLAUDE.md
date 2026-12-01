@@ -24,6 +24,7 @@ make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
 make build-a26-demos  # DASM-assembled .a26 ROMs (tiamat.asm, keytest.asm) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
 make test-golden      # host build + unit tests + golden-file regression suite
+make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
 ```
@@ -149,7 +150,11 @@ test runner above): `compile_tiamat.py` (Python reference compiler prototype), `
 `parse_furnace.py`, `parse_tiuna_export.py`, `parse_frequencies.py`, `parse_tunings.py`,
 `tiamat_compile_pitch_table.py`, `cycle_count.py`, `spritify.py`.
 
-### Web/emulator front end
+### Web site / emulator front end
 
-`index.html`, `js/tiamat.js`, `css/` — a browser harness embedding the Stella (`stellerator*.js`) and
-js7800 (`js7800.min.js`) emulators to run/preview built `.a26`/`.a78` ROMs in-browser.
+Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800),
+`tiamat26.html` (2600 Stellerator live-coding harness; `?rom=<name>.a26` loads another ROM), and
+`demos.html` (links to the demo ROMs). `make site` copies them with `js/`, `css/` and the built ROMs
+(into `roms/`) to a self-contained `build/site/`; pages reference ROMs as `./roms/...`, so preview by
+serving `build/site/` (e.g. `python3 -m http.server -d build/site`), not the repo root. The `build`
+workflow deploys `build/site/` to GitHub Pages on push to `main` (`deploy-pages` job).

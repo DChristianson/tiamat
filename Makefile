@@ -2,7 +2,7 @@ include tools.mk
 
 .PHONY: all build check-tools test-golden \
 	build-host build-a26-lib build-a78-lib \
-	build-a26-elf build-a78 build-a26-demos build-tests \
+	build-a26-elf build-a78 build-a26-demos build-tests site \
 	clean
 
 all: build
@@ -48,6 +48,20 @@ test-golden: build-tests
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output
+
+# static web site: pages from site/, emulators from js/ and css/, ROMs from the build
+SITE_DIR := build/site
+SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
+	$(foreach ROM,tiamat keytest tone tonesync notetest portamento desync interstitial,build/a26_demos/$(ROM)_NTSC.a26)
+
+site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos
+	rm -rf $(SITE_DIR)
+	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets
+	cp site/*.html $(SITE_DIR)/
+	cp js/*.js js/*.LICENSE.txt $(SITE_DIR)/js/
+	cp css/*.css $(SITE_DIR)/css/
+	cp $(SITE_ROMS) $(SITE_DIR)/roms/
+	if [ -f assets/favicon.ico ]; then cp assets/favicon.ico $(SITE_DIR)/assets/; fi
 
 clean:
 	rm -rf build
