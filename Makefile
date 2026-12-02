@@ -52,15 +52,21 @@ test-golden: build-tests
 # static web site: pages from site/, emulators from js/ and css/, ROMs from the build
 SITE_DIR := build/site
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
-	$(foreach ROM,tiamat keytest tone tonesync notetest portamento desync interstitial,build/a26_demos/$(ROM)_NTSC.a26)
+	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26)
 
 site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos
 	rm -rf $(SITE_DIR)
 	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets
 	cp site/*.html $(SITE_DIR)/
-	cp js/*.js js/*.LICENSE.txt $(SITE_DIR)/js/
-	cp css/*.css $(SITE_DIR)/css/
+	cp js/*.js js/*.LICENSE.txt site/js/*.js $(SITE_DIR)/js/
+	cp css/*.css site/css/*.css $(SITE_DIR)/css/
 	cp $(SITE_ROMS) $(SITE_DIR)/roms/
+	# where the 7800 editor buffer lives, for the page's capture button
+	printf '{"repl_storage":"%s","cols":%s,"rows":%s}\n' \
+		"$$(sed -n 's/^_repl_storage  *\([0-9A-F]*\) .*/\1/p' build/a78_6502/tiamat.map | head -1)" \
+		"$$(sed -n 's/.*REPL_BUFFER_COLS=\([0-9]*\).*/\1/p' src/a78/config.mk)" \
+		"$$(sed -n 's/.*REPL_BUFFER_ROWS=\([0-9]*\).*/\1/p' src/a78/config.mk)" \
+		> $(SITE_DIR)/roms/tiamat.a78.json
 	if [ -f assets/favicon.ico ]; then cp assets/favicon.ico $(SITE_DIR)/assets/; fi
 
 clean:

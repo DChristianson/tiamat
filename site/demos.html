@@ -3,26 +3,307 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>TIAMAT Demos</title>
+    <title>TIAMAT 2600 demos</title>
+    <meta name="description" content="Atari 2600 TIAMAT demos and test ROMs, running in your browser in the Stellerator emulator.">
+    <link rel="icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/site.css">
+    <script src="js/theme.js"></script>
+    <script src="js/analytics.js"></script>
+    <style>
+        .workspace {
+            width: 100%;
+            max-width: 1680px;
+            margin: 0 auto;
+            padding: 20px 40px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 28px;
+        }
+
+        /* left: emulator */
+        .stage {
+            position: relative;
+            flex: 999 1 640px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* the screen: no bezel, as big as the viewport allows at 4:3 */
+        .screen-row { display: flex; flex-direction: column; gap: 14px; }
+        .screen { width: 100%; background: var(--screen); }
+        /* Stellerator sizes the canvas buffer from its CSS box, so the box sets both sides */
+        .screen canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; outline-offset: -2px; }
+
+        .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+        .controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+        .controls .select { min-height: 44px; font-family: var(--font-code); font-size: 13px; }
+        .controls #download { margin-left: auto; }
+        .press { touch-action: none; user-select: none; -webkit-user-select: none; }
+        .press.down { background: var(--accent); color: var(--accent-ink); }
+
+        .nowline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+        .nowline b { font-family: var(--font-code); font-weight: 600; color: var(--alt-text); }
+        .nowline #status { margin-left: auto; font-size: 13px; }
+
+        /* paddles: a row of sliders on narrow screens, wheels beside the screen on wide ones */
+        .wheels { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+        .wheel { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+        .wheel label { font-family: var(--font-code); font-weight: 600; color: var(--ink); }
+        .wheel input { width: 140px; margin: 0; }
+        .wheel output { font-family: var(--font-code); font-size: 13px; min-width: 4ch; text-align: center; }
+        .spring, .pfire {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            padding: 0;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+        }
+        .spring[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+        .pfire { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.04em; }
+        .pfire.down { background: var(--alt); border-color: var(--alt); color: var(--alt-ink); }
+        .stage.no-paddles .wheels { display: none; }
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+        @media (min-width: 901px) {
+            /* the stage is only as wide as screen + four wheels (4 x 52 + 3 x 12 + 18 gap),
+               so the controls line up with the screen's edges */
+            .workspace { justify-content: center; }
+            .stage { max-width: calc((100vh - 250px) * 4 / 3 + 262px); }
+            .stage.no-paddles { max-width: calc((100vh - 250px) * 4 / 3); }
+            .screen-row { flex-direction: row; align-items: stretch; gap: 18px; }
+            /* 4:3, and short enough that the controls under it stay on screen */
+            .screen { flex: 0 1 auto; min-width: 0; width: min(100%, calc((100vh - 250px) * 4 / 3)); }
+            .wheels { flex: none; flex-wrap: nowrap; gap: 12px; }
+            .wheel { flex-direction: column; gap: 8px; }
+            .wheel input {
+                flex: 1;
+                min-height: 180px;
+                width: 52px;
+                writing-mode: vertical-lr;
+                direction: rtl; /* max at the top */
+                -webkit-appearance: none;
+                appearance: none;
+                background:
+                    linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat,
+                    repeating-linear-gradient(to bottom, var(--raised) 0 3px, transparent 3px 9px),
+                    var(--surface);
+                border: 1px solid var(--border);
+                cursor: ns-resize;
+            }
+            .wheel input::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                appearance: none;
+                width: 52px;
+                height: 22px;
+                background: var(--ink);
+                border: 0;
+                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+            }
+            .wheel input::-moz-range-thumb {
+                width: 50px;
+                height: 22px;
+                background: var(--ink);
+                border: 0;
+                border-radius: 0;
+                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+            }
+            .wheel input::-moz-range-track { background: transparent; }
+        }
+
+        /* right: controllers */
+        .pad {
+            flex: 1 1 300px;
+            max-width: 380px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            padding: 18px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+        }
+        .pad h2 { margin: 0; font-family: var(--font-pixel); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; }
+        .pad .uses { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+        .pad .uses b { color: var(--ink); font-weight: 600; }
+        .pad .caption { font-size: 12px; color: var(--muted); }
+        .stick { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+        .dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; }
+        .dpad button { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: var(--raised); color: var(--ink); }
+        .dpad .hub { background: var(--bg); }
+        .fire {
+            width: 72px;
+            height: 72px;
+            border: 0;
+            background: var(--alt);
+            color: var(--alt-ink);
+            font-family: var(--font-pixel);
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .fire.down { background: var(--accent); color: var(--accent-ink); }
+        .pad table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .pad tr { border-top: 1px solid var(--border); }
+        .pad th { text-align: left; padding: 7px 12px 7px 0; white-space: nowrap; font-weight: 400; }
+        .pad td { padding: 7px 0; color: var(--muted); }
+        .pad .note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+
+        /* below: programs and other builds */
+        .below { width: 100%; max-width: 1280px; margin: 0 auto; padding: 8px 40px 64px; display: flex; flex-direction: column; gap: 28px; }
+        .below section { display: flex; flex-direction: column; gap: 14px; }
+        .below h2.section { margin: 0; font-size: 24px; }
+        .below .lede { margin: 0; max-width: 760px; font-size: 15px; line-height: 1.6; color: var(--muted); }
+        .programs { display: flex; flex-direction: column; }
+        .program { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 16px 0; border-top: 1px solid var(--border); }
+        .program .name { flex: 0 0 180px; font-family: var(--font-code); font-weight: 600; font-size: 14px; color: var(--alt-text); }
+        .program .what { flex: 1 1 360px; margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+        .program .btn { min-width: 112px; }
+        .program.current { border-left: 3px solid var(--alt); padding-left: 12px; }
+        .program.current .btn { background: var(--raised); color: var(--ink); }
+        .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+        .cards article { display: flex; flex-direction: column; gap: 8px; padding: 18px; background: var(--surface); border: 1px solid var(--border); }
+        .cards .file { font-family: var(--font-code); font-size: 13px; color: var(--muted); }
+        .cards h3 { margin: 0; font-size: 17px; }
+        .cards p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+        .cards a { margin-top: 6px; color: var(--alt-text); font-weight: 600; }
+
+        @media (max-width: 900px) {
+            .workspace { padding: 16px; }
+            .pad { max-width: none; }
+            .below { padding: 8px 16px 48px; }
+            .program .name { flex-basis: 100%; }
+        }
+    </style>
 </head>
 <body>
-    <h1>TIAMAT Demos</h1>
-    <p><a href="index.html">Home</a></p>
-    <h2>Atari 2600</h2>
-    <ul>
-        <li><a href="tiamat26.html">TIAMAT live coding (2600)</a> (<a href="roms/tiamat_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=keytest_NTSC.a26">keytest</a> (<a href="roms/keytest_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=tone_NTSC.a26">tone</a> (<a href="roms/tone_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=tonesync_NTSC.a26">tonesync</a> (<a href="roms/tonesync_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=notetest_NTSC.a26">notetest</a> (<a href="roms/notetest_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=portamento_NTSC.a26">portamento</a> (<a href="roms/portamento_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=desync_NTSC.a26">desync</a> (<a href="roms/desync_NTSC.a26">ROM</a>)</li>
-        <li><a href="tiamat26.html?rom=interstitial_NTSC.a26">interstitial</a> (<a href="roms/interstitial_NTSC.a26">ROM</a>)</li>
-        <li>TIAMAT ELF cartridge (download only, needs an ELF-capable emulator or cart): <a href="roms/tiamat_elf.a26">ROM</a></li>
-    </ul>
-    <h2>Atari 7800</h2>
-    <ul>
-        <li><a href="tiamat78.html">TIAMAT (7800)</a> (<a href="roms/tiamat.a78">ROM</a>)</li>
-    </ul>
+    <header class="site-header">
+        <div class="brand">
+            <a class="wordmark" href="index.html">TIAMAT</a>
+            <span class="badge alt px">2600</span>
+        </div>
+        <nav class="site-nav" aria-label="Main">
+            <a href="index.html">Home</a>
+            <a href="tiamat78.html">Tiamat 7800</a>
+            <a href="demos.html" aria-current="page">Demos</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="https://github.com/DChristianson/tiamat">GitHub</a>
+            <label>Theme <select class="select" data-theme-select></select></label>
+        </nav>
+    </header>
+    <div class="tia-stripe" aria-hidden="true"></div>
+
+    <main>
+        <div class="workspace">
+            <section class="stage no-paddles" id="stage" aria-label="Emulator">
+                <h1 class="sr">TIAMAT 2600 demos</h1>
+
+                <div class="screen-row">
+                    <div class="screen scan">
+                        <canvas id="stellerator-canvas" tabindex="0" aria-label="Atari 2600 screen. Click it to use your keyboard as the joystick."></canvas>
+                    </div>
+                    <!-- Paddles 0-3 = INPT0-INPT3 (two per port). 0 = least resistance, charges fastest.
+                         A paddle's button is a joystick direction pin on the same port, so
+                         p0/p1 fire = left joystick right/left, p2/p3 fire = right joystick right/left. -->
+                    <div class="wheels" role="group" aria-label="Paddles" id="wheels"></div>
+                </div>
+
+                <div class="controls">
+                    <label>ROM
+                        <select class="select" id="rom-select" aria-label="Program"></select>
+                    </label>
+                    <button class="btn px press" id="console-reset">Reset</button>
+                    <button class="btn px press" id="console-select">Game Select</button>
+                    <a class="btn link" id="download" href="roms/tiamat_NTSC.a26" download>Download ROM</a>
+                </div>
+
+                <div class="nowline">
+                    <b id="now-name">tiamat</b>
+                    <span id="now-what"></span>
+                    <span id="status" role="status">Preparing emulator…</span>
+                </div>
+            </section>
+
+            <aside class="pad" aria-labelledby="pad-h">
+                <h2 id="pad-h">CONTROLLERS</h2>
+                <p class="uses" id="uses"></p>
+                <div class="stick">
+                    <div>
+                        <span class="caption">Left joystick</span>
+                        <div class="dpad" role="group" aria-label="Left joystick">
+                            <span></span>
+                            <button class="px press" data-action="up0" aria-label="Joystick up"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2 13 11H1z" fill="currentColor"/></svg></button>
+                            <span></span>
+                            <button class="px press" data-action="left0" aria-label="Joystick left"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7 11 1v12z" fill="currentColor"/></svg></button>
+                            <span class="hub"></span>
+                            <button class="px press" data-action="right0" aria-label="Joystick right"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 7 3 1v12z" fill="currentColor"/></svg></button>
+                            <span></span>
+                            <button class="px press" data-action="down0" aria-label="Joystick down"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 12 13 3H1z" fill="currentColor"/></svg></button>
+                            <span></span>
+                        </div>
+                    </div>
+                    <button class="fire px press" data-action="fire0" aria-label="Joystick fire">FIRE</button>
+                </div>
+                <div>
+                    <span class="caption">Keyboard, once you click the screen</span>
+                    <table>
+                        <tbody>
+                            <tr><th scope="row"><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></th><td>Left joystick</td></tr>
+                            <tr><th scope="row"><kbd>Space</kbd></th><td>Fire</td></tr>
+                            <tr><th scope="row"><kbd>Shift</kbd> <kbd>Space</kbd></th><td>Game Select</td></tr>
+                            <tr><th scope="row"><kbd>Shift</kbd> <kbd>Enter</kbd></th><td>Reset</td></tr>
+                            <tr><th scope="row"><kbd>P</kbd></th><td>Pause</td></tr>
+                            <tr><th scope="row"><kbd>Enter</kbd></th><td>Full screen</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note">Sound starts after your first click or key press.</p>
+            </aside>
+        </div>
+
+        <div class="below">
+            <div class="tia-stripe thin" aria-hidden="true"></div>
+
+            <section aria-labelledby="prog-h">
+                <h2 id="prog-h" class="section wide">Programs</h2>
+                <p class="lede">Each ROM tries out one part of the 2600's sound chip or controllers. Load one and listen; the link under the screen downloads it for a real console or another emulator.</p>
+                <div class="programs" id="programs"></div>
+            </section>
+
+            <section aria-labelledby="other-h">
+                <h2 id="other-h" class="section wide">Other builds</h2>
+                <div class="cards">
+                    <article>
+                        <span class="file">tiamat.a78</span>
+                        <h3>Tiamat 7800</h3>
+                        <p>The most complete build, with a full-screen editor and two channels.</p>
+                        <a href="tiamat78.html" style="color: var(--accent-text)">Play in your browser</a>
+                    </article>
+                    <article>
+                        <span class="file">all ROMs</span>
+                        <h3>Downloads</h3>
+                        <p>Every ROM the build makes, including the 2600 ELF cartridge and the test ROMs.</p>
+                        <a href="downloads.html">See all downloads</a>
+                    </article>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <span>Runs in the Stellerator emulator.</span>
+        <a href="https://github.com/DChristianson/tiamat">Source on GitHub</a>
+    </footer>
+
+    <script src="js/stellerator-embedded.js"></script>
+    <script src="js/demos.js"></script>
 </body>
 </html>

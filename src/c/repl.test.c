@@ -86,6 +86,21 @@ int16_t main(void)
     printf("delete all lines line:\n");
     print_screen();
 
+    /* clear is escape, 'c', then a second 'c' to confirm; any other key cancels */
+    s = "abc";
+    for (const char *p = s; *p; ++p) repl_process_key((uint8_t)*p);
+    repl_process_key(KEY_ESCAPE);
+    repl_process_key('c');
+    repl_process_key('x');
+    printf("clear cancelled:\n");
+    print_screen();
+
+    repl_process_key(KEY_ESCAPE);
+    repl_process_key('c');
+    repl_process_key('c');
+    printf("clear confirmed:\n");
+    print_screen();
+
 
     return 0;
 }

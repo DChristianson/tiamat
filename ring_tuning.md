@@ -2,7 +2,7 @@
 
 ## Ring tuning 
 
-“Ring tuning” is a method of alternating between multiple TIA frequency settings to producing a "ringing" sound that approximates a desired frequency. It is based on frequency interpolation techniques developed for TiUNA driver developed by [need citation]
+“Ring tuning” is a method of alternating between multiple TIA frequency settings to producing a "ringing" sound that approximates a desired frequency. It is based on frequency interpolation techniques used by the [TiUNA]((https://github.com/AYCEdemo/twin-tiuna) audio driver developed by [Natt Akuma](https://github.com/akumanatt).
 
 ## Practical implementation and data flow
 

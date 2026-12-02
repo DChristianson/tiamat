@@ -275,6 +275,18 @@ void repl_process_key(uint8_t key)
             editor_command = 0;
             return;
         }
+        if (editor_command == 'c') {
+            /* Clear the whole buffer only on a second 'c'; any other key cancels. */
+            clear_mode(MF_ESCAPE);
+            editor_command = 0;
+            if (key == 'c' || key == 'C') {
+                index = editor_mode; /* keep insert/overwrite across the clear */
+                repl_init();
+                editor_mode = index;
+                refresh_source_display();
+            }
+            return;
+        }
         /* In escape mode, keys are commands. */
         clear_mode(MF_ESCAPE); /* turn off escape mode after processing one command */
         editor_command = key;
@@ -312,6 +324,14 @@ void repl_process_key(uint8_t key)
             case 'd':
                 // delete current line
                 // await confirmation (second 'd') to avoid accidents
+                set_mode(MF_ESCAPE);
+                return;
+
+            case 'C':
+            case 'c':
+                // clear the whole buffer
+                // await confirmation (second 'c') to avoid accidents
+                editor_command = 'c';
                 set_mode(MF_ESCAPE);
                 return;
 

@@ -1,0 +1,223 @@
+/* TIAMAT site: shared look for every page. Colors come from the theme
+   variables that js/theme.js sets on <html>; the defaults below are Slate Neon. */
+
+:root {
+    --bg: #101219;
+    --surface: #1c2130;
+    --raised: #2a3350;
+    --ink: #e8ecff;
+    --muted: #aab4d6;
+    --accent: #22d3ee;
+    --accent-ink: #071429;
+    --accent-text: #67e8f9;
+    --border: #3a4668;
+    --alt: #fbbf24;
+    --alt-ink: #1f1300;
+    --alt-text: #fcd34d;
+    --screen: #161616;
+
+    --font-body: Archivo, system-ui, sans-serif;
+    --font-pixel: Silkscreen, monospace;
+    --font-code: "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.5;
+}
+
+a { color: inherit; }
+a:hover { opacity: .85; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* ---- retro touches ---- */
+
+/* pixel-stepped corners */
+.px { clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+.px8 { clip-path: polygon(0 8px, 8px 8px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px)); }
+
+/* chunky wide headings */
+.wide { font-stretch: 125%; font-variation-settings: "wdth" 125; font-weight: 800; letter-spacing: -0.01em; }
+
+/* TIA NTSC palette, the 15 hues at luminance 6 (Stella's NTSC table) */
+.tia-stripe {
+    height: 6px;
+    flex: none;
+    background: linear-gradient(to right,
+        #e8e84a 0 6.667%, #dfb755 0 13.333%, #f0aa67 0 20%, #f08080 0 26.667%, #e07cd2 0 33.333%,
+        #c57cee 0 40%, #a980f0 0 46.667%, #7580f0 0 53.333%, #75b5ef 0 60%, #75cceb 0 66.667%,
+        #75e7c2 0 73.333%, #80e880 0 80%, #b4e775 0 86.667%, #ccd86e 0 93.333%, #e8cc63 0 100%);
+}
+.tia-stripe.thin { height: 4px; }
+
+/* scanlines over an emulator screen */
+.scan { position: relative; }
+.scan::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px);
+}
+
+/* ---- header and footer ---- */
+
+.site-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 32px;
+    padding: 14px 40px;
+}
+
+.brand { display: flex; align-items: center; gap: 14px; }
+.wordmark {
+    font-family: var(--font-pixel);
+    font-weight: 700;
+    font-size: 24px;
+    letter-spacing: 0.12em;
+    text-decoration: none;
+}
+.badge {
+    font-family: var(--font-pixel);
+    font-size: 13px;
+    padding: 5px 10px 4px;
+    background: var(--accent);
+    color: var(--accent-ink);
+}
+.badge.alt { background: var(--alt); color: var(--alt-ink); }
+.badge.plain { background: var(--raised); color: var(--ink); }
+
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; font-size: 15px; font-weight: 600; }
+.site-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 10px 4px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+.site-nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
+.site-nav a[aria-current="page"] { color: var(--accent-text); }
+.site-nav label { display: flex; align-items: center; gap: 10px; font-weight: 500; color: var(--muted); }
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 32px;
+    padding: 18px 40px 22px;
+    font-size: 13px;
+    color: var(--muted);
+}
+.site-footer p { margin: 0; max-width: 760px; }
+.site-footer a { color: var(--accent-text); }
+
+/* ---- controls ---- */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    background: var(--raised);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.alt { background: var(--alt); color: var(--alt-ink); font-weight: 700; }
+.btn.ghost { background: transparent; border: 1px solid var(--border); }
+.btn.link { background: transparent; color: var(--accent-text); padding: 0 10px; min-height: 36px; }
+.btn .hint { font-family: var(--font-code); font-size: 12px; font-weight: 400; color: var(--muted); }
+
+.btn-big {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 60px;
+    padding: 0 30px;
+    font-size: 19px;
+    text-decoration: none;
+    background: var(--raised);
+    color: var(--ink);
+}
+.btn-big.primary { background: var(--accent); color: var(--accent-ink); }
+
+.iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    border-radius: 6px;
+    flex: none;
+}
+.iconbtn:hover { background: rgba(127, 127, 127, .16); }
+
+.select {
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+input[type=range] { accent-color: var(--accent); }
+
+kbd {
+    font-family: var(--font-code);
+    font-size: 12px;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-bottom-width: 3px;
+    border-radius: 4px;
+    color: var(--ink);
+}
+
+pre.code, code {
+    font-family: var(--font-code);
+    color: var(--accent-text);
+}
+pre.code {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre;
+    overflow-x: auto;
+    background: var(--surface);
+}
+
+.muted { color: var(--muted); }
+
+/* ---- emulator frame ---- */
+
+.bezel { background: #000; padding: 18px 24px 14px; }
+.bezel .screen { background: var(--screen); overflow: hidden; }
+
+@media (max-width: 640px) {
+    .site-header, .site-footer { padding-left: 16px; padding-right: 16px; }
+    .bezel { padding: 10px; }
+}

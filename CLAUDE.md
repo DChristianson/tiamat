@@ -21,7 +21,7 @@ make build            # build-host, build-a26-lib, build-a78-lib, build-a26-elf,
 make build-host       # host (gcc) library, for running tests
 make build-a26-elf    # Atari 2600 ELF cartridge (requires arm-none-eabi-gcc)
 make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
-make build-a26-demos  # DASM-assembled .a26 ROMs (tiamat.asm, keytest.asm) for NTSC/PAL60
+make build-a26-demos  # 2600 demo/test .a26 ROMs (dasm and ca65) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
 make test-golden      # host build + unit tests + golden-file regression suite
 make site             # ROM builds + assemble the static web site into build/site/
@@ -138,8 +138,11 @@ python3 scripts/run_tmt_golden_tests.py \
 - `src/a78/` — Atari 7800 cartridge, mixed C/6502-assembly (`audio_driver.s`, `audio_interrupt.s`,
   `crt0.s`, `repl_dll.s`, `repl_font.s`, `palette.s`). Built with cc65 (`cl65`/`ca65`), linked via
   `tiamat.cfg`. Links against `libtiamat.a` built with `TARGET=a78_6502`.
-- `src/a26_demos/` — standalone DASM assembly demos/ROMs (`tiamat.asm`, `keytest.asm`)
-  independent of the C library, built straight to `.a26` with `dasm`.
+- `src/a26_demos/` — standalone 2600 demos/test ROMs independent of the C library: `tiamat.asm`
+  (the original 2600 player) and `keytest.asm` (controller tester) are assembled with `dasm`;
+  `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
+  (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
+  ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
 - `056_korobeiniki/`, `tiuna/`, `study/` — older/experimental assembly demos, sample players, and
   scratch work; not part of the main build graph.
 
@@ -152,9 +155,16 @@ test runner above): `compile_tiamat.py` (Python reference compiler prototype), `
 
 ### Web site / emulator front end
 
-Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800),
-`tiamat26.html` (2600 Stellerator live-coding harness; `?rom=<name>.a26` loads another ROM), and
-`demos.html` (links to the demo ROMs). `make site` copies them with `js/`, `css/` and the built ROMs
-(into `roms/`) to a self-contained `build/site/`; pages reference ROMs as `./roms/...`, so preview by
+Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
+with the macro tank), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
+holds the program list, `?rom=<name>` deep-links), `downloads.html` (every ROM) and `tiamat26.html`
+(the old 2600 harness, no longer linked). The shared look is `site/css/site.css` and
+`site/js/theme.js` (themes, saved in localStorage); `site/js/analytics.js` adds Google Analytics on
+github.io only;
+`site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
+buffer out of emulated RAM. `make site` copies the pages, `site/css`, `site/js`, the emulators in
+`js/` and `css/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes
+`roms/tiamat.a78.json` (the `repl_storage` address from `tiamat.map` plus the buffer size from
+`src/a78/config.mk`) for the capture button. Pages reference ROMs as `./roms/...`, so preview by
 serving `build/site/` (e.g. `python3 -m http.server -d build/site`), not the repo root. The `build`
 workflow deploys `build/site/` to GitHub Pages on push to `main` (`deploy-pages` job).
