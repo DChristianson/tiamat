@@ -60,6 +60,10 @@ static uint8_t paddle_phase = 0;
 static uint8_t loop_dlis = DLIS_PER_FRAME;
 static uint8_t pending_dlis = DLIS_PER_FRAME;
 
+static const uint8_t HEX[16] = {
+    '0', '1', '2', '3', '4', '5', '6', '7',
+    '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'
+};
 
 void refresh_status_bar() {
     uint8_t col;
@@ -98,16 +102,13 @@ void refresh_status_bar() {
     status_row[col++] = output_queue_length > 0xff ? '+' : '.';
 
     // paddles
-    status_row[col++] = NOTES_0[global_inputs[0]];
-    status_row[col++] = NOTES_1[global_inputs[0]];
-    status_row[col++] = NOTES_2[global_inputs[0]];
-    col++;
-    status_row[col++] = NOTES_0[global_inputs[1]];
-    status_row[col++] = NOTES_1[global_inputs[1]];
-    status_row[col++] = NOTES_2[global_inputs[1]];
+    status_row[30] = HEX[global_inputs[0] >> 4];
+    status_row[31] = HEX[global_inputs[0] & 0x0f];
+    status_row[33] = HEX[global_inputs[1] >> 4];
+    status_row[34] = HEX[global_inputs[1] & 0x0f];
 
 
-    // BUGBUG: checking run rate ('!' = last pass took more than one frame)
+    // run rate ('!' = last pass took more than one frame)
     if (loop_dlis == DLIS_PER_FRAME) {
         status_row[REPL_BUFFER_COLS-1] = '=';
     } else if (loop_dlis > DLIS_PER_FRAME) {
