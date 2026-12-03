@@ -8,7 +8,7 @@ TIAMAT is a music programming language and runtime for the Atari 2600/7800 (TIA 
 core compiler/interpreter is portable C, cross-compiled to three targets: a native host binary (for
 testing), an Atari 2600 "ELF" cartridge (ARM, via vcs2600's ELF loader), and an Atari 7800 cartridge
 (6502, via cc65). Language design notes and syntax exploration live in `README.md`, `reference.md`,
-`note_arithmetic.md`, and `ring_tuning.md` — these describe both implemented and aspirational
+`note_arithmetic.md`, `settings.md` (implemented behavior), and `ring_tuning.md` — these describe both implemented and aspirational
 (Strudel/Tidal-inspired) syntax, so check the compiler source (`src/c/tiamat.c`) to see what is
 actually implemented versus proposed.
 
