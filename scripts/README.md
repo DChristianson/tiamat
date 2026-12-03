@@ -1,0 +1,111 @@
+# scripts
+
+Standalone Python tools. Python 3.10+; run everything from the repo root.
+
+| Script | Purpose | Run by | Tests |
+| --- | --- | --- | --- |
+| [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
+| [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
+| [tiamat_compile_pitch_table.py](#tiamat_compile_pitch_tablepy) | Generate pitch tables | Hand | Yes |
+| [parse_furnace.py](#parse_furnacepy) | Furnace text export to TIAMAT | Hand | None: finish it first |
+| [spritify.py](#spritifypy) | Sprite/font art to assembly | Hand | None: needs a fixture test |
+| [archive/](#archive) | Superseded or one-off tools | Nothing | None needed |
+
+`make test-scripts` runs `scripts/tests/` and the pitch table check. `make test-golden` includes it.
+
+## run_tmt_golden_tests.py
+
+Runs `tiamat_test` on each `.tmt` file, or on each `; TEST:` section of one, writes the output to
+`test/output/` and compares it to `test/golden/`. Mismatches get a section diff plus note-sequence
+and frame-timing analysis. Exits 0 if nothing failed, 1 on failures, 2 on bad arguments. Standard
+library only.
+
+    make test-golden
+    python3 scripts/run_tmt_golden_tests.py --only 'test_01*'
+    python3 scripts/run_tmt_golden_tests.py --only 'test_01*' --update   # then review the diff
+
+A test fails if the output differs, the golden is missing, `tiamat_test` exits unexpectedly, or it
+takes more than `--timeout` seconds. A section may have an `EXPECT` line directly after its `TEST`
+line. It is not passed to the compiler:
+
+    ; TEST: unopened cycle
+    ; EXPECT: error - > with nothing open
+
+| EXPECT | Meaning | Result |
+| --- | --- | --- |
+| `error` | Must fail to compile, with the golden output | PASS |
+| `unimplemented` | Fails to compile today, but should work one day | XFAIL, counted separately |
+| `pending` | No golden yet | SKIP |
+
+If an `error` or `unimplemented` section compiles, or a `pending` one has a golden, the test fails, so
+the line has to be removed.
+
+Known limits: golden names include the section number, so inserting a section renames every later
+golden in the file; and unused goldens are only a warning.
+
+## check_pitch_tables.py
+
+Compares the 84 pitched notes (C_1 to B_7) of the three `TIUNA` tables in the 7800, 2600 demo and
+2600 ELF drivers with `assets/tunings.json`. It also checks the 7800 pitch bend deltas.
+Percussion entries are written by hand and not checked.
+Standard library only.
+
+## tiamat_compile_pitch_table.py
+
+Converts `assets/tunings.json` (tables `TIUNA`, `NOSD`, `OPT`) to note constants and
+`AUDCX`/`AUDFX`/`FRAQ` byte tables (and `DELTALO`/`DELTAHI` for 7800 pitch bend) for the assembly drivers. Prints to stdout, for pasting.
+Standard library only.
+
+    python3 scripts/tiamat_compile_pitch_table.py assets/tunings.json \
+        --pitch-table TIUNA --from-note 12 --to-note 95 --format ca65
+
+`--format` is `dasm` (`byte`, the default) or `ca65` (`.byte`). Without `--pitch-table` it prints
+every table.
+
+## parse_furnace.py
+
+Reads a Furnace text export on stdin and prints TIAMAT sequences, one per bar. Standard library only.
+
+    python3 scripts/parse_furnace.py < assets/tia_entertainer.txt
+
+Furnace import is on the TODO list and this is a working start: `example_02_entertainer.tmt` says it
+was extracted from Furnace. The sample input is not checked in. To finish:
+
+- Decodes both channels but prints only channel 0.
+- Prints the section and song names before the music, so the output is not a valid program.
+- Assumes 16 rows per order (`IndexError` on shorter ones) and groups rows in fixed pairs.
+- Drops rows that have an effect.
+- A held note and a repeated note become the same thing.
+
+Then test that a small export converts and compiles.
+
+## spritify.py
+
+Converts Aseprite art to sprite or font data: `asm`, `a78`, `bas`, `url` (data-URI JSON) or `png`.
+Needs Pillow and the `aseprite` command on PATH, and writes intermediate PNGs to an existing `data/`.
+
+    python3 scripts/spritify.py --format a78 --tile_x 8 --tile_y 8 \
+        --symfile assets/font8x8.symfile assets/font8x8.aseprite
+
+The fonts in `src/` look like its output, but the options used to make them are not recorded, so
+whether they can be reproduced is unknown.
+
+- The "tile dimensions" messages go to stdout, mixed into the generated source.
+- `--reverse`, `--mirror` and `--debug` use `type=bool`, so `--reverse False` turns reverse on.
+- The symbol file must have one line per tile, or it fails with `IndexError`.
+- `is_black` ignores blue, and treats opaque black as not black, on the RGBA paths.
+- `--bits 8` always takes the multi-sprite path, so `emit_varsprite8` cannot be reached from the
+  command line.
+
+Next: record the command for each font, drop the unreachable code, and add a small PNG fixture test.
+
+## archive
+
+Kept for reference, not maintained, and nothing depends on them.
+
+- `compile_tiamat.py`: the Python prototype that `src/c/tiamat.c` was ported from. It lacks note
+  arithmetic, channels and settings. Not a reference for current behavior.
+- `cycle_count.py`: annotates 6502 source with cycle counts. It silently skips some instructions and
+  ignores taken branches and page crossings, so totals can be too low.
+- `parse_tiuna_export.py`: prints the commands in a TIunA song's `.text x"..."` data.
+- `parse_tunings.py`: text tuning guide to byte tables, not used by the drivers.

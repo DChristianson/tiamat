@@ -19,6 +19,7 @@
 
 ;-------------------------------------------------
 ; TEST: alternator math
+; EXPECT: unimplemented - an alternator cannot be an operand
 [c e g]+<0 1> ; == error (not supported)
 
 ;-------------------------------------------------

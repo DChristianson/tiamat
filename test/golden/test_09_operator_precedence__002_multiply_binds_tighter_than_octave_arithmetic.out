@@ -1,0 +1,10 @@
+Error 1: unexpected operator 0x99 at index 2016
+Source code (38 bytes):
+-----------
+
+ch0:
+[c3 d3 e3 f3 g3]
+ch1:
+ch0^-1*5
+
+

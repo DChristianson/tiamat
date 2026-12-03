@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 """Run tiamat_test against all .tmt files and compare outputs to golden files.
 
-The script writes raw program output for each input file into an output directory.
-It compares raw output text against raw golden content and exits 0 only if all
-tests match.
+The script writes raw program output for each input file into an output directory
+and compares it to the golden text. A test passes only if the output matches and
+tiamat_test exits as expected: 0, or 1 for a section marked with an EXPECT line.
+
+A section may have one EXPECT line directly after its TEST line. It is not part
+of the program:
+
+    ; EXPECT: error - reason           must fail to compile
+    ; EXPECT: unimplemented - reason   fails to compile today, but should work one day
+    ; EXPECT: pending - reason         no golden yet, skip the comparison
+
+A missing golden file is a failure unless the section is pending. Exits 0 if
+nothing failed, 1 on any failure, 2 on bad arguments.
 """
 
 from __future__ import annotations
 
 import argparse
 import difflib
+import fnmatch
 import math
 import os
 import re
@@ -22,6 +33,8 @@ from pathlib import Path
 
 SECTION_DIVIDER_RE = re.compile(r"^\s*;\s*----+\s*$")
 SECTION_HEADER_RE = re.compile(r"^\s*;\s*TEST:\s*(.*?)\s*$")
+SECTION_EXPECT_RE = re.compile(r"^\s*;\s*EXPECT:\s*(\w+)\s*(?:-\s*(.*?))?\s*$")
+EXPECT_PREFIX_RE = re.compile(r"^\s*;\s*EXPECT:")
 OUTPUT_DASH_RE = re.compile(r"^\s*-{3,}\s*$")
 PLAYBACK_NOTE_RE = re.compile(r"Ch(?P<ch>\d+):\s*(?P<note>\S+)")
 PLAYBACK_EVENT_RE = re.compile(r"^(?P<frame>\d+):\s*Ch(?P<ch>\d+):\s*(?P<note>\S+)")
@@ -31,6 +44,17 @@ PLAYBACK_EVENT_RE = re.compile(r"^(?P<frame>\d+):\s*Ch(?P<ch>\d+):\s*(?P<note>\S
 class Section:
     subject: str
     source: str
+    expect: str = "ok"
+    reason: str = ""
+
+
+EXPECTATIONS = ("error", "unimplemented", "pending")
+COMPILE_ERROR_EXIT = 1
+GOLDEN_SUFFIXES = (".golden", ".golden.txt", ".out", ".txt")
+
+
+class SectionError(ValueError):
+    """A .tmt file has a malformed or misplaced EXPECT line."""
 
 
 def slugify(text: str) -> str:
@@ -57,56 +81,89 @@ def parse_sections(source_text: str) -> list[Section]:
     current_subject: str | None = None
     current_lines: list[str] = []
 
+    current_expect = "ok"
+    current_reason = ""
+    has_expect = False
     section_number = 0
 
-    for line in source_text.splitlines(keepends=True):
-        divider = SECTION_DIVIDER_RE.match(line)
-        if divider is not None:
+    def finish() -> None:
+        if current_subject is not None:
+            sections.append(Section(current_subject, "".join(current_lines), current_expect, current_reason))
+
+    for line_number, line in enumerate(source_text.splitlines(keepends=True), 1):
+        if SECTION_DIVIDER_RE.match(line) is not None:
             if current_subject is not None:
-                sections.append(Section(current_subject, "".join(current_lines)))
+                finish()
                 section_number += 1
                 current_subject = None
                 current_lines = []
             continue
 
-        self_header = SECTION_HEADER_RE.match(line)
-        if self_header is not None:
-            current_subject = "{:03d}_".format(section_number) + self_header.group(1)
+        header = SECTION_HEADER_RE.match(line)
+        if header is not None:
+            current_subject = "{:03d}_".format(section_number) + header.group(1)
+            current_expect, current_reason, has_expect = "ok", "", False
+            continue
+
+        if EXPECT_PREFIX_RE.match(line) is not None:
+            expect = SECTION_EXPECT_RE.match(line)
+            if expect is None or expect.group(1) not in EXPECTATIONS:
+                raise SectionError(f"line {line_number}: EXPECT must be one of {', '.join(EXPECTATIONS)}")
+            if current_subject is None or current_lines or has_expect:
+                raise SectionError(f"line {line_number}: EXPECT must be directly after a TEST line")
+            current_expect, current_reason, has_expect = expect.group(1), expect.group(2) or "", True
             continue
 
         if current_subject is not None:
             current_lines.append(line)
 
-    if current_subject is not None:
-        sections.append(Section(current_subject, "".join(current_lines)))
-
+    finish()
     return sections
 
 
 def find_golden_file(golden_dir: Path, stem: str) -> Path | None:
-    candidates = [
-        golden_dir / f"{stem}.golden",
-        golden_dir / f"{stem}.golden.txt",
-        golden_dir / f"{stem}.out",
-        golden_dir / f"{stem}.txt",
-    ]
+    candidates = [golden_dir / f"{stem}{suffix}" for suffix in GOLDEN_SUFFIXES]
     for candidate in candidates:
         if candidate.exists():
             return candidate
     return None
 
 
-def run_one(binary: Path, playback_cycles: int, source_name: str, input_text: str | None = None) -> tuple[int, str]:
+def run_one(
+    binary: Path, playback_cycles: int, source_name: str, input_text: str | None = None, timeout: float | None = None
+) -> tuple[int | None, str]:
+    """Run tiamat_test. The exit code is None if it timed out."""
     args = [str(binary), "-n", str(playback_cycles), source_name]
-    proc = subprocess.run(
-        args,
-        input=input_text,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            args,
+            input=input_text,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as e:
+        output = e.stdout or b""
+        return None, output if isinstance(output, str) else output.decode("utf-8", "replace")
     return proc.returncode, proc.stdout
+
+
+def exit_problem(expect: str, return_code: int | None) -> str | None:
+    """Describe why an exit code is wrong for an expectation, or None if it is right."""
+    if return_code is None:
+        return "timed out"
+    if return_code < 0:
+        return f"killed by signal {-return_code}"
+    if return_code not in (0, COMPILE_ERROR_EXIT):
+        return f"unexpected exit code {return_code}"
+    if expect == "ok" and return_code != 0:
+        return f"exit code {return_code}; if this is intended, add an EXPECT line"
+    if expect in ("error", "unimplemented") and return_code == 0:
+        return f"compiled, but is marked EXPECT: {expect}"
+    return None
 
 
 def build_diff_excerpt(expected: str, actual: str, context_lines: int, max_lines: int) -> list[str]:
@@ -138,9 +195,9 @@ def parse_output_sections(text: str) -> list[tuple[str, str]]:
         if header and OUTPUT_DASH_RE.match(lines[i + 1]) is not None:
             body_start = i + 2
             j = body_start
-            while j < len(lines) - 1:
+            while j < len(lines):
                 maybe_header = lines[j].strip()
-                if maybe_header and OUTPUT_DASH_RE.match(lines[j + 1]) is not None:
+                if maybe_header and j + 1 < len(lines) and OUTPUT_DASH_RE.match(lines[j + 1]) is not None:
                     break
                 j += 1
             body = "\n".join(lines[body_start:j]).rstrip("\n")
@@ -373,9 +430,23 @@ def main() -> int:
         help="Value passed to tiamat_test -n (default: 2048)",
     )
     parser.add_argument(
-        "--fail-on-missing-golden",
+        "--timeout",
+        type=float,
+        default=10.0,
+        help="Seconds allowed for each test (default: 10)",
+    )
+    parser.add_argument(
+        "--only",
+        metavar="GLOB",
+        help="Run only tests whose name matches this pattern.",
+    )
+    parser.add_argument(
+        "--update",
         action="store_true",
-        help="Treat missing golden files as failures (default behavior: skip).",
+        help=(
+            "Write the output of each mismatched test to its golden file. Tests that exit "
+            "unexpectedly are never updated. Combine with --only, and review the diff."
+        ),
     )
     parser.add_argument(
         "--diff-context",
@@ -429,130 +500,108 @@ def main() -> int:
         print(colorize(f"ERROR: no .tmt files found in {input_dir}", "red", args.color), file=sys.stderr)
         return 2
 
-    passed = 0
-    failed = 0
-    skipped = 0
-
-    used_golden_files: set[Path] = set()
-
+    tests: list[tuple[str, Section, Path | None]] = []
     for test_file in test_files:
-        stem = test_file.stem
-        source_text = test_file.read_text(encoding="utf-8")
-        sections = parse_sections(source_text)
-
+        try:
+            sections = parse_sections(test_file.read_text(encoding="utf-8"))
+        except SectionError as e:
+            print(colorize(f"ERROR: {test_file}: {e}", "red", args.color), file=sys.stderr)
+            return 2
         if not sections:
-            out_file = output_dir / f"{stem}.out"
-            return_code, output_text = run_one(binary, args.playback_cycles, str(test_file))
-            out_file.write_text(output_text, encoding="utf-8")
-
-            golden_file = find_golden_file(golden_dir, stem)
-            if golden_file is None:
-                if return_code != 0:
-                    failed += 1
-                    print(colorize(f"FAIL {stem}: tiamat_test exit code {return_code}; no golden file found", "red", args.color))
-                elif args.fail_on_missing_golden:
-                    failed += 1
-                    print(colorize(f"FAIL {stem}: no golden file found", "red", args.color))
-                else:
-                    skipped += 1
-                    print(colorize(f"SKIP {stem}: no golden file found", "yellow", args.color))
-                continue
-            used_golden_files.add(golden_file)
-
-            golden_text = golden_file.read_text(encoding="utf-8")
-
-            if output_text == golden_text:
-                passed += 1
-                if return_code != 0:
-                    print(colorize(f"PASS {stem}: exit code {return_code} with output match (golden: {golden_file.name})", "green", args.color))
-                else:
-                    print(colorize(f"PASS {stem} (golden: {golden_file.name})", "green", args.color))
-            else:
-                failed += 1
-                if return_code != 0:
-                    print(colorize(f"FAIL {stem}: exit code {return_code}; output mismatch (golden: {golden_file.name})", "red", args.color))
-                else:
-                    print(colorize(f"FAIL {stem}: output mismatch (golden: {golden_file.name})", "red", args.color))
-                section_report = build_section_mismatch_report(golden_text, output_text)
-                for line in section_report:
-                    print(line)
-                diff_excerpt = build_diff_excerpt(
-                    golden_text,
-                    output_text,
-                    context_lines=args.diff_context,
-                    max_lines=args.diff_max_lines,
-                )
-                if diff_excerpt:
-                    print("  Diff excerpt:")
-                    for line in diff_excerpt:
-                        print(f"    {line}")
+            tests.append((test_file.stem, Section(test_file.stem, ""), test_file))
             continue
-
         seen_slugs: dict[str, int] = {}
         for section in sections:
             slug = slugify(section.subject)
             count = seen_slugs.get(slug, 0) + 1
             seen_slugs[slug] = count
-            section_id = f"{stem}__{slug}" if count == 1 else f"{stem}__{slug}_{count}"
-            out_file = output_dir / f"{section_id}.out"
+            test_id = f"{test_file.stem}__{slug}" if count == 1 else f"{test_file.stem}__{slug}_{count}"
+            tests.append((test_id, section, None))
 
-            return_code, output_text = run_one(binary, args.playback_cycles, "-", section.source)
-            out_file.write_text(output_text, encoding="utf-8")
+    if args.only:
+        tests = [t for t in tests if fnmatch.fnmatch(t[0], args.only)]
+        if not tests:
+            print(colorize(f"ERROR: no tests match {args.only}", "red", args.color), file=sys.stderr)
+            return 2
 
-            golden_file = find_golden_file(golden_dir, section_id)
-            if golden_file is None:
-                if return_code != 0:
-                    failed += 1
-                    print(colorize(f"FAIL {section_id}: tiamat_test exit code {return_code}; no golden file found", "red", args.color))
-                elif args.fail_on_missing_golden:
-                    failed += 1
-                    print(colorize(f"FAIL {section_id}: no golden file found", "red", args.color))
-                else:
-                    skipped += 1
-                    print(colorize(f"SKIP {section_id}: no golden file found", "yellow", args.color))
-                continue
+    passed = 0
+    failed = 0
+    skipped = 0
+    unimplemented = 0
+    updated = 0
+    used_golden_files: set[Path] = set()
+
+    for test_id, section, whole_file in tests:
+        if whole_file is not None:
+            return_code, output_text = run_one(binary, args.playback_cycles, str(whole_file), timeout=args.timeout)
+        else:
+            return_code, output_text = run_one(binary, args.playback_cycles, "-", section.source, timeout=args.timeout)
+        (output_dir / f"{test_id}.out").write_text(output_text, encoding="utf-8")
+
+        golden_file = find_golden_file(golden_dir, test_id)
+        if golden_file is not None:
             used_golden_files.add(golden_file)
+        reason = f" ({section.reason})" if section.reason else ""
+        problem = exit_problem(section.expect, return_code)
 
-            golden_text = golden_file.read_text(encoding="utf-8")
-
-            if output_text == golden_text:
-                passed += 1
-                if return_code != 0:
-                    print(colorize(f"PASS {section_id}: exit code {return_code} with output match (golden: {golden_file.name})", "green", args.color))
-                else:
-                    print(colorize(f"PASS {section_id} (golden: {golden_file.name})", "green", args.color))
-            else:
+        if section.expect == "pending":
+            if problem is None and golden_file is not None:
+                problem = "has a golden file, but is marked EXPECT: pending"
+            if problem is not None:
                 failed += 1
-                if return_code != 0:
-                    print(colorize(f"FAIL {section_id}: exit code {return_code}; output mismatch (golden: {golden_file.name})", "red", args.color))
-                else:
-                    print(colorize(f"FAIL {section_id}: output mismatch (golden: {golden_file.name})", "red", args.color))
-                section_report = build_section_mismatch_report(golden_text, output_text)
-                for line in section_report:
-                    print(line)
-                diff_excerpt = build_diff_excerpt(
-                    golden_text,
-                    output_text,
-                    context_lines=args.diff_context,
-                    max_lines=args.diff_max_lines,
-                )
-                if diff_excerpt:
-                    print("  Diff excerpt:")
-                    for line in diff_excerpt:
-                        print(f"    {line}")
+                print(colorize(f"FAIL {test_id}: {problem}{reason}", "red", args.color))
+            else:
+                skipped += 1
+                print(colorize(f"SKIP {test_id}: pending{reason}", "yellow", args.color))
+            continue
 
-    all_golden_files = set(golden_dir.glob("*.golden")) | set(golden_dir.glob("*.golden.txt")) | set(golden_dir.glob("*.out")) | set(golden_dir.glob("*.txt"))
-    unused_golden_files = all_golden_files - used_golden_files
-    if unused_golden_files:
-        print(colorize("\nWARNING: unused golden files:", "yellow", args.color))
-        for golden_file in sorted(unused_golden_files):
-            print(f"  {golden_file.name}")
+        golden_text = golden_file.read_text(encoding="utf-8") if golden_file is not None else None
+        if problem is None and golden_text == output_text:
+            if section.expect == "unimplemented":
+                unimplemented += 1
+                print(colorize(f"XFAIL {test_id}: unimplemented{reason}", "yellow", args.color))
+            else:
+                passed += 1
+                print(colorize(f"PASS {test_id} (golden: {golden_file.name})", "green", args.color))
+            continue
 
-    summary_text = f"\nSummary: passed={passed} failed={failed} skipped={skipped} total={len(test_files)}"
-    if failed == 0:
-        print(colorize(summary_text, "green", args.color))
-    else:
-        print(colorize(summary_text, "red", args.color))
+        if args.update and problem is None:
+            target = golden_file or golden_dir / f"{test_id}.out"
+            target.write_text(output_text, encoding="utf-8")
+            used_golden_files.add(target)
+            updated += 1
+            print(colorize(f"UPDATED {test_id} (golden: {target.name})", "cyan", args.color))
+            continue
+
+        failed += 1
+        problems = [problem] if problem is not None else []
+        if golden_text is None:
+            problems.append("no golden file found")
+        elif golden_text != output_text:
+            problems.append(f"output mismatch (golden: {golden_file.name})")
+        print(colorize(f"FAIL {test_id}: {'; '.join(problems)}{reason}", "red", args.color))
+        if golden_text is not None and golden_text != output_text:
+            for line in build_section_mismatch_report(golden_text, output_text):
+                print(line)
+            print("  Diff excerpt:")
+            for line in build_diff_excerpt(
+                golden_text, output_text, context_lines=args.diff_context, max_lines=args.diff_max_lines
+            ):
+                print(f"    {line}")
+
+    if not args.only:
+        all_golden_files = {f for suffix in GOLDEN_SUFFIXES for f in golden_dir.glob(f"*{suffix}")}
+        unused_golden_files = all_golden_files - used_golden_files
+        if unused_golden_files:
+            print(colorize("\nWARNING: unused golden files:", "yellow", args.color))
+            for golden_file in sorted(unused_golden_files):
+                print(f"  {golden_file.name}")
+
+    summary_text = (
+        f"\nSummary: passed={passed} failed={failed} skipped={skipped} "
+        f"unimplemented={unimplemented} updated={updated} total={len(tests)}"
+    )
+    print(colorize(summary_text, "green" if failed == 0 else "red", args.color))
     return 0 if failed == 0 else 1
 
 

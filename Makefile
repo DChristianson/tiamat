@@ -1,6 +1,6 @@
 include tools.mk
 
-.PHONY: all build check-tools test-golden \
+.PHONY: all build check-tools test-golden test-scripts \
 	build-host build-a26-lib build-a78-lib \
 	build-a26-elf build-a78 build-a26-demos build-tests site \
 	clean
@@ -43,8 +43,13 @@ check-tools:
 
 HOST_TARGET := $(shell uname -s | tr 'A-Z' 'a-z')_$(shell uname -m)
 
+# tests of the Python scripts, and of the pitch tables they generate
+test-scripts:
+	python3 -m unittest discover -s scripts/tests
+	python3 scripts/check_pitch_tables.py
+
 # golden-file regression suite against the host tiamat_test binary
-test-golden: build-tests
+test-golden: build-tests test-scripts
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output
