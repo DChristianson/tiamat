@@ -76,7 +76,7 @@ void refresh_status_bar() {
 
     col = 11;
     status_row[col++] = playback_buffer == progRAM0 ? 'A' : 'B';
-    status_row[col++] = test_mode(MF_UPDATE) ? 'U' : '.';
+    status_row[col++] = test_mode(MF_UPDATE) ? 'U' : error_code ? 'E' : '.';
     if (test_mode(MF_PLAY)) {
         status_row[col++] = 'P';
     } else if (test_mode(MF_SWAP)) {
@@ -174,7 +174,9 @@ void main()
             int state = compile_token();
             if (state <= 0) {
                 clear_mode(MF_UPDATE);
-                set_mode(MF_SWAP);
+                if (state == 0) {
+                    set_mode(MF_SWAP);
+                } // else it failed, keep the last program
             }
 
         } else {

@@ -101,6 +101,28 @@ int16_t main(void)
     printf("clear confirmed:\n");
     print_screen();
 
+    /* delete works in either case, any other key cancels, and it redraws every row it changes */
+    s = "one\x0dtwo\x0dthree";
+    for (const char *p = s; *p; ++p) repl_process_key(*p == '\x0d' ? KEY_RETURN : (uint8_t)*p);
+    repl_set_cursor(1, 0);
+    repl_process_key(KEY_ESCAPE);
+    repl_process_key('d');
+    repl_process_key('x');
+    printf("delete cancelled:\n");
+    print_screen();
+
+    memset(row_status, 0, sizeof(row_status));
+    repl_process_key(KEY_ESCAPE);
+    repl_process_key('D');
+    repl_process_key('D');
+    printf("delete one line in upper case:\n");
+    print_screen();
+    printf("redraw rows:");
+    for (int r = 0; r < REPL_BUFFER_ROWS; ++r) {
+        if (row_status[r]) printf(" %d", r);
+    }
+    printf("\n");
+
 
     return 0;
 }

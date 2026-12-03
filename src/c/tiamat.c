@@ -74,6 +74,11 @@ uint8_t error_op;
 offset_t error_index;
 
 int16_t channel_compile_index[MAX_CHANNELS];
+// where each channel of the playing program starts, so compiling the next one
+// does not move the loop point of this one
+static int16_t channel_playback_start[MAX_CHANNELS];
+static Cursor channel_playback_start_cursor[MAX_CHANNELS];
+static uint8_t compile_complete; // the output queue holds a whole program
 
 uint8_t *channel_playback_queue[MAX_CHANNELS];
 uint8_t *channel_playback_index[MAX_CHANNELS];
@@ -339,12 +344,15 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *d
     channel_tuning[0] = 0;
     channel_tuning[1] = 0;
     reset_controls();
+    channel_playback_start[0] = -1;
+    channel_playback_start[1] = -1;
     memset(channel_playback_queue, 0, sizeof(channel_playback_queue));
 }
 
 void reset_compiler_state() {
     // BUGBUG: could be more efficient to do a single memset of all compiler vars, but this is more explicit
     error_code = 0;
+    compile_complete = 0;
     operator_sp = 0;
     output_queue_length = 0;
     source_event_count = 0;
@@ -985,6 +993,7 @@ int8_t compile_token() {
             } 
         }
         output_queue[output_queue_length++] = IL_STOP;
+        compile_complete = 1;
         return 0; // end of input
     }
     
@@ -1183,10 +1192,21 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
 CycleActivation cycle_activations[ACTIVATION_STACK_SIZE];
 
 void swap_code_buffers() {
+    static uint8_t i;
+    uint8_t *temp;
+    if (!compile_complete) {
+        return; // a program that failed to compile has no end, keep the last one
+    }
+    compile_complete = 0;
     // swap output and playback buffers
-    uint8_t *temp = output_queue;
+    temp = output_queue;
     output_queue = playback_buffer;
     playback_buffer = temp;
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        channel_playback_start[i] = channel_compile_index[i];
+        channel_playback_start_cursor[i].row = channel_start_cursor[i].row;
+        channel_playback_start_cursor[i].col = channel_start_cursor[i].col;
+    }
     // a new program starts without the last one's volume, bend or envelope
     reset_controls();
     channel_adsr[0] = ADSR_DECAY;
@@ -1204,12 +1224,12 @@ void reset_playback_state() {
     static CycleActivation *frame;
     frame = cycle_activations;
     for (i = 0; i < MAX_CHANNELS; i++) {
-        start = channel_compile_index[i];
+        start = channel_playback_start[i];
         queue = start >= 0 ? playback_buffer + start : NULL;
         channel_playback_queue[i] = queue;
         channel_playback_index[i] = queue;
-        channel_playback_cursor[i].row = channel_start_cursor[i].row;
-        channel_playback_cursor[i].col = channel_start_cursor[i].col;
+        channel_playback_cursor[i].row = channel_playback_start_cursor[i].row;
+        channel_playback_cursor[i].col = channel_playback_start_cursor[i].col;
         frame->speed = SPEED_1;
         frame->count = -1;
         frame->skip = 0;

@@ -10,6 +10,7 @@ Settings change how the notes after them play. Each one belongs to the channel i
 | `adsr` | 0 decay, 1 sustain | 0 | changed, or a new program |
 | `key`, `scale`, `tuning` | | | changed, even by the next program |
 
+- A negative number, as in `bend=-5` or `c4|~-5`, is a compile error. So is arithmetic: `bend=5+1`.
 - A paddle (`p0`, `p1`) stays live while a note plays.
 - `bend` and `freq` add together.
 - `c4|~p0` (±2) and `c4||~p0` (±12) bend one note. They replace `bend` and `freq` for that note, and

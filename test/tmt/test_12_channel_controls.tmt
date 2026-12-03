@@ -255,3 +255,38 @@ vol=4 bend=12 [c4 d4] e4
 ; TEST: alternating paddles
 ; INPUT: 0 31 8
 [<vol=p0 vol=p1> c4 d4]!4 e4
+
+;-------------------------------------------------
+; TEST: negative bend
+; EXPECT: error - values are 0 to 15
+bend=-5 c4
+
+;-------------------------------------------------
+; TEST: negative freq
+; EXPECT: error - values are 0 to 15
+freq=-5 c4
+
+;-------------------------------------------------
+; TEST: negative vol
+; EXPECT: error - values are 0 to 15
+vol=-5 c4
+
+;-------------------------------------------------
+; TEST: negative bend on a note
+; EXPECT: error - values are 0 to 15
+c4|~-5
+
+;-------------------------------------------------
+; TEST: negative wide bend on a note
+; EXPECT: error - values are 0 to 15
+c4||~-5
+
+;-------------------------------------------------
+; TEST: negative bend in an alternator
+; EXPECT: error - values are 0 to 15
+[<bend=0 bend=-5 bend=5> c4]*4
+
+;-------------------------------------------------
+; TEST: bend by arithmetic
+; EXPECT: error - a value cannot be an expression
+bend=5+1 c4

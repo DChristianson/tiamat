@@ -810,7 +810,9 @@ int elf_main(uint32_t* args)
             int state = compile_token();
             if (state <= 0) {
                 clear_mode(MF_UPDATE);
-                set_mode(MF_SWAP);
+                if (state == 0) {
+                    set_mode(MF_SWAP);
+                } // else it failed, keep the last program
             }
 
         } else {

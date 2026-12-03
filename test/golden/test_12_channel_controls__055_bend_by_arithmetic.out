@@ -1,0 +1,5 @@
+Error 1: unexpected operator 0x8b at index 9
+Source code (12 bytes):
+-----------
+bend=5+1 c4
+
