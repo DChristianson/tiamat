@@ -1,8 +1,115 @@
+;
+; Paddle input, volume, pitch bend and sustain
+; INPUT lines script the paddles for tiamat_test: frame p0 p1
+;
+
 ;-------------------------------------------------
 ; TEST: paddle inputs to create a theremin
+; INPUT: 0 16 31
+; INPUT: 60 0 31
+; INPUT: 120 31 31
+; INPUT: 180 16 16
+; INPUT: 240 16 0
+; INPUT: 300 24 31
 
 ch0:
+adsr=1
 vol=p1
-p0
+[c4||~p0]@8
 
+;-------------------------------------------------
+; TEST: narrow bend
+; INPUT: 0 0 0
+; INPUT: 20 31 0
+[c4|~p0]
 
+;-------------------------------------------------
+; TEST: next note clears bend
+; INPUT: 0 31 0
+[c4||~p0 d4 e4|~p0 ~]
+
+;-------------------------------------------------
+; TEST: bend by a number
+[c4|~0 c4|~8 c4|~15 c4||~0 c4||~15]
+
+;-------------------------------------------------
+; TEST: bend one channel with each paddle
+; INPUT: 0 24 8
+ch0:
+[c4|~p0 d4]
+ch1:
+[e4 f4||~p1]
+
+;-------------------------------------------------
+; TEST: last note is not bent
+; INPUT: 0 31 0
+[c4||~p0 n n+1]
+
+;-------------------------------------------------
+; TEST: other channel is not bent
+; INPUT: 0 31 0
+ch0:
+[c4||~p0 d4]
+ch1:
+[ch0 ch0]
+
+;-------------------------------------------------
+; TEST: bend relative note
+; INPUT: 0 31 0
+[2|~p0 n|~p0]
+
+;-------------------------------------------------
+; TEST: volume levels
+vol=0 c4 vol=8 d4 vol=15 kd
+
+;-------------------------------------------------
+; TEST: sustain one channel
+ch0:
+adsr=1 c4 adsr=0 d4
+ch1:
+e4 f4
+
+;-------------------------------------------------
+; TEST: paddles as notes
+; INPUT: 0 20 10
+[p0 p1]
+
+;-------------------------------------------------
+; TEST: bend does not chain
+; EXPECT: error - operators cannot be chained
+c4+1|~p0
+
+;-------------------------------------------------
+; TEST: channel bend and freq settings
+; INPUT: 0 31 16
+; INPUT: 20 0 16
+; INPUT: 60 24 31
+ch0:
+bend=p0 c4 bend=8 d4
+ch1:
+freq=p1 c4 d4
+
+;-------------------------------------------------
+; TEST: bend and freq add
+; INPUT: 0 31 31
+; INPUT: 30 0 0
+bend=p0 freq=p1 c4 freq=8 d4 bend=8 e4
+
+;-------------------------------------------------
+; TEST: override reverts to the channel setting
+; INPUT: 0 31 24
+ch0:
+bend=p0 freq=p1 c4 d4|~4 e4 f4||~8 g4
+
+;-------------------------------------------------
+; TEST: channel volumes
+; INPUT: 0 16 31
+; INPUT: 40 16 8
+ch0:
+vol=4 c4 d4
+ch1:
+vol=p1 e4 vol=10 kd
+
+;-------------------------------------------------
+; TEST: b and f are still notes
+[b4 f4 b f]

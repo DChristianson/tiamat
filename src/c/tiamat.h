@@ -39,9 +39,14 @@
 #define ILT_INPUT_0 0x76 // read: input 0 
 #define ILT_INPUT_1 0x77 // read: input 1
 
-/* IL codes 0x78 to 0x7f reserved for channel assignments */
+/* IL codes 0x78 to 0x7c reserved for channel assignments */
 #define ILT_CHANNEL_RANGE_START 0x78
-#define ILT_CHANNEL_RANGE_END 0x80
+#define ILT_CHANNEL_RANGE_END 0x7d
+
+/* channel controls, the variable range is full */
+#define ILT_BEND 0x7d   // pitch bend, +/-2 semitones
+#define ILT_FREQ 0x7e   // pitch bend, +/-12 semitones
+#define ILT_VOLUME 0x7f
 
 /* IL OP flags */
 /* note add/sub */
@@ -70,6 +75,11 @@
 /* assign value */
 #define ILF_SET        0x0b
 #define IL_OP_SET      (IL_OP | ILF_SET)
+/* pitch bend, +/-2 and +/-12 semitones */
+#define ILF_BEND       0x0c
+#define IL_OP_BEND     (IL_OP | ILF_BEND)
+#define ILF_BEND_WIDE  0x0d
+#define IL_OP_BEND_WIDE (IL_OP | ILF_BEND_WIDE)
 
 
 /*
@@ -84,6 +94,8 @@
 #define TOKEN_VAL_SKIP             "?"
 #define TOKEN_VAL_ADD_SEMI         "|+"
 #define TOKEN_VAL_SUB_SEMI         "|-"
+#define TOKEN_VAL_BEND             "|~"
+#define TOKEN_VAL_BEND_WIDE        "||~"
 #define TOKEN_VAL_SET_OCTAVE       "^"
 #define TOKEN_VAL_ADD_OCTAVE       "^+"
 #define TOKEN_VAL_SUB_OCTAVE       "^-"
@@ -121,6 +133,8 @@
 #define TOKEN_CODE_ADD_OCTAVE      0x98
 #define TOKEN_CODE_SUB_OCTAVE      0x99
 #define TOKEN_CODE_SET_OCTAVE      0x9a
+#define TOKEN_CODE_BEND            0x9c
+#define TOKEN_CODE_BEND_WIDE       0x9d
 
 #define TOKEN_CODE_SKIP            0xa0
 
@@ -163,7 +177,13 @@ typedef struct __PACKED__ {
     int8_t count;
     uint8_t skip;
     Cursor source_pos;
+    // the outer vol, bend and freq settings, restored when the cycle closes
+    uint8_t outer_volume; // or SETTINGS_UNSCOPED
+    uint8_t outer_bend;
+    uint8_t outer_freq;
 } CycleActivation;
+// alternators do not scope settings, never a setting (they are event codes or 0)
+#define SETTINGS_UNSCOPED 0xff
 
 extern const uint8_t *token_src;
 extern uint8_t *output_queue;
@@ -198,12 +218,26 @@ extern uint8_t channel_ticks[MAX_CHANNELS];
 // ADSR_DECAY_TICKS is the number of decay steps before the envelope reaches 0.
 #define ADSR_ATTACK_TICKS 4
 #define ADSR_DECAY_TICKS 12
+// adsr= values: decay, or hold the first decay step until the note ends
+#define ADSR_DECAY 0
+#define ADSR_SUSTAIN 1
+// decay shift that never advances the decay (ticks stop at 255)
+#define ADSR_SUSTAIN_SHIFT 8
 extern uint8_t channel_decay_shift[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
 extern Cursor channel_start_cursor[MAX_CHANNELS];
 
 extern uint16_t global_clock;
 extern uint8_t global_inputs[2]; // hardware inputs
+#define INPUT_CENTER 16 // paddle reading for no bend, inputs are 0..31
+
+// Computed by update_controls for the audio drivers.
+// Bend is in 1/8 semitones, -112..105 (bend and freq added), and only applies to pitched notes.
+#define BEND_STEPS 8
+#define BEND_WIDE_FACTOR 6
+#define VOLUME_MAX 15
+extern int8_t channel_bend[MAX_CHANNELS];
+extern uint8_t channel_volume[MAX_CHANNELS]; // 0..VOLUME_MAX
 
 void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, uint8_t *src_index, offset_t queue_cap, offset_t line_length);
 void reset_compiler_state();
@@ -213,5 +247,6 @@ int8_t read_token();
 uint8_t parse_token();
 int8_t compile_token();
 int8_t update_channels();
+void update_controls(); // once per frame, after update_channels and before update_audio
 
 #endif /* TIAMAT_H */

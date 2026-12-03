@@ -1,0 +1,39 @@
+Source code (41 bytes):
+-----------
+ch0:
+vol=4 c4 vol=8 d4
+ch1:
+e4 vol=2 f4
+
+
+
+Compiled output (15 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 127 = vol
+002: EVENT code: 100 = #04
+003: EVENT code: 37 =  c4
+004: IL_OP_SET
+005: EVENT code: 127 = vol
+006: EVENT code: 104 = #08
+007: EVENT code: 39 =  d4
+008: IL_STOP
+009: EVENT code: 41 =  e4
+010: IL_OP_SET
+011: EVENT code: 127 = vol
+012: EVENT code: 98 = #02
+013: EVENT code: 42 =  f4
+014: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 9
+000: ch0 volume 4
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:01/06
+000: Ch1:  e4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:03/00
+060: ch0 volume 8
+060: Ch0:  d4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:01/15
+060: ch1 volume 2
+060: Ch1:  f4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:03/09
+120: END

@@ -1,0 +1,46 @@
+Source code (37 bytes):
+-----------
+<vol=4 vol=8> c4 <vol=4 vol=8>!2 d4
+
+
+
+Compiled output (63 bytes):
+---------------
+000: IL_CYCLE speed: 1.000, count: 1, skip: 0
+005: IL_ALTER modulus: 2, index: 0
+008: IL_DBCNE offset: 16, next_source_pos: 00/06
+013: IL_OP_SET
+014: EVENT code: 127 = vol
+015: EVENT code: 100 = #04
+016: IL_DBCNE offset: 24, next_source_pos: 00/11
+021: IL_OP_SET
+022: EVENT code: 127 = vol
+023: EVENT code: 104 = #08
+024: IL_BCNE offset: 8
+027: IL_BCNE offset: 5
+030: EVENT code: 37 =  c4
+031: IL_CYCLE speed: 1.000, count: 2, skip: 0
+036: IL_ALTER modulus: 2, index: 0
+039: IL_DBCNE offset: 47, next_source_pos: 00/23
+044: IL_OP_SET
+045: EVENT code: 127 = vol
+046: EVENT code: 100 = #04
+047: IL_DBCNE offset: 55, next_source_pos: 00/28
+052: IL_OP_SET
+053: EVENT code: 127 = vol
+054: EVENT code: 104 = #08
+055: IL_BCNE offset: 39
+058: IL_BCNE offset: 36
+061: EVENT code: 39 =  d4
+062: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: ch0 volume 4
+000: Ch0:  c4 Co: -03 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/14
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: ch0 volume 8
+060: Ch0:  d4 Co: -05 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/33
+120: END

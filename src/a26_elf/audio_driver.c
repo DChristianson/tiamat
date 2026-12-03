@@ -399,6 +399,34 @@ static uint8_t adsr_index(uint8_t ticks, uint8_t decay_shift) {
     return index > ADSR_LAST ? ADSR_LAST : (uint8_t)index;
 }
 
+#define NOTE_LAST (ILT_SAMPLE_RANGE_START - 1)
+
+/* Apply the channel volume of 0..15 to a level, full volume leaves it alone. */
+static uint8_t scale_volume(uint8_t ch, uint8_t level) {
+    return (level * (channel_volume[ch] + 1)) >> 4;
+}
+
+/* Period of a note in 1/256ths of an AUDF step, bent by 1/8 semitones. Moves *note
+ * to the semitone below the target, then interpolates towards the next one. The
+ * semitone step comes from the note's own period (1 - 2^(-1/12) of the divider, which
+ * is AUDF + 1), as the next table entry may use another waveform. Same arithmetic as
+ * the 7800 driver. */
+static uint16_t bend_period(uint8_t *note, int8_t bend) {
+    int target = *note + (bend >> 3);
+    uint8_t k = bend & 7;
+    if (target < 1) {
+        target = 1;
+        k = 0;
+    } else if (target > NOTE_LAST) {
+        target = NOTE_LAST;
+        k = 0;
+    }
+    *note = target;
+    uint16_t period = (SCALE_AUDFX_TIUNA[target - 1] << 8) + SCALE_FRAQ_TIUNA[target - 1];
+    uint16_t delta = ((uint32_t)(period + 256) * 3678) >> 16;
+    return period - ((delta * k) >> 3);
+}
+
 /* Compute each channel's state for the upcoming frame into the shadow
  * registers. Touches no 6502 bus, so it must run during overblank: doing this
  * work between bus writes leaves the ARM late to feed the 6502. */
@@ -426,23 +454,23 @@ void update_audio() {
             audio_fraq[ch] = 0;
             audio_accum[ch] = 0;
             audio_control[ch] = cxvx >> 4;
-            audio_volume[ch] = cxvx & 0x0f;
+            audio_volume[ch] = scale_volume(ch, cxvx & 0x0f);
             channel_ticks[ch]++;
         } else {
-            uint8_t index = note - 1;
-            audio_control[ch] = SCALE_AUDCX_TIUNA[index];
+            uint16_t period = bend_period(&note, channel_bend[ch]);
+            audio_control[ch] = SCALE_AUDCX_TIUNA[note - 1];
             if (channel_tuning[ch]) {
                 // flat tuning: round to the nearest integer frequency
-                audio_freq[ch] = SCALE_AUDFX_TIUNA[index] + (SCALE_FRAQ_TIUNA[index] >= 128 ? 1 : 0);
+                audio_freq[ch] = (period + 128) >> 8;
                 audio_fraq[ch] = 0;
                 audio_accum[ch] = 0;
             } else {
                 // ring tuning: dither between AUDF and AUDF + 1 through the
                 // frame, so the average lands on the fractional frequency
-                audio_freq[ch] = SCALE_AUDFX_TIUNA[index];
-                audio_fraq[ch] = SCALE_FRAQ_TIUNA[index];
+                audio_freq[ch] = period >> 8;
+                audio_fraq[ch] = period & 0xff;
             }
-            audio_volume[ch] = BASIC_ADSR[adsr_index(channel_ticks[ch], channel_decay_shift[ch])];
+            audio_volume[ch] = scale_volume(ch, BASIC_ADSR[adsr_index(channel_ticks[ch], channel_decay_shift[ch])]);
             if (channel_ticks[ch] != 255) {
                 channel_ticks[ch]++; // hold at 255 rather than wrap
             }

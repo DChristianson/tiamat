@@ -62,8 +62,8 @@ int main(void) {
         "bd kd hh sn cr sd rd "
         "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
         "ch0 ch1 ch2 ch3 ch4 ch5 ch6 ch7 "
-        "rand n key scale adsr tuning p0 p1 "
-        "= - + * @ ? < > <? [ ] %+ %- |+ |- ^ ^+ ^- "
+        "rand n key scale adsr tuning vol bend freq p0 p1 "
+        "= - + * @ ? < > <? [ ] %+ %- |+ |- |~ ||~ ^ ^+ ^- "
         "n%+5 ch0^2 scale=3 [1]*2"
         ;
 
@@ -166,9 +166,9 @@ int main(void) {
     expect_next_token_value("ch2", 0x7a);
     expect_next_token_value("ch3", 0x7b);
     expect_next_token_value("ch4", 0x7c);
-    expect_next_token_value("ch5", 0x7d);
-    expect_next_token_value("ch6", 0x7e);
-    expect_next_token_value("ch7", 0x7f);
+    expect_next_token_value("ch5", 0);
+    expect_next_token_value("ch6", 0);
+    expect_next_token_value("ch7", 0);
 
     /* Variables. */
     expect_next_token_value("ran", ILT_RAND_NOTE);
@@ -177,6 +177,9 @@ int main(void) {
     expect_next_token_value("sca", ILT_SCALE);
     expect_next_token_value("ads", ILT_ADSR);
     expect_next_token_value("tun", ILT_TUNING);
+    expect_next_token_value("vol", ILT_VOLUME);
+    expect_next_token_value("ben", ILT_BEND);
+    expect_next_token_value("fre", ILT_FREQ);
     expect_next_token_value("p0", ILT_INPUT_0);
     expect_next_token_value("p1", ILT_INPUT_1);
 
@@ -196,6 +199,8 @@ int main(void) {
     expect_next_token_value("%-", TOKEN_CODE_SUB_MOD);
     expect_next_token_value("|+", TOKEN_CODE_ADD_SEMI);
     expect_next_token_value("|-", TOKEN_CODE_SUB_SEMI);
+    expect_next_token_value("|~", TOKEN_CODE_BEND);
+    expect_next_token_value("||~", TOKEN_CODE_BEND_WIDE);
     expect_next_token_value("^", TOKEN_CODE_SET_OCTAVE);
     expect_next_token_value("^+", TOKEN_CODE_ADD_OCTAVE);
     expect_next_token_value("^-", TOKEN_CODE_SUB_OCTAVE);

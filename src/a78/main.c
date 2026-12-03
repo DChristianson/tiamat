@@ -216,6 +216,7 @@ void main()
         // set up the TIA before the display work, so a pass that runs long
         // doesn't delay the new note into the next frame
         if (test_mode(MF_PLAY)) {
+            update_controls();
             update_audio();
         } else {
             clear_audio();

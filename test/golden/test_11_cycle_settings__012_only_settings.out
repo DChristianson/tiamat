@@ -1,0 +1,23 @@
+Source code (17 bytes):
+-----------
+[scale=1 vol=4]
+
+
+
+Compiled output (15 bytes):
+---------------
+000: IL_CYCLE speed: 0.000, count: 0, skip: 0
+005: IL_OP_SET
+006: EVENT code: 115 = sca
+007: EVENT code: 97 = #01
+008: IL_OP_SET
+009: EVENT code: 127 = vol
+010: EVENT code: 100 = #04
+011: IL_BCNE offset: 5
+014: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: END

@@ -850,6 +850,7 @@ int elf_main(uint32_t* args)
 
         // compute audio while the ARM is free; only bus writes after overblank
         if (test_mode(MF_PLAY)) {
+            update_controls();
             update_audio();
         } else {
             clear_audio();
