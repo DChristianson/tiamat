@@ -1,0 +1,6 @@
+Error 1: unexpected operator 0x8b at index 17
+Source code (32 bytes):
+-----------
+[<bend=0 bend=-5 bend=5> c4]*4
+
+

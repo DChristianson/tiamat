@@ -15,21 +15,25 @@
 
 ;-------------------------------------------------
 ; TEST: unterminated cycle
+; EXPECT: error - [ is never closed
 
 [a
 
 ;-------------------------------------------------
 ; TEST: unopened cycle
+; EXPECT: error - > with nothing open
 
 >
 
 ;-------------------------------------------------
 ; TEST: questionable cycle
+; EXPECT: error - ? has nothing to skip
 
 [? 
 
 ;-------------------------------------------------
 ; TEST:  unterminated cycle with channel
+; EXPECT: error - [ is never closed
 
 [ c4 d4 
 
@@ -38,6 +42,7 @@ ch1:
 
 ;-------------------------------------------------
 ; TEST:  double channel
+; EXPECT: error - ch1 assigned twice
 
 ch1:
 [ c4 d4 ] 

@@ -1,0 +1,6 @@
+Error 1: unexpected operator 0x9c at index 2016
+Source code (10 bytes):
+-----------
+c4+1|~p0
+
+

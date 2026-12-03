@@ -1,0 +1,292 @@
+;
+; vol, bend (+/-2 semitones) and freq (+/-12 semitones) are per channel. Set inside
+; [...] they last until that cycle closes. <...> does not scope them. A |~ or ||~ on
+; a note replaces bend and freq for that note.
+; INPUT lines script the paddles for tiamat_test: frame p0 p1
+;
+
+;-------------------------------------------------
+; TEST: vol by a number
+vol=0 c4 vol=4 c4 vol=8 c4 vol=15 c4
+
+;-------------------------------------------------
+; TEST: bend by a number
+bend=0 c4 bend=4 c4 bend=8 c4 bend=15 c4
+
+;-------------------------------------------------
+; TEST: freq by a number
+freq=0 c4 freq=4 c4 freq=8 c4 freq=15 c4
+
+;-------------------------------------------------
+; TEST: vol by a number in a cycle
+[vol=0 c4 vol=8 d4 vol=15 e4]
+
+;-------------------------------------------------
+; TEST: bend by a number in a cycle
+[bend=0 c4 bend=8 d4 bend=15 e4]
+
+;-------------------------------------------------
+; TEST: freq by a number in a cycle
+[freq=0 c4 freq=8 d4 freq=15 e4]
+
+;-------------------------------------------------
+; TEST: note bends by a number in a cycle
+[c4|~0 d4|~15 e4||~0 f4||~15 g4]
+
+;-------------------------------------------------
+; TEST: vol by input
+; INPUT: 0 0 31
+; INPUT: 10 0 16
+; INPUT: 20 0 1
+; INPUT: 30 0 0
+; INPUT: 60 31 0
+vol=p1 c4 vol=p0 d4
+
+;-------------------------------------------------
+; TEST: bend by input
+; INPUT: 0 0 31
+; INPUT: 10 8 31
+; INPUT: 20 16 31
+; INPUT: 30 24 31
+; INPUT: 40 31 31
+bend=p0 c4 bend=p1 d4
+
+;-------------------------------------------------
+; TEST: freq by input
+; INPUT: 0 0 31
+; INPUT: 10 8 31
+; INPUT: 20 16 31
+; INPUT: 30 24 31
+; INPUT: 40 31 31
+freq=p0 c4 freq=p1 d4
+
+;-------------------------------------------------
+; TEST: note bends by input
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+c4|~p0 d4||~p1 e4
+
+;-------------------------------------------------
+; TEST: all controls by input
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+vol=p0 bend=p1 freq=p0 c4 d4
+
+;-------------------------------------------------
+; TEST: input changes during a cycle
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+[vol=p0 bend=p1 c4 d4]@2
+
+;-------------------------------------------------
+; TEST: vol is per channel
+ch0:
+vol=4 c4 vol=8 d4
+ch1:
+e4 vol=2 f4
+
+;-------------------------------------------------
+; TEST: bend is per channel
+ch0:
+bend=15 c4 bend=0 d4
+ch1:
+e4 bend=4 f4
+
+;-------------------------------------------------
+; TEST: freq is per channel
+ch0:
+freq=15 c4 freq=0 d4
+ch1:
+e4 freq=4 f4
+
+;-------------------------------------------------
+; TEST: note bends are per channel
+ch0:
+c4|~15 d4
+ch1:
+e4 f4||~0
+
+;-------------------------------------------------
+; TEST: inputs are per channel
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+ch0:
+vol=p0 freq=p1 c4 d4
+ch1:
+vol=p1 bend=p0 e4 f4
+
+;-------------------------------------------------
+; TEST: scopes are per channel
+ch0:
+[vol=4 bend=15 c4] d4
+ch1:
+[freq=0 e4 f4] g4
+
+;-------------------------------------------------
+; TEST: vol is scoped to a cycle
+[vol=4 c4 d4] e4
+
+;-------------------------------------------------
+; TEST: bend is scoped to a cycle
+[bend=15 c4 d4] e4
+
+;-------------------------------------------------
+; TEST: freq is scoped to a cycle
+[freq=15 c4 d4] e4
+
+;-------------------------------------------------
+; TEST: input is scoped to a cycle
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+[vol=p0 bend=p1 c4 d4] e4
+
+;-------------------------------------------------
+; TEST: cycle returns to the outer settings
+vol=12 bend=12 freq=4 c4 [vol=4 bend=4 freq=12 d4] e4
+
+;-------------------------------------------------
+; TEST: cycle returns to the outer input
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+vol=p1 freq=p0 c4 [vol=4 freq=12 d4] e4
+
+;-------------------------------------------------
+; TEST: setting before a cycle applies inside it
+vol=4 bend=12 [c4 d4] e4
+
+;-------------------------------------------------
+; TEST: setting last in a cycle has no effect
+[c4 vol=4] d4
+
+;-------------------------------------------------
+; TEST: only settings in a cycle have no effect
+[vol=4 bend=12 freq=0] c4
+
+;-------------------------------------------------
+; TEST: setting lasts through repeats
+[c4 vol=4 d4]!2 e4
+
+;-------------------------------------------------
+; TEST: setting lasts through a multiplied cycle
+[c4 bend=12 d4]*2 e4
+
+;-------------------------------------------------
+; TEST: setting in a stretched cycle
+[freq=12 c4]@2 d4
+
+;-------------------------------------------------
+; TEST: vol in nested cycles
+[vol=12 c4 [vol=8 d4 [vol=4 e4] f4] g4] a4
+
+;-------------------------------------------------
+; TEST: bend in nested cycles
+[bend=12 c4 [bend=4 d4 [bend=15 e4] f4] g4] a4
+
+;-------------------------------------------------
+; TEST: freq in nested cycles
+[freq=12 c4 [freq=4 d4 [freq=15 e4] f4] g4] a4
+
+;-------------------------------------------------
+; TEST: nested cycle inherits
+[vol=4 bend=12 freq=4 [c4 [d4 e4]] f4] g4
+
+;-------------------------------------------------
+; TEST: inner cycle changes one setting
+[vol=4 bend=12 c4 [vol=8 d4] [freq=12 e4] f4] g4
+
+;-------------------------------------------------
+; TEST: inputs in nested cycles
+; INPUT: 0 0 31
+; INPUT: 30 31 8
+; INPUT: 90 24 0
+[vol=p0 c4 [vol=p1 freq=p0 d4 e4]@2 f4]@2 g4
+
+;-------------------------------------------------
+; TEST: setting after a nested cycle
+[[vol=4 c4] vol=8 d4] e4
+
+;-------------------------------------------------
+; TEST: closing two cycles at once
+[c4 [d4 [vol=4 bend=12 e4]]] f4
+
+;-------------------------------------------------
+; TEST: nested cycles repeat
+[c4 [vol=4 d4]!2 e4]!2
+
+;-------------------------------------------------
+; TEST: note bend in a nested cycle
+[bend=12 c4 [freq=12 d4||~4 e4] f4|~8] g4
+
+;-------------------------------------------------
+; TEST: alternator sets the cycle around it
+[<vol=4 vol=8> c4 d4]!4 e4
+
+;-------------------------------------------------
+; TEST: alternator bends the cycle around it
+[<bend=0 freq=15> c4 d4]!4 e4
+
+;-------------------------------------------------
+; TEST: nested alternators set the cycle around them
+[<<vol=4 vol=8> vol=12> c4]!4 d4
+
+;-------------------------------------------------
+; TEST: alternator at top level
+<vol=4 vol=8> c4 <vol=4 vol=8>!2 d4
+
+;-------------------------------------------------
+; TEST: cycle in an alternator is scoped
+<[vol=4 c4] [bend=12 d4] e4>!6 f4
+
+;-------------------------------------------------
+; TEST: setting before an alternator
+[vol=4 <c4 d4>]!2 e4
+
+;-------------------------------------------------
+; TEST: random alternator with one choice
+[<? vol=4> c4] d4
+
+;-------------------------------------------------
+; TEST: alternating paddles
+; INPUT: 0 31 8
+[<vol=p0 vol=p1> c4 d4]!4 e4
+
+;-------------------------------------------------
+; TEST: negative bend
+; EXPECT: error - values are 0 to 15
+bend=-5 c4
+
+;-------------------------------------------------
+; TEST: negative freq
+; EXPECT: error - values are 0 to 15
+freq=-5 c4
+
+;-------------------------------------------------
+; TEST: negative vol
+; EXPECT: error - values are 0 to 15
+vol=-5 c4
+
+;-------------------------------------------------
+; TEST: negative bend on a note
+; EXPECT: error - values are 0 to 15
+c4|~-5
+
+;-------------------------------------------------
+; TEST: negative wide bend on a note
+; EXPECT: error - values are 0 to 15
+c4||~-5
+
+;-------------------------------------------------
+; TEST: negative bend in an alternator
+; EXPECT: error - values are 0 to 15
+[<bend=0 bend=-5 bend=5> c4]*4
+
+;-------------------------------------------------
+; TEST: bend by arithmetic
+; EXPECT: error - a value cannot be an expression
+bend=5+1 c4

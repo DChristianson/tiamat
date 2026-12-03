@@ -14,6 +14,8 @@ Here is a simple drum pattern consisting of a bass drum followed with alternatin
 [bd <sn hh>]
 ```
 
+See [settings.md](settings.md) for volume, pitch bend and other settings.
+
 # 
 
 # POC 

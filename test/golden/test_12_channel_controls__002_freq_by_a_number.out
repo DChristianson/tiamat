@@ -1,0 +1,40 @@
+Source code (42 bytes):
+-----------
+freq=0 c4 freq=4 c4 freq=8 c4 freq=15 c4
+
+
+
+Compiled output (17 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 126 = fre
+002: EVENT code: 96 = #00
+003: EVENT code: 37 =  c4
+004: IL_OP_SET
+005: EVENT code: 126 = fre
+006: EVENT code: 100 = #04
+007: EVENT code: 37 =  c4
+008: IL_OP_SET
+009: EVENT code: 126 = fre
+010: EVENT code: 104 = #08
+011: EVENT code: 37 =  c4
+012: IL_OP_SET
+013: EVENT code: 126 = fre
+014: EVENT code: 111 = #15
+015: EVENT code: 37 =  c4
+016: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: ch0 bend -12.000 semitones
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/07
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: ch0 bend -6.000 semitones
+060: Ch0:  c4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/17
+120: ch0 bend +0.000 semitones
+120: Ch0:  c4 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:00/27
+180: ch0 bend +10.500 semitones
+180: Ch0:  c4 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:00/38
+240: END

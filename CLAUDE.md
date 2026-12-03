@@ -8,7 +8,7 @@ TIAMAT is a music programming language and runtime for the Atari 2600/7800 (TIA 
 core compiler/interpreter is portable C, cross-compiled to three targets: a native host binary (for
 testing), an Atari 2600 "ELF" cartridge (ARM, via vcs2600's ELF loader), and an Atari 7800 cartridge
 (6502, via cc65). Language design notes and syntax exploration live in `README.md`, `reference.md`,
-`note_arithmetic.md`, and `ring_tuning.md` — these describe both implemented and aspirational
+`note_arithmetic.md`, `settings.md` (implemented behavior), and `ring_tuning.md` — these describe both implemented and aspirational
 (Strudel/Tidal-inspired) syntax, so check the compiler source (`src/c/tiamat.c`) to see what is
 actually implemented versus proposed.
 
@@ -23,7 +23,8 @@ make build-a26-elf    # Atari 2600 ELF cartridge (requires arm-none-eabi-gcc)
 make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
 make build-a26-demos  # 2600 demo/test .a26 ROMs (dasm and ca65) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
-make test-golden      # host build + unit tests + golden-file regression suite
+make test-scripts     # Python script tests + pitch table check
+make test-golden      # host build + unit tests + test-scripts + golden-file regression suite
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -103,8 +104,16 @@ python3 scripts/run_tmt_golden_tests.py \
 - Golden files are the source of truth for compiler/runtime *behavior* — when intentionally changing
   compiled output or playback timing, regenerate/update the specific golden file(s) rather than hand-editing,
   and check the diff explains itself (note sequence and/or timing shift) before assuming it's correct.
-- The script warns about unused golden files and fails (nonzero exit) on any mismatch; treat a nonzero
-  exit as a real regression signal.
+- A section that is not supposed to run cleanly has an `; EXPECT: error|unimplemented|pending - reason`
+  line directly after its `; TEST:` line. The runner strips it from the program. `error` and
+  `unimplemented` sections must fail to compile with the golden output (`unimplemented` is reported as
+  XFAIL); `pending` sections have no golden yet.
+- The script fails (nonzero exit) on any mismatch, unexpected exit code, timeout or missing golden;
+  treat a nonzero exit as a real regression signal. It only warns about unused golden files.
+- `; INPUT: frame p0 p1` comments in a program script the paddles (0..31) for `tiamat_test`; the compiler
+  ignores them. Volume, bend and adsr are logged only when they change.
+- `--only GLOB` limits the run. `--update` rewrites the goldens of mismatched tests, but never for an
+  unexpected exit; use it with `--only`.
 
 ## Architecture
 
@@ -117,7 +126,7 @@ python3 scripts/run_tmt_golden_tests.py \
   `<...>` alternators both compile to cycle/branch structures; operators like `*` (repeat), `@`/`!`
   (stretch), and `?` (skip) rewrite the most-recently-emitted cycle in place rather than emitting new
   code, which is why the compiler tracks an operator-precedence stack alongside the output IL queue
-  (mirrored in the Python prototype `scripts/compile_tiamat.py`, which is a reference/experimental
+  (mirrored in the Python prototype `scripts/archive/compile_tiamat.py`, which is a reference/experimental
   implementation of the same compilation scheme, not something the C code depends on).
 - `scales.c`/`scales.h`, `notes.h` — note/pitch tables, scale definitions, and note arithmetic
   (semitone/octave add-sub, mod-N key arithmetic).
@@ -148,10 +157,11 @@ python3 scripts/run_tmt_golden_tests.py \
 
 ### Supporting scripts (`scripts/`)
 
-Standalone Python tools, run individually as needed (no shared test/build wiring beyond the golden
-test runner above): `compile_tiamat.py` (Python reference compiler prototype), `midi_2_tiamat.py`,
-`parse_furnace.py`, `parse_tiuna_export.py`, `parse_frequencies.py`, `parse_tunings.py`,
-`tiamat_compile_pitch_table.py`, `cycle_count.py`, `spritify.py`.
+`scripts/README.md` describes each script. `run_tmt_golden_tests.py` and `check_pitch_tables.py` (checks
+the pitch tables pasted into the audio drivers against `assets/tunings.json`) run as part of the test
+targets; `tiamat_compile_pitch_table.py`, `parse_furnace.py` and `spritify.py` are run by hand.
+`scripts/tests/` has their unit tests (`make test-scripts`). `scripts/archive/` holds superseded or
+one-off tools kept for reference; nothing depends on them.
 
 ### Web site / emulator front end
 

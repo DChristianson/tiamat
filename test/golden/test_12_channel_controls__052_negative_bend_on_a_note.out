@@ -1,0 +1,6 @@
+Error 1: unexpected operator 0x9c at index 5
+Source code (8 bytes):
+-----------
+c4|~-5
+
+

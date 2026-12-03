@@ -1,5 +1,5 @@
 /*
- * Portable C port of `tokenize` and `compile` from scripts/compile_tiamat.py
+ * Portable C port of `tokenize` and `compile` from scripts/archive/compile_tiamat.py
  * - tokenize reads from a `uint8_t *src` buffer
  * - compile_tokens consumes the token array and writes a byte stream to `out`
  *
@@ -74,6 +74,11 @@ uint8_t error_op;
 offset_t error_index;
 
 int16_t channel_compile_index[MAX_CHANNELS];
+// where each channel of the playing program starts, so compiling the next one
+// does not move the loop point of this one
+static int16_t channel_playback_start[MAX_CHANNELS];
+static Cursor channel_playback_start_cursor[MAX_CHANNELS];
+static uint8_t compile_complete; // the output queue holds a whole program
 
 uint8_t *channel_playback_queue[MAX_CHANNELS];
 uint8_t *channel_playback_index[MAX_CHANNELS];
@@ -92,6 +97,16 @@ uint16_t channel_timer[MAX_CHANNELS];
 Cursor channel_start_cursor[MAX_CHANNELS];
 uint16_t global_clock;
 uint8_t global_inputs[2]; // hardware inputs
+int8_t channel_bend[MAX_CHANNELS];
+uint8_t channel_volume[MAX_CHANNELS];
+// what bends the channel's current note instead of its bend and freq settings: 0 for nothing, or an input or number event code,
+// with the high bit set for the wide range
+#define BEND_SOURCE_WIDE 0x80
+static uint8_t channel_bend_source[MAX_CHANNELS];
+// the channel's settings: 0 for nothing, or an input or number event code
+static uint8_t channel_bend_setting[MAX_CHANNELS];
+static uint8_t channel_freq_setting[MAX_CHANNELS];
+static uint8_t channel_volume_setting[MAX_CHANNELS];
 
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
 int16_t operator_sp;
@@ -297,6 +312,18 @@ inline void error(uint8_t code, char op, offset_t index) {
     error_index = index; // token index in the source stream
 }
 
+static void reset_controls() {
+    static uint8_t i;
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        channel_bend_source[i] = 0;
+        channel_bend_setting[i] = 0;
+        channel_freq_setting[i] = 0;
+        channel_volume_setting[i] = 0;
+        channel_bend[i] = 0;
+        channel_volume[i] = VOLUME_MAX;
+    }
+}
+
 void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *dst_i, offset_t queue_cap, offset_t line_length) {
     token_src = src;
     output_queue = dst_r;
@@ -316,12 +343,16 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *d
     channel_adsr[1] = 0;
     channel_tuning[0] = 0;
     channel_tuning[1] = 0;
+    reset_controls();
+    channel_playback_start[0] = -1;
+    channel_playback_start[1] = -1;
     memset(channel_playback_queue, 0, sizeof(channel_playback_queue));
 }
 
 void reset_compiler_state() {
     // BUGBUG: could be more efficient to do a single memset of all compiler vars, but this is more explicit
     error_code = 0;
+    compile_complete = 0;
     operator_sp = 0;
     output_queue_length = 0;
     source_event_count = 0;
@@ -421,6 +452,20 @@ int8_t read_token() {
                 token_src_index++; // consume operator
                 return 2;
             }
+            if (token[0] == '|') {
+                // |~ and ||~
+                tlen = 1;
+                if (c == '|') {
+                    token[tlen++] = c;
+                    c = token_src[token_src_index + 1];
+                }
+                if (c == '~') {
+                    token[tlen] = c;
+                    token[tlen + 1] = '\0';
+                    token_src_index += tlen;
+                    return tlen + 1;
+                }
+            }
         }
         token[1] = '\0';
         return 1;
@@ -490,6 +535,12 @@ token_code_t parse_token() {
         return ILT_TUNING;
     } else if (c == 's' && token[1] == 'c') {
         return ILT_SCALE;
+    } else if (c == 'v' && token[1] == 'o') {
+        return ILT_VOLUME;
+    } else if (c == 'b' && token[1] == 'e') {
+        return ILT_BEND; // before the note names
+    } else if (c == 'f' && token[1] == 'r') {
+        return ILT_FREQ;
     } else if (c == 'p' && token[1] == '0') {
         return ILT_INPUT_0;
     } else if (c == 'p' && token[1] == '1') {
@@ -509,8 +560,8 @@ token_code_t parse_token() {
     } else if (token[0] == 'r' && token[1] == 'd') {
         return 89; // ride
     } else if (token[0] == 'c' && token[1] == 'h' && token[2] >= '0' && token[2] < '8') {
-        v = token[2] - '0';
-        return ILT_CHANNEL_RANGE_START + v;
+        v = ILT_CHANNEL_RANGE_START + (token[2] - '0');
+        return v < ILT_CHANNEL_RANGE_END ? v : 0;
     }
 
     if (c >= 'a' && c <= 'g') {
@@ -563,6 +614,8 @@ token_code_t parse_token() {
     if (token[0] == '^' && token[1] == '-' && token[2] == '\0') return TOKEN_CODE_SUB_OCTAVE;
     if (token[0] == '|' && token[1] == '+' && token[2] == '\0') return TOKEN_CODE_ADD_SEMI;
     if (token[0] == '|' && token[1] == '-' && token[2] == '\0') return TOKEN_CODE_SUB_SEMI;
+    if (token[0] == '|' && token[1] == '~' && token[2] == '\0') return TOKEN_CODE_BEND;
+    if (token[0] == '|' && token[1] == '|' && token[2] == '~') return TOKEN_CODE_BEND_WIDE;
     if (token[0] == '%' && token[1] == '+' && token[2] == '\0') return TOKEN_CODE_ADD_MOD;
     if (token[0] == '%' && token[1] == '-' && token[2] == '\0') return TOKEN_CODE_SUB_MOD;
 
@@ -841,7 +894,7 @@ static int8_t apply_operator(token_code_t op) {
     }
 
 
-    if (op >= TOKEN_CODE_ASSIGN && op <= TOKEN_CODE_SET_OCTAVE) {
+    if (op >= TOKEN_CODE_ASSIGN && op <= TOKEN_CODE_BEND_WIDE) {
         if (cycle_sp->instruction_count == 0) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;            
@@ -856,7 +909,8 @@ static int8_t apply_operator(token_code_t op) {
         }
         /* simple note event, modify the constant value */
         cycle_sp->cycle_weight -= op == TOKEN_CODE_ASSIGN ? 2 : 1;
-        cycle_sp->instruction_count -= 1;
+        // (an alternator counts branches, and an assignment still has its own)
+        cycle_sp->instruction_count -= (op == TOKEN_CODE_ASSIGN && cycle_sp->last_branch == 0) ? 2 : 1;
         // assignments are not played, so both operands drop out of the event count
         source_event_count -= op == TOKEN_CODE_ASSIGN ? 2 : 1;
         unmark_last_source_event();
@@ -939,6 +993,7 @@ int8_t compile_token() {
             } 
         }
         output_queue[output_queue_length++] = IL_STOP;
+        compile_complete = 1;
         return 0; // end of input
     }
     
@@ -1137,10 +1192,25 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
 CycleActivation cycle_activations[ACTIVATION_STACK_SIZE];
 
 void swap_code_buffers() {
+    static uint8_t i;
+    uint8_t *temp;
+    if (!compile_complete) {
+        return; // a program that failed to compile has no end, keep the last one
+    }
+    compile_complete = 0;
     // swap output and playback buffers
-    uint8_t *temp = output_queue;
+    temp = output_queue;
     output_queue = playback_buffer;
     playback_buffer = temp;
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        channel_playback_start[i] = channel_compile_index[i];
+        channel_playback_start_cursor[i].row = channel_start_cursor[i].row;
+        channel_playback_start_cursor[i].col = channel_start_cursor[i].col;
+    }
+    // a new program starts without the last one's volume, bend or envelope
+    reset_controls();
+    channel_adsr[0] = ADSR_DECAY;
+    channel_adsr[1] = ADSR_DECAY;
 }
 
 void reset_playback_state() {
@@ -1154,15 +1224,16 @@ void reset_playback_state() {
     static CycleActivation *frame;
     frame = cycle_activations;
     for (i = 0; i < MAX_CHANNELS; i++) {
-        start = channel_compile_index[i];
+        start = channel_playback_start[i];
         queue = start >= 0 ? playback_buffer + start : NULL;
         channel_playback_queue[i] = queue;
         channel_playback_index[i] = queue;
-        channel_playback_cursor[i].row = channel_start_cursor[i].row;
-        channel_playback_cursor[i].col = channel_start_cursor[i].col;
+        channel_playback_cursor[i].row = channel_playback_start_cursor[i].row;
+        channel_playback_cursor[i].col = channel_playback_start_cursor[i].col;
         frame->speed = SPEED_1;
         frame->count = -1;
         frame->skip = 0;
+        frame->outer_volume = SETTINGS_UNSCOPED;
         channel_cycle_frame[i] = frame;
         channel_timer[i] = 0;
         frame += ACTIVATION_STACK_SIZE / MAX_CHANNELS;
@@ -1170,6 +1241,17 @@ void reset_playback_state() {
     global_clock = -BASE_CYCLE_FRACTION; // so first update increments to 0
 }
 
+
+// The current 0..31 reading of a control, INPUT_CENTER if it is not set
+static uint8_t control_value(uint8_t source) {
+    if (source == 0) {
+        return INPUT_CENTER;
+    }
+    if (source == ILT_INPUT_0 || source == ILT_INPUT_1) {
+        return global_inputs[(uint8_t)(source - ILT_INPUT_0)];
+    }
+    return (source & ILT_RELATIVE_NOTE_RANGE_MASK) << 1;
+}
 
 /* BUGBUG: make sure this is inline */
 uint8_t eval_var(uint8_t channel, uint8_t event) {
@@ -1190,6 +1272,12 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
         event = global_inputs[0];
     } else if (event == ILT_INPUT_1) {
         event = global_inputs[1];
+    } else if (event == ILT_VOLUME) {
+        event = channel_volume[channel];
+    } else if (event == ILT_BEND) {
+        event = control_value(channel_bend_setting[channel]) >> 1;
+    } else if (event == ILT_FREQ) {
+        event = control_value(channel_freq_setting[channel]) >> 1;
     } else if (event >= ILT_CHANNEL_RANGE_START) {
         // channel sample
         uint8_t ch = event - ILT_CHANNEL_RANGE_START;
@@ -1283,12 +1371,53 @@ static uint16_t speed_increment(uint8_t channel, speed_t speed) {
     return last_div_increment[channel];
 }
 
+// The source of a bend or volume: a paddle stays live, anything else is read now
+// as a number 0..15 (returned as a number event, so it is never 0).
+static uint8_t control_source(uint8_t channel, uint8_t event) {
+    if (event == ILT_INPUT_0 || event == ILT_INPUT_1) {
+        return event;
+    }
+    return ILT_RELATIVE_NOTE_RANGE_START | (eval_var(channel, event) & ILT_RELATIVE_NOTE_RANGE_MASK);
+}
+
+void update_controls() {
+    // static: cc65 is much faster with these out of the C stack, and this is not reentrant
+    static uint8_t i;
+    static uint8_t source;
+    static int8_t bend;
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        source = channel_volume_setting[i];
+        channel_volume[i] = source == 0 ? VOLUME_MAX : control_value(source) >> 1;
+        source = channel_bend_source[i];
+        if (source != 0) {
+            // the note's own bend
+            bend = control_value(source & 0x7f) - INPUT_CENTER;
+            if (source & BEND_SOURCE_WIDE) {
+                bend = bend * BEND_WIDE_FACTOR;
+            }
+        } else {
+            bend = 0;
+            source = channel_freq_setting[i];
+            if (source != 0) {
+                bend = control_value(source) - INPUT_CENTER;
+                bend = bend * BEND_WIDE_FACTOR;
+            }
+            source = channel_bend_setting[i];
+            if (source != 0) {
+                bend += control_value(source) - INPUT_CENTER;
+            }
+        }
+        channel_bend[i] = bend;
+    }
+}
+
 int8_t update_channels() {
     uint8_t event;
     uint8_t prior_event;
     uint8_t event_type;
     uint8_t event_flags;
     uint8_t key;
+    uint8_t bend_source;
     uint32_t time_increment;
     speed_t speed;
     CycleActivation *frame;
@@ -1313,7 +1442,7 @@ int8_t update_channels() {
         }
         // time to read next event
         frame = channel_cycle_frame[i];
-        event_flags = prior_event = 0;
+        event_flags = prior_event = bend_source = 0;
         while (1) {
             event = *(channel_playback_index[i]++);
             if (event < 0x80) {
@@ -1411,7 +1540,34 @@ int8_t update_channels() {
                         event = scale_sub_mod(prior_event, event, channel_scale[i]);
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
+                    case ILF_BEND:
+                    case ILF_BEND_WIDE:
+                        // play the base note, update_controls bends it every frame
+                        bend_source = control_source(i, event);
+                        if (event_flags == ILF_BEND_WIDE) {
+                            bend_source |= BEND_SOURCE_WIDE;
+                        }
+                        event = eval_var(i, prior_event);
+                        break;
                     case ILF_SET:
+                        if (frame->count == 0 && frame->outer_volume == SETTINGS_UNSCOPED) {
+                            frame->count = -1; // an alternator's choice, don't run on into the next one
+                        }
+                        if (prior_event == ILT_VOLUME) {
+                            channel_volume_setting[i] = control_source(i, event);
+                            event_flags = 0;
+                            continue;
+                        }
+                        if (prior_event == ILT_BEND) {
+                            channel_bend_setting[i] = control_source(i, event);
+                            event_flags = 0;
+                            continue;
+                        }
+                        if (prior_event == ILT_FREQ) {
+                            channel_freq_setting[i] = control_source(i, event);
+                            event_flags = 0;
+                            continue;
+                        }
                         event = eval_var(i, event);
                         if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
                             event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
@@ -1473,6 +1629,13 @@ int8_t update_channels() {
                     next->speed = time_increment >> 8;
                 }
                 next->source_pos = channel_playback_cursor[i];
+                if (*channel_playback_index[i] == IL_ALTER) {
+                    next->outer_volume = SETTINGS_UNSCOPED; // the cycle around an alternator
+                } else {
+                    next->outer_volume = channel_volume_setting[i];
+                    next->outer_bend = channel_bend_setting[i];
+                    next->outer_freq = channel_freq_setting[i];
+                }
                 frame = next;
 
             } else if (event_type == IL_OP) {
@@ -1496,6 +1659,7 @@ int8_t update_channels() {
                 next->count = mod(next->count, modulus);
                 next->skip = frame->skip;
                 next->source_pos = channel_playback_cursor[i];
+                next->outer_volume = SETTINGS_UNSCOPED;
                 frame = next;
 
             } else if (event_type == IL_BCNE) {
@@ -1503,6 +1667,11 @@ int8_t update_channels() {
                 cycle_start = IL_READ16(channel_playback_index[i]);
                 if (frame->count <= 0) {
                     // pop stack and continue
+                    if (frame->outer_volume != SETTINGS_UNSCOPED) {
+                        channel_volume_setting[i] = frame->outer_volume;
+                        channel_bend_setting[i] = frame->outer_bend;
+                        channel_freq_setting[i] = frame->outer_freq;
+                    }
                     frame = frame - 1;
                     frame->count--;
                     // go to next event after the branch
@@ -1542,6 +1711,7 @@ int8_t update_channels() {
             // stopped: go silent; no timer, cursor or count to advance
             channel_note[i] = 0;
             channel_ticks[i] = 0;
+            channel_bend_source[i] = 0;
             continue;
         }
         // transpose 
@@ -1556,8 +1726,12 @@ int8_t update_channels() {
         // normal event
         channel_note[i] = event;
         channel_ticks[i] = 0;
+        channel_bend_source[i] = bend_source;
         speed = frame->speed;
         time_increment = speed_increment(i, speed); // also sets channel_decay_shift[i]
+        if (channel_adsr[i] == ADSR_SUSTAIN) {
+            channel_decay_shift[i] = ADSR_SUSTAIN_SHIFT;
+        }
         channel_timer[i] += time_increment;
         advance_playback_cursor(i);
         TIAMAT_DEBUG("channel %d: event=%d, speed=%d, time_increment=%d, timer=%d, global_clock=%d\n", i, event, speed, time_increment, channel_timer[i], global_clock);

@@ -1,0 +1,43 @@
+Source code (37 bytes):
+-----------
+[c4|~0 c4|~8 c4|~15 c4||~0 c4||~15]
+
+
+
+Compiled output (24 bytes):
+---------------
+000: IL_CYCLE speed: 5.000, count: 5, skip: 0
+005: IL_OP_BEND
+006: EVENT code: 37 =  c4
+007: EVENT code: 96 = #00
+008: IL_OP_BEND
+009: EVENT code: 37 =  c4
+010: EVENT code: 104 = #08
+011: IL_OP_BEND
+012: EVENT code: 37 =  c4
+013: EVENT code: 111 = #15
+014: IL_OP_BEND_WIDE
+015: EVENT code: 37 =  c4
+016: EVENT code: 96 = #00
+017: IL_OP_BEND_WIDE
+018: EVENT code: 37 =  c4
+019: EVENT code: 111 = #15
+020: IL_BCNE offset: 5
+023: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: ch0 bend -2.000 semitones
+000: Ch0:  c4 Co: 004 Sp:5.000 Ti:000 Tm:0180 Sd:1 Sp:00/01
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+012: ch0 bend +0.000 semitones
+012: Ch0:  c4 Co: 003 Sp:5.000 Ti:000 Tm:0300 Sd:1 Sp:00/07
+024: ch0 bend +1.750 semitones
+024: Ch0:  c4 Co: 002 Sp:5.000 Ti:000 Tm:0480 Sd:1 Sp:00/13
+036: ch0 bend -12.000 semitones
+036: Ch0:  c4 Co: 001 Sp:5.000 Ti:000 Tm:0600 Sd:1 Sp:00/20
+048: ch0 bend +10.500 semitones
+048: Ch0:  c4 Co: 000 Sp:5.000 Ti:000 Tm:0780 Sd:1 Sp:00/27
+060: END

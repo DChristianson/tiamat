@@ -7,6 +7,8 @@
         .import         _channel_tuning
         .import         _channel_ticks
         .import         _channel_decay_shift
+        .import         _channel_bend
+        .import         _channel_volume
         .import         _audq0
         .import         _audq1
         .import         _audfq0
@@ -15,6 +17,11 @@
         .import         _audf1
 
         .zeropage
+
+bend_freq:  .res 1             ; bent period, AUDF and fraction
+bend_fraq:  .res 1
+bend_steps: .res 1             ; 1/8 semitones above the note below
+bend_temp:  .res 1
 
 ; TODO: remove
 audcx = AUDC0
@@ -40,26 +47,38 @@ _update_audio:
     ldy _channel_note+1
     beq _tm_play_rest_1
     cpy #NOTE_SAMPLE
-    bpl _tm_play_sample_1
-    lda SCALE_AUDCX_TIUNA,y
+    bmi :+
+    jmp _tm_play_sample_1
+:
+    lda _channel_bend+1
+    beq :+
+    jmp _tm_bend_1
+:   lda SCALE_AUDCX_TIUNA,y
     sta audcx+1
     ; select tuning channel 1
     ldx _channel_tuning+1
-    bne _tm_flat_tuning_1
-    jmp _tm_ring_tuning_1
+    beq :+
+    jmp _tm_flat_tuning_1
+:   jmp _tm_ring_tuning_1
 _tm_play_rest_1:
     sty audvx+1
 _tm_update_note_0:
     ldy _channel_note
     beq _tm_play_rest_0
     cpy #NOTE_SAMPLE
-    bpl _tm_play_sample_0
-    lda SCALE_AUDCX_TIUNA,y
+    bmi :+
+    jmp _tm_play_sample_0
+:
+    lda _channel_bend
+    beq :+
+    jmp _tm_bend_0
+:   lda SCALE_AUDCX_TIUNA,y
     sta audcx
     ; select tuning channel 0
     ldx _channel_tuning
-    bne _tm_flat_tuning_0
-    jmp _tm_ring_tuning_0
+    beq :+
+    jmp _tm_flat_tuning_0
+:   jmp _tm_ring_tuning_0
 _tm_play_rest_0:
     sty audvx
     rts
@@ -78,7 +97,11 @@ _tm_play_sample_1:
     sta _audq1
     sta _audfq1
     lda SAMPLE_CXVX_TABLE,y
+    pha
+    ldx #1
+    jsr _tm_volume
     sta audvx+1
+    pla
     lsr
     lsr
     lsr
@@ -100,7 +123,11 @@ _tm_play_sample_0:
     sta _audq0
     sta _audfq0
     lda SAMPLE_CXVX_TABLE,y
+    pha
+    ldx #0
+    jsr _tm_volume
     sta audvx
+    pla
     lsr
     lsr
     lsr
@@ -150,6 +177,8 @@ _tm_adsr_1:
     ldx _channel_decay_shift+1
     jsr _tm_adsr_index
     lda BASIC_ADSR,y
+    ldx #1
+    jsr _tm_volume
     sta audvx+1
     inc _channel_ticks+1
     bne :+
@@ -170,11 +199,122 @@ _tm_adsr_0:
     ldx _channel_decay_shift
     jsr _tm_adsr_index
     lda BASIC_ADSR,y
+    ldx #0
+    jsr _tm_volume
     sta audvx
     inc _channel_ticks
     bne :+
     dec _channel_ticks        ; hold at 255 rather than wrap
 :   rts
+
+; Bent notes: _tm_bend replaces the table lookups, then this is the same as the flat
+; and ring tuning above.
+_tm_bend_1:
+    jsr _tm_bend
+    lda SCALE_AUDCX_TIUNA,y
+    sta audcx+1
+    lda bend_fraq
+    ldx _channel_tuning+1
+    bne @flat
+    sta _audfq1
+    lda bend_freq
+    sta _audf1
+    jmp _tm_adsr_1
+@flat:
+    asl                       ; carry set if the fraction rounds up
+    lda #0
+    sta _audq1
+    sta _audfq1
+    adc bend_freq
+    sta _audf1
+    jmp _tm_adsr_1
+
+; Bent notes: _tm_bend replaces the table lookups, then this is the same as the flat
+; and ring tuning above.
+_tm_bend_0:
+    jsr _tm_bend
+    lda SCALE_AUDCX_TIUNA,y
+    sta audcx
+    lda bend_fraq
+    ldx _channel_tuning
+    bne @flat
+    sta _audfq0
+    lda bend_freq
+    sta _audf0
+    jmp _tm_adsr_0
+@flat:
+    asl                       ; carry set if the fraction rounds up
+    lda #0
+    sta _audq0
+    sta _audfq0
+    adc bend_freq
+    sta _audf0
+    jmp _tm_adsr_0
+
+; Bend a note. Y = note, A = bend in 1/8 semitones, signed. Returns the semitone at or
+; below the target in Y, and its period less 0..7 eighths of a semitone in
+; bend_freq/bend_fraq. Clamped to the first and last notes. Clobbers A, X.
+_tm_bend:
+    sta bend_temp
+    and #7
+    sta bend_steps
+    sty bend_freq
+    lda bend_temp
+    .repeat 3                 ; whole semitones, rounded down
+    cmp #$80
+    ror
+    .endrepeat
+    clc
+    adc bend_freq
+    bmi @low
+    beq @low
+    cmp #NOTE_SAMPLE
+    bcc @note
+    lda #NOTE_SAMPLE - 1
+    bne @clamp                ; always
+@low:
+    lda #NOTE_C_1
+@clamp:
+    ldx #0
+    stx bend_steps
+@note:
+    tay
+    lda #0
+    sta bend_temp             ; high byte of delta * steps / 8, low byte in A
+    .repeat 3
+    lsr bend_steps
+    bcc :+
+    clc
+    adc SCALE_DELTALO_TIUNA,y
+    tax
+    lda bend_temp
+    adc SCALE_DELTAHI_TIUNA,y
+    sta bend_temp
+    txa
+:   lsr bend_temp
+    ror
+    .endrepeat
+    sta bend_fraq
+    sec
+    lda SCALE_FRAQ_TIUNA,y
+    sbc bend_fraq
+    sta bend_fraq
+    lda SCALE_AUDFX_TIUNA,y
+    sbc bend_temp
+    sta bend_freq
+    rts
+
+; Scale a level by the channel volume. A = level in the low nibble, high nibble ignored, X = channel.
+; Returns AUDV in A; clobbers X.
+_tm_volume:
+    asl
+    asl
+    asl
+    asl
+    ora _channel_volume,x
+    tax
+    lda VOLUME_TABLE,x
+    rts
 
 ; Envelope index for a note: A = ticks since the note started, X = decay shift
 ; (set per note by update_channels, see ADSR_* in tiamat.h). The attack steps
@@ -786,3 +926,187 @@ ADSR_ATTACK_TICKS = 4
 BASIC_ADSR:
     .byte 5,10,15,15,15,12,12,12,8,7,6,5,4,3,2,1,0,0,0,0,0,0
 ADSR_LAST = * - BASIC_ADSR - 1
+
+; period change for one semitone up, for pitch bend (see encode_deltas in
+; scripts/tiamat_compile_pitch_table.py)
+_SCALE_DELTALO_TIUNA:
+SCALE_DELTALO_TIUNA = _SCALE_DELTALO_TIUNA - 1
+    .byte 188 ; C_1 (0)
+    .byte 163 ; C#1 (1)
+    .byte 140 ; D_1 (2)
+    .byte 118 ; D#1 (3)
+    .byte 97 ; E_1 (4)
+    .byte 77 ; F_1 (5)
+    .byte 58 ; F#1 (6)
+    .byte 40 ; G_1 (7)
+    .byte 24 ; G#1 (8)
+    .byte 8 ; A_1 (9)
+    .byte 249 ; A#1 (10)
+    .byte 235 ; B_1 (11)
+    .byte 222 ; C_2 (12)
+    .byte 209 ; C#2 (13)
+    .byte 198 ; D_2 (14)
+    .byte 187 ; D#2 (15)
+    .byte 176 ; E_2 (16)
+    .byte 166 ; F_2 (17)
+    .byte 157 ; F#2 (18)
+    .byte 148 ; G_2 (19)
+    .byte 140 ; G#2 (20)
+    .byte 132 ; A_2 (21)
+    .byte 124 ; A#2 (22)
+    .byte 117 ; B_2 (23)
+    .byte 111 ; C_3 (24)
+    .byte 104 ; C#3 (25)
+    .byte 99 ; D_3 (26)
+    .byte 93 ; D#3 (27)
+    .byte 200 ; E_3 (28)
+    .byte 174 ; F_3 (29)
+    .byte 150 ; F#3 (30)
+    .byte 127 ; G_3 (31)
+    .byte 106 ; G#3 (32)
+    .byte 85 ; A_3 (33)
+    .byte 66 ; A#3 (34)
+    .byte 48 ; B_3 (35)
+    .byte 31 ; C_4 (36)
+    .byte 15 ; C#4 (37)
+    .byte 0 ; D_4 (38)
+    .byte 241 ; D#4 (39)
+    .byte 228 ; E_4 (40)
+    .byte 215 ; F_4 (41)
+    .byte 203 ; F#4 (42)
+    .byte 191 ; G_4 (43)
+    .byte 180 ; G#4 (44)
+    .byte 170 ; A_4 (45)
+    .byte 161 ; A#4 (46)
+    .byte 200 ; B_4 (47)
+    .byte 175 ; C_5 (48)
+    .byte 150 ; C#5 (49)
+    .byte 128 ; D_5 (50)
+    .byte 106 ; D#5 (51)
+    .byte 86 ; E_5 (52)
+    .byte 66 ; F_5 (53)
+    .byte 48 ; F#5 (54)
+    .byte 31 ; G_5 (55)
+    .byte 15 ; G#5 (56)
+    .byte 0 ; A_5 (57)
+    .byte 241 ; A#5 (58)
+    .byte 228 ; B_5 (59)
+    .byte 215 ; C_6 (60)
+    .byte 203 ; C#6 (61)
+    .byte 191 ; D_6 (62)
+    .byte 181 ; D#6 (63)
+    .byte 171 ; E_6 (64)
+    .byte 161 ; F_6 (65)
+    .byte 152 ; F#6 (66)
+    .byte 143 ; G_6 (67)
+    .byte 135 ; G#6 (68)
+    .byte 128 ; A_6 (69)
+    .byte 120 ; A#6 (70)
+    .byte 114 ; B_6 (71)
+    .byte 107 ; C_7 (72)
+    .byte 101 ; C#7 (73)
+    .byte 95 ; D_7 (74)
+    .byte 90 ; D#7 (75)
+    .byte 85 ; E_7 (76)
+    .byte 80 ; F_7 (77)
+    .byte 76 ; F#7 (78)
+    .byte 71 ; G_7 (79)
+    .byte 67 ; G#7 (80)
+    .byte 64 ; A_7 (81)
+    .byte 60 ; A#7 (82)
+    .byte 57 ; B_7 (83)
+
+_SCALE_DELTAHI_TIUNA:
+SCALE_DELTAHI_TIUNA = _SCALE_DELTAHI_TIUNA - 1
+    .byte 1 ; C_1 (0)
+    .byte 1 ; C#1 (1)
+    .byte 1 ; D_1 (2)
+    .byte 1 ; D#1 (3)
+    .byte 1 ; E_1 (4)
+    .byte 1 ; F_1 (5)
+    .byte 1 ; F#1 (6)
+    .byte 1 ; G_1 (7)
+    .byte 1 ; G#1 (8)
+    .byte 1 ; A_1 (9)
+    .byte 0 ; A#1 (10)
+    .byte 0 ; B_1 (11)
+    .byte 0 ; C_2 (12)
+    .byte 0 ; C#2 (13)
+    .byte 0 ; D_2 (14)
+    .byte 0 ; D#2 (15)
+    .byte 0 ; E_2 (16)
+    .byte 0 ; F_2 (17)
+    .byte 0 ; F#2 (18)
+    .byte 0 ; G_2 (19)
+    .byte 0 ; G#2 (20)
+    .byte 0 ; A_2 (21)
+    .byte 0 ; A#2 (22)
+    .byte 0 ; B_2 (23)
+    .byte 0 ; C_3 (24)
+    .byte 0 ; C#3 (25)
+    .byte 0 ; D_3 (26)
+    .byte 0 ; D#3 (27)
+    .byte 1 ; E_3 (28)
+    .byte 1 ; F_3 (29)
+    .byte 1 ; F#3 (30)
+    .byte 1 ; G_3 (31)
+    .byte 1 ; G#3 (32)
+    .byte 1 ; A_3 (33)
+    .byte 1 ; A#3 (34)
+    .byte 1 ; B_3 (35)
+    .byte 1 ; C_4 (36)
+    .byte 1 ; C#4 (37)
+    .byte 1 ; D_4 (38)
+    .byte 0 ; D#4 (39)
+    .byte 0 ; E_4 (40)
+    .byte 0 ; F_4 (41)
+    .byte 0 ; F#4 (42)
+    .byte 0 ; G_4 (43)
+    .byte 0 ; G#4 (44)
+    .byte 0 ; A_4 (45)
+    .byte 0 ; A#4 (46)
+    .byte 1 ; B_4 (47)
+    .byte 1 ; C_5 (48)
+    .byte 1 ; C#5 (49)
+    .byte 1 ; D_5 (50)
+    .byte 1 ; D#5 (51)
+    .byte 1 ; E_5 (52)
+    .byte 1 ; F_5 (53)
+    .byte 1 ; F#5 (54)
+    .byte 1 ; G_5 (55)
+    .byte 1 ; G#5 (56)
+    .byte 1 ; A_5 (57)
+    .byte 0 ; A#5 (58)
+    .byte 0 ; B_5 (59)
+    .byte 0 ; C_6 (60)
+    .byte 0 ; C#6 (61)
+    .byte 0 ; D_6 (62)
+    .byte 0 ; D#6 (63)
+    .byte 0 ; E_6 (64)
+    .byte 0 ; F_6 (65)
+    .byte 0 ; F#6 (66)
+    .byte 0 ; G_6 (67)
+    .byte 0 ; G#6 (68)
+    .byte 0 ; A_6 (69)
+    .byte 0 ; A#6 (70)
+    .byte 0 ; B_6 (71)
+    .byte 0 ; C_7 (72)
+    .byte 0 ; C#7 (73)
+    .byte 0 ; D_7 (74)
+    .byte 0 ; D#7 (75)
+    .byte 0 ; E_7 (76)
+    .byte 0 ; F_7 (77)
+    .byte 0 ; F#7 (78)
+    .byte 0 ; G_7 (79)
+    .byte 0 ; G#7 (80)
+    .byte 0 ; A_7 (81)
+    .byte 0 ; A#7 (82)
+    .byte 0 ; B_7 (83)
+
+; AUDV for (level << 4) | channel volume
+VOLUME_TABLE:
+    .repeat 16, LEVEL
+    .repeat 16, VOL
+    .byte (LEVEL * (VOL + 1)) >> 4
+    .endrepeat
+    .endrepeat

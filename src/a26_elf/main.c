@@ -810,7 +810,9 @@ int elf_main(uint32_t* args)
             int state = compile_token();
             if (state <= 0) {
                 clear_mode(MF_UPDATE);
-                set_mode(MF_SWAP);
+                if (state == 0) {
+                    set_mode(MF_SWAP);
+                } // else it failed, keep the last program
             }
 
         } else {
@@ -850,6 +852,7 @@ int elf_main(uint32_t* args)
 
         // compute audio while the ARM is free; only bus writes after overblank
         if (test_mode(MF_PLAY)) {
+            update_controls();
             update_audio();
         } else {
             clear_audio();

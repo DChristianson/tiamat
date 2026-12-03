@@ -162,6 +162,12 @@ static void init_all_notes() {
         snprintf(_ALL_NOTES[n], 4, "ch%02d", channel_idx);
         n++;
     }
+    snprintf(_ALL_NOTES[n], 4, "ben"); // ILT_BEND
+    n++;
+    snprintf(_ALL_NOTES[n], 4, "fre"); // ILT_FREQ
+    n++;
+    snprintf(_ALL_NOTES[n], 4, "vol"); // ILT_VOLUME
+    n++;
     while (n < 256) {
         snprintf(_ALL_NOTES[n], 4, "x%02x", n);
         n++;
@@ -193,7 +199,35 @@ struct PlaybackState {
     uint16_t timer;
     uint8_t stack_depth;
     Cursor source_pos;
+    int8_t bend;
+    uint8_t volume;
+    uint8_t adsr;
 };
+
+/* Scripted paddles, from source comments like "; INPUT: 60 16 31": from frame 60 p0 is 16
+   and p1 is 31. Frames must be in order. */
+#define MAX_INPUTS 64
+struct Input {
+    int frame;
+    uint8_t value[2];
+};
+static struct Input inputs[MAX_INPUTS];
+static int num_inputs = 0;
+
+static bool parse_inputs(const char *src) {
+    for (const char *p = src; (p = strstr(p, "; INPUT:")) != NULL; p++) {
+        int frame, p0, p1;
+        if (num_inputs == MAX_INPUTS
+            || sscanf(p, "; INPUT: %d %d %d", &frame, &p0, &p1) != 3
+            || p0 < 0 || p0 > 31 || p1 < 0 || p1 > 31
+            || frame < (num_inputs > 0 ? inputs[num_inputs - 1].frame + 1 : 0)) {
+            fprintf(stderr, "Error: bad INPUT line %d\n", num_inputs + 1);
+            return false;
+        }
+        inputs[num_inputs++] = (struct Input){ frame, { p0, p1 } };
+    }
+    return true;
+}
 
 int main(int argc, char *argv[]) {
     init_all_notes();
@@ -240,7 +274,11 @@ int main(int argc, char *argv[]) {
             }
         }
     }
+    const bool inputs_ok = parse_inputs((const char *)src);
     free(src);
+    if (!inputs_ok) {
+        return 2;
+    }
     if (error_code != 0) {
         fprintf(stderr, "Error %d: %s 0x%02x at index %d\n", error_code, _ERROR_CODES[error_code], error_op, error_index);
         return 1;
@@ -294,6 +332,10 @@ int main(int argc, char *argv[]) {
                 printf("IL_OP_SUB_SEMI\n");
             } else if (c == IL_OP_SET) {
                 printf("IL_OP_SET\n");
+            } else if (c == IL_OP_BEND) {
+                printf("IL_OP_BEND\n");
+            } else if (c == IL_OP_BEND_WIDE) {
+                printf("IL_OP_BEND_WIDE\n");
             } else if (c == IL_OP_SET_OCTAVE) {
                 printf("IL_OP_SET_OCTAVE\n");
             } else {
@@ -314,12 +356,17 @@ int main(int argc, char *argv[]) {
     printf("Channel 0 queue_offset: %d\n", queue_offset(channel_playback_queue[0]));
     printf("Channel 1 queue_offset: %d\n", queue_offset(channel_playback_queue[1]));
     
+    int next_input = 0;
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
+        if (next_input < num_inputs && inputs[next_input].frame == cycle) {
+            memcpy(global_inputs, inputs[next_input++].value, sizeof(global_inputs));
+        }
         // iterate playback engine
         const int num_playing = update_channels();
         if (num_playing == 0) {
             break;
         }
+        update_controls();
         for (int ch = 0; ch < MAX_CHANNELS; ch++) {
             const CycleActivation *frame = channel_cycle_frame[ch];
             struct PlaybackState *state = &playback_capture[cycle * MAX_CHANNELS + ch];
@@ -331,13 +378,19 @@ int main(int argc, char *argv[]) {
             state->timer = channel_timer[ch];
             state->stack_depth = stack_depth(frame, ch);
             state->source_pos = channel_playback_cursor[ch];
+            state->bend = channel_bend[ch];
+            state->volume = channel_volume[ch];
+            state->adsr = channel_adsr[ch];
             if (channel_ticks[ch] != 0xff) {
                 channel_ticks[ch]++;
             }
         }
     }
 
-    // emit detailed playback capture
+    // emit detailed playback capture; controls are only logged when they change
+    int last_volume[MAX_CHANNELS] = { VOLUME_MAX, VOLUME_MAX };
+    int last_bend[MAX_CHANNELS] = { 0 };
+    int last_adsr[MAX_CHANNELS] = { 0 };
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
         int num_playing = 0;
         for (int ch = 0; ch < MAX_CHANNELS; ch++) {
@@ -346,6 +399,18 @@ int main(int argc, char *argv[]) {
                 continue;
             }
             num_playing++;
+            if (state->volume != last_volume[ch]) {
+                last_volume[ch] = state->volume;
+                printf("%03d: ch%d volume %d\n", cycle, ch, last_volume[ch]);
+            }
+            if (state->adsr != last_adsr[ch]) {
+                last_adsr[ch] = state->adsr;
+                printf("%03d: ch%d adsr %d\n", cycle, ch, last_adsr[ch]);
+            }
+            if (state->bend != last_bend[ch]) {
+                last_bend[ch] = state->bend;
+                printf("%03d: ch%d bend %+.3f semitones\n", cycle, ch, (double)last_bend[ch] / BEND_STEPS);
+            }
             if (state->ticks != 0) {
                 continue; // only log on first tick of a note for readability
             }

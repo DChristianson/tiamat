@@ -1,0 +1,27 @@
+Source code (19 bytes):
+-----------
+[freq=12 c4]@2 d4
+
+
+
+Compiled output (14 bytes):
+---------------
+000: IL_CYCLE speed: 0.500, count: 1, skip: 0
+005: IL_OP_SET
+006: EVENT code: 126 = fre
+007: EVENT code: 108 = #12
+008: EVENT code: 37 =  c4
+009: IL_BCNE offset: 5
+012: EVENT code: 39 =  d4
+013: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: ch0 bend +6.000 semitones
+000: Ch0:  c4 Co: 000 Sp:0.500 Ti:000 Tm:0f00 Sd:1 Sp:00/09
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+120: ch0 bend +0.000 semitones
+120: Ch0:  d4 Co: -03 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:00/15
+180: END

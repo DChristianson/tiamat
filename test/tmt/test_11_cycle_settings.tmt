@@ -1,0 +1,134 @@
+;
+; Settings inside cycles and alternators: they take no time and are not counted
+; as notes. key, scale, adsr and tuning last until changed (see test_12 for the
+; scope of vol, bend and freq).
+;
+
+;-------------------------------------------------
+; TEST: setting first in a cycle
+[scale=1 c4 d4]
+
+;-------------------------------------------------
+; TEST: setting between notes
+[c4 scale=1 d4]
+
+;-------------------------------------------------
+; TEST: setting last in a cycle
+[c4 d4 scale=1]
+
+;-------------------------------------------------
+; TEST: two settings in a cycle
+[c4 scale=1 key=d4 1]
+
+;-------------------------------------------------
+; TEST: settings before one note
+[scale=1 vol=4 c4]
+
+;-------------------------------------------------
+; TEST: setting in a nested cycle
+[[c4 scale=1 d4] e4]
+
+;-------------------------------------------------
+; TEST: setting before a nested cycle
+[scale=1 [c4 d4]]
+
+;-------------------------------------------------
+; TEST: setting in a multiplied cycle
+[adsr=1 c4 d4]*2
+
+;-------------------------------------------------
+; TEST: setting in a repeated cycle
+[c4 adsr=1 d4]!2
+
+;-------------------------------------------------
+; TEST: setting in a stretched cycle
+[adsr=1 c4 d4]@2
+
+;-------------------------------------------------
+; TEST: scale set in a cycle lasts
+[scale=1 2] 2
+
+;-------------------------------------------------
+; TEST: only a setting
+[scale=1]
+
+;-------------------------------------------------
+; TEST: only settings
+[scale=1 vol=4]
+
+;-------------------------------------------------
+; TEST: only settings then a note
+[adsr=1 scale=1] c4 2
+
+;-------------------------------------------------
+; TEST: only settings multiplied
+[adsr=1]*2 c4
+
+;-------------------------------------------------
+; TEST: only a setting in a nested cycle takes a share of the time
+[[scale=1] c4]
+
+;-------------------------------------------------
+; TEST: only a setting last in a cycle
+[c4 [scale=1]]
+
+;-------------------------------------------------
+; TEST: empty cycle
+[] c4
+
+;-------------------------------------------------
+; TEST: nested empty cycle
+[[] c4]
+
+;-------------------------------------------------
+; TEST: empty alternator
+<> c4
+
+;-------------------------------------------------
+; TEST: settings on both channels
+ch0:
+[c4 adsr=1 d4]
+ch1:
+[scale=1 e4 f4]
+
+;-------------------------------------------------
+; TEST: only a setting in an alternator
+<scale=1>
+
+;-------------------------------------------------
+; TEST: alternating settings
+[<vol=4 vol=8> c4]!4
+
+;-------------------------------------------------
+; TEST: alternating only settings then a note
+<scale=1 vol=4> c4
+
+;-------------------------------------------------
+; TEST: setting in a cycle in an alternator
+<[adsr=1 c4] d4>!4
+
+;-------------------------------------------------
+; TEST: alternator and setting in a cycle
+[<c4 e4> adsr=1 d4]!2
+
+;-------------------------------------------------
+; TEST: setting between alternators
+<c4 d4> adsr=1 <e4 f4>
+
+;-------------------------------------------------
+; TEST: setting after a note in an alternator is a choice
+<c4 adsr=1 d4>!6
+
+;-------------------------------------------------
+; TEST: setting first in an alternator is a choice
+<adsr=1 c4 d4>!6
+
+;-------------------------------------------------
+; TEST: setting last in an alternator is a choice
+<c4 d4 adsr=1>!6
+
+;-------------------------------------------------
+; TEST: assignment with nothing to assign
+; EXPECT: error - needs a variable and a value
+c4 [=1]
+

@@ -80,7 +80,45 @@ void test_run_cycles(const char * src, int sample_rate, const int *cycle_buffer,
     }
 }
 
+/* a failed compile must not disturb the program that is playing */
+void test_failed_compile(const char *src, const char *bad_src, const int *notes, int count) {
+    uint8_t out[MAX_OUT_BYTES];
+    uint8_t backup[MAX_OUT_BYTES];
+    uint8_t src_index[SOURCE_INDEX_SIZE];
+    printf("Running test '%s' then failing to compile '%s'\n", src, bad_src);
+    if (compile_source(src, out, backup, src_index) != 0) {
+        printf("%s: compile error %d\n", src, error_code);
+        failures++;
+        return;
+    }
+    swap_code_buffers();
+    reset_playback_state();
+    update_channels();
+    token_src = (const uint8_t *)bad_src;
+    reset_compiler_state();
+    while (compile_token() > 0) {}
+    if (error_code == 0) {
+        printf("%s: expected a compile error\n", bad_src);
+        failures++;
+    }
+    swap_code_buffers();
+    for (int i = 0; i < count; i++) {
+        // both channels, one pass per step
+        reset_playback_state();
+        update_channels();
+        if (channel_note[0] != notes[0] || channel_note[1] != notes[1]) {
+            printf("%s: pass %d plays %d %d\n", src, i, channel_note[0], channel_note[1]);
+            failures++;
+        }
+        while (update_channels() > 0) {}
+    }
+}
+
 int main(int argc, char *argv[]) {
+    test_failed_compile("ch0: c4 ch1: e4", "[<bend=0 bend=-5 bend=5> c4]*4", (const int[]){C_4, E_4}, 3);
+    test_failed_compile("c4", "[c4 d4", (const int[]){C_4, 0}, 3);
+    test_failed_compile("c4", "ch1: c4 c4 c4 [bend=-5]", (const int[]){C_4, 0}, 3);
+
     // basic notes and cycles
     test_run_cycles("c4", 1, (const int[]){C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4, C_4}, 10);
     test_run_cycles("e4", 1, (const int[]){E_4, E_4, E_4, E_4, E_4, E_4, E_4, E_4, E_4, E_4}, 10);

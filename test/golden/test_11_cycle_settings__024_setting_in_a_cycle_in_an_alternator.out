@@ -1,0 +1,34 @@
+Source code (20 bytes):
+-----------
+<[adsr=1 c4] d4>!4
+
+
+
+Compiled output (38 bytes):
+---------------
+000: IL_CYCLE speed: 1.000, count: 4, skip: 0
+005: IL_ALTER modulus: 2, index: 0
+008: IL_DBCNE offset: 25, next_source_pos: 00/12
+013: IL_CYCLE speed: 1.000, count: 1, skip: 0
+018: IL_OP_SET
+019: EVENT code: 116 = ads
+020: EVENT code: 97 = #01
+021: EVENT code: 37 =  c4
+022: IL_BCNE offset: 18
+025: IL_DBCNE offset: 31, next_source_pos: 00/14
+030: EVENT code: 39 =  d4
+031: IL_BCNE offset: 8
+034: IL_BCNE offset: 5
+037: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: ch0 adsr 1
+000: Ch0:  c4 Co: 000 Sp:1.000 Ti:000 Tm:0780 Sd:3 Sp:00/09
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:0f00 Sd:2 Sp:00/13
+120: Ch0:  c4 Co: 000 Sp:1.000 Ti:000 Tm:1680 Sd:3 Sp:00/09
+180: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:1e00 Sd:2 Sp:00/13
+240: END

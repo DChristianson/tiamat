@@ -232,12 +232,9 @@ void repl_delete_line(void)
             src = repl_cell_ptr(i + 1, 0);
             memcpy(dst, src, (size_t)REPL_BUFFER_COLS);
 #ifdef __TRACK_ROW_STATUS__
-            *(row_status + i + 1) = 1; /* mark row as modified */
+            *(row_status + i) = 1; /* mark row as modified */
 #endif
         }
-#ifdef __TRACK_ROW_STATUS__
-        *(row_status + repl_cursor.row + 1) = 1; /* mark row as modified */
-#endif
     }
     /* fill last row with spaces */
     lastrow = repl_cell_ptr(REPL_BUFFER_ROWS - 1, 0);
@@ -269,10 +266,12 @@ void repl_process_key(uint8_t key)
     
     if (test_mode(MF_ESCAPE)) {
         if (editor_command == 'd') {
-             /* If we're already in escape mode for the delete command, treat this as a confirmation and delete the line. */
-            repl_delete_line();
+            /* Delete the line only on a second 'd'; any other key cancels. */
             clear_mode(MF_ESCAPE);
             editor_command = 0;
+            if (key == 'd' || key == 'D') {
+                repl_delete_line();
+            }
             return;
         }
         if (editor_command == 'c') {
@@ -324,6 +323,7 @@ void repl_process_key(uint8_t key)
             case 'd':
                 // delete current line
                 // await confirmation (second 'd') to avoid accidents
+                editor_command = 'd';
                 set_mode(MF_ESCAPE);
                 return;
 
