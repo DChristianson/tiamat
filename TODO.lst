@@ -53,12 +53,14 @@ DONE
  - glitches
    - in elf driver, loading of sample programs w capital letters can trigger events
    - in 7800, lower and upper case letters indistinguishable
+   - in 7800 it looks like the cursor is off by a note (look at any short sequence)
    - example 2 doesn't play or display right
    - example 3 may not be right (multiply working right?)
    - example 4 doesn't play right (choose not properly implemented)
    - ELF playback is not correct (slows down)
    - runs super fast in gopher
    - some notes seem off
+   - demos could be pruned
  - display glitches
    - cursor not updating
    - example 3 doesn't display right 
@@ -95,6 +97,13 @@ DONE
      - load examples?
    - tiamat x-5 7800 version
    - tiamat x-2 program to force tia counter distortion experience
+   - tiamat x-1 full repl
+     - handle del vs backspace, etc
+     - handle control chars?
+   - tiamat x-8 paddle / keypad support
+   - tiamat x-9 super repl
+     - advanced edits: clear program, clear lines, undo
+     - on screen viz
  - display
    - wider kernel practical? https://forums.atariage.com/topic/317204-36-character-kernel-redux
  - 7800 version
@@ -119,7 +128,14 @@ DONE
    - runs way too slow when playback cursors are enabled
    - input vars
      - paddle
+   - save/load songs and examples
+ - 7800 webapp
+   - input vars
+     - paddle
    - webpage is a bit jumpy
+   - sample song database = macro tank
+    - manageable via web
+    - download songs from internet
  - stella emulator support
    - scroll lock in stella
    - ui button is in wrong place 
@@ -152,6 +168,8 @@ DONE
     - semitone arithmetic
     - octave arithmetic
     - paddle input
+    - master volume
+    - frequency set
  - calibration
    - implement phase accumulator
  - testing gauntlet 
@@ -188,20 +206,8 @@ DONE
    - in .a26 demo frame rate not stable with tones
 MVP
  - 7800 glitches
-   - the cursor is off by a note (look at any short sequence)
    - library examples could be better
    - generally need way more examples
-   - demos could be pruned
- - 7800 version
- - 7800 webapp
-   - have 7800 palette track with html
-   - save/load songs and examples
-   - sample song database
-    - manageable via web
-    - download songs from internet
-   - waveform tweaking
-   - sample management
-    - download sound banks from internet
  - a26_elf version 
    - arpeggio example is not working right?
  - standard samples
@@ -210,6 +216,11 @@ MVP
    - breakbeats
    - 90s riff
    - samba hit
+ - 7800 webapp
+   - have 7800 palette track with html
+   - waveform tweaking
+   - sample management
+    - download sound banks from internet
  - code
    - c code: get rid of warnings
    - cc65: nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
@@ -220,22 +231,12 @@ MVP
    - within ELF split compile / repl / audio responsibilities
    - ci/cd system that can autobuild website
  - intermediate language operators
-    - volume
-      - per note volume
-      - master volume
-    - frequency set
-    - sample db
-    - standard waveforms db
-    - arpeggio
+    - volume per note
+    - special way to access sample db (bank switching?)
+    - special way access standard waveforms db (bank switching?)
+    - arpeggio operator
     - portamento operator
-    - advanced use of alternator expressions as args
-    - tiuning contrl
-      - define WF
-      - select WF
-      - blend WF
-      - slocum 1,2,3 (note mapped)
-    - bytebeat
-    - effects
+    - effects operator?
       - Compression
       - echo effect
       - Overdrive/Boost
@@ -257,14 +258,7 @@ MVP
    - need to sort out compiler opts
 STRETCH
  - experiments
-   - tiamat x-1 full repl
-     - handle del vs backspace, etc
-     - handle control chars?
    - tiamat x-4 bytebeat function experiment
-   - tiamat x-8 paddle / keypad support
-   - tiamat x-9 super repl
-     - advanced edits: clear program, clear lines, undo
-     - on screen viz
    - tiamat x-N general 6502 support
      - POKEY / Atari 8-bit
      - UM6561
@@ -275,6 +269,13 @@ STRETCH
     - keypad input
     - user defined variable
     - call named seq
+    - use of alternator expressions as args
+    - tiuning contrl within language
+      - define WF
+      - select WF
+      - blend WF
+      - slocum 1,2,3 (note mapped)
+    - define bytebeat within language
  - stella emulator support
    - tilde key is overloaded
    - fry is too close to delete
