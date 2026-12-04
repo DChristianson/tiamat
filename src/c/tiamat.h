@@ -158,6 +158,7 @@
 #define ERROR_PARSE_TREE_OVERFLOW 6
 #define ERROR_UNMATCHED_CLOSE 7
 #define ERROR_PROGRAM_TOO_LARGE 8
+#define ERROR_NUMBER_OUT_OF_RANGE 9 // a number above 15, a count of 0, or a repeat count above 127
 
 /* upper bound on IL bytes a single token can emit (alternator open + branch + wrapped
    skip, or closing operators + IL_STOP); compilation stops this far short of capacity */

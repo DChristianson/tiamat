@@ -41,6 +41,10 @@ ch1:
 [ a5 b5 ]
 
 ;-------------------------------------------------
+; TEST: octave 0 is a rest
+[c0 d0 b0 c1]
+
+;-------------------------------------------------
 ; TEST:  double channel
 ; EXPECT: error - ch1 assigned twice
 

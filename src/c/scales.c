@@ -354,7 +354,11 @@ uint8_t mod(int8_t value, uint8_t modulus) {
     } else if (modulus == 15) {
         return MOD_15[index];
     }
-    return 0;
+    // no table for 10 or 16 and up: subtract (at most 25 times, since modulus > 9)
+    while (index >= modulus) {
+        index -= modulus;
+    }
+    return index;
 }
 
 pitch_interval_t scale_add(pitch_interval_t a, pitch_interval_t b, uint8_t scale) {

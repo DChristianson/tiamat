@@ -518,8 +518,15 @@ token_code_t parse_token() {
             } else {
                 return 0; // invalid character in number
             }
+            if (v > ILT_RELATIVE_NOTE_RANGE_MASK) {
+                break; // stop before v can wrap
+            }
         }
-        v = v & 0x0f; // limit relative note bend to 4 bits
+        if (v > ILT_RELATIVE_NOTE_RANGE_MASK) {
+            // a number event holds 0..15; compile_token stops on the error
+            error(ERROR_NUMBER_OUT_OF_RANGE, 0, token_src_index);
+            return 0;
+        }
         return ILT_RELATIVE_NOTE_RANGE_START + v;
     }
 
@@ -582,7 +589,10 @@ token_code_t parse_token() {
         // assigning a note value based on c4
         // could use a relative value based on current key but would need to do scale math
         octave = 3; // default octave-1
-        if (c >= '0' && c <= '9') {
+        if (c == '0') {
+            return 0; // octave 0 is below the note range: a rest
+        }
+        if (c >= '1' && c <= '9') {
             octave = c - '0' - 1;
         }
         v += MUL_12[octave];
@@ -705,6 +715,10 @@ static int8_t apply_operator(token_code_t op) {
         multiplier = output_queue[--output_queue_length];
         TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
+        if (multiplier == 0) {
+            error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index);
+            return -1;
+        }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, reduce cycle speed */
@@ -743,12 +757,20 @@ static int8_t apply_operator(token_code_t op) {
         multiplier = output_queue[--output_queue_length];
         TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
+        if (multiplier == 0) {
+            error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index);
+            return -1;
+        }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase count, leave speed */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
             TIAMAT_DEBUG("repeat: existing cycle at offset %d, speed=%d, count=%d, multiplier=%d\n", bcne->offset, cycle->speed, cycle->count, multiplier);
             TIAMAT_ASSERT(cycle == (Cycle *)(parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue)); // sanity check
+            if (cycle->count > 127 / multiplier) {
+                error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index); // count is an int8_t
+                return -1;
+            }
             cycle->count = cycle->count * multiplier;
         } else {
             /* create a new cycle with one event */
@@ -783,6 +805,10 @@ static int8_t apply_operator(token_code_t op) {
         multiplier = output_queue[--output_queue_length];
         TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
+        if (multiplier == 0) {
+            error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index);
+            return -1;
+        }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase cycle speed and number of repetitions */
@@ -791,6 +817,10 @@ static int8_t apply_operator(token_code_t op) {
             TIAMAT_DEBUG("current cycle = %p, prior event offset = %d\n", (void *)cycle_sp->cycle, parse_tree[cycle_sp->parse_tree_offset - 2]);
             TIAMAT_ASSERT(cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->speed = cycle_speed_mul(cycle->speed, multiplier);
+            if (cycle->count > 127 / multiplier) {
+                error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index); // count is an int8_t
+                return -1;
+            }
             cycle->count = cycle->count * multiplier;
         } else {
             /* create a new cycle with one event */
@@ -1000,6 +1030,9 @@ int8_t compile_token() {
 TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=%d, cycle_sp=%d\n", token, token_src_index, output_queue_length, operator_sp, (int)(cycle_sp - parse_stack));
     // parse the token into a canonical 8-bit token code
     token_code = parse_token();
+    if (error_code) {
+        return -1;
+    }
 
     if (token_code == TOKEN_CODE_CLOSE_ALTER || token_code == TOKEN_CODE_CLOSE_CYCLE) {
         uint8_t open_token = (token_code == TOKEN_CODE_CLOSE_ALTER) ? TOKEN_CODE_OPEN_ALTER : TOKEN_CODE_OPEN_CYCLE;
@@ -1652,11 +1685,11 @@ int8_t update_channels() {
                 next->speed = frame->speed; // inherit parent speed
                 if (*index_ptr == 0xff) {
                     // random switch, pick a random branch
-                    next->count = randbyte();
+                    next->count = mod(randbyte(), modulus);
                 } else {
+                    // the index wraps to 0 above, so it is already below modulus
                     next->count = (*index_ptr)++;
                 }
-                next->count = mod(next->count, modulus);
                 next->skip = frame->skip;
                 next->source_pos = channel_playback_cursor[i];
                 next->outer_volume = SETTINGS_UNSCOPED;

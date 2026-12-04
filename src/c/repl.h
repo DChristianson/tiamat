@@ -43,6 +43,9 @@ extern uint8_t editor_command;
 #define MF_LOAD    0x08
 #define MF_INSERT  0x01
 
+/* Esc L 0-9 loads one of these example programs (example_library.c in each frontend) */
+#define EXAMPLE_LIBRARY_SIZE 10
+
 
 #ifdef __CC65__
 

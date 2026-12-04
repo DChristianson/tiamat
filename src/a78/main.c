@@ -49,7 +49,7 @@ uint8_t randbyte(void) {
 }
 
 
-extern const uint8_t *example_library[];
+extern const uint8_t *example_library[EXAMPLE_LIBRARY_SIZE];
 extern uint8_t progRAM0[MAX_PROGRAM_SIZE];
 extern uint8_t progRAM1[MAX_PROGRAM_SIZE];
 

@@ -126,7 +126,8 @@ static const char *const _ERROR_CODES[] = {
     "operator stack overflow",
     "parse tree overflow",
     "unmatched close",
-    "program too large"
+    "program too large",
+    "number out of range"
 };
 
 char _ALL_NOTES[256][4];

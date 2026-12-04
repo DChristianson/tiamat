@@ -3,7 +3,7 @@
 
 extern void reset_compiler_state();
 extern void refresh_source_display();
-extern const uint8_t *example_library[];
+extern const uint8_t *example_library[EXAMPLE_LIBRARY_SIZE];
 
 /* Contiguous storage and runtime pointers */
 #ifndef __CC65__
@@ -37,7 +37,7 @@ void repl_init(void)
     viewport_bottom_row = REPL_VIEWPORT_ROWS - 1;
     repl_cursor.row = 0;
     repl_cursor.col = 0;
-    editor_mode = 0;
+    editor_mode = MF_INSERT; /* insert by default; also stops playback */
 }
 
 static inline int16_t repl_display_index(int8_t r, int8_t c)
@@ -258,7 +258,8 @@ void repl_process_key(uint8_t key)
         clear_mode(MF_LOAD);
         if (key >= '0' && key <= '9') {
             index = key - '0';
-            repl_init();
+            if (index >= EXAMPLE_LIBRARY_SIZE || !example_library[index]) return;
+            repl_init(); /* stops playback */
             repl_load_data(example_library[index]);
         }
         return;
@@ -381,7 +382,7 @@ void repl_process_key(uint8_t key)
             return;
 
         default:
-            if (editor_mode) {
+            if (test_mode(MF_INSERT)) {
                 repl_insert_at_cursor(key);
             } else {
                 repl_set_char(repl_cursor.row, repl_cursor.col, key);
@@ -394,6 +395,8 @@ void repl_process_key(uint8_t key)
 
 void repl_load_data(const uint8_t *data) {
     uint8_t key;
+    uint8_t mode = editor_mode;
+    clear_mode(MF_INSERT); /* type the text over the blank buffer */
     // load starter message into sourceRAM and display
     while (1) {
         key = *(data++);
@@ -402,4 +405,5 @@ void repl_load_data(const uint8_t *data) {
         }
         repl_process_key(key);
     }
+    editor_mode = mode;
 }

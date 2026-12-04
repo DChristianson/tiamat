@@ -158,7 +158,10 @@ int main(void) {
     expect_next_token_value("13", 0x6d);
     expect_next_token_value("14", 0x6e);
     expect_next_token_value("15", 0x6f);
-    expect_next_token_value("16", 0x60);
+    /* a number event holds 0..15: 16 is an error, not 0 */
+    expect_next_token_value("16", 0);
+    assert(error_code == ERROR_NUMBER_OUT_OF_RANGE);
+    error_code = 0;
 
     /* Channel samples. */
     expect_next_token_value("ch0", 0x78);

@@ -1,0 +1,6 @@
+Error 9: number out of range 0x00 at index 7
+Source code (9 bytes):
+-----------
+[c4]*16
+
+
