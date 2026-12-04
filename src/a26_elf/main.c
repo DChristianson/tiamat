@@ -224,7 +224,7 @@ uint8_t txtColorRAM[NUM_OF_ROWS] = {  [ 0 ... (NUM_OF_ROWS - 1) ] = TEXT_COLOR_0
 
 
 __attribute__((optimize("O3","no-tree-loop-distribute-patterns")))
-RAM_FUNC void scroll_video_ram(){
+RAM_FUNC void scroll_video_ram(void){
   uint32_t *dst = (uint32_t *)&videoRAM[0];
   uint32_t *src = (uint32_t *)(dst + (TEXT_HEIGHT * 20 / 4) ); // Offset one text line
 
@@ -690,21 +690,17 @@ const uint8_t _NOTES[] = {
     'c', 'C', 'd', 'D', 'e', 'f', 'F', 'g', 'G', 'a', 'A', 'b'
 };
 
-const uint8_t mod10(uint8_t val) {
-    return (val%10 + 10)%10;
-}
-
 // this code can be used by emulators to autodetect KeyPortari
 const uint8_t _AUTODETECT_[] = "KEYPORTARI"; // autodetect code
 
 // get the currently active key and reset it.
-RAM_FUNC uint8_t get_key(){
+RAM_FUNC uint8_t get_key(void){
     char r = active_key;
     active_key = '\0';
     return r;
 }
 
-void refresh_source_display() {
+void refresh_source_display(void) {
     for (uint8_t row = 0; row < NUM_OF_ROWS; row++) {
         if (!row_status[row]) {
             continue;
@@ -719,7 +715,7 @@ void refresh_source_display() {
     }
 } 
 
-void refresh_status_bar() {
+void refresh_status_bar(void) {
     uint8_t col = 0;
     uint8_t row = NUM_OF_ROWS - 1;
 
@@ -767,10 +763,9 @@ void refresh_status_bar() {
 
 }
 
-extern const uint8_t *example_library[EXAMPLE_LIBRARY_SIZE];
-
 int elf_main(uint32_t* args)
 {
+    (void)args;
 
 	// Always reset PC first, cause it's going to be close to the end of the 6507 address space
 	vcsJmp3();

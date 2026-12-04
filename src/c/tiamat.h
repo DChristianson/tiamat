@@ -27,7 +27,7 @@
 #define ILT_RELATIVE_NOTE_RANGE_END 0x70
 #define ILT_RELATIVE_NOTE_RANGE_MASK 0x0f
 
-/* Overlap IL code 0x72 to 0x7 for system variables */
+/* IL codes 0x70 to 0x77 are system variables */
 #define ILT_VAR_RANGE_START 0x70
 #define ILT_VAR_RANGE_END 0x78
 #define ILT_RAND_NOTE 0x70
@@ -41,7 +41,7 @@
 
 /* IL codes 0x78 to 0x7c reserved for channel assignments */
 #define ILT_CHANNEL_RANGE_START 0x78
-#define ILT_CHANNEL_RANGE_END 0x7d
+#define ILT_CHANNEL_RANGE_END 0x7d // exclusive
 
 /* channel controls, the variable range is full */
 #define ILT_BEND 0x7d   // pitch bend, +/-2 semitones
@@ -54,7 +54,7 @@
 #define IL_OP_ADD      (IL_OP | ILF_ADD)
 #define ILF_SUB        0x03
 #define IL_OP_SUB      (IL_OP | ILF_SUB)
-/* note add/sub */
+/* note add/sub, staying in the same octave */
 #define ILF_ADD_MOD    0x04
 #define IL_OP_ADD_MOD  (IL_OP | ILF_ADD_MOD)
 #define ILF_SUB_MOD    0x05
@@ -111,9 +111,8 @@
  * operator codes
  */
 
-// :=*@!-+?
+// binary and unary operators and whitespace; the end is exclusive
 #define TOKEN_CODE_OPERATOR_RANGE_START 0x80
-//:?=+-
 #define TOKEN_CODE_OPERATOR_RANGE_END   0xc0
 
 #define TOKEN_CODE_WHITESPACE      0x80
@@ -121,7 +120,7 @@
 // this may be overly complex/clever, there is purposely a gap in this sequence to allow binary operators to work right
 //  the high 4 bits are used to determine operator precedence
 //  the low 4 bits match the opcode
-//  therefore TOKEN_CODE_ASSIGN has to be 0xb
+//  therefore the low 4 bits of TOKEN_CODE_ASSIGN have to be 0xb
 #define TOKEN_CODE_ASSIGN          0x8b
 
 #define TOKEN_CODE_ADD             0x92
@@ -241,13 +240,13 @@ extern int8_t channel_bend[MAX_CHANNELS];
 extern uint8_t channel_volume[MAX_CHANNELS]; // 0..VOLUME_MAX
 
 void init_context(const uint8_t *src, uint8_t *out_queue, uint8_t *play_buf, uint8_t *src_index, offset_t queue_cap, offset_t line_length);
-void reset_compiler_state();
-void swap_code_buffers();    
-void reset_playback_state();    
-int8_t read_token();
-uint8_t parse_token();
-int8_t compile_token();
-int8_t update_channels();
-void update_controls(); // once per frame, after update_channels and before update_audio
+void reset_compiler_state(void);
+void swap_code_buffers(void);    
+void reset_playback_state(void);    
+int8_t read_token(void);
+uint8_t parse_token(void);
+int8_t compile_token(void);
+int8_t update_channels(void);
+void update_controls(void); // once per frame, after update_channels and before update_audio
 
 #endif /* TIAMAT_H */

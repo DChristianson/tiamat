@@ -5,13 +5,6 @@
 #include "tiamat.h"
 #include "notes.h"
 
-#define STATUS_ROW 23
-
-// define basic types for convenience
-typedef unsigned char byte;	// 8-bit unsigned
-typedef signed char sbyte;	// 8-bit signed
-typedef unsigned short word;	// 16-bit signed
-
 #define MSTAT_VBLANK	0x80
 
 // paddle readings (NMI counts, raw range ~0-42) are clamped to 0..PADDLE_MAX
@@ -27,7 +20,6 @@ typedef unsigned short word;	// 16-bit signed
 extern uint8_t calls;
 extern uint8_t status_row[REPL_BUFFER_COLS];
 #pragma zpsym("calls")
-extern void refresh_source_display();
 
 static uint16_t rng_state = 0xace1u;
 
@@ -49,11 +41,10 @@ uint8_t randbyte(void) {
 }
 
 
-extern const uint8_t *example_library[EXAMPLE_LIBRARY_SIZE];
 extern uint8_t progRAM0[MAX_PROGRAM_SIZE];
 extern uint8_t progRAM1[MAX_PROGRAM_SIZE];
 
-extern uint8_t get_key();
+extern uint8_t get_key(void);
 uint8_t input_code;
 static uint8_t paddle_phase = 0;
 // DLIs counted over the last main loop pass, and DLIs not yet turned into ticks
@@ -65,14 +56,10 @@ static const uint8_t HEX[16] = {
     '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'
 };
 
-void refresh_status_bar() {
+void refresh_status_bar(void) {
     uint8_t col;
-    // uint8_t row;
     uint8_t ch;
     uint8_t note;
-
-    // col = 7;
-    // row = STATUS_ROW;
 
     col = 11;
     status_row[col++] = playback_buffer == progRAM0 ? 'A' : 'B';
@@ -117,52 +104,15 @@ void refresh_status_bar() {
         status_row[REPL_BUFFER_COLS-1] = '<';
     }
 
-
-
-    // // vram_write_char_at(col++, row, ' ');
-    // // vram_write_char_at(col++, row, test_mode(MF_UPDATE) ? 'U' : '.');
-    // // vram_write_char_at(col++, row, test_mode(MF_SWAP) ? 'S' : '.');
-    // // vram_write_char_at(col++, row, test_mode(MF_PLAY) ? '>' : '.');
-    // // vram_write_char_at(col++, row, test_mode(MF_INSERT) ? 'I' : '.');
-    // // vram_write_char_at(col++, row, ' ');
-    // // vram_write_char_at(col++, row, 'M');
-    // // vram_write_uint16(col++, row, output_queue_length);
-    // // col += 4;
-    // // vram_write_char_at(col++, row, ' ');
-    // // if (error_code > 0) {
-    // //     vram_write_char_at(col++, row, 'E');
-    // //     vram_write_uint8(col, row, error_code);
-    // //     col += 3;
-    // // } else {
-    // //     vram_write_str_at(col, row, "    ");
-    // //     col += 4;
-    // // }
-    // // BUGBUG: checking run rate
-    // if (calls == 29) {
-    //     vram_write_char_at(20, row, '=');
-    // } else if (calls > 29) {
-    //     vram_write_char_at(20, row, '!');
-    // } else {
-    //     vram_write_char_at(20, row, '<');
-    // }
-    // calls = 0;
-    // // vram_write_uint8(col, row, calls);
-    // // col += 3;
-    // // calls = 0;
-    // // while (col < REPL_BUFFER_COLS) {
-    // //     vram_write_char_at(col++, row, ' ');
-    // // }
-
 }
 
 
-void main()
+void main(void)
 {
     repl_init();
     init_context(repl_storage, progRAM0, progRAM1, repl_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
     reset_playback_state();
-    //init_status_bar();
 
     repl_load_data(example_library[0]);
 
@@ -171,7 +121,7 @@ void main()
         
         if (test_mode(MF_UPDATE)) {
             // load program
-            int state = compile_token();
+            int8_t state = compile_token();
             if (state <= 0) {
                 clear_mode(MF_UPDATE);
                 if (state == 0) {
@@ -181,7 +131,7 @@ void main()
 
         } else {
           input_code = get_key();
-          if (input_code != 255) { // A or B 
+          if (input_code != 255) { // 255 = no key
             repl_process_key(input_code);
           }
         }

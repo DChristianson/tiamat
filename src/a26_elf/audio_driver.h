@@ -7,8 +7,8 @@
 #include "platform.h"
 
 // Both run during overblank and touch only the shadow state below.
-void update_audio();
-void clear_audio();
+void update_audio(void);
+void clear_audio(void);
 
 // Dither steps per frame: one in write_audio, one at the top of the display
 // kernel, one on each of the 13 row-to-row filler lines.

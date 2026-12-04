@@ -1,6 +1,6 @@
 #include "repl.h"
 
-const uint8_t *example_library[EXAMPLE_LIBRARY_SIZE] = {
+const char *example_library[EXAMPLE_LIBRARY_SIZE] = {
     "; tiamat 0.1\r" 
 	"[e5 [b4 c5] d5 [c5 b4]]\r"
 	"[a4 [a4 c5] e5 [d5 c5]]\r"

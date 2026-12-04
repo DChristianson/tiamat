@@ -56,19 +56,19 @@ extern uint8_t editor_command;
 
 #else
 
-inline uint8_t toggle_mode(uint8_t flag) {
+static inline uint8_t toggle_mode(uint8_t flag) {
     return editor_mode = editor_mode ^ flag;
 }
 
-inline uint8_t set_mode(uint8_t flag) {
+static inline uint8_t set_mode(uint8_t flag) {
     return editor_mode = editor_mode | flag;
 }
 
-inline uint8_t clear_mode(uint8_t flag) {
+static inline uint8_t clear_mode(uint8_t flag) {
     return editor_mode = editor_mode & ~flag;
 }
 
-inline uint8_t test_mode(uint8_t flag) {
+static inline uint8_t test_mode(uint8_t flag) {
     return editor_mode & flag;
 }
 
@@ -81,13 +81,17 @@ extern uint8_t row_status[REPL_BUFFER_ROWS];
 /* Initialize editor (clears buffer, resets cursor and mode) */
 void repl_init(void);
 
-/* Get / set character at row/col (returns 0 for out-of-bounds) */
+/* Get / set character at row/col (no bounds check) */
 uint8_t repl_get_char(int8_t r, int8_t c);
 void repl_set_char(int8_t r, int8_t c, uint8_t ch);
 
 /* Cursor control */
 void repl_set_cursor(int8_t r, int8_t c);
 void repl_process_key(uint8_t key);
-void repl_load_data(const uint8_t *data);
+void repl_load_data(const char *data);
+
+/* Provided by each platform */
+extern const char *example_library[EXAMPLE_LIBRARY_SIZE];
+void refresh_source_display(void);
 
 #endif /* REPL_H */

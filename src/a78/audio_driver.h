@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-void update_audio();
-void clear_audio();
+void update_audio(void);
+void clear_audio(void);
 
 extern uint8_t input0_latch;
 extern uint8_t input1_latch;

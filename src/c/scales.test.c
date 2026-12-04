@@ -208,7 +208,7 @@ int main(void) {
         uint8_t value = scale_add(a, b, scale);
         uint8_t pitch = event_from_pitch_interval(value, scale, 0);
         if (pitch != first_note) {
-            printf("Scale %d: %d + 1 = %d, expected %d (%d) (%x + %x = %x, expected %x)\n", scale, last_note, pitch, first_note, a, b, value, pitch_interval_from_event(first_note, scale, 0));
+            printf("Scale %d: %d + 1 = %d, expected %d (%x + %x = %x, expected %x)\n", scale, last_note, pitch, first_note, a, b, value, pitch_interval_from_event(first_note, scale, 0));
             assert(0);
         }
 
@@ -217,7 +217,7 @@ int main(void) {
         value = scale_sub(a, b, scale);
         pitch = event_from_pitch_interval(value, scale, 0);
         if (pitch != last_note) {
-            printf("Scale %d: %d - 1 = %d, expected %d (%d) (%x - %x = %x, expected %x)\n", scale, first_note, pitch, last_note, a, b, value, pitch_interval_from_event(last_note, scale, 0));
+            printf("Scale %d: %d - 1 = %d, expected %d (%x - %x = %x, expected %x)\n", scale, first_note, pitch, last_note, a, b, value, pitch_interval_from_event(last_note, scale, 0));
             assert(0);
         }
 
