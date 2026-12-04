@@ -18,11 +18,7 @@ extern uint8_t randbyte(void);
 #define TIAMAT_ASSERT(expr) ((void)0)
 #endif
 
-#ifndef __CC65__
 #define TIAMAT_DEBUG(format, ...) //printf(format, __VA_ARGS__)
-#else
-#define TIAMAT_DEBUG(format, ...) //printf(format, __VA_ARGS__)
-#endif
 
 #ifdef __CC65__ 
 #define __PACKED__
@@ -43,7 +39,7 @@ extern uint8_t randbyte(void);
 #define PARSE_STACK_SIZE 8
 #define OPERATOR_STACK_SIZE (PARSE_STACK_SIZE * 5)
 #define PARSE_TREE_SIZE 64
-#define ACTIVATION_STACK_SIZE MAX_CHANNELS * 8
+#define ACTIVATION_STACK_SIZE (MAX_CHANNELS * 8)
 
 /* Configurable options, can be overridden via compiler -D flags */
 
@@ -69,7 +65,7 @@ extern uint8_t randbyte(void);
 #define REPL_VIEWPORT_ROWS 14
 #endif
 #ifndef REPL_BUFFER_SIZE
-#define REPL_BUFFER_SIZE REPL_BUFFER_COLS * REPL_BUFFER_ROWS
+#define REPL_BUFFER_SIZE (REPL_BUFFER_COLS * REPL_BUFFER_ROWS)
 #endif
 /* source index bitmap: one bit per source cell, each row padded to whole bytes */
 #define SOURCE_ROW_BYTES ((REPL_BUFFER_COLS + 7) / 8)

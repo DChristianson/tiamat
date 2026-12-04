@@ -11,6 +11,8 @@ Settings change how the notes after them play. Each one belongs to the channel i
 | `key`, `scale`, `tuning` | | | changed, even by the next program |
 
 - A negative number, as in `bend=-5` or `c4|~-5`, is a compile error. So is arithmetic: `bend=5+1`.
+- A number above 15 is a compile error, here and everywhere else (`*16`, `!20`). So are `*0`, `!0` and `@0`,
+  and a cycle that would repeat more than 127 times (`[c4 d4]*15*8`).
 - A paddle (`p0`, `p1`) stays live while a note plays.
 - `bend` and `freq` add together.
 - `c4|~p0` (±2) and `c4||~p0` (±12) bend one note. They replace `bend` and `freq` for that note, and

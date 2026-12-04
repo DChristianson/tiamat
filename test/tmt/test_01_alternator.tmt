@@ -27,5 +27,27 @@
 <kd!3 sn>!4 ; == kd kd kd sn
 
 ;-------------------------------------------------
+; TEST: alternator of ten
+[<c4 d4 e4 f4 g4 a4 b4 c5 d5 e5>]*10
+
+;-------------------------------------------------
+; TEST: alternator of sixteen
+[[<c4 cs4 d4 ds4 e4 f4 fs4 g4 gs4 a4 as4 b4 c5 cs5 d5 ds5>]*8]*2 ; a multiplier tops out at 15
+
+;-------------------------------------------------
+; TEST: random alternator of ten
+[<? c4 d4 e4 f4 g4 a4 b4 c5 d5 e5>]*10
+
+;-------------------------------------------------
+; TEST: multiplier above 15
+; EXPECT: error - a number holds 0..15
+[c4]*16
+
+;-------------------------------------------------
+; TEST: repeat count above 127
+; EXPECT: error - a cycle repeats at most 127 times
+[c4 d4]*15*8
+
+;-------------------------------------------------
 ; TEST: math in alternator
 <c+3 c+5>*5

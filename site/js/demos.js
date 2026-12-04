@@ -29,33 +29,34 @@
         {
             name: 'tiamat',
             title: 'TIAMAT',
-            what: 'The original 2600 TIAMAT player, with eight built-in songs, such as Korobeiniki and The Entertainer, drawn on screen as they play. Push the joystick left or right to pick SONG or TONE, then press fire for the next song or the next tuning.',
+            what: 'The original 2600 player, with eight built-in songs drawn on screen as they play. Push left or right to pick SONG or TONE, then press fire for the next song or tuning.',
             controls: ['joystick']
         },
         {
             name: 'portamento',
             title: 'Portamento',
-            what: 'Sweeps one tone smoothly down and back up through the AUDF values, using the 7800 build\'s fine-tuning interrupt. White hex labels list every AUDF value ($1E at the top to $00), and an arrow and a bar glide to the current pitch, red while it sweeps down and yellow while it sweeps up; listen for a glide with no steps.',
+            what: 'Sweeps one tone smoothly up in pitch and back down, using the 7800 build\'s fine-tuning interrupt. The arrow and bar follow the pitch along a scale of AUDF values, red while it rises and yellow while it falls. Listen for a glide with no steps.',
             controls: []
         },
         {
             name: 'keytest',
             title: 'Key tester',
-            what: 'Shows what the console reads from each controller: KeyPortari key codes, two joysticks, and four paddles with their buttons. Press Game Select to step through the key, joystick and paddle screens.',
-            controls: ['joystick', 'paddles'],
+            what: 'Shows what the console reads from each controller: KeyPortari key codes, two joysticks, and four paddles with their buttons. Press Game Select to step through the screens.',
+            controls: ['paddles'],
             select: true
         },
         {
             name: 'notetest',
             title: 'Note test',
-            what: 'Plays C4 and G4 in turn, one on each TIA channel, through the 7800 build\'s audio driver and fine-tuning interrupt. A red shape marks channel 0\'s note and a yellow one channel 1\'s; both notes should sound steady and in tune.',
+            what: 'Plays C4 (red) and G4 (yellow) in turn, one on each TIA channel, through the 7800 build\'s audio driver. Both notes should sound steady and in tune.',
             controls: []
         },
         {
             name: 'freqsync',
             title: 'Frequency sync',
-            what: 'Plays a tone that switches between two frequencies, F1 and F2, every PERIOD scanlines, to test whether well-timed AUDF writes make the TIA\'s divider hit or miss a cycle. Move left and right to pick AUDC, F1, F2 or PERIOD and up and down to change it; fire re-syncs and Game Select restores the defaults. Listen for whether the tone follows either frequency or turns into something else; the strip at the bottom shows which one is playing on each line.',
-            controls: ['joystick']
+            what: 'Switches a tone between F1 and F2 every PERIOD scanlines, to see how the TIA\'s divider reacts to timed writes. Up and down pick a setting, left and right change it, fire re-syncs and Game Select restores the defaults. The strip shows which frequency is on each line.',
+            controls: ['joystick'],
+            select: true
         }
     ];
     var DEFAULT_PROGRAM = 'tiamat';
@@ -253,6 +254,7 @@
     // ------------------------------------------------------------------ programs
 
     var current = null;
+    var started = false; // nothing runs until the visitor starts a program
     var loadToken = 0;
 
     function describeControls(program) {
@@ -266,34 +268,35 @@
     }
 
     function renderCurrent() {
-        $('now-name').textContent = current.name;
         $('now-what').textContent = current.what;
         $('uses').innerHTML = describeControls(current);
-        $('rom-select').value = current.name;
         var download = $('download');
         download.href = romUrl(current);
         download.setAttribute('download', current.name + '_NTSC.a26');
-        $('stage').classList.toggle('no-paddles', current.controls.indexOf('paddles') < 0);
-        Array.prototype.forEach.call(document.querySelectorAll('.program'), function (row) {
-            var isCurrent = row.getAttribute('data-name') === current.name;
-            row.classList.toggle('current', isCurrent);
-            var button = row.querySelector('button');
-            button.textContent = isCurrent ? 'Restart' : 'Load ▸';
-            if (isCurrent) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
+        $('pad').classList.toggle('paddles', current.controls.indexOf('paddles') >= 0); // instead of the joystick
+        Array.prototype.forEach.call($('programs').children, function (button) {
+            button.setAttribute('aria-pressed', button.getAttribute('data-name') === current.name ? 'true' : 'false');
         });
     }
 
-    function load(name, options) {
-        var program = findProgram(name) || findProgram(DEFAULT_PROGRAM);
-        current = program;
+    // Picking a program only shows it until the visitor presses Start; after
+    // that it runs right away.
+    function choose(name) {
+        current = findProgram(name) || findProgram(DEFAULT_PROGRAM);
         renderCurrent();
-        if (options && options.updateUrl) {
-            try {
-                var url = new URL(window.location.href);
-                url.searchParams.set('rom', program.name);
-                window.history.replaceState(null, '', url);
-            } catch (e) { /* ignore */ }
-        }
+        try {
+            var url = new URL(window.location.href);
+            url.searchParams.set('rom', current.name);
+            window.history.replaceState(null, '', url);
+        } catch (e) { /* ignore */ }
+        if (started) run();
+    }
+
+    function run() {
+        var program = current;
+        started = true;
+        $('start').hidden = true;
+        canvas.focus({ preventScroll: true });
         var token = ++loadToken;
         showStatus('Loading ' + program.name + '…');
         fetch(romUrl(program)).then(function (response) {
@@ -325,40 +328,15 @@
         });
     }
 
-    function buildProgramList() {
-        var list = $('programs');
-        var select = $('rom-select');
+    function buildProgramPicker() {
         PROGRAMS.forEach(function (program) {
-            var option = document.createElement('option');
-            option.value = program.name;
-            option.textContent = program.name + '_NTSC.a26';
-            select.appendChild(option);
-
-            var row = document.createElement('div');
-            row.className = 'program';
-            row.setAttribute('data-name', program.name);
-            var name = document.createElement('span');
-            name.className = 'name';
-            name.textContent = program.name;
-            var what = document.createElement('p');
-            what.className = 'what';
-            what.textContent = program.what;
             var button = document.createElement('button');
-            button.className = 'btn alt px';
-            button.textContent = 'Load ▸';
-            button.setAttribute('aria-label', 'Load ' + program.name);
-            button.addEventListener('click', function () {
-                load(program.name, { updateUrl: true });
-                $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
-                canvas.focus({ preventScroll: true });
-            });
-            row.appendChild(name);
-            row.appendChild(what);
-            row.appendChild(button);
-            list.appendChild(row);
-        });
-        select.addEventListener('change', function () {
-            load(select.value, { updateUrl: true });
+            button.type = 'button';
+            button.className = 'px';
+            button.textContent = program.name;
+            button.setAttribute('data-name', program.name);
+            button.addEventListener('click', function () { choose(program.name); });
+            $('programs').appendChild(button);
         });
     }
 
@@ -369,8 +347,12 @@
 
     buildWheels();
     bindActionButtons();
-    buildProgramList();
+    buildProgramPicker();
 
     var requested = new URLSearchParams(window.location.search).get('rom');
-    load(findProgram(requested) ? requested : DEFAULT_PROGRAM);
+    current = findProgram(requested) || findProgram(DEFAULT_PROGRAM);
+    renderCurrent();
+    $('start').addEventListener('click', run);
+    $('start').hidden = false;
+    showStatus('Press Start to play');
 })();

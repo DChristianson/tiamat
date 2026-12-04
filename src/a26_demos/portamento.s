@@ -14,11 +14,11 @@
 ;
 ; Display:
 ; - Player 0 (double width, white) is a vertical scale of two-digit hex labels, one per
-;   AUDF value. With HIGH_AUDF_AT_TOP = 1, $1E (lowest pitch) is at the top and $00
-;   (highest pitch) at the bottom; set it to 0 to flip the scale.
+;   AUDF value, with $00 (highest pitch) at the top and $1E (lowest pitch) at the bottom;
+;   set HIGH_AUDF_AT_TOP = 1 to flip the scale.
 ; - Player 1 is an arrow beside the scale pointing at the current _audf0 + _audfq0 / 256.
 ;   It moves one scanline at a time between labels, so it glides with the pitch. It is red
-;   on the down sweep and yellow on the up sweep.
+;   on the down sweep (pitch and arrow rising) and yellow on the up sweep (falling).
 ; - A centered playfield bar in the same color grows from the bottom of the screen up to
 ;   the arrow.
 ;
@@ -79,7 +79,7 @@ WORK_TIMER = 7
 ; scale orientation: 1 puts AUDF_TOP ($1E, lowest pitch) at the top of the screen and $00
 ; (highest pitch) at the bottom; 0 flips it so $00 is at the top. The bar always grows
 ; from the bottom up to the arrow.
-HIGH_AUDF_AT_TOP = 1
+HIGH_AUDF_AT_TOP = 0
 
 ; scale layout: one row per AUDF value, a 5-line label and a blank line, centered
 ROW_LINES = 6

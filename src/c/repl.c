@@ -1,9 +1,7 @@
 
 #include "repl.h"
 
-extern void reset_compiler_state();
-extern void refresh_source_display();
-extern const uint8_t *example_library[];
+extern void reset_compiler_state(void);
 
 /* Contiguous storage and runtime pointers */
 #ifndef __CC65__
@@ -37,7 +35,7 @@ void repl_init(void)
     viewport_bottom_row = REPL_VIEWPORT_ROWS - 1;
     repl_cursor.row = 0;
     repl_cursor.col = 0;
-    editor_mode = 0;
+    editor_mode = MF_INSERT; /* insert by default; also stops playback */
 }
 
 static inline int16_t repl_display_index(int8_t r, int8_t c)
@@ -51,13 +49,13 @@ static inline uint8_t *repl_cell_ptr(int8_t r, int8_t c)
     return repl_storage + repl_display_index(r, c);
 }
 
-/* Get character at (r,c). Returns 0 if out of bounds. */
+/* Get character at (r,c); no bounds check. */
 uint8_t repl_get_char(int8_t r, int8_t c)
 {
     return *repl_cell_ptr(r, c);
 }
 
-/* Set character at (r,c). No-op if out of bounds. */
+/* Set character at (r,c); no bounds check. */
 void repl_set_char(int8_t r, int8_t c, uint8_t ch)
 {
     *repl_cell_ptr(r, c) = ch;
@@ -88,7 +86,7 @@ void repl_set_cursor(int8_t r, int8_t c)
 }
 
 /* advance cursor right, wrapping to next line when needed. */
-void repl_advance_cursor(void)
+static void repl_advance_cursor(void)
 {
     if (repl_cursor.col < REPL_BUFFER_COLS - 1) {
         repl_cursor.col++;
@@ -98,7 +96,7 @@ void repl_advance_cursor(void)
 }
 
 /* Forward delete character at cursor: shift remainder of the row left and fill with space. */
-void repl_forward_delete_at_cursor(void)
+static void repl_forward_delete_at_cursor(void)
 {
     // move characters left from cursor to end of row
     // note this requires optimization turned off
@@ -117,7 +115,7 @@ void repl_forward_delete_at_cursor(void)
 }
 
 /* Backward delete character at cursor: shift remainder of the row left and fill with space. */
-void repl_backward_delete_at_cursor(void)
+static void repl_backward_delete_at_cursor(void)
 {
     // move characters left from one position before cursor to end of row
     // note this requires optimization turned off
@@ -139,7 +137,7 @@ void repl_backward_delete_at_cursor(void)
 
 
 /* Insert character at cursor: shift remainder of the row right (dropping last), place ch. */
-void repl_insert_at_cursor(uint8_t ch)
+static void repl_insert_at_cursor(uint8_t ch)
 {
     // move characters right from cursor to end of row
     // note this requires optimization turned off
@@ -162,13 +160,11 @@ void repl_insert_at_cursor(uint8_t ch)
    of the next line. Lines below are shifted down to make room; the last
    row is dropped if necessary.
 */
-void repl_linefeed_at_cursor(void)
+static void repl_linefeed_at_cursor(void)
 {
-    int16_t suffix_len;
-    int16_t i;
+    uint8_t suffix_len;
+    int8_t i;
     uint8_t *nextrow;
-    uint8_t *srcsuffix;
-    uint8_t *currow;
 
     if (repl_cursor.row < 0 || repl_cursor.row >= REPL_BUFFER_ROWS || repl_cursor.col < 0 || repl_cursor.col >= REPL_BUFFER_COLS) return;
 
@@ -191,18 +187,18 @@ void repl_linefeed_at_cursor(void)
         
         /* fill new row r+1 with spaces, then copy suffix into it */
         nextrow = repl_cell_ptr(repl_cursor.row + 1, 0);
-        for (i = 0; i < REPL_BUFFER_COLS; ++i) nextrow[i] = ' ';
+        memset(nextrow, ' ', REPL_BUFFER_COLS);
         suffix_len = REPL_BUFFER_COLS - (repl_cursor.col + 1);
         if (suffix_len > 0) {
-            srcsuffix = repl_cell_ptr(repl_cursor.row, repl_cursor.col + 1);
-            memcpy(nextrow, srcsuffix, (size_t)suffix_len);
+            memcpy(nextrow, repl_cell_ptr(repl_cursor.row, repl_cursor.col + 1), suffix_len);
         }
     }
 
     /* Clear the suffix in the current row (positions c+1..end) */
-    currow = repl_cell_ptr(repl_cursor.row, 0);
-
-    for (i = repl_cursor.col + 1; i < REPL_BUFFER_COLS; ++i) currow[i] = ' ';
+    suffix_len = REPL_BUFFER_COLS - (repl_cursor.col + 1);
+    if (suffix_len > 0) {
+        memset(repl_cell_ptr(repl_cursor.row, repl_cursor.col + 1), ' ', suffix_len);
+    }
 #ifdef __TRACK_ROW_STATUS__
     *(row_status + repl_cursor.row) = 1; /* mark row as modified */
 #endif
@@ -217,12 +213,11 @@ void repl_linefeed_at_cursor(void)
 
 /* Handle deleting the current line.
 */
-void repl_delete_line(void)
+static void repl_delete_line(void)
 {
     uint8_t *dst;
     uint8_t *src;
-    uint8_t *lastrow;
-    int16_t i;
+    int8_t i;
 
     /* If not last row, shift rows up */
     if (repl_cursor.row < REPL_BUFFER_ROWS - 1) {
@@ -237,8 +232,7 @@ void repl_delete_line(void)
         }
     }
     /* fill last row with spaces */
-    lastrow = repl_cell_ptr(REPL_BUFFER_ROWS - 1, 0);
-    for (i = 0; i < REPL_BUFFER_COLS; ++i) lastrow[i] = ' ';
+    memset(repl_cell_ptr(REPL_BUFFER_ROWS - 1, 0), ' ', REPL_BUFFER_COLS);
 #ifdef __TRACK_ROW_STATUS__
     *(row_status + REPL_BUFFER_ROWS - 1) = 1; /* mark last row as modified */
 #endif
@@ -246,8 +240,9 @@ void repl_delete_line(void)
 
 /* Process a single-byte keypress at current cursor location.
    Behavior:
-   - If key is 8 (BS) or 127 (DEL): delete at cursor (shift left).
-   - Otherwise: if insert_mode true => insert; else overwrite.
+   - While a library load or escape command is pending, the key completes it.
+   - Arrow keys, escape, backspace, delete and return edit or move the cursor.
+   - Otherwise the key is inserted in insert mode (the default), else it overwrites.
    After a normal character action the cursor advances one cell (wraps lines).
 */
 void repl_process_key(uint8_t key)
@@ -258,7 +253,8 @@ void repl_process_key(uint8_t key)
         clear_mode(MF_LOAD);
         if (key >= '0' && key <= '9') {
             index = key - '0';
-            repl_init();
+            if (index >= EXAMPLE_LIBRARY_SIZE || !example_library[index]) return;
+            repl_init(); /* stops playback */
             repl_load_data(example_library[index]);
         }
         return;
@@ -381,7 +377,7 @@ void repl_process_key(uint8_t key)
             return;
 
         default:
-            if (editor_mode) {
+            if (test_mode(MF_INSERT)) {
                 repl_insert_at_cursor(key);
             } else {
                 repl_set_char(repl_cursor.row, repl_cursor.col, key);
@@ -392,14 +388,17 @@ void repl_process_key(uint8_t key)
     repl_advance_cursor();
 }
 
-void repl_load_data(const uint8_t *data) {
+void repl_load_data(const char *data) {
     uint8_t key;
-    // load starter message into sourceRAM and display
+    uint8_t mode = editor_mode;
+    clear_mode(MF_INSERT); /* type the text over the blank buffer */
+    // type a null-terminated string into the editor
     while (1) {
-        key = *(data++);
+        key = (uint8_t)*(data++);
         if (key == 0) {
             break;
         }
         repl_process_key(key);
     }
+    editor_mode = mode;
 }

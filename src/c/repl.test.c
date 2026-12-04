@@ -1,7 +1,7 @@
 
 #include "repl.h"
 
-static void print_screen()
+static void print_screen(void)
 {
     for (int16_t r = 0; r < REPL_BUFFER_ROWS; ++r) {
         for (int16_t c = 0; c < REPL_BUFFER_COLS; ++c) {
@@ -15,14 +15,15 @@ static void print_screen()
     printf("cursor: %d,%d mode: 0x%02x\n", repl_cursor.row, repl_cursor.col, editor_mode);
 }
 
-const uint8_t *example_library[] = {};
+const char *example_library[EXAMPLE_LIBRARY_SIZE] = {0};
 
-void reset_compiler_state() {}
-void refresh_source_display() {}
+void reset_compiler_state(void) {}
+void refresh_source_display(void) {}
 
-int16_t main(void)
+int main(void)
 {
     repl_init();
+    editor_mode = 0; /* overwrite mode; insert is tested below */
 
     const char *s = "Hello, world!";
     for (const char *p = s; *p; ++p) repl_process_key((uint8_t)*p);

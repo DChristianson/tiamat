@@ -430,7 +430,7 @@ static uint16_t bend_period(uint8_t *note, int8_t bend) {
 /* Compute each channel's state for the upcoming frame into the shadow
  * registers. Touches no 6502 bus, so it must run during overblank: doing this
  * work between bus writes leaves the ARM late to feed the 6502. */
-void update_audio() {
+void update_audio(void) {
     for (uint8_t ch = 0; ch < MAX_CHANNELS; ch++) {
         uint8_t note = channel_note[ch];
         audio_volume[ch] = 0;
@@ -493,7 +493,7 @@ void update_audio() {
 }
 
 /* Silence both channels (shadow state only; written by write_audio()). */
-void clear_audio() {
+void clear_audio(void) {
     audio_volume[0] = 0;
     audio_volume[1] = 0;
 }

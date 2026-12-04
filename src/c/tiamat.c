@@ -1,11 +1,13 @@
 /*
- * Portable C port of `tokenize` and `compile` from scripts/archive/compile_tiamat.py
- * - tokenize reads from a `uint8_t *src` buffer
- * - compile_tokens consumes the token array and writes a byte stream to `out`
+ * TIAMAT compiler and IL interpreter.
+ * - read_token/parse_token read source text from token_src
+ * - compile_token consumes one token and appends byte-packed IL to output_queue
+ * - update_channels interprets the IL in playback_buffer, one tick per call
  *
  * Notes:
- * - Uses fixed-size buffers for simplicity and portability to ARM GCC.
- * - IL events are encoded as: 1 byte IL code, then N 32-bit little-endian params.
+ * - Uses fixed-size buffers for simplicity and portability to cc65 and ARM GCC.
+ * - IL instructions are a one byte code followed by the operands of the packed
+ *   structs below (16-bit operands are little-endian).
  */
 
 #include "tiamat.h"
@@ -25,7 +27,7 @@ typedef struct __PACKED__ {
 
 typedef struct __PACKED__ {
     uint8_t il_code;
-    uint8_t modulus; // 
+    uint8_t modulus; // number of branches
     uint8_t index; // last count index used by alternation
 } Alter;
 
@@ -65,8 +67,6 @@ char token[MAX_TOKEN_LEN];
 Cursor last_source_marks[2];
 // last row with a source index mark, so the playback cursor search stops at the end of the program
 uint8_t source_last_row;
-// running count of playable events emitted, used to compute DBCNE event skip counts
-uint8_t source_event_count;
 token_code_t token_code;
 
 uint8_t error_code;
@@ -109,7 +109,7 @@ static uint8_t channel_freq_setting[MAX_CHANNELS];
 static uint8_t channel_volume_setting[MAX_CHANNELS];
 
 uint8_t operator_stack[OPERATOR_STACK_SIZE];
-int16_t operator_sp;
+uint8_t operator_sp;
 
 #ifdef __CC65__
 #pragma bss-name (push, "TIAMAT")
@@ -124,8 +124,7 @@ offset_t parse_tree[PARSE_TREE_SIZE];
 #pragma bss-name (pop)
 #endif
 
-static const char COMMENT_CHAR = ';';
-static const char NEWLINE_TOKEN = '\n';
+#define COMMENT_CHAR ';'
 
 #define CODE_TYPE_UNUSED 0
 #define CODE_TYPE_WHITESPACE 1
@@ -294,7 +293,7 @@ static const uint8_t CODE_TYPE[256] = {
 };
 
 
-static uint8_t precedence_of(char op) {
+static uint8_t precedence_of(uint8_t op) {
     return op & 0x70;
 }
 
@@ -306,13 +305,13 @@ static bool should_play_event(uint8_t skip) {
     return (randbyte() % (uint8_t)(skip + 1)) == 0;
 }
 
-inline void error(uint8_t code, char op, offset_t index) {
+static void error(uint8_t code, uint8_t op, offset_t index) {
     error_code = code;
     error_op = op;
     error_index = index; // token index in the source stream
 }
 
-static void reset_controls() {
+static void reset_controls(void) {
     static uint8_t i;
     for (i = 0; i < MAX_CHANNELS; i++) {
         channel_bend_source[i] = 0;
@@ -349,13 +348,12 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *d
     memset(channel_playback_queue, 0, sizeof(channel_playback_queue));
 }
 
-void reset_compiler_state() {
+void reset_compiler_state(void) {
     // BUGBUG: could be more efficient to do a single memset of all compiler vars, but this is more explicit
     error_code = 0;
     compile_complete = 0;
     operator_sp = 0;
     output_queue_length = 0;
-    source_event_count = 0;
     token_src_cursor.row = 0;
     token_src_cursor.col = 0;
     token_src_index = 0;
@@ -382,10 +380,11 @@ void reset_compiler_state() {
     channel_start_cursor[1].col = -1;
 }
 
-/* Tokenize: returns length of token read */
-int8_t read_token() {
-    char c;
-    size_t tlen; 
+/* Tokenize: returns 0 at the end of input, otherwise nonzero */
+int8_t read_token(void) {
+    // static: cc65 is much faster with these out of the C stack, and this is not reentrant
+    static uint8_t c; // unsigned, it indexes CODE_TYPE
+    static uint8_t tlen;
 
     while (token_src_line_length > 0 && token_src_next_line_index <= token_src_index) {
         token_src_cursor.row++;
@@ -490,11 +489,12 @@ int8_t read_token() {
 }
 
 /* Convert a token string to an 8-bit token code. Returns 0 for invalid tokens. */
-token_code_t parse_token() {
-    char c;
-    int8_t octave;
-    uint8_t i;
-    uint8_t v;
+token_code_t parse_token(void) {
+    // static: cc65 is much faster with these out of the C stack, and this is not reentrant
+    static char c;
+    static int8_t octave;
+    static uint8_t i;
+    static uint8_t v;
     c = token[0];
 
     if (c == 0) {
@@ -518,8 +518,15 @@ token_code_t parse_token() {
             } else {
                 return 0; // invalid character in number
             }
+            if (v > ILT_RELATIVE_NOTE_RANGE_MASK) {
+                break; // stop before v can wrap
+            }
         }
-        v = v & 0x0f; // limit relative note bend to 4 bits
+        if (v > ILT_RELATIVE_NOTE_RANGE_MASK) {
+            // a number event holds 0..15; compile_token stops on the error
+            error(ERROR_NUMBER_OUT_OF_RANGE, 0, token_src_index);
+            return 0;
+        }
         return ILT_RELATIVE_NOTE_RANGE_START + v;
     }
 
@@ -572,7 +579,7 @@ token_code_t parse_token() {
             case 'f': v = 6; break;
             case 'g': v = 8; break;
             case 'a': v = 10; break;
-            case 'b': v = 12; break;
+            default: v = 12; break; // 'b'
         }
         c = token[1];
         if (c == 's' || c == '#') {
@@ -582,7 +589,10 @@ token_code_t parse_token() {
         // assigning a note value based on c4
         // could use a relative value based on current key but would need to do scale math
         octave = 3; // default octave-1
-        if (c >= '0' && c <= '9') {
+        if (c == '0') {
+            return 0; // octave 0 is below the note range: a rest
+        }
+        if (c >= '1' && c <= '9') {
             octave = c - '0' - 1;
         }
         v += MUL_12[octave];
@@ -623,7 +633,7 @@ token_code_t parse_token() {
 }
 
 static speed_t cycle_speed_div(speed_t speed, uint8_t divisor) {
-    // Divide a cycle speed by a compile-time multiplier.
+    // Divide a cycle speed by a compile-time divisor.
     if (divisor == 0) {
         // TODO: error?
         return speed;
@@ -637,7 +647,8 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
 }
 
 /* byte offset of each row in the source index, avoids a multiply on the 6502 */
-#define SRO(r) ((r) * SOURCE_ROW_BYTES)
+/* (entries past REPL_BUFFER_ROWS may wrap, they are never used) */
+#define SRO(r) ((uint8_t)((r) * SOURCE_ROW_BYTES))
 static const uint8_t SOURCE_ROW_OFFSET[32] = {
     SRO(0),  SRO(1),  SRO(2),  SRO(3),  SRO(4),  SRO(5),  SRO(6),  SRO(7),
     SRO(8),  SRO(9),  SRO(10), SRO(11), SRO(12), SRO(13), SRO(14), SRO(15),
@@ -661,7 +672,7 @@ static void unmark_last_source_event(void) {
 static const uint8_t BIT_SET[8] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
 
 
-void mark_source_event(int8_t row, int8_t col) {
+static void mark_source_event(int8_t row, int8_t col) {
     last_source_marks[1] = last_source_marks[0];
     last_source_marks[0].row = row;
     last_source_marks[0].col = col;
@@ -671,8 +682,8 @@ void mark_source_event(int8_t row, int8_t col) {
     }
 }
 
-/* point the pending alternator branch at the current output position and
-   convert its starting event count into the number of events it skips */
+/* point the pending alternator branch at the current output position and the
+   source position of the next branch */
 static void patch_last_branch(void) {
     DBranch *branch = cycle_sp->last_branch;
     if (branch != 0) {
@@ -705,11 +716,15 @@ static int8_t apply_operator(token_code_t op) {
         multiplier = output_queue[--output_queue_length];
         TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
+        if (multiplier == 0) {
+            error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index);
+            return -1;
+        }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, reduce cycle speed */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
-            TIAMAT_ASSERT(cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
+            TIAMAT_ASSERT((uint8_t *)cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->speed = cycle_speed_div(cycle->speed, multiplier);
         } else {
             /* create a new cycle with one event */
@@ -729,7 +744,6 @@ static int8_t apply_operator(token_code_t op) {
             output_queue_length += sizeof(Branch);
         }
         cycle_sp->instruction_count -= 1;
-        source_event_count -= 1;
         unmark_last_source_event();
         // add the total event weight
         cycle_sp->cycle_weight += multiplier - 2;
@@ -743,12 +757,20 @@ static int8_t apply_operator(token_code_t op) {
         multiplier = output_queue[--output_queue_length];
         TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
+        if (multiplier == 0) {
+            error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index);
+            return -1;
+        }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase count, leave speed */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
             TIAMAT_DEBUG("repeat: existing cycle at offset %d, speed=%d, count=%d, multiplier=%d\n", bcne->offset, cycle->speed, cycle->count, multiplier);
             TIAMAT_ASSERT(cycle == (Cycle *)(parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue)); // sanity check
+            if (cycle->count > 127 / multiplier) {
+                error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index); // count is an int8_t
+                return -1;
+            }
             cycle->count = cycle->count * multiplier;
         } else {
             /* create a new cycle with one event */
@@ -769,7 +791,6 @@ static int8_t apply_operator(token_code_t op) {
         }
         // subtract the instruction count for the repeat operator
         cycle_sp->instruction_count -= 1;
-        source_event_count -= 1;
         unmark_last_source_event();
         // add the number of events that will be repeated
         cycle_sp->cycle_weight += multiplier - 2;
@@ -783,14 +804,22 @@ static int8_t apply_operator(token_code_t op) {
         multiplier = output_queue[--output_queue_length];
         TIAMAT_ASSERT(output_queue_length == parse_tree[cycle_sp->parse_tree_offset - 1]); // sanity check
         multiplier = multiplier & 0x0f; // KLUDGE: relative number event
+        if (multiplier == 0) {
+            error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index);
+            return -1;
+        }
         bcne = (Branch *)(output_queue + output_queue_length - sizeof(Branch));
         if (bcne->il_code == IL_BCNE) {
             /* existing cycle, increase cycle speed and number of repetitions */
             cycle = (Cycle *)(output_queue + bcne->offset - sizeof(Cycle));
             TIAMAT_DEBUG("multiply: existing cycle at offset %d, speed=%d, count=%d, multiplier=%d\n", bcne->offset, cycle->speed, cycle->count, multiplier);
             TIAMAT_DEBUG("current cycle = %p, prior event offset = %d\n", (void *)cycle_sp->cycle, parse_tree[cycle_sp->parse_tree_offset - 2]);
-            TIAMAT_ASSERT(cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
+            TIAMAT_ASSERT((uint8_t *)cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->speed = cycle_speed_mul(cycle->speed, multiplier);
+            if (cycle->count > 127 / multiplier) {
+                error(ERROR_NUMBER_OUT_OF_RANGE, op, token_src_index); // count is an int8_t
+                return -1;
+            }
             cycle->count = cycle->count * multiplier;
         } else {
             /* create a new cycle with one event */
@@ -810,7 +839,6 @@ static int8_t apply_operator(token_code_t op) {
             output_queue_length += sizeof(Branch);
         }
         cycle_sp->instruction_count -= 1;
-        source_event_count -= 1;
         unmark_last_source_event();
         cycle_sp->cycle_weight -= 1;
         // pop the multiplier from the parse tree (it's been folded into the cycle)
@@ -911,8 +939,7 @@ static int8_t apply_operator(token_code_t op) {
         cycle_sp->cycle_weight -= op == TOKEN_CODE_ASSIGN ? 2 : 1;
         // (an alternator counts branches, and an assignment still has its own)
         cycle_sp->instruction_count -= (op == TOKEN_CODE_ASSIGN && cycle_sp->last_branch == 0) ? 2 : 1;
-        // assignments are not played, so both operands drop out of the event count
-        source_event_count -= op == TOKEN_CODE_ASSIGN ? 2 : 1;
+        // assignments are not played, so both operands drop out of the source index
         unmark_last_source_event();
         if (op == TOKEN_CODE_ASSIGN) {
             unmark_last_source_event();
@@ -920,7 +947,7 @@ static int8_t apply_operator(token_code_t op) {
         parse_tree[prior] = output_queue_length - 2;
         output_queue[output_queue_length] = output_queue[output_queue_length-1];
         output_queue[output_queue_length-1] = output_queue[output_queue_length-2];
-        output_queue[output_queue_length-2] = IL_OP | (op & 0xf); //  these op codes match instrcution codes for add/sub/set octave
+        output_queue[output_queue_length-2] = IL_OP | (op & 0xf); //  the low nibble of these tokens matches the IL op flags
         output_queue_length++;
 
         TIAMAT_DEBUG("apply operator  at offset %d, current_event_offset=%d, prior_event_offset=%d, speed=%d, count=%d, instruction_count=%d, cycle_weight=%d\n", output_queue_length, parse_tree[cycle_sp->parse_tree_offset - 1], parse_tree[cycle_sp->parse_tree_offset - 2], cycle->speed, cycle->count, cycle_sp->instruction_count, cycle_sp->cycle_weight);
@@ -935,7 +962,7 @@ TIAMAT_DEBUG("apply_operator: unsupported operator %c at index %d%s\n", op, toke
 
 static const uint8_t LOW_MASK[8] = {0xff, 0xfe, 0xfc, 0xf8, 0xf0, 0xe0, 0xc0, 0x80};
 
-void advance_playback_cursor(uint8_t i) {
+static void advance_playback_cursor(uint8_t i) {
     // find the next set bit in source index after the playback cursor for channel i,
     // scanning the rest of the cursor's row and then the following rows
     // static: cc65 is much faster with these out of the C stack, and this is not reentrant
@@ -973,7 +1000,7 @@ void advance_playback_cursor(uint8_t i) {
     cursor->col = col;
 }
 
-int8_t compile_token() {
+int8_t compile_token(void) {
     Cycle *cycle;
     uint8_t pre;
     uint8_t lastp;
@@ -1000,6 +1027,9 @@ int8_t compile_token() {
 TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=%d, cycle_sp=%d\n", token, token_src_index, output_queue_length, operator_sp, (int)(cycle_sp - parse_stack));
     // parse the token into a canonical 8-bit token code
     token_code = parse_token();
+    if (error_code) {
+        return -1;
+    }
 
     if (token_code == TOKEN_CODE_CLOSE_ALTER || token_code == TOKEN_CODE_CLOSE_CYCLE) {
         uint8_t open_token = (token_code == TOKEN_CODE_CLOSE_ALTER) ? TOKEN_CODE_OPEN_ALTER : TOKEN_CODE_OPEN_CYCLE;
@@ -1174,7 +1204,6 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
 
     /* at this point we should have a normal event token */
     cycle_sp->instruction_count += 1;
-    source_event_count += 1;
     cycle_sp->cycle_weight += 1;
     TIAMAT_DEBUG("event at offset %d\n",cycle_sp->parse_tree_offset);
     /* mark the source index bit for this event */
@@ -1191,7 +1220,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
 
 CycleActivation cycle_activations[ACTIVATION_STACK_SIZE];
 
-void swap_code_buffers() {
+void swap_code_buffers(void) {
     static uint8_t i;
     uint8_t *temp;
     if (!compile_complete) {
@@ -1213,7 +1242,7 @@ void swap_code_buffers() {
     channel_adsr[1] = ADSR_DECAY;
 }
 
-void reset_playback_state() {
+void reset_playback_state(void) {
     // start engine
     // kept simple for cc65: no struct copies or index multiplies, the frame
     // pointer steps through each channel's slice of the activation stack.
@@ -1253,8 +1282,8 @@ static uint8_t control_value(uint8_t source) {
     return (source & ILT_RELATIVE_NOTE_RANGE_MASK) << 1;
 }
 
-/* BUGBUG: make sure this is inline */
-uint8_t eval_var(uint8_t channel, uint8_t event) {
+/* BUGBUG: cc65 does not inline this */
+static uint8_t eval_var(uint8_t channel, uint8_t event) {
     if (event == ILT_RAND_NOTE) {
         event = randbyte() % ILT_NOTE_RANGE_END;
     } else if (event == ILT_LAST_NOTE) {
@@ -1286,8 +1315,8 @@ uint8_t eval_var(uint8_t channel, uint8_t event) {
     return event;
 }
 
-/* BUGBUG: make sure this is inline */
-uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
+/* BUGBUG: cc65 does not inline this */
+static uint8_t relative_note_pitch(uint8_t channel, uint8_t event) {
     uint8_t modulus;
     if (event >= ILT_RELATIVE_NOTE_RANGE_START && event < ILT_RELATIVE_NOTE_RANGE_END) {
         event = event & ILT_RELATIVE_NOTE_RANGE_MASK;
@@ -1380,7 +1409,7 @@ static uint8_t control_source(uint8_t channel, uint8_t event) {
     return ILT_RELATIVE_NOTE_RANGE_START | (eval_var(channel, event) & ILT_RELATIVE_NOTE_RANGE_MASK);
 }
 
-void update_controls() {
+void update_controls(void) {
     // static: cc65 is much faster with these out of the C stack, and this is not reentrant
     static uint8_t i;
     static uint8_t source;
@@ -1411,21 +1440,25 @@ void update_controls() {
     }
 }
 
-int8_t update_channels() {
-    uint8_t event;
-    uint8_t prior_event;
-    uint8_t event_type;
-    uint8_t event_flags;
-    uint8_t key;
-    uint8_t bend_source;
-    uint32_t time_increment;
-    speed_t speed;
-    CycleActivation *frame;
-    CycleActivation *next;
-    offset_t cycle_start;
-    uint8_t playing_channels = MAX_CHANNELS;
-    uint8_t i;
-    uint16_t delta; // BUGBUG: remove
+int8_t update_channels(void) {
+    // static: cc65 is much faster with these out of the C stack, and this is not reentrant
+    static uint8_t event;
+    static uint8_t prior_event;
+    static uint8_t event_type;
+    static uint8_t event_flags;
+    static uint8_t key;
+    static uint8_t bend_source;
+    static uint32_t time_increment;
+    static speed_t speed;
+    static CycleActivation *frame;
+    static CycleActivation *next;
+    static offset_t cycle_start;
+    static uint8_t playing_channels;
+    static uint8_t i;
+    static uint16_t delta; // BUGBUG: remove
+    static uint8_t modulus;
+    static uint8_t *index_ptr;
+    playing_channels = MAX_CHANNELS;
     global_clock += BASE_CYCLE_FRACTION;
     for (i = 0; i < MAX_CHANNELS; i++) {
         if (channel_playback_queue[i] == NULL) {
@@ -1452,30 +1485,46 @@ int8_t update_channels() {
                 }
                 switch (event_flags) {
                     case ILF_ADD_OCTAVE:
-                        key = MOD_12[channel_key[i] - 1];
-                        prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = scale_add_octave(prior_event, event);
-                        event = event_from_pitch_interval(event, channel_scale[i], key);
-                        break;
                     case ILF_SUB_OCTAVE:
-                        key = MOD_12[channel_key[i] - 1];
-                        prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = scale_sub_octave(prior_event, event);
-                        event = event_from_pitch_interval(event, channel_scale[i], key);
-                        break;
                     case ILF_SET_OCTAVE:
-                        key = MOD_12[channel_key[i] - 1];
+                    case ILF_ADD:
+                    case ILF_SUB:
+                    case ILF_ADD_MOD:
+                    case ILF_SUB_MOD:
+                        // scale arithmetic, done on pitch intervals relative to the key
+                        key = MOD_12[(uint8_t)(channel_key[i] - 1)];
                         prior_event = eval_var(i, prior_event);
                         prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
                         event = eval_var(i, event);
                         event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = scale_set_octave(prior_event, event);
+                        switch (event_flags) {
+                            case ILF_ADD_OCTAVE:
+                                event = scale_add_octave(prior_event, event);
+                                break;
+                            case ILF_SUB_OCTAVE:
+                                event = scale_sub_octave(prior_event, event);
+                                break;
+                            case ILF_SET_OCTAVE:
+                                event = scale_set_octave(prior_event, event);
+                                break;
+                            case ILF_ADD_MOD:
+                                event = scale_add_mod(prior_event, event, channel_scale[i]);
+                                break;
+                            case ILF_SUB_MOD:
+                                event = scale_sub_mod(prior_event, event, channel_scale[i]);
+                                break;
+                            default: // ILF_ADD and ILF_SUB
+                                if (((event | prior_event) & 0xe0) == 0) {
+                                    // if both events are relative notes, set the key octave
+                                    prior_event = prior_event | ((DIV_12[(uint8_t)(channel_key[i] - 1)] + 1) << 5);
+                                }
+                                if (event_flags == ILF_ADD) {
+                                    event = scale_add(prior_event, event, channel_scale[i]);
+                                } else {
+                                    event = scale_sub(prior_event, event, channel_scale[i]);
+                                }
+                                break;
+                        }
                         event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_ADD_SEMI:
@@ -1493,52 +1542,6 @@ int8_t update_channels() {
                         if (event >= ILT_NOTE_RANGE_END) {
                             event = ILT_NOTE_RANGE_END - 1;
                         }
-                        break;
-                    case ILF_ADD:
-                        key = MOD_12[channel_key[i] - 1];
-                        prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        if (((event | prior_event) & 0xe0) == 0) {
-                            // if both events are relative notes, set the key octave
-                            prior_event = prior_event | ((DIV_12[channel_key[i] - 1] + 1) << 5);
-                        }
-                        event = scale_add(prior_event, event, channel_scale[i]);
-                        event = event_from_pitch_interval(event, channel_scale[i], key);
-                        break;
-                    case ILF_SUB:
-                        key = MOD_12[channel_key[i] - 1];
-                        prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        if (((event | prior_event) & 0xe0) == 0) {
-                            // if both events are relative notes, set the key octave
-                            prior_event = prior_event | ((DIV_12[channel_key[i] - 1] + 1) << 5);
-                        }
-                        event = scale_sub(prior_event, event, channel_scale[i]);
-                        event = event_from_pitch_interval(event, channel_scale[i], key);
-                        break;
-                    case ILF_ADD_MOD:
-                        key = channel_key[i] - 1;
-                        key = MOD_12[key];
-                        prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = scale_add_mod(prior_event, event, channel_scale[i]);
-                        event = event_from_pitch_interval(event, channel_scale[i], key);
-                        break;
-                    case ILF_SUB_MOD:
-                        key = channel_key[i] - 1;
-                        key = MOD_12[key];
-                        prior_event = eval_var(i, prior_event);
-                        prior_event = pitch_interval_from_event(prior_event, channel_scale[i], key);
-                        event = eval_var(i, event);
-                        event = pitch_interval_from_event(event, channel_scale[i], key);
-                        event = scale_sub_mod(prior_event, event, channel_scale[i]);
-                        event = event_from_pitch_interval(event, channel_scale[i], key);
                         break;
                     case ILF_BEND:
                     case ILF_BEND_WIDE:
@@ -1584,7 +1587,6 @@ int8_t update_channels() {
                                 break;
                             case ILT_SCALE:
                                 channel_scale[i] = event;
-                                break;
                                 break;
                             case ILT_TUNING:
                                 channel_tuning[i] = event;
@@ -1643,8 +1645,8 @@ int8_t update_channels() {
 
             } else if (event_type == IL_ALTER) {
                 // push new cycle frame
-                uint8_t modulus = *(channel_playback_index[i]++); 
-                uint8_t *index_ptr = channel_playback_index[i]++; // branch index pointer for deterministic alternation
+                modulus = *(channel_playback_index[i]++);
+                index_ptr = channel_playback_index[i]++; // branch index pointer for deterministic alternation
                 if (*index_ptr == modulus) {
                     *index_ptr = 0;
                 }
@@ -1652,11 +1654,11 @@ int8_t update_channels() {
                 next->speed = frame->speed; // inherit parent speed
                 if (*index_ptr == 0xff) {
                     // random switch, pick a random branch
-                    next->count = randbyte();
+                    next->count = mod(randbyte(), modulus);
                 } else {
+                    // the index wraps to 0 above, so it is already below modulus
                     next->count = (*index_ptr)++;
                 }
-                next->count = mod(next->count, modulus);
                 next->skip = frame->skip;
                 next->source_pos = channel_playback_cursor[i];
                 next->outer_volume = SETTINGS_UNSCOPED;
@@ -1719,7 +1721,6 @@ int8_t update_channels() {
             event = 0;
         } else {
             // convert relative pitch
-            // BUGBUG: inline
             event = relative_note_pitch(i, event);
         }
 

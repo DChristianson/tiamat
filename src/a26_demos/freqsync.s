@@ -27,8 +27,8 @@
 ; 2 * PERIOD.
 ;
 ; Controls (left joystick and console):
-;   left/right       select AUDC, F1, F2 or PERIOD
-;   up/down          change the selected value (wraps; auto-repeats when held)
+;   up/down          select AUDC, F1, F2 or PERIOD (wraps)
+;   left/right       lower or raise the selected value (wraps; auto-repeats when held)
 ;                    AUDC $0-$F, F1 and F2 $00-$1F, PERIOD $01-$FF scanlines
 ;   fire, Reset      re-sync: AUDF0 = 0 for one scanline, then restart the pattern on F1
 ;   Select           restore the defaults (AUDC 4, F1 $18, F2 $08, PERIOD 8: the old
@@ -79,7 +79,7 @@ PARAM_F2 = 2
 PARAM_PERIOD = 3
 NUM_PARAMS = 4
 
-REPEAT_DELAY = 24               ; frames held before up/down repeats
+REPEAT_DELAY = 24               ; frames held before left/right repeats
 REPEAT_RATE = 3                 ; frames between repeats
 
 ; joystick 0 bits in SWCHA (0 = pressed; joy and joy_new hold them inverted)
@@ -152,7 +152,7 @@ old_f2:          .res 1
 joy:             .res 1         ; joystick 0 directions held (1 = pressed)
 joy_prev:        .res 1
 joy_new:         .res 1         ; directions pressed this frame
-step:            .res 1         ; JOY_UP / JOY_DOWN to apply this frame
+step:            .res 1         ; JOY_LEFT / JOY_RIGHT to apply this frame
 repeat:          .res 1         ; frames until the next auto-repeat
 btn:             .res 1         ; BTN_* held
 btn_prev:        .res 1
@@ -478,25 +478,25 @@ Frame:
         lda joy                 ; 3 25
         sta joy_prev            ; 3 28
 
-        ; left/right: move the selection on each press
+        ; up/down: move the selection on each press
         AUDIO_LINE
         lda joy_new             ; 3  3
-        and #JOY_LEFT           ; 2  5
+        and #JOY_UP             ; 2  5
         beq :+                  ; 2  7
         dec sel                 ; 5 12
 :       lda joy_new             ; 3 15
-        and #JOY_RIGHT          ; 2 17
+        and #JOY_DOWN           ; 2 17
         beq :+                  ; 2 19
         inc sel                 ; 5 24
 :       lda sel                 ; 3 27
         and #NUM_PARAMS - 1     ; 2 29
         sta sel                 ; 3 32
 
-        ; up/down: step = the direction on a press, then again every REPEAT_RATE frames
+        ; left/right: step = the direction on a press, then again every REPEAT_RATE frames
         ; after REPEAT_DELAY frames held
         AUDIO_LINE
         lda joy                 ; 3  3
-        and #JOY_UP | JOY_DOWN  ; 2  5
+        and #JOY_LEFT | JOY_RIGHT ; 2  5
         sta step                ; 3  8
         beq @step_done          ; 2 10
         and joy_new             ; 3 13
@@ -549,39 +549,39 @@ Frame:
         lda btn                 ; 3 14
         sta btn_prev            ; 3 17
 
-        ; up: the selected value + 1, wrapping from its max to its min
+        ; right: the selected value + 1, wrapping from its max to its min
         AUDIO_LINE
         lda step                ; 3  3
-        and #JOY_UP             ; 2  5
-        beq @up_done            ; 2  7
+        and #JOY_RIGHT          ; 2  5
+        beq @raise_done         ; 2  7
         ldy sel                 ; 3 10
         lda params,y            ; 4 14
         cmp ParamMax,y          ; 5 19  (with a page crossing)
-        bcc @up_inc             ; 2 21
+        bcc @raise_inc          ; 2 21
         lda ParamMin,y          ; 5 26
-        bcs @up_store           ; 3 29  always
-@up_inc:
+        bcs @raise_store        ; 3 29  always
+@raise_inc:
         adc #1                  ; 2     C is clear
-@up_store:
+@raise_store:
         sta params,y            ; 5 34
-@up_done:
+@raise_done:
 
-        ; down: the selected value - 1, wrapping from its min to its max
+        ; left: the selected value - 1, wrapping from its min to its max
         AUDIO_LINE
         lda step                ; 3  3
-        and #JOY_DOWN           ; 2  5
-        beq @down_done          ; 2  7
+        and #JOY_LEFT           ; 2  5
+        beq @lower_done         ; 2  7
         ldy sel                 ; 3 10
         lda params,y            ; 4 14
         cmp ParamMin,y          ; 5 19
-        beq @down_wrap          ; 2 21  (3: 22)
+        beq @lower_wrap         ; 2 21  (3: 22)
         sbc #1                  ; 2 23  C is set, and the value is above its min
-        bcs @down_store         ; 3 26  always
-@down_wrap:
+        bcs @lower_store        ; 3 26  always
+@lower_wrap:
         lda ParamMax,y          ; 5 27
-@down_store:
+@lower_store:
         sta params,y            ; 5 32
-@down_done:
+@lower_done:
 
         ; Game Select: defaults (the re-sync below follows)
         AUDIO_LINE

@@ -126,12 +126,13 @@ static const char *const _ERROR_CODES[] = {
     "operator stack overflow",
     "parse tree overflow",
     "unmatched close",
-    "program too large"
+    "program too large",
+    "number out of range"
 };
 
 char _ALL_NOTES[256][4];
 
-static void init_all_notes() {
+static void init_all_notes(void) {
     int n = 0;
     snprintf(_ALL_NOTES[n], 4, "---"); // rest
     n++;
@@ -260,7 +261,7 @@ int main(int argc, char *argv[]) {
     init_context(grid, out, out + MAX_PROGRAM_SIZE, src_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
 
-    printf("Source code (%d bytes):\n", src_len);
+    printf("Source code (%zu bytes):\n", src_len);
     printf("-----------\n");
     printf("%s\n", src);
 

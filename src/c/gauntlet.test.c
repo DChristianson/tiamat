@@ -114,7 +114,7 @@ void test_failed_compile(const char *src, const char *bad_src, const int *notes,
     }
 }
 
-int main(int argc, char *argv[]) {
+int main(void) {
     test_failed_compile("ch0: c4 ch1: e4", "[<bend=0 bend=-5 bend=5> c4]*4", (const int[]){C_4, E_4}, 3);
     test_failed_compile("c4", "[c4 d4", (const int[]){C_4, 0}, 3);
     test_failed_compile("c4", "ch1: c4 c4 c4 [bend=-5]", (const int[]){C_4, 0}, 3);
