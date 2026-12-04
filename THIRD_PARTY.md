@@ -1,0 +1,36 @@
+# Third-party code and credits
+
+TIAMAT's own code is under the [MIT License](LICENSE). This repository and the web site also include
+the following, each under its own license.
+
+## Emulators (web site)
+
+- **js7800**, the Atari 7800 emulator on the Tiamat 7800 page (`js/js7800.min.js`), by raz0red.
+  GNU General Public License, version 2; the full text is in `js/js7800.min.js.LICENSE.txt`.
+  Source: <https://github.com/raz0red/js7800>. The build here adds KeyPortari key mappings.
+- **Stellerator** from **6502.ts**, the Atari 2600 emulator on the demos page
+  (`js/stellerator.js`, `js/stellerator-embedded.js`), by Christian Speckner. MIT License.
+  Source: <https://github.com/6502ts/6502.ts>. The bundles also contain tslib (Microsoft, 0BSD;
+  notice in `js/stellerator.js.LICENSE.txt`), async-mutex, microevent.ts, screenfull, seedrandom,
+  thumbulator.ts, worker-rpc and other npm packages under their own permissive licenses.
+
+## Cartridge code
+
+- **`src/a26_elf/vcsLib.h`**, the interface to the ELF cartridge loader on the Atari 2600.
+- **`src/a26_demos/include/vcs.h` and `macro.h`**, the standard 2600 headers distributed with
+  [DASM](https://dasm-assembler.github.io/).
+- **cc65** runtime and libraries are linked into the 7800 cartridge; `src/a78/exehdr.s` replaces
+  cc65's 7800 header. cc65 is under the zlib license: <https://github.com/cc65/cc65>.
+- The PAL color mapping in the 2600 demos is by Al_Nafuur at AtariAge.
+
+## Music
+
+- **Korobeiniki** is a traditional Russian folk song.
+- **The Entertainer** is by Scott Joplin (1902, public domain); the arrangement in the examples is
+  by Karri, used with permission.
+- The **Amen break** example is a drum pattern after "Amen, Brother" by The Winstons (1969).
+
+## Fonts
+
+The web pages load Archivo, IBM Plex Mono and Silkscreen from Google Fonts (SIL Open Font License);
+they are not included in this repository.
