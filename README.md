@@ -28,6 +28,8 @@ another emulator.
 A program is a sequence of events. Each line of the editor plays one after the other, and the program
 loops.
 
+This is a summary; [reference.md](reference.md) is the full language reference.
+
 ### Notes, drums and rests
 
 | Write | Plays |
@@ -35,7 +37,7 @@ loops.
 | `c4`, `f#3`, `fs3`... | A note: name, optional sharp (`#` or `s`), octave 1-7. No octave means octave 4 |
 | `kd` or `bd`, `sn` or `sd`, `hh`, `cr`, `rd` | Kick, snare, hi-hat, crash, ride |
 | `~` | A rest |
-| `0` to `15` | A step of the current scale, counted from the key (see below) |
+| `0` to `15` | A step of the current scale up from the key, within one octave (see below) |
 | `n` | The last note played on this channel |
 | `ra` | A random note |
 
