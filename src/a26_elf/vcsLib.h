@@ -1,3 +1,8 @@
+/*
+ * From the PlusCart firmware in United Carts of Atari, by Al_Nafuur and contributors:
+ * https://github.com/Al-Nafuur/United-Carts-of-Atari/blob/main/source/STM32firmware/PlusCart/Inc/vcsLib.h
+ * GNU General Public License, version 3. See THIRD_PARTY.md.
+ */
 #ifndef VCSLIB_H
 #define VCSLIB_H
 

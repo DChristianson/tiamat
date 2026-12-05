@@ -54,7 +54,7 @@ test-golden: build-tests test-scripts
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output
 
-# static web site: pages from site/, emulators from js/ and css/, ROMs from the build
+# static web site: pages from site/, emulators from js/, ROMs from the build
 SITE_DIR := build/site
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
 	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26)
@@ -64,7 +64,7 @@ site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos
 	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets
 	cp site/*.html $(SITE_DIR)/
 	cp js/*.js js/*.LICENSE.txt site/js/*.js $(SITE_DIR)/js/
-	cp css/*.css site/css/*.css $(SITE_DIR)/css/
+	cp site/css/*.css $(SITE_DIR)/css/
 	cp $(SITE_ROMS) $(SITE_DIR)/roms/
 	# where the 7800 editor buffer lives, for the page's capture button
 	printf '{"repl_storage":"%s","cols":%s,"rows":%s}\n' \

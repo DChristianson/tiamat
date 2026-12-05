@@ -167,13 +167,12 @@ one-off tools kept for reference; nothing depends on them.
 
 Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
 with the macro tank), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
-holds the program list, `?rom=<name>` deep-links), `downloads.html` (every ROM) and `tiamat26.html`
-(the old 2600 harness, no longer linked). The shared look is `site/css/site.css` and
+holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
 `site/js/theme.js` (themes, saved in localStorage); `site/js/analytics.js` adds Google Analytics on
 github.io only;
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
 buffer out of emulated RAM. `make site` copies the pages, `site/css`, `site/js`, the emulators in
-`js/` and `css/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes
+`js/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes
 `roms/tiamat.a78.json` (the `repl_storage` address from `tiamat.map` plus the buffer size from
 `src/a78/config.mk`) for the capture button. Pages reference ROMs as `./roms/...`, so preview by
 serving `build/site/` (e.g. `python3 -m http.server -d build/site`), not the repo root. The `build`
