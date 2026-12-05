@@ -33,7 +33,7 @@ the following, each under its own license.
 
 - **Korobeiniki** is a traditional Russian folk song.
 - **The Entertainer** is by Scott Joplin (1902, public domain); the arrangement in the examples is
-  by Karri, used with permission.
+  by Karri.
 - The **Amen break** example is a drum pattern after "Amen, Brother" by The Winstons (1969).
 
 ## Fonts
