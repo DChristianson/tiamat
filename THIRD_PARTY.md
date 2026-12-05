@@ -17,7 +17,11 @@ the following, each under its own license.
 
 ## Cartridge code
 
-- **`src/a26_elf/vcsLib.h`**, the interface to the ELF cartridge loader on the Atari 2600.
+- **`src/a26_elf/vcsLib.h`**, the interface to the ELF cartridge loader on the Atari 2600, from the
+  PlusCart firmware in United Carts of Atari by Al_Nafuur and contributors
+  (<https://github.com/Al-Nafuur/United-Carts-of-Atari>). GNU General Public License, version 3. The
+  2600 ELF cartridge (`tiamat_elf.a26`) is built with it, so that ROM is distributed under GPLv3,
+  with its complete source in this repository; the rest of TIAMAT stays MIT.
 - **`src/a26_demos/include/vcs.h` and `macro.h`**, the standard 2600 headers distributed with
   [DASM](https://dasm-assembler.github.io/) (<https://github.com/dasm-assembler/dasm>). DASM itself is
   GPLv2; these companion headers carry no separate license text.
