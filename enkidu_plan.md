@@ -1,0 +1,173 @@
+# Enkidu: a TIAMAT port for NES-compatible hardware (plan)
+
+Status: proposal, not started. Enkidu is the name of the port; the language and core stay TIAMAT.
+
+## Summary
+
+- **The core needs one small change.** Changing settings alone is not enough. `tiamat.c` still assumes
+  two channels in three places: `init_context`, `reset_compiler_state`, and the end of the program swap
+  (`channel_adsr[0]`/`[1]`). If you build with `MAX_CHANNELS=5`, channels 2–4 start with a compile index
+  of 0 instead of -1. Then `ch2:` is rejected as already assigned, and those channels would replay
+  channel 0. The fix turns those `[0]`/`[1]` lines into `for (i < MAX_CHANNELS)` loops, about 15 lines.
+  Nothing changes at 2 channels, and the existing golden tests prove that. `tiamat.h` and `repl.c` stay
+  untouched.
+- **Five channels fit the language as it is.** The channel token range is `0x78–0x7c`, so
+  `ch0:`–`ch4:` already parse. That matches the NES sound chip exactly: two pulse channels, triangle,
+  noise and the sample channel (DMC).
+- **Everything else is platform-side**, the same way it is on the 7800: the audio driver, the status
+  bar (`refresh_status_bar` lives in the frontend's `main.c`), the screen, the keyboard, the paddles and
+  the example library.
+
+## 1. Target hardware
+
+| Choice | Proposal | Why |
+|---|---|---|
+| Console | Famicom-compatible (the 15-pin expansion port), NTSC and Dendy timing | Famiclones copy the Famicom expansion port, not the NES one. Dendy is the most common famiclone family |
+| Keyboard | Family BASIC keyboard protocol first, Subor protocol as a second driver | Both are documented. libretro FCEUmm implements both, Family BASIC as `RETRO_DEVICE_FC_FKB` and Subor as `RETRO_DEVICE_FC_SUBORKB` |
+| Paddle | Arkanoid Vaus controller, with the joypad as a fallback | Explained below |
+| Cartridge board | MMC3 (mapper 4) with 8 KB PRG-RAM at `$6000` (battery optional), 32–64 KB PRG-ROM, 8 KB CHR-ROM font | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
+| Compiler | cc65's `nes` target with a custom `enkidu.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
+
+**Keyboard and paddle can't both be plugged in on real hardware.** Both use the expansion port, and
+the Family BASIC keyboard has no pass-through. FCEUmm also offers only one device on that port at a
+time. So the inputs work like this:
+
+- `global_inputs[0]` and `[1]` come from the Vaus knob when one is detected.
+- Otherwise the d-pad sets them: left/right moves input 0 and up/down moves input 1. Every famiclone
+  has a joypad.
+- An NES-side Vaus on controller port 2 can run alongside the keyboard in emulators. On hardware it
+  shares `$4017` bits with the keyboard, so that combination needs testing before we promise it.
+
+It is not confirmed which keyboard protocol is the more common one on actual famiclones (open question 1).
+
+## 2. Audio (5 channels)
+
+| Channel | Hardware | `volume=` | `tuning=` (driver-defined) | Notes |
+|---|---|---|---|---|
+| `ch0`, `ch1` | Pulse 1 and 2 | 0–15 | Duty: 0 = 12.5%, 1 = 25%, 2 = 50%, 3 = 75% | 11-bit period, so bends are fine-grained |
+| `ch2` | Triangle | 0 mutes, anything else plays | ignored | Software envelope (ADSR) only gates it |
+| `ch3` | Noise | 0–15 | 0 = normal, 1 = short "metallic" mode | Notes map onto the 16 noise periods |
+| `ch4` | DMC sample channel | Scales RAM samples | Playback rate | Drum names play samples here |
+
+- **Pitch tables:** new 11-bit period tables for NTSC (1.789773 MHz) and Dendy (1.773447 MHz),
+  generated from `assets/tunings.json`. `check_pitch_tables.py` gets an entry for them.
+- **50 Hz machines:** the playback rate (`BASE_CPS`) is 60, and Dendy runs at 50 Hz. The frontend gets
+  a fractional tick counter, the same idea as the 7800's DLI catch-up loop: it runs 6 ticks every 5
+  frames. The region is detected at boot, so there's no core change.
+- **Same drum names, new sound:** `kd bd sn sd hh cr rd` (codes 85–89) behave as they do now on
+  `ch0`–`ch3`. On `ch4` they trigger samples.
+
+## 3. Samples in RAM
+
+The constraint: the DMC channel can only fetch from `$C000–$FFFF`, which is ROM on normal boards. It
+can't read the `$6000` RAM.
+
+**Proposal: two kinds of sample, both mapped to the five drum slots.**
+
+1. **ROM samples (the defaults):** built-in 1-bit samples in the fixed bank. The DMC plays them on its
+   own, at no CPU cost.
+2. **RAM samples:** 4-bit samples stored in PRG-RAM, about 3–4 KB left over, which is roughly 0.5 s at
+   8 kHz. The CPU plays them by writing to `$4011` from an IRQ.
+   - The timer is the MMC3 scanline IRQ (about 15.7 kHz, or every second line), or a dummy DMC sample
+     used as an IRQ timer, which works without a mapper.
+   - The cost is roughly 25–35% of the CPU while a sample plays.
+   - A RAM sample loaded into a slot replaces that slot's ROM default. So `sn` can mean "my sample" with
+     no lexer change. Slots 90–95 would need new token names in `tiamat.c`, so they're left out.
+   - Samples get in from the web page (drop a WAV; the page converts it to 4-bit and writes it into
+     emulated RAM). On hardware, battery-backed RAM keeps them.
+
+**Alternatives worth knowing about:**
+
+- A self-flashing cart (UNROM-512, mapper 30) could copy a RAM sample into flash at `$C000` and play it
+  on the DMC at no CPU cost. It's more complex.
+- MMC5 can put RAM in `$C000–$DFFF` and adds 2 more pulse channels. Famiclones rarely support it.
+
+**Risks to test:**
+
+- DMC fetches corrupt joypad and keyboard reads, so the driver needs the repeat-until-two-reads-match
+  technique.
+- The NMI can interrupt the sample IRQ, which causes audible jitter.
+- The DMC output level also changes how loud the triangle and noise channels sound.
+- Some famiclone CPUs are reported to swap the pulse duty bits. Not verified.
+
+## 4. Screen and memory
+
+- **Text grid:** 32 columns × 24 rows of buffer, with a 2-row status bar on the 32×30 screen. The font
+  is `assets/font8x8.aseprite` in CHR-ROM. 40 columns isn't practical on the NES.
+- **Screen updates:** `refresh_source_display` marks rows that changed (`row_status` already exists),
+  and the NMI copies at most 1–2 rows per frame to video memory. The cursor is a sprite.
+- **Status bar:** the frontend lays it out again for 5 notes, the memory status, the paddles and the
+  run rate.
+- **8 KB PRG-RAM budget:**
+
+| Item | Size |
+|---|---|
+| Editor buffer and source index | about 1 KB |
+| 2 × `MAX_PROGRAM_SIZE` (1024 if the budget holds) | 2 KB |
+| Activation stack (5 × 8 frames) | about 360 B |
+| BSS and C stack | about 0.5 KB |
+| RAM samples | the remaining 3–4 KB |
+
+Zero page, the hardware stack and the sprite page stay in internal RAM.
+
+## 5. Repo layout and build
+
+- `src/enkidu/`, mirroring `src/a78/`: `main.c`, `config.mk` (the `ENKIDU_DFLAGS` settings, including
+  `MAX_CHANNELS=5`), `enkidu.cfg`, `crt0.s` with the ROM header, `audio_driver.s`, `pcm_irq.s`,
+  `fkb.s`/`suborkb.s`/`vaus.s`, `nmi.s`, `font.s`, `example_library.c`. An `ENKIDU` signature string in
+  the ROM lets the emulator detect it, like the existing `KEYPORTARI` one.
+- `src/c/Makefile` gets a new `TARGET=nes_6502` branch. The top-level `Makefile` gets
+  `build-enkidu-lib`, `build-enkidu` and site rules that write `roms/enkidu.nes.json` (the
+  `repl_storage` address from the map file).
+- **A 5-channel host test build:** a second host `TARGET` with `MAX_CHANNELS=5`, plus golden tests that
+  use `ch2:`–`ch4:`. The existing 2-channel goldens must stay identical after the loop change.
+- CI: add the new targets to `build.yml`. No new tools.
+
+## 6. Web page (`site/enkidu.html`, `site/js/enkidu.js`, `site/css/enkidu.css`)
+
+- It does what `tiamat78.html` does: an embedded emulator, the macro tank, synthetic keystrokes, and a
+  capture button that reads the editor buffer from emulated RAM. On top of that, a sample drop zone for
+  the 5 drum slots.
+- **Emulator: recommended to fork jsnes**, the way js7800 was forked. It's plain JavaScript and
+  supports MMC3 with PRG-RAM. The fork adds Family BASIC keyboard and Vaus devices, plus RAM read/write
+  for capture and samples.
+  - EmulatorJS (FCEUmm) is more accurate, but its menu of Famicom expansion devices leaves out the
+    keyboards. Using it would mean patching the core and building it to WebAssembly, which needs a new
+    toolchain (Emscripten).
+- **Look:** an original famiclone-style design. Maroon-and-gold case colors on cream, a chunky 8×8
+  pixel font, and a bold slanted wordmark "ENKIDU" with a cartridge-label stripe and a little "8-BIT"
+  badge. It won't use Nintendo, Famicom, Dendy or Subor logos or marks. It can become a fourth theme for
+  `theme.js`, or a fixed theme on that one page.
+
+## 7. Phases
+
+1. **Core loops.** The `MAX_CHANNELS` loop change, the 5-channel host build and new goldens. Verified
+   by `make test-golden`.
+2. **A silent ROM.** Boots, shows the editor with the joypad as a stand-in keyboard, compiles programs.
+   Tested in FCEUX or Mesen natively.
+3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
+   DMC drums.
+4. **Input.** Family BASIC keyboard, then the Vaus and joypad paddles, then the Subor keyboard.
+5. **RAM samples.** The IRQ player and slot replacement.
+6. **The jsnes fork and the web page**, then `make site` integration and docs (an `enkidu.md` that maps
+   settings to channels).
+
+## Open questions
+
+1. **Keyboard protocol to target first:** Family BASIC (recommended, best documented) or Subor (likely
+   more common on Chinese famiclones)?
+2. **Is the ~15-line loop change in `tiamat.c` acceptable?** Without it, Enkidu is limited to 2
+   channels.
+3. **Web emulator:** a jsnes fork (no new tools) or a patched FCEUmm WebAssembly build (needs
+   Emscripten)?
+
+## Sources
+
+- [NESdev: DMC](https://www.nesdev.org/wiki/DMC)
+- [NESdev: PSG / $4011 PCM](https://nesdev.org/wiki/PSG)
+- [NESdev: Family BASIC Keyboard](https://nesdev.org/wiki/Family_basic_keyboard)
+- [libretro FCEUmm docs](https://docs.libretro.com/library/fceumm/)
+- [libretro-fceumm source](https://github.com/libretro/libretro-fceumm) (`src/input/fkb.c`, `suborkb.c`,
+  `arkanoid.c`; `src/drivers/libretro/libretro.c`)
+- [EmulatorJS cores](https://emulatorjs.org/docs4devs/cores)
+- [Mesen input docs](https://www.mesen.ca/docs/configuration/input.html)
