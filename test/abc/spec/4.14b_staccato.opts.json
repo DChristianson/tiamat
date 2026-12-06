@@ -1,0 +1,4 @@
+{
+  "options": {"staccato": "half"},
+  "expect": {"fixedPoint": false, "reason": "an expanded ornament comes back as plain notes"}
+}

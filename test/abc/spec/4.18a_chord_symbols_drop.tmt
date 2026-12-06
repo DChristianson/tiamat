@@ -1,0 +1,7 @@
+; X:1
+; T:4.18a_chord_symbols_drop
+; M:4/4
+; L:1/8
+; K:C
+key=c scale=0
+[a4 c5 e5 g#5]

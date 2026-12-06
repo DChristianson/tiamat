@@ -1,0 +1,15 @@
+; X:1
+; T:4.18b_chord_symbols_bass
+; M:4/4
+; L:1/8
+; K:C
+ch0:
+; V:1
+key=c scale=0
+[a4 c5 e5 g#5]
+c5
+ch1:
+; V:bass chord symbols
+key=c scale=0
+[a2 e2]
+e2

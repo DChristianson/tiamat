@@ -1,0 +1,13 @@
+X:1
+T:First tune
+M:2/4
+L:1/8
+K:C
+CDEF|GABc|
+
+X:2
+T:Second tune
+M:2/4
+L:1/8
+K:G
+GABc|dBG2|

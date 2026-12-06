@@ -1,0 +1,7 @@
+; X:1
+; T:4.06c_display_only_clef
+; M:4/4
+; L:1/8
+; K:C clef=alto middle=C
+key=c scale=0
+[c4 e4 g4 c5]

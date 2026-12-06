@@ -1,0 +1,11 @@
+; X:1
+; T:4.09c_unequal_endings
+; M:4/4
+; L:1/8
+; K:C
+key=c scale=0
+[c4 d4 e4 f4 g4 a4 b4 c5]
+c5
+[c4 d4 e4 f4 g4 a4 b4 c5]
+[c5 b4 a4 g4 f4 e4 d4 c4]
+c4

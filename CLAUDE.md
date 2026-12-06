@@ -24,7 +24,8 @@ make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
 make build-a26-demos  # 2600 demo/test .a26 ROMs (dasm and ca65) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
 make test-scripts     # Python script tests + pitch table check
-make test-golden      # host build + unit tests + test-scripts + golden-file regression suite
+make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
+make test-golden      # host build + unit tests + test-scripts + test-abc + golden-file regression suite
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -60,8 +61,10 @@ the CI workflow.
   than the V2.19 release, which has no `atari7800` target (Homebrew's stable `cc65` is too old).
 - `dasm` (`DASM`), 2.20.x.
 - `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
+- `node` (`NODE`), 20 or newer, for `make test-abc`. The translator and its tests use no npm packages.
 
-CI (`.github/workflows/build.yml`) builds cc65 and dasm from pinned commits, writes a `local.mk`
+CI (`.github/workflows/build.yml`) builds cc65 and dasm from pinned commits, sets up node with a pinned
+`actions/setup-node`, writes a `local.mk`
 pointing at them, then runs `make build` and `make test-golden` and uploads the ROMs. Bump the pins
 there when the toolchain version changes.
 
@@ -115,6 +118,15 @@ python3 scripts/run_tmt_golden_tests.py \
 - `--only GLOB` limits the run. `--update` rewrites the goldens of mismatched tests, but never for an
   unexpected exit; use it with `--only`.
 
+### ABC translator tests
+
+`make test-abc` runs `scripts/run_abc_tests.mjs` (see `test/abc/README.md`). It checks the translator in
+`site/js/tiamat-abc.js` three ways: ABC cases in `test/abc/<folder>/` against `.tmt`, `.rt.abc` and
+`.warn` goldens, with `tiamat_test` playing each translated program as an oracle; `test/tmt` programs
+translated to ABC (`test/abc/tmt2abc/`); and the JS evaluator against the playback log in every golden
+in `test/golden/` (exceptions with reasons in `test/abc/evaluator_skip.txt`). It takes `--only GLOB`
+and `--update` like the golden runner; review the diff of regenerated goldens the same way.
+
 ## Architecture
 
 ### Compiler/runtime core (`src/c/`)
@@ -157,7 +169,8 @@ python3 scripts/run_tmt_golden_tests.py \
 
 ### Supporting scripts (`scripts/`)
 
-`scripts/README.md` describes each script. `run_tmt_golden_tests.py` and `check_pitch_tables.py` (checks
+`scripts/README.md` describes each script. `run_tmt_golden_tests.py`, `run_abc_tests.mjs` (node) and
+`check_pitch_tables.py` (checks
 the pitch tables pasted into the audio drivers against `assets/tunings.json`) run as part of the test
 targets; `tiamat_compile_pitch_table.py`, `parse_furnace.py` and `spritify.py` are run by hand.
 `scripts/tests/` has their unit tests (`make test-scripts`). `scripts/archive/` holds superseded or
@@ -170,6 +183,8 @@ with the macro tank), `demos.html` (the 2600 demo ROMs in an embedded Stellerato
 holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
 `site/js/theme.js` (themes, saved in localStorage); `site/js/analytics.js` adds Google Analytics on
 github.io only;
+`site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
+script for both the browser and node; its page is not built yet.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
 buffer out of emulated RAM. `make site` copies the pages, `site/css`, `site/js`, the emulators in
 `js/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes

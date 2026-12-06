@@ -1,0 +1,9 @@
+; X:1
+; T:4.15_symbol_line
+; M:4/4
+; L:1/8
+; K:C
+key=c scale=0
+vol=7
+[c4 c4 vol=12 e4 a4]
+vol=12

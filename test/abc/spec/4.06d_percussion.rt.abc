@@ -1,0 +1,12 @@
+X:1
+T:4.06d_percussion
+M:4/4
+L:1/8
+Q:4/4=60
+%%percmap F 36
+%%percmap c 38
+%%percmap g 42
+%%percmap a 49
+%%percmap f 51
+K:C clef=perc clef=perc
+F2 c2 F2 c2 |]

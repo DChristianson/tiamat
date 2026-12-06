@@ -1,0 +1,17 @@
+; X:1
+; T:3.18_two_voices
+; M:3/4
+; L:1/4
+; V:1 name="melody"
+; V:2 name="bass" clef=bass
+; K:D
+ch0:
+; V:1 melody
+key=d scale=0
+[d5 f#5 a5]
+[g5 e5 c#5]
+ch1:
+; V:2 bass
+key=d scale=0
+[d3 a2 d3]
+[e3 a2 a2]

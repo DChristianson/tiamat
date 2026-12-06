@@ -1,0 +1,10 @@
+; X:1
+; T:1.4_tempo_match
+; M:4/4
+; L:1/8
+; Q:1/4=120
+; K:C
+; Q matched: 2 steps per bar
+key=c scale=0
+[c4 d4 e4 f4 g4 a4 b4 c5]@2
+[c5 b4 a4 g4 f4 e4 d4 c4]@2

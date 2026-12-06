@@ -1,6 +1,6 @@
 include tools.mk
 
-.PHONY: all build check-tools test-golden test-scripts \
+.PHONY: all build check-tools test-golden test-scripts test-abc \
 	build-host build-a26-lib build-a78-lib \
 	build-a26-elf build-a78 build-a26-demos build-tests site \
 	clean
@@ -40,6 +40,7 @@ check-tools:
 	@echo "ld65: $(LD65)"; $(LD65) --version
 	@echo "dasm: $(DASM)"; $(DASM) 2>&1 | head -1
 	@echo "arm-none-eabi-gcc: $(ARM_CC)"; $(ARM_CC) --version | head -1
+	@echo "node: $(NODE)"; $(NODE) --version
 
 HOST_TARGET := $(shell uname -s | tr 'A-Z' 'a-z')_$(shell uname -m)
 
@@ -48,8 +49,13 @@ test-scripts:
 	python3 -m unittest discover -s scripts/tests
 	python3 scripts/check_pitch_tables.py
 
+# ABC <-> TIAMAT translator: spec cases, round trips and the compiler oracle (see test/abc/README.md)
+test-abc: build-tests
+	$(call require_tool,$(NODE))
+	$(NODE) scripts/run_abc_tests.mjs --binary build/$(HOST_TARGET)/tiamat_test
+
 # golden-file regression suite against the host tiamat_test binary
-test-golden: build-tests test-scripts
+test-golden: build-tests test-scripts test-abc
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output

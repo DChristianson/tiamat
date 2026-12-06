@@ -1,0 +1,7 @@
+; X:1
+; T:3.14a_key_dorian
+; M:4/4
+; L:1/8
+; K:Ador
+key=a scale=2
+[a4 b4 c5 d5 e5 f#5 g5 a5]

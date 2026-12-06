@@ -1,0 +1,19 @@
+X:7
+T:3.01_header_fields
+T:A second title
+C:Trad.
+O:Ireland
+R:reel
+N:A note about the tune
+Z:transcribed for the test suite
+H:A history that runs over two lines
+% abc-2.1
+% a comment in the body
+M:C|
+L:1/8
+Q:1/2=100
+K:D
+defg a2fa |
+%^fast
+w:la la la la la
+d2fd cAE2 |]

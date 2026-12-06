@@ -1,0 +1,13 @@
+; X:1
+; T:4.17c_chord_split
+; M:4/4
+; L:1/4
+; K:C
+ch0:
+; V:1
+key=c scale=0
+[g4 c5]
+ch1:
+; V:split chord bass
+key=c scale=0
+[c4 f4]

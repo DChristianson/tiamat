@@ -1,0 +1,15 @@
+X:1
+T:"Ring Tone"
+% https://www.youtube.com/watch?v=JliXJueItZY
+% 
+% Example of a cycle originally coded for 2600 Basic as 
+%   Note <- Note + 5
+%   Note <- Note - 3
+%   Note <- Note + 8
+%   Note <- Note - 5
+% 
+M:4/4
+L:1/8
+Q:4/4=60
+K:C
+A,E, E,A, E,C CE, | CG, G,C G,D, D,G, | D,B, B,D, B,F, F,B, | F,C, C,F, C,A, A,C, |]

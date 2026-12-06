@@ -1,6 +1,8 @@
 # ABC ⇄ TIAMAT translator: plan
 
-Status: planning draft, 2026-12-05. Nothing here is implemented yet.
+Status: phases 1–3 implemented (2026-12-06) in `site/js/tiamat-abc.js`, tested by
+`scripts/run_abc_tests.mjs` (`make test-abc`). Phases 4–6 are not started. §10 lists what the
+implementation changed or left out.
 
 This plan covers three pieces:
 
@@ -515,7 +517,9 @@ test/abc/spec/<case>.rt.abc        golden round trip
 test/abc/spec/<case>.warn          golden warnings
 test/abc/corpus/<source>/*.abc     real tunes + NOTICE (+ the same goldens)
 test/abc/tmt2abc/                  goldens for test/tmt programs → ABC
-scripts/run_abc_tests.mjs          node runner (or a node CLI driven from the Python runner)
+scripts/run_abc_tests.mjs          node runner
+test/abc/examples/*.abc            real tunes (Karri's melody), with the same goldens
+test/abc/evaluator_skip.txt        test/tmt sections the evaluator does not reproduce
 ```
 
 `make test-abc` runs the suite, and `test-golden` depends on it. Like the golden runner, it accepts
@@ -612,3 +616,38 @@ TIAMAT bar and its ABC bar using the IR source positions.
    folder with its license or NOTICE, and goldens.
 5. **Page:** `translate.html`, the nav link, the macro-tank handoff and the meters.
 6. **Later:** the abcjs staff preview; the proposals in §6.1–6.2 if wanted.
+
+---
+
+## 10. Implementation notes (phases 1–3)
+
+What the code does where it differs from, or adds to, the plan above.
+
+- **`tempo=` is not done (D5).** The IL variable tokens `0x70`–`0x7f` are all taken, so the setting
+  needs a decision about where its token goes. The translator uses step = bar, or `tempo: 'match'`,
+  which writes `; Q matched: a/g steps per bar` so the reverse direction can read the bars back.
+  `tempo: 'setting'` warns and falls back to step = bar.
+- **`@` and `!` on an alternator choice** stretch and repeat that choice within the visit:
+  `<cr@3 sn>!3` plays cr for 3 steps. That is the "mis-timing" in §1.3, and the evaluator models it.
+- **Bars in a group are always bracketed** (`[[g4] [c5 e5 g5]@3 …]`), so the reverse direction can tell
+  a group of bars from one bar.
+- **Pickups.** A pickup of at most half a bar that completes the tune's (or the repeat's) short last
+  bar is moved to the end of that bar, so the bars fall on whole steps and long repeats can split. In
+  a looping program this plays the same, except that the first pickup comes one pass later. A pickup
+  that completes nothing gets a leading rest.
+- **No bar lines.** A bar longer than `M:` is split at the bar length (Karri's melody has no bar lines).
+  With no `M:`, the tune is read as 4/4.
+- **The fixed-point check ignores comments.** A fragment gains an ABC header on the way back.
+- **Not done:** `&` voice overlays are dropped with a warning; transposing macros are not supported;
+  crescendo/diminuendo, staccato-as-default and `!arpeggio!` are dropped.
+- **TIAMAT → ABC** plays the program until its alternators are back on their first choice (at most 16
+  passes or 64 steps), detects repeats from `!n` and alternator periods, endings from a trailing
+  alternator, `[M:]` changes from runs of bars of another length, and fast rising `[c4 e4 g4]*n`
+  arpeggios of 3–4 notes as chords.
+- **Compiler quirk found:** anything before an explicit `ch0:` label fails to compile ("unexpected
+  operator 0x81"), so the emitter writes `key=`/`scale=` after each channel label (they are per channel
+  anyway).
+- **`tiamat_test`** reads source into a 96 x 19 grid, smaller than the 7800 editor's 40 x 24, so the
+  test runner removes comments and refills the lines before compiling.
+- **Evaluator exceptions:** the Q8.8 speed-calibration sections drift more than the 0.5% tolerance, and
+  the paddles-as-notes section needs paddle input (`test/abc/evaluator_skip.txt`).

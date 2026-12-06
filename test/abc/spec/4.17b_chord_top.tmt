@@ -1,0 +1,7 @@
+; X:1
+; T:4.17b_chord_top
+; M:4/4
+; L:1/4
+; K:C
+key=c scale=0
+[g4 c5]

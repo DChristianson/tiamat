@@ -1,0 +1,9 @@
+; X:1
+; T:4.16_user_symbols
+; M:4/4
+; L:1/8
+; U:W = !p!
+; K:C
+key=c scale=0
+vol=7
+[c4 d4 e4 f4]
