@@ -53,3 +53,13 @@ ch1:
 
 ch1: 
 [ a5 b5 ]
+
+;-------------------------------------------------
+; TEST:  setting before ch0 label
+; EXPECT: error - the setting already started ch0
+key=d4 ch0: c4 e4
+
+;-------------------------------------------------
+; TEST:  note before ch0 label
+; EXPECT: error - the note already started ch0
+c4 ch0: e4

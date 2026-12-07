@@ -114,7 +114,7 @@ python3 scripts/run_tmt_golden_tests.py \
 - The script fails (nonzero exit) on any mismatch, unexpected exit code, timeout or missing golden;
   treat a nonzero exit as a real regression signal. It only warns about unused golden files.
 - `; INPUT: frame p0 p1` comments in a program script the paddles (0..31) for `tiamat_test`; the compiler
-  ignores them. Volume, bend and adsr are logged only when they change.
+  ignores them. Volume, bend, adsr and tempo are logged only when they change.
 - `--only GLOB` limits the run. `--update` rewrites the goldens of mismatched tests, but never for an
   unexpected exit; use it with `--only`.
 

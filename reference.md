@@ -13,7 +13,8 @@ A program is a sequence of events separated by spaces. Line breaks count as spac
 can be laid out however reads best. The program loops when it reaches the end.
 
 Each event at the top level lasts 60 frames, one second on an NTSC console. A cycle (`[...]`) also
-lasts 60 frames, and divides them among its events.
+lasts 60 frames, and divides them among its events. `tempo=` changes the length of a step (see
+Settings).
 
 ```
 c4 d4                    ; c4 for 60 frames, then d4 for 60
@@ -177,6 +178,7 @@ how long each one lasts.
 | `freq=` | 0-15, `p0`, `p1` | Bend up to 12 semitones either way; 8 is no bend |
 | `adsr=` | 0, 1 | 0 lets notes decay, 1 sustains them |
 | `n=` | a note | Sets the last note without playing it |
+| `tempo=` | 1-15 | Speed of both channels: a step lasts 60 × 8 / tempo frames. Default 8 (60 frames) |
 
 `p0` and `p1` read the paddles, and stay live while a note plays. `|~` and `||~` bend a single note:
 
@@ -203,7 +205,7 @@ value      := note | number | 'n' | 'ra' | 'ch0' | 'ch1' | 'p0' | 'p1'
 note       := [a-g] ('#' | 's')? [0-7]?
 number     := 0..15
 drum       := 'kd' | 'bd' | 'sn' | 'sd' | 'hh' | 'cr' | 'rd'
-name       := 'key' | 'scale' | 'tuning' | 'vol' | 'bend' | 'freq' | 'adsr' | 'n'
+name       := 'key' | 'scale' | 'tuning' | 'vol' | 'bend' | 'freq' | 'adsr' | 'n' | 'tempo'
 ```
 
 Items are separated by whitespace. An operator and the value after it take no space between them.
@@ -226,6 +228,7 @@ The compiler stops at the first error and reports it with its position:
 | unsupported operator | `[c4 d4` (a cycle left open) |
 | unmatched close | `c4]` |
 | number out of range | `16`, `c4*0`, `[c4 d4]*15*8` |
+| channel used twice | `ch0: c4 ch0: e4`, `key=d4 ch0: c4` (anything before the first label is channel 0) |
 | cycle stack overflow, operator stack overflow, parse tree overflow | nesting or a line too deep for the compiler |
 | program too large | more than 512 bytes of compiled code |
 

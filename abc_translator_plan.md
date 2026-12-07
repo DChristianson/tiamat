@@ -26,7 +26,7 @@ sections. Claims marked *(verified)* were checked against the host build
 | D2 | Corpus | **O'Neill's Project transcriptions only** (GPLv2-or-later, public-domain music). **TheSession and Nottingham are left out.** |
 | D3 | ABC parser | Our own parser in the library. **abcjs (MIT) is vendored** into `js/`, with its license file, for the staff preview and as a test oracle. |
 | D4 | Node | **Declared** in `tools.mk`, `local.mk.example`, CLAUDE.md, and CI (`actions/setup-node`, pinned). |
-| D5 | Tempo | **Add a `tempo=` setting to the compiler** that scales `BASE_CPS` (§1.4). Until it lands, the translator uses step = bar. |
+| D5 | Tempo | **Add a `tempo=` setting to the compiler** that scales `BASE_CPS` (§1.4). Done: it shares `ra`'s code, 0x70 (§10). |
 | D6 | Chords | **Emulate an arpeggio by default** (`chords: 'arp'`, §4.17). |
 | D7 | Drums | The percussion mapping in §4.6 is accepted. |
 | D8 | Other language changes | **None for now.** Arpeggio stacks, glide, hold/legato, extra modes, flat spelling and the alternator stretch fix stay proposals (§6). |
@@ -623,10 +623,15 @@ TIAMAT bar and its ABC bar using the IR source positions.
 
 What the code does where it differs from, or adds to, the plan above.
 
-- **`tempo=` is not done (D5).** The IL variable tokens `0x70`–`0x7f` are all taken, so the setting
-  needs a decision about where its token goes. The translator uses step = bar, or `tempo: 'match'`,
-  which writes `; Q matched: a/g steps per bar` so the reverse direction can read the bars back.
-  `tempo: 'setting'` warns and falls back to step = bar.
+- **`tempo=` (D5)** compiles to `0x70`, the code of `ra`: `ra` is read only and `tempo` write only, so
+  `tempo=4` sets the tempo and `tempo` read as a value is a random note. It is global, scales the
+  frame clock (`global_clock` advances `tempo * 4` a frame instead of 32), and lasts until changed;
+  0 plays as 1, and slow tempos lengthen the decay. `tiamat_test` logs `tempo n` when it changes. The
+  translator's default is now `tempo: 'setting'`: `Q:` becomes the nearest `tempo=` (with an `approx`
+  warning past 2%), written with channel 0's settings, and the reverse writes an exact `Q:` from
+  `tempo=`. Only the starting tempo becomes `Q:`; later changes are dropped with a warning. The
+  evaluator returns a tempo map, and the test runner converts steps to frames with it.
+  `tempo: 'bar'` and `'match'` are still options.
 - **`@` and `!` on an alternator choice** stretch and repeat that choice within the visit:
   `<cr@3 sn>!3` plays cr for 3 steps. That is the "mis-timing" in §1.3, and the evaluator models it.
 - **Bars in a group are always bracketed** (`[[g4] [c5 e5 g5]@3 …]`), so the reverse direction can tell
@@ -638,16 +643,20 @@ What the code does where it differs from, or adds to, the plan above.
 - **No bar lines.** A bar longer than `M:` is split at the bar length (Karri's melody has no bar lines).
   With no `M:`, the tune is read as 4/4.
 - **The fixed-point check ignores comments.** A fragment gains an ABC header on the way back.
-- **Not done:** `&` voice overlays are dropped with a warning; transposing macros are not supported;
+- **`&` overlays** play on channel 1 when the tune has one voice: the first overlay of each bar, padded
+  with a rest or cut to the bar, with the bar's D.C./D.S. marks so it unrolls the same. They come
+  before the chord symbol bass and split chords. With two voices they are dropped with a warning.
+- **Not done:** transposing macros are not supported;
   crescendo/diminuendo, staccato-as-default and `!arpeggio!` are dropped.
 - **TIAMAT → ABC** plays the program until its alternators are back on their first choice (at most 16
   passes or 64 steps), detects repeats from `!n` and alternator periods, endings from a trailing
   alternator, `[M:]` changes from runs of bars of another length, and fast rising `[c4 e4 g4]*n`
   arpeggios of 3–4 notes as chords.
-- **Compiler quirk found:** anything before an explicit `ch0:` label fails to compile ("unexpected
-  operator 0x81"), so the emitter writes `key=`/`scale=` after each channel label (they are per channel
-  anyway).
-- **`tiamat_test`** reads source into a 96 x 19 grid, smaller than the 7800 editor's 40 x 24, so the
-  test runner removes comments and refills the lines before compiling.
+- **A second label for a channel** fails to compile, and anything before the first label is channel 0,
+  so `key=d4 ch0: c4` fails. It used to report "unexpected operator"; it is now error 10, "channel used
+  twice". The emitter writes `key=`/`scale=` (and `tempo=`) after each channel label.
+- **`tiamat_test`** read source into a 96 x 20 grid, smaller than the 7800 editor's 40 x 24. Its grid
+  is now 96 x 31 (the host build's source index row offsets are 16-bit), so the test runner compiles
+  the translator's output as written.
 - **Evaluator exceptions:** the Q8.8 speed-calibration sections drift more than the 0.5% tolerance, and
   the paddles-as-notes section needs paddle input (`test/abc/evaluator_skip.txt`).

@@ -40,9 +40,10 @@ else
   CC := gcc
   LINK := ar
   CFLAGS := -c -I. -Wall -Wextra -O2
-  # source grid for tiamat_test: wide enough for the longest test line, rows for the
-  # longest test section plus the end of input row; the source index must stay <= 256 bytes
-  DFLAGS := -D REPL_BUFFER_COLS=96 -D REPL_BUFFER_ROWS=21
+  # source grid for tiamat_test: wider and taller than the 7800 editor (40 x 24), so
+  # anything the editor holds compiles here; rows include the end of input row.
+  # REPL_BUFFER_ROWS is at most 32 (SOURCE_ROW_OFFSET) and REPL_BUFFER_COLS at most 127 (Cursor)
+  DFLAGS := -D REPL_BUFFER_COLS=96 -D REPL_BUFFER_ROWS=32
   # test objects are built by the implicit rule, which only sees CPPFLAGS
   CPPFLAGS := $(DFLAGS)
   LFLAGS := rcs
@@ -57,8 +58,8 @@ SRCS := $(filter-out $(TEST_SRCS), $(wildcard *.c))
 OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(SRCS))
 TEST_OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(TEST_SRCS))
 TESTS := $(patsubst %.test.c,$(OUTDIR)/%_test,$(TEST_SRCS))
-# rebuild objects when the platform size configuration changes
-$(OBJS): $(CONFIG_MK)
+# rebuild objects when the platform size configuration (or the -D flags here) changes
+$(OBJS): $(CONFIG_MK) Makefile
 TOKEN_PARSE_NOTES_TEST := $(OUTDIR)/token_parse_notes_test
 SCALES_TEST := $(OUTDIR)/scales_test
 GAUNTLET_TEST := $(OUTDIR)/gauntlet_test

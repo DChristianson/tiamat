@@ -621,6 +621,34 @@
             return ev;
         }
 
+        function lastOverlayEvent(v) {
+            var list = v.bar && v.bar.overlays && v.bar.overlays[v.bar.overlays.length - 1];
+            return list && list.length ? list[list.length - 1] : null;
+        }
+        // an event after &: tuplets, broken rhythm and ties within the overlay, like addEvent
+        function addOverlayEvent(v, ev, tok) {
+            var list = curBar(v).overlays[v.bar.overlays.length - 1];
+            if (v.tuplet && v.tuplet.left > 0) {
+                ev.dur = mul(ev.dur, R(v.tuplet.q, v.tuplet.p));
+                v.tuplet.left--;
+                if (v.tuplet.left === 0) v.tuplet = null;
+            }
+            if (v.brokenNext) {
+                ev.dur = mul(ev.dur, v.brokenNext);
+                v.brokenNext = null;
+            }
+            ev.src = tok.src;
+            takeDecorations(v, ev);
+            var last = list[list.length - 1];
+            if (last && last.tie && samePitch(last, ev)) {
+                last.dur = add(last.dur, ev.dur);
+                last.tie = ev.tie;
+                return;
+            }
+            if (last) last.tie = false;
+            list.push(ev);
+        }
+
         function samePitch(a, b) {
             if (a.pitches.length !== b.pitches.length) return false;
             for (var k = 0; k < a.pitches.length; k++) if (a.pitches[k] !== b.pitches[k]) return false;
@@ -628,8 +656,8 @@
         }
 
         function applyBroken(v, tok) {
-            var last = v.lastEvent;
-            if (!last || last.bar !== v.bar) return;
+            var last = v.inOverlay ? lastOverlayEvent(v) : v.lastEvent;
+            if (!last || (!v.inOverlay && last.bar !== v.bar)) return;
             var f = { 1: [R(3, 2), R(1, 2)], 2: [R(7, 4), R(1, 4)], 3: [R(15, 8), R(1, 8)] }[tok.n];
             var first = tok.dir === '>' ? f[0] : f[1];
             var second = tok.dir === '>' ? f[1] : f[0];
@@ -851,7 +879,8 @@
                         warnings.add('info', 'slurs ignored (TIAMAT has no legato)', tok.src, 'slur');
                         return;
                     case 'tie':
-                        if (v.lastEvent) v.lastEvent.tie = true;
+                        var tied = v.inOverlay ? lastOverlayEvent(v) : v.lastEvent;
+                        if (tied) tied.tie = true;
                         return;
                     case 'tuplet':
                         var p = tok.p;
@@ -861,7 +890,11 @@
                         return;
                     case 'broken': applyBroken(v, tok); return;
                     case 'overlay':
-                        warnings.add('dropped', '& voice overlay dropped', tok.src, 'overlay');
+                        // the notes after & play with the bar's notes; they become channel 1 if it is free
+                        var ob = curBar(v);
+                        ob.overlays = ob.overlays || [];
+                        ob.overlays.push([]);
+                        if (ob.overlays.length === 2) warnings.add('dropped', 'a second & overlay in a bar dropped (there is one other channel)', tok.src, 'overlay2');
                         v.inOverlay = true;
                         return;
                     case 'field':
@@ -873,7 +906,7 @@
                         barLine(v, tok);
                         return;
                 }
-                if (v.inOverlay) return;
+                if (v.inOverlay && tok.t === 'mrest') return;
                 var unit = v.unitLen || defaultUnit();
                 var ev = null;
                 if (tok.t === 'note') {
@@ -902,7 +935,8 @@
                     }
                     return;
                 }
-                if (ev) lineEvents.push(addEvent(v, ev, tok));
+                if (ev && v.inOverlay) addOverlayEvent(v, ev, tok);
+                else if (ev) lineEvents.push(addEvent(v, ev, tok));
             });
             lastLineEvents = lineEvents;
         }
@@ -1022,6 +1056,13 @@
 
     // Fix bar lengths and out-of-range pitches, split over-long bars.
     function normalizeVoices(score, opts, warnings) {
+        // & overlays become a voice of their own, bar for bar with the voice they are in
+        var withOverlays = [];
+        score.voices.forEach(function (v) {
+            withOverlays.push(v);
+            if (!v.isOverlay && v.bars.some(function (b) { return b.overlays && b.overlays.length; })) withOverlays.push(overlayVoice(v, warnings));
+        });
+        score.voices = withOverlays;
         score.voices.forEach(function (v, vi) {
             // split bars that are longer than their meter (no bar lines in the source)
             var out = [];
@@ -1098,6 +1139,34 @@
         return pieces;
     }
 
+    // the first & overlay of each bar, cut or padded with a rest to the bar's length
+    function overlayVoice(v, warnings) {
+        var ov = { id: v.id + '&', name: '& overlay', bars: [], isOverlay: true, perc: v.perc };
+        var cut = false;
+        v.bars.forEach(function (b) {
+            var nb = Object.assign(cloneBarShell(b), { comments: [] });
+            var len = b.events.reduce(function (sum, e) { return add(sum, e.dur); }, ZERO);
+            var pos = ZERO;
+            ((b.overlays && b.overlays[0]) || []).forEach(function (e) {
+                if (cmp(pos, len) >= 0) { cut = true; return; }
+                var d = e.dur;
+                if (cmp(add(pos, d), len) > 0) { d = sub(len, pos); cut = true; }
+                nb.events.push(Object.assign({}, e, { dur: d, bar: nb, tie: false }));
+                pos = add(pos, d);
+            });
+            if (cmp(pos, len) < 0) nb.events.push({ pitches: [], dur: sub(len, pos), tie: false, bar: nb });
+            copyBarNav(b, nb);
+            ov.bars.push(nb);
+        });
+        if (cut) warnings.add('approx', '& overlay longer than its bar: cut at the bar line', null);
+        return ov;
+    }
+    // D.C., D.S., fine and coda marks are read per bar: a voice built alongside another needs them
+    function copyBarNav(from, to) {
+        var nav = null;
+        from.events.forEach(function (e) { if (e.nav) nav = Object.assign(nav || {}, e.nav); });
+        if (nav && to.events.length) to.events[0].nav = Object.assign({}, to.events[0].nav, nav);
+    }
     function cloneBarShell(bar) {
         return { events: [], nominal: bar.nominal, meter: bar.meter, repStart: bar.repStart, repEnd: bar.repEnd,
             ending: bar.ending, sectionEnd: bar.sectionEnd, comments: bar.comments, annots: [], part: bar.part,
@@ -1374,7 +1443,7 @@
 
     // ================================================================ ABC -> TIAMAT
 
-    var DEFAULT_OPTS = { tune: 0, tempo: 'bar', chords: 'arp', chordSymbols: 'drop', ornaments: 'drop',
+    var DEFAULT_OPTS = { tune: 0, tempo: 'setting', chords: 'arp', chordSymbols: 'drop', ornaments: 'drop',
         graces: 'drop', staccato: 'drop', repeats: 'compress', comments: 'keep', width: 40 };
 
     function abcToTiamat(abcText, opts) {
@@ -1385,7 +1454,7 @@
         var score = parseAbcTune(tune, opts, warnings);
         normalizeVoices(score, opts, warnings);
         var result = emitTiamat(score, opts, warnings);
-        return { tiamat: result.text, warnings: warnings.list, stats: result.stats, score: score, events: result.events, stepsPerWhole: result.stepsPerWhole };
+        return { tiamat: result.text, warnings: warnings.list, stats: result.stats, score: score, events: result.events, stepsPerWhole: result.stepsPerWhole, tempo: result.tempo };
     }
 
     // Parse an ABC tune to the IR and its realized events (for tests): {score, voices: [{events}]}
@@ -1431,9 +1500,6 @@
             else if (f.comment) comment(f.key + ':' + f.value);
             else comment(f.key + ':' + f.value);
         });
-        if (opts.tempo === 'setting') {
-            warnings.add('info', 'the tempo= setting is not in the compiler yet: one bar per step', null);
-        }
         // key and scale
         var k = score.key;
         if (k) {
@@ -1454,7 +1520,14 @@
             barLen = fb ? fb.len : ONE;
         }
         var stepsPerWhole = div(ONE, barLen);
-        if (opts.tempo === 'match' && score.tempo) {
+        var tempoSetting = TEMPO_DEFAULT;
+        if (opts.tempo === 'setting' && score.tempo) {
+            // a step lasts 8 / tempo seconds: the nearest tempo= to the written seconds per bar
+            var sBar = num(barLen) / num(score.tempo.beat) * 60 / score.tempo.bpm;
+            tempoSetting = Math.max(1, Math.min(15, Math.round(TEMPO_DEFAULT / sBar)));
+            var pct = Math.round(1000 * sBar * tempoSetting / TEMPO_DEFAULT) / 10;
+            if (Math.abs(pct - 100) > 2) warnings.add('approx', 'tempo Q:' + score.tempoText + ' set as tempo=' + tempoSetting + ' (' + pct + '% of the written tempo)', null, 'tempo');
+        } else if (opts.tempo === 'match' && score.tempo) {
             var secPerBar = num(barLen) / num(score.tempo.beat) * 60 / score.tempo.bpm;
             if (Math.abs(secPerBar - 1) > 0.1) {
                 var best = null;
@@ -1466,11 +1539,21 @@
                 stepsPerWhole = mul(ag, stepsPerWhole);
                 warnings.add('approx', 'tempo ' + score.tempoText + ' matched as ' + rstr(ag) + ' steps per bar (' + (Math.round(1000 * best.a / best.g / secPerBar) / 10) + '% of the written tempo)', null);
             }
-        } else if (score.tempo && opts.tempo !== 'match') {
+        } else if (score.tempo && opts.tempo === 'bar') {
             var spb = num(barLen) / num(score.tempo.beat) * 60 / score.tempo.bpm;
             if (Math.abs(spb - 1) > 0.02) warnings.add('approx', 'one bar per second: Q:' + score.tempoText + ' plays at ' + Math.round(100 * spb) + '% speed', null, 'tempo');
         }
 
+        // & overlays take channel 1 when the tune has one voice; written notes come before the
+        // chord symbol bass and split chords
+        if (voices.some(function (v) { return v.isOverlay; })) {
+            var plain = voices.filter(function (v) { return !v.isOverlay; });
+            if (plain.length === 1) warnings.add('info', '& overlays play on channel 1', null);
+            else {
+                warnings.add('dropped', '& voice overlays dropped: both channels have a voice', null);
+                voices = plain;
+            }
+        }
         // chord symbols as a bass voice
         if (opts.chordSymbols === 'bass') {
             if (voices.length >= 2) warnings.add('dropped', 'chord symbols dropped: no free channel for the bass', null);
@@ -1490,15 +1573,21 @@
         }
 
         if (opts.tempo === 'match' && !eq(mul(stepsPerWhole, barLen), ONE)) comment('Q matched: ' + rstr(mul(stepsPerWhole, barLen)) + ' steps per bar');
-        if (voices.length <= 1 && keyLine) lines.push(keyLine);
-        var ctx = { opts: opts, warnings: warnings, stepsPerWhole: stepsPerWhole, framesPerWhole: num(stepsPerWhole) * 60, score: score };
+        // tempo is global: it goes with channel 0's settings
+        var tempoText = tempoSetting !== TEMPO_DEFAULT ? 'tempo=' + tempoSetting : '';
+        var firstLine = [tempoText, keyLine].filter(Boolean).join(' ');
+        if (voices.length <= 1 && firstLine) lines.push(firstLine);
+        var ctx = { opts: opts, warnings: warnings, stepsPerWhole: stepsPerWhole,
+            framesPerWhole: num(stepsPerWhole) * framesPerStep(tempoSetting), score: score };
         var allEvents = [];
         voices.forEach(function (v, vi) {
             if (voices.length > 1) {
                 lines.push('ch' + vi + ':');
-                if (v.name || v.id) comment('V:' + v.id + (v.name ? ' ' + v.name : ''));
+                if (v.isOverlay) comment('& overlay');
+                else if (v.name || v.id) comment('V:' + v.id + (v.name ? ' ' + v.name : ''));
                 // settings belong to their channel, and nothing may come before ch0:
-                if (keyLine) lines.push(keyLine);
+                var chLine = vi === 0 ? firstLine : keyLine;
+                if (chLine) lines.push(chLine);
             }
             var units = voiceStructure(score, v, warnings);
             prepareEvents(units, ctx);
@@ -1515,7 +1604,7 @@
         if (stats.bytes > 512) warnings.add('error', 'about ' + stats.bytes + ' bytes compiled: over the 512 byte limit', null);
         if (stats.rows > 24) warnings.add('info', stats.rows + ' rows: more than the 7800 editor\'s 24 rows', null, 'rows');
         if (stats.cols > 40) warnings.add('info', 'lines of ' + stats.cols + ' columns: wider than the 7800 editor\'s 40', null, 'cols');
-        return { text: text, stats: stats, events: allEvents, stepsPerWhole: stepsPerWhole };
+        return { text: text, stats: stats, events: allEvents, stepsPerWhole: stepsPerWhole, tempo: tempoSetting };
     }
 
     function bassVoice(v, warnings) {
@@ -1534,6 +1623,7 @@
                 if (last && (e.gchord === undefined) && samePitches(last.pitches, ev.pitches)) last.dur = add(last.dur, e.dur);
                 else nb.events.push(ev);
             });
+            copyBarNav(b, nb);
             bv.bars.push(nb);
         });
         return bv;
@@ -1554,6 +1644,7 @@
                 if (last && !low.length && !last.pitches.length) last.dur = add(last.dur, e.dur);
                 else nb.events.push({ pitches: low, dur: e.dur, tie: e.tie && low.length > 0, tiedFromPrev: e.tiedFromPrev && low.length > 0 });
             });
+            copyBarNav(b, nb);
             sv.bars.push(nb);
         });
         // the top voice keeps the top note
@@ -2264,7 +2355,7 @@
         return { items: top.items, channels: channels, comments: comments, errors: errors };
     }
 
-    var SETTING_NAMES = { key: 1, scale: 1, tuning: 1, vol: 1, bend: 1, freq: 1, adsr: 1, n: 1 };
+    var SETTING_NAMES = { key: 1, scale: 1, tuning: 1, vol: 1, bend: 1, freq: 1, adsr: 1, n: 1, tempo: 1 };
 
     function parseWord(word, src, err) {
         var m = /^ch(\d):$/.exec(word);
@@ -2273,7 +2364,7 @@
         if (m && (SETTING_NAMES[m[1]] || m[1].length > 1)) {
             var name = m[1];
             // the compiler matches settings by their first two letters
-            var canon = { ke: 'key', sc: 'scale', tu: 'tuning', vo: 'vol', be: 'bend', fr: 'freq', ad: 'adsr' }[name.slice(0, 2)] || (name === 'n' ? 'n' : null);
+            var canon = { ke: 'key', sc: 'scale', tu: 'tuning', vo: 'vol', be: 'bend', fr: 'freq', ad: 'adsr', te: 'tempo', ra: 'tempo' }[name.slice(0, 2)] || (name === 'n' ? 'n' : null);
             if (!canon) { err('unknown setting ' + name); return null; }
             var val = parseValue(m[2]);
             if (!val) err('bad value ' + m[2]);
@@ -2313,7 +2404,8 @@
         if (s === '~') return { k: 'rest' };
         if (/^\d+$/.test(s)) { var v = +s; return v <= 15 ? { k: 'num', v: v } : null; }
         if (s === 'n') return { k: 'var', name: 'n' };
-        if (/^ra/.test(s)) return { k: 'var', name: 'ra' };
+        // tempo shares ra's code: read as a value it is a random note
+        if (/^(ra|te)/.test(s)) return { k: 'var', name: 'ra' };
         if (/^p[01]/.test(s)) return { k: 'input', ch: +s[1] };
         var m = /^ch(\d)/.exec(s);
         if (m) return { k: 'chan', ch: +m[1] };
@@ -2477,6 +2569,8 @@
         var chans = [];
         var usage = { random: false, paddle: false, bend: false, adsr: false, tuning: false, arith: false };
         var altState = new Map();
+        // tempo= is global: [{t (steps), tempo}] in time order, from the default at 0
+        var tempoMap = [{ t: ZERO, tempo: TEMPO_DEFAULT }];
         for (var c = 0; c < nch; c++) {
             chans.push({
                 id: c, items: parsed.channels[c] || [], events: [], top: [],
@@ -2548,9 +2642,16 @@
             }
             return prior;
         }
-        function applySetting(ch, it, scope) {
+        function applySetting(ch, it, scope, t) {
             var v = it.value;
             switch (it.name) {
+                case 'tempo':
+                    var tv = evalVar(ch, v) & 0x0f;
+                    var last = tempoMap[tempoMap.length - 1];
+                    if (eq(last.t, t)) tempoMap.pop();
+                    tempoMap.push({ t: t, tempo: tv || 1 });
+                    usage.tempo = true;
+                    return;
                 case 'vol':
                     if (v.k === 'input') { usage.paddle = true; scope.vol = 'p' + v.ch; }
                     else scope.vol = (v.k === 'num' ? v.v : evalVar(ch, v) & 0x0f);
@@ -2587,7 +2688,7 @@
                 if (it.k === 'set') {
                     yield { wait: add(t, used) };
                     tick(ch);
-                    applySetting(ch, it, scope);
+                    applySetting(ch, it, scope, add(t, used));
                     continue;
                 }
                 var share = topLevel ? R(it.w || 1) : mul(slot, R(it.w || 1, W));
@@ -2659,7 +2760,7 @@
                 altState.set(it, idx + 1);
             }
             var choice = choices[idx];
-            if (choice.k === 'set') { applySetting(ch, choice, scope); return ZERO; }
+            if (choice.k === 'set') { applySetting(ch, choice, scope, t); return ZERO; }
             // a choice's @ stretches it past the alternator's slot, and its ! plays it again
             var cslot = mul(slot, R(choice.w || 1));
             var used = ZERO;
@@ -2738,14 +2839,32 @@
                 } else pick.next = r.value;
             }
         }
-        return { channels: chans, usage: usage };
+        // drop entries that do not change the tempo
+        var tm = [tempoMap[0]];
+        tempoMap.slice(1).forEach(function (e) { if (e.tempo !== tm[tm.length - 1].tempo) tm.push(e); });
+        return { channels: chans, usage: usage, tempoMap: tm };
+    }
+
+    var TEMPO_DEFAULT = 8;
+    // frames in one top-level step at tempo= n
+    function framesPerStep(tempo) { return 60 * TEMPO_DEFAULT / tempo; }
+    // frames from 0 to step t (a number) under a tempo map from evaluate()
+    function stepsToFrames(t, tempoMap) {
+        var frames = 0, map = tempoMap || [{ t: ZERO, tempo: TEMPO_DEFAULT }];
+        for (var i = 0; i < map.length; i++) {
+            var from = num(map[i].t);
+            if (t <= from) break;
+            var to = i + 1 < map.length ? Math.min(t, num(map[i + 1].t)) : t;
+            frames += (to - from) * framesPerStep(map[i].tempo);
+        }
+        return frames;
     }
 
     // events for comparison: [{t, dur, pitches}] with rests merged, in steps
     function tiamatEvents(text, opts) {
         var parsed = parseTiamat(text);
         var res = evaluate(parsed, opts);
-        return res.channels.map(function (ch) {
+        var result = res.channels.map(function (ch) {
             var out = [], end = ZERO;
             ch.events.forEach(function (e) {
                 // silence while the other channel finishes a pass
@@ -2755,9 +2874,23 @@
             });
             return out;
         });
+        result.tempoMap = res.tempoMap; // steps to frames, with stepsToFrames()
+        return result;
     }
 
     // ================================================================ TIAMAT -> ABC
+
+    // Q: for a tempo= setting, exact: a beat that divides the bar so the count is a whole number
+    function qFromTempo(meter, barLen, stepsPerBar, tempo) {
+        var barsPerMinute = 60 / num(stepsPerBar) * tempo / TEMPO_DEFAULT;
+        for (var k = 1; k <= 64; k++) {
+            var bpm = barsPerMinute * k;
+            if (Math.abs(bpm - Math.round(bpm)) < 1e-9) {
+                return (k === 1 ? meter.num + '/' + meter.den : rstr(div(barLen, R(k)))) + '=' + Math.round(bpm);
+            }
+        }
+        return meter.num + '/' + meter.den + '=' + Math.round(barsPerMinute);
+    }
 
     var VOL_MARKS = [[4, 'ppp'], [5, 'pp'], [7, 'p'], [9, 'mp'], [11, 'mf'], [12, 'f'], [14, 'ff'], [15, 'fff']];
     function volMark(v) {
@@ -2829,7 +2962,8 @@
         otherComments.forEach(function (c) { out.push('% ' + c); });
         out.push('M:' + meter.text);
         out.push('L:' + rstr(L));
-        out.push('Q:' + (field('Q') || meter.num + '/' + meter.den + '=60'));
+        out.push('Q:' + (field('Q') || qFromTempo(meter, barLen, stepsPerBar, res.tempoMap[0].tempo)));
+        if (res.tempoMap.length > 1) warnings.add('dropped', 'tempo changes dropped: Q: is the starting tempo=' + res.tempoMap[0].tempo, null);
         if (usage.adsr || usage.bend || usage.tuning || usage.paddle) {
             parsed.items.forEach(function (it) {
                 if (it.k === 'set' && /^(adsr|bend|freq|tuning)$/.test(it.name)) out.push('% tiamat: ' + it.text);
@@ -3352,6 +3486,8 @@
         tiamatEvents: tiamatEvents,
         parseTiamat: parseTiamat,
         evaluate: evaluate,
+        stepsToFrames: stepsToFrames,
+        framesPerStep: framesPerStep,
         estimateSize: estimateSize,
         formatWarnings: formatWarnings,
         noteName: noteName,

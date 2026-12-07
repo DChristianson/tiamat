@@ -97,18 +97,6 @@ function parsePlayback(output) {
     return res;
 }
 
-// tiamat_test reads the source into its host editor grid (96 x 19): drop comments and refill lines
-function compactSource(text) {
-    const words = text.split('\n').map((l) => l.replace(/;.*$/, '')).join(' ').split(/\s+/).filter(Boolean);
-    const lines = [];
-    let line = '';
-    for (const w of words) {
-        if (line && line.length + 1 + w.length > 90) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w;
-    }
-    if (line) lines.push(line);
-    return lines.join('\n') + '\n';
-}
-
 function runBinary(source, frames) {
     const p = spawnSync(abs(args.binary), ['-n', String(frames), '-'], { input: source, encoding: 'utf8', timeout: 20000 });
     if (p.error) throw p.error;
@@ -260,8 +248,11 @@ function runAbcCase(c) {
         const last = ev[ev.length - 1];
         return last ? (last.t.n / last.t.d) + (last.dur.n / last.dur.d) : 0;
     }));
-    const frames = Math.ceil(maxSteps * 60) + 120;
-    const run = runBinary(compactSource(fwd.tiamat), frames);
+    // tempo= changes how long a step plays; the evaluator's tempo map converts steps to frames
+    const evald = T.tiamatEvents(fwd.tiamat);
+    const toFrames = (t) => T.stepsToFrames(t, evald.tempoMap);
+    const frames = Math.ceil(toFrames(maxSteps)) + 120;
+    const run = runBinary(fwd.tiamat, frames);
     const log = parsePlayback(run.output);
     if (run.status !== 0 || log.bytes === null) {
         problems.push(`tiamat_test failed (exit ${run.status}): ${(log.error || run.output.slice(0, 300)).trim()}`);
@@ -269,16 +260,15 @@ function runAbcCase(c) {
         if (log.bytes > 512) problems.push(`compiled to ${log.bytes} bytes, over 512`);
         if (fwd.stats.bytes !== log.bytes) problems.push(`size estimate ${fwd.stats.bytes} bytes, compiler ${log.bytes}`);
         expected.forEach((ev, ch) => {
-            const exp = mergeRests(ev.map((e) => ({ frame: (e.t.n / e.t.d) * 60, code: e.pitches.length ? e.pitches[e.pitches.length - 1] : 0 })));
+            const exp = mergeRests(ev.map((e) => ({ frame: toFrames(e.t.n / e.t.d), code: e.pitches.length ? e.pitches[e.pitches.length - 1] : 0 })));
             const act = mergeRests(log.channels[ch] || []);
             const diff = compareFrames(exp, act);
             if (diff) problems.push(`compiler oracle, ch${ch}: ${diff}`);
         });
     }
     // JS evaluator
-    const evald = T.tiamatEvents(fwd.tiamat).map(trimRests);
     expected.forEach((ev, ch) => {
-        const diff = compareEvents(ev, evald[ch] || [], 'abc', 'evaluator');
+        const diff = compareEvents(ev, trimRests(evald[ch] || []), 'abc', 'evaluator');
         if (diff) problems.push(`evaluator, ch${ch}: ${diff}`);
     });
     // round trip: the ABC written back has the same events
@@ -360,10 +350,11 @@ function runEvaluatorChecks(skip) {
             const limit = log.end === null && cyc ? +cyc[1] : undefined;
             let evs;
             try {
-                evs = T.tiamatEvents(u.src, { maxSteps: Math.ceil((limit || 4096 * 60) / 60) + 2 });
+                // enough steps for the frame limit at the fastest tempo
+                evs = T.tiamatEvents(u.src, { maxSteps: Math.ceil((limit || 4096 * 60) / T.framesPerStep(15)) + 2 });
             } catch (e) { problems.push('evaluator threw: ' + e.stack.split('\n').slice(0, 3).join(' ')); report(name, problems, []); continue; }
             for (let ch = 0; ch < 2; ch++) {
-                const exp = mergeRests((evs[ch] || []).map((e) => ({ frame: (e.t.n / e.t.d) * 60, code: e.pitches.length ? e.pitches[0] : 0 })));
+                const exp = mergeRests((evs[ch] || []).map((e) => ({ frame: T.stepsToFrames(e.t.n / e.t.d, evs.tempoMap), code: e.pitches.length ? e.pitches[0] : 0 })));
                 const act = mergeRests(log.channels[ch] || []);
                 const diff = compareFrames(exp, act, limit);
                 if (diff) problems.push(`ch${ch}: ${diff}`);

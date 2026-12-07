@@ -127,7 +127,8 @@ static const char *const _ERROR_CODES[] = {
     "parse tree overflow",
     "unmatched close",
     "program too large",
-    "number out of range"
+    "number out of range",
+    "channel used twice"
 };
 
 char _ALL_NOTES[256][4];
@@ -203,6 +204,7 @@ struct PlaybackState {
     int8_t bend;
     uint8_t volume;
     uint8_t adsr;
+    uint8_t tempo_step;
 };
 
 /* Scripted paddles, from source comments like "; INPUT: 60 16 31": from frame 60 p0 is 16
@@ -349,7 +351,7 @@ int main(int argc, char *argv[]) {
 
     printf("\nTest playback (cycles=%d):\n", playback_cycles);
     printf("-------------\n");
-    struct PlaybackState *playback_capture = (struct PlaybackState *)malloc(sizeof(struct PlaybackState) * playback_cycles * MAX_CHANNELS);
+    struct PlaybackState *playback_capture = (struct PlaybackState *)calloc((size_t)playback_cycles * MAX_CHANNELS, sizeof(struct PlaybackState));
     memset(playback_capture, 0, sizeof(struct PlaybackState) * playback_cycles * MAX_CHANNELS);
 
     swap_code_buffers();
@@ -382,6 +384,7 @@ int main(int argc, char *argv[]) {
             state->bend = channel_bend[ch];
             state->volume = channel_volume[ch];
             state->adsr = channel_adsr[ch];
+            state->tempo_step = global_tempo_step;
             if (channel_ticks[ch] != 0xff) {
                 channel_ticks[ch]++;
             }
@@ -392,8 +395,15 @@ int main(int argc, char *argv[]) {
     int last_volume[MAX_CHANNELS] = { VOLUME_MAX, VOLUME_MAX };
     int last_bend[MAX_CHANNELS] = { 0 };
     int last_adsr[MAX_CHANNELS] = { 0 };
+    int last_tempo_step = TEMPO_DEFAULT * TEMPO_CLOCK_STEP;
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
         int num_playing = 0;
+        // tempo is global: log it once, before the channels
+        if (playback_capture[cycle * MAX_CHANNELS].playing
+                && playback_capture[cycle * MAX_CHANNELS].tempo_step != last_tempo_step) {
+            last_tempo_step = playback_capture[cycle * MAX_CHANNELS].tempo_step;
+            printf("%03d: tempo %d\n", cycle, last_tempo_step / TEMPO_CLOCK_STEP);
+        }
         for (int ch = 0; ch < MAX_CHANNELS; ch++) {
             const struct PlaybackState *state = &playback_capture[cycle * MAX_CHANNELS + ch];
             if (!state->playing) {

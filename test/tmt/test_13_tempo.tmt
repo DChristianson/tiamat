@@ -1,0 +1,36 @@
+;
+; tempo= scales the clock for both channels: a top-level step lasts 60 * 8 / tempo
+; frames, so tempo=8 is the default, 4 is half speed and 15 is the fastest. It is
+; global, lasts until changed, and is not scoped by [...]. tempo=0 plays as tempo=1.
+; tempo shares its code with ra, so read as a value it is a random note.
+;
+
+;-------------------------------------------------
+; TEST: tempo by a number
+tempo=4 c4 tempo=8 d4 tempo=12 e4 tempo=15 f4
+
+;-------------------------------------------------
+; TEST: tempo 0 plays as 1
+tempo=0 c4 d4
+
+;-------------------------------------------------
+; TEST: tempo keeps the channels in step
+ch0: tempo=4 c4 d4 e4 g4
+ch1: [c3 g3]*2 c3 c3
+
+;-------------------------------------------------
+; TEST: tempo set on the other channel
+ch0: c4 d4 e4 f4
+ch1: c3 tempo=12 g3 c3 g3
+
+;-------------------------------------------------
+; TEST: tempo is not scoped by a cycle
+[tempo=12 c4 d4] e4 f4
+
+;-------------------------------------------------
+; TEST: tempo in a subdivided step
+c4 [d4 tempo=4 e4] f4
+
+;-------------------------------------------------
+; TEST: ra is still a random note
+c4 ra ra ra

@@ -13,7 +13,7 @@
 ; Q:1/2=100
 ; K:D
 ; a comment in the body
-key=d scale=0
+tempo=7 key=d scale=0
 [[d5 e5 f#5 g5] [a5@2 f#5 a5]] ; ^fast
 ; w:la la la la la
 [[d5@2 f#5 d5] [c#5 a4 e4@2]]

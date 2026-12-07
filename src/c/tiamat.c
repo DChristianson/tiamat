@@ -96,6 +96,7 @@ uint8_t channel_decay_shift[MAX_CHANNELS];
 uint16_t channel_timer[MAX_CHANNELS];
 Cursor channel_start_cursor[MAX_CHANNELS];
 uint16_t global_clock;
+uint8_t global_tempo_step; // global_clock advance per frame, tempo * TEMPO_CLOCK_STEP
 uint8_t global_inputs[2]; // hardware inputs
 int8_t channel_bend[MAX_CHANNELS];
 uint8_t channel_volume[MAX_CHANNELS];
@@ -540,6 +541,8 @@ token_code_t parse_token(void) {
         return ILT_KEY;
     } else if (c == 't' && token[1] == 'u') {
         return ILT_TUNING;
+    } else if (c == 't' && token[1] == 'e') {
+        return ILT_TEMPO; // write only: read as a value it is a random note
     } else if (c == 's' && token[1] == 'c') {
         return ILT_SCALE;
     } else if (c == 'v' && token[1] == 'o') {
@@ -648,15 +651,21 @@ static speed_t cycle_speed_mul(speed_t speed, uint8_t multiplier) {
 
 /* byte offset of each row in the source index, avoids a multiply on the 6502 */
 /* (entries past REPL_BUFFER_ROWS may wrap, they are never used) */
-#define SRO(r) ((uint8_t)((r) * SOURCE_ROW_BYTES))
-static const uint8_t SOURCE_ROW_OFFSET[32] = {
+/* one byte on the cartridges; the host test build has a bigger grid */
+#if SOURCE_INDEX_SIZE > 256
+typedef uint16_t source_offset_t;
+#else
+typedef uint8_t source_offset_t;
+#endif
+#define SRO(r) ((source_offset_t)((r) * SOURCE_ROW_BYTES))
+static const source_offset_t SOURCE_ROW_OFFSET[32] = {
     SRO(0),  SRO(1),  SRO(2),  SRO(3),  SRO(4),  SRO(5),  SRO(6),  SRO(7),
     SRO(8),  SRO(9),  SRO(10), SRO(11), SRO(12), SRO(13), SRO(14), SRO(15),
     SRO(16), SRO(17), SRO(18), SRO(19), SRO(20), SRO(21), SRO(22), SRO(23),
     SRO(24), SRO(25), SRO(26), SRO(27), SRO(28), SRO(29), SRO(30), SRO(31)
 };
-#if REPL_BUFFER_ROWS > 32 || SOURCE_INDEX_SIZE > 256
-#error "SOURCE_ROW_OFFSET needs REPL_BUFFER_ROWS <= 32 and a source index of at most 256 bytes"
+#if REPL_BUFFER_ROWS > 32
+#error "SOURCE_ROW_OFFSET needs REPL_BUFFER_ROWS <= 32"
 #endif
 
 static const uint8_t BIT_CLEAR[8] = {0xfe, 0xfd, 0xfb, 0xf7, 0xef, 0xdf, 0xbf, 0x7f};
@@ -904,7 +913,8 @@ static int8_t apply_operator(token_code_t op) {
             }
         } else if (channel_compile_index[prior] != -1) {
             // cannot assign to a channel that already has a compile index, since that would overwrite the prior channel assignment
-            error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
+            // (e.g. "key=d4 ch0: c4": the setting already started ch0)
+            error(ERROR_CHANNEL_USED_TWICE, op, token_src_index);
             return -1;
         } else {
             // otherwise overwrite the token with the channel assignment
@@ -1267,6 +1277,7 @@ void reset_playback_state(void) {
         channel_timer[i] = 0;
         frame += ACTIVATION_STACK_SIZE / MAX_CHANNELS;
     }
+    global_tempo_step = TEMPO_DEFAULT * TEMPO_CLOCK_STEP; // == BASE_CYCLE_FRACTION
     global_clock = -BASE_CYCLE_FRACTION; // so first update increments to 0
 }
 
@@ -1370,6 +1381,10 @@ static uint8_t decay_shift(uint16_t increment) {
 #define DECAY_SHIFT_SIZE 4
 static const uint8_t DECAY_SHIFT[DECAY_SHIFT_SIZE] = { 0, 3, 1, 1 };
 
+// Extra decay shift for tempos below the default: the note lasts 8 / tempo times as
+// long, so shift by at least log2(8 / tempo), rounded up. Indexed by tempo 0..7.
+static const uint8_t TEMPO_DECAY_SHIFT[TEMPO_DEFAULT] = { 3, 3, 2, 2, 1, 1, 1, 1 };
+
 // fractional speeds (from '/') fall back to the divide; cache the last one per
 // channel since a pattern usually repeats the same speed
 static speed_t last_div_speed[MAX_CHANNELS];
@@ -1459,7 +1474,7 @@ int8_t update_channels(void) {
     static uint8_t modulus;
     static uint8_t *index_ptr;
     playing_channels = MAX_CHANNELS;
-    global_clock += BASE_CYCLE_FRACTION;
+    global_clock += global_tempo_step;
     for (i = 0; i < MAX_CHANNELS; i++) {
         if (channel_playback_queue[i] == NULL) {
             playing_channels--;
@@ -1590,6 +1605,11 @@ int8_t update_channels(void) {
                                 break;
                             case ILT_TUNING:
                                 channel_tuning[i] = event;
+                                break;
+                            case ILT_TEMPO:
+                                // global, so both channels stay in step; 0 is the slowest, 1
+                                event &= ILT_RELATIVE_NOTE_RANGE_MASK;
+                                global_tempo_step = (event == 0 ? 1 : event) * TEMPO_CLOCK_STEP;
                                 break;
                             default:
                                 break;
@@ -1732,6 +1752,12 @@ int8_t update_channels(void) {
         time_increment = speed_increment(i, speed); // also sets channel_decay_shift[i]
         if (channel_adsr[i] == ADSR_SUSTAIN) {
             channel_decay_shift[i] = ADSR_SUSTAIN_SHIFT;
+        } else if (global_tempo_step < TEMPO_DEFAULT * TEMPO_CLOCK_STEP) {
+            // a slow tempo makes the note last longer than its increment says
+            channel_decay_shift[i] += TEMPO_DECAY_SHIFT[global_tempo_step / TEMPO_CLOCK_STEP];
+            if (channel_decay_shift[i] >= ADSR_SUSTAIN_SHIFT) {
+                channel_decay_shift[i] = ADSR_SUSTAIN_SHIFT - 1;
+            }
         }
         channel_timer[i] += time_increment;
         advance_playback_cursor(i);

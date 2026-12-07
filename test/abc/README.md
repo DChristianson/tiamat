@@ -24,8 +24,8 @@ design. Run them with `make test-abc`, or directly:
 For each ABC case:
 
 1. **Goldens:** the `.tmt`, `.rt.abc` and `.warn` files match.
-2. **Compiler oracle:** `tiamat_test` compiles and plays the `.tmt` (with comments removed, to fit its
-   96 x 19 source grid). Its notes and onsets must match the events the translator derived from the ABC,
+2. **Compiler oracle:** `tiamat_test` compiles and plays the `.tmt` as written (its source grid is
+   96 x 31, bigger than the 7800 editor's 40 x 24). Its notes and onsets must match the events the translator derived from the ABC,
    within 1 frame plus 0.5%. The program must fit in 512 bytes, and the translator's size estimate must
    equal the compiler's.
 3. **Evaluator:** the translator's own TIAMAT evaluator gives exactly the same events.

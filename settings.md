@@ -1,6 +1,7 @@
 # Settings
 
-Settings change how the notes after them play. Each one belongs to the channel it is written in.
+Settings change how the notes after them play. Each one belongs to the channel it is written in,
+except `tempo`, which sets the speed of both channels.
 
 | Setting | Values | Default | Lasts until |
 | --- | --- | --- | --- |
@@ -9,6 +10,7 @@ Settings change how the notes after them play. Each one belongs to the channel i
 | `freq` | 0..15, `p0`, `p1`: ±12 semitones, 8 is no bend | 8 | the enclosing `[...]` closes |
 | `adsr` | 0 decay, 1 sustain | 0 | changed, or a new program |
 | `key`, `scale`, `tuning` | | | changed, even by the next program |
+| `tempo` | 1..15: a step lasts 60 × 8 / tempo frames; 0 plays as 1 | 8 | changed, or a new program |
 
 - A negative number, as in `bend=-5` or `c4|~-5`, is a compile error. So is arithmetic: `bend=5+1`.
 - A number above 15 is a compile error, here and everywhere else (`*16`, `!20`). So are `*0`, `!0` and `@0`,
@@ -38,5 +40,16 @@ Settings take no time, and neither does a cycle or alternator with no notes or r
 - In an alternator a setting is a choice of its own, and a turn that takes no time:
   `<c4 adsr=1 d4>!6` plays c4 d4 c4 d4. To set something for one choice, use `<[adsr=1 c4] d4>`.
 
-These are tested in `test/tmt/test_10_paddle_input.tmt`, `test_11_cycle_settings.tmt` and
-`test_12_channel_controls.tmt`.
+## Tempo
+
+`tempo` scales the clock both channels play by, so they stay together whichever channel sets it.
+`tempo=8` is the default, 60 frames a step; `tempo=4` is half speed (120 frames), `tempo=12` gives 40
+and `tempo=15`, the fastest, 32. It takes effect at the point in the music where it is written, and
+`[...]` does not scope it: in `[tempo=12 c4 d4] e4` the e4 plays at tempo 12 as well. The player
+lengthens the decay of notes at slow tempos so they last as long as the note.
+
+`tempo` shares its compiled code with `ra`, which can only be read: as a value (`c4 tempo`) it is a
+random note, and `ra=` sets the tempo.
+
+These are tested in `test/tmt/test_10_paddle_input.tmt`, `test_11_cycle_settings.tmt`,
+`test_12_channel_controls.tmt` and `test_13_tempo.tmt`.
