@@ -4,7 +4,7 @@ M:6/8
 L:1/8
 Q:6/8=60
 K:D
-|: dfa afd | gfe dcB | AFA DFA | BAG FED |
+dfa afd | gfe dcB | AFA DFA | BAG FED |
 dfa afd | gfe dcB | AFA GEC | D3 D2A |
 dfa afd | gfe dcB | AFA DFA | BAG FED |
-DFA dFA | BAG FED | AFA GEC | D3 D2A :|
+DFA dFA | BAG FED | AFA GEC | D3 D2A |]

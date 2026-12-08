@@ -1,3 +1,4 @@
 info: no M: field, read as 4/4
 info: bars longer than M: were split at the bar length (15 bar lines added)
+info: the repeat of the whole tune is left to the program's loop
 --- tiamat -> abc

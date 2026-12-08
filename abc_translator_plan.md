@@ -640,6 +640,10 @@ What the code does where it differs from, or adds to, the plan above.
   bar is moved to the end of that bar, so the bars fall on whole steps and long repeats can split. In
   a looping program this plays the same, except that the first pickup comes one pass later. A pickup
   that completes nothing gets a leading rest.
+- **A repeat of the whole tune** (one `|: … :|` with no endings, in every voice, all the same length)
+  is played once and left to the program's loop, with an `info` warning: Karri's melody is 16 plain
+  bars (263 bytes). With `repeats: 'unroll'` it is still written out. The reverse direction then has
+  no repeat signs to restore.
 - **No bar lines.** A bar longer than `M:` is split at the bar length (Karri's melody has no bar lines).
   With no `M:`, the tune is read as 4/4.
 - **The fixed-point check ignores comments.** A fragment gains an ABC header on the way back.

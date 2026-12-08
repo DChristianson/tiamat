@@ -1304,6 +1304,19 @@
         return rotatePickup(unrollNavigation(units, warnings), warnings);
     }
 
+    // A repeat of the whole tune, with no endings, is what the program's loop does anyway: play
+    // the body once. Every voice must be one such repeat of the same length, since the program
+    // loops only when every channel has finished.
+    function loopWholeRepeat(voiceUnits, warnings) {
+        var bodyLen = function (u) { return u.body.reduce(function (sum, b) { return add(sum, b.len); }, ZERO); };
+        var whole = voiceUnits.length > 0 && voiceUnits.every(function (units) {
+            return units.length === 1 && units[0].type === 'repeat' && !units[0].endings.length;
+        });
+        if (!whole || !voiceUnits.every(function (units) { return eq(bodyLen(units[0]), bodyLen(voiceUnits[0][0])); })) return voiceUnits;
+        warnings.add('info', 'the repeat of the whole tune is left to the program\'s loop', null);
+        return voiceUnits.map(function (units) { return [{ type: 'bars', bars: units[0].body }]; });
+    }
+
     // A pickup that completes the tune's (or the repeat's) short last bar is moved to the end of
     // it, so every pass ends with the pickup and the bars fall on whole steps. The program loops,
     // so it plays the same; only the very first pickup comes one pass later.
@@ -1580,6 +1593,8 @@
         var ctx = { opts: opts, warnings: warnings, stepsPerWhole: stepsPerWhole,
             framesPerWhole: num(stepsPerWhole) * framesPerStep(tempoSetting), score: score };
         var allEvents = [];
+        var voiceUnits = voices.map(function (v) { return voiceStructure(score, v, warnings); });
+        if (opts.repeats !== 'unroll') voiceUnits = loopWholeRepeat(voiceUnits, warnings);
         voices.forEach(function (v, vi) {
             if (voices.length > 1) {
                 lines.push('ch' + vi + ':');
@@ -1589,7 +1604,7 @@
                 var chLine = vi === 0 ? firstLine : keyLine;
                 if (chLine) lines.push(chLine);
             }
-            var units = voiceStructure(score, v, warnings);
+            var units = voiceUnits[vi];
             prepareEvents(units, ctx);
             var items = emitUnits(units, ctx);
             allEvents.push(realizeUnits(units));
