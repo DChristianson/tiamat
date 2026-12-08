@@ -221,6 +221,7 @@
     async function typeSnippet(id, code) {
         if (job) return;
         var replace = state.mode === 'replace';
+        if (replace && state.flash) return flashSnippet(id, code);
         var body = textToKeys(code);
         var keys = (replace ? CLEAR : []).concat(body).concat(state.compileAfter ? COMPILE : []);
         job = { id: id, canceled: false, done: 0, total: keys.length };
@@ -240,6 +241,25 @@
         return finished;
     }
 
+    // "Flash to memory": write the snippet into the editor at once instead of typing it.
+    async function flashSnippet(id, code) {
+        job = { id: id, canceled: false, done: 0, total: 1 };
+        renderTank();
+        showKeys(['flash']);
+        var result = await flashEditor(code);
+        job.done = 1;
+        updateProgress();
+        var finished = job;
+        job = null;
+        var ok = result.ok && (!state.compileAfter || await command(COMPILE));
+        renderTank();
+        var left = result.dropped ? ' ' + result.dropped + ' rows past the editor were left out.' : '';
+        if (!ok) toast('The editor did not take the snippet. Try again once the emulator has started.');
+        else if (state.compileAfter) toast('Flashed and updated. Swaps in at the end of the cycle.' + left);
+        else toast('Flashed. Press Esc then U to update.' + left);
+        return finished;
+    }
+
     // ------------------------------------------------------------------ capture
 
     // Put text straight into the editor buffer: the display list draws from it, so it shows at
@@ -255,6 +275,21 @@
         }
         while (lines.length && lines[lines.length - 1] === '') lines.pop();
         return Math.max(0, lines.length - layout.rows);
+    }
+
+    // writeEditor, then check the text reads back (the ROM may still be setting up its editor
+    // as it boots) and write again if not. Resolves to { ok, dropped }.
+    async function flashEditor(code) {
+        var want = code.replace(/\r/g, '').split('\n').slice(0, layout.rows)
+            .map(function (l) { return l.replace(/[^ -~]/g, ' ').slice(0, layout.cols).replace(/\s+$/, ''); })
+            .join('\n').replace(/\n+$/, '');
+        var dropped = 0;
+        for (var tries = 0; tries < 4; tries++) {
+            dropped = writeEditor(code);
+            await sleep(300);
+            if (readEditor() === want) return { ok: true, dropped: dropped };
+        }
+        return { ok: false, dropped: dropped };
     }
 
     function readEditor() {
@@ -287,7 +322,7 @@
 
     // ------------------------------------------------------------------ tank
 
-    var state = { tank: loadTank(), editingId: null, mode: 'replace', compileAfter: true };
+    var state = { tank: loadTank(), editingId: null, mode: 'replace', compileAfter: true, flash: false };
 
     function loadTank() {
         try {
@@ -418,6 +453,7 @@
         state.mode = mode;
         $('mode-replace').setAttribute('aria-pressed', String(mode === 'replace'));
         $('mode-cursor').setAttribute('aria-pressed', String(mode === 'cursor'));
+        $('flash-load').disabled = mode !== 'replace'; // a flash replaces the whole editor
     }
 
     function selectTab(name) {
@@ -502,6 +538,7 @@
         $('mode-replace').addEventListener('click', function () { setMode('replace'); });
         $('mode-cursor').addEventListener('click', function () { setMode('cursor'); });
         $('compile-after').addEventListener('change', function (e) { state.compileAfter = e.target.checked; });
+        $('flash-load').addEventListener('change', function (e) { state.flash = e.target.checked; });
         $('tab-tank').addEventListener('click', function () { selectTab('tank'); });
         $('tab-guide').addEventListener('click', function () { selectTab('guide'); });
 
@@ -603,23 +640,13 @@
         if (!handoff || job) return;
         var item = handoff;
         handoff = null;
-        var want = function () {
-            return item.code.split('\n').slice(0, layout.rows).map(function (l) { return l.replace(/[^ -~]/g, ' ').slice(0, layout.cols).replace(/\s+$/, ''); })
-                .join('\n').replace(/\n+$/, '');
-        };
-        var attempt = function (tries) {
-            var dropped = writeEditor(item.code);
-            // the ROM may still be setting up its editor: check the text stuck before updating
-            setTimeout(function () {
-                if (readEditor() !== want() && tries > 0) { attempt(tries - 1); return; }
-                command(COMPILE).then(function (ok) {
-                    if (!ok) return;
-                    toast('Loaded "' + item.title + '" and updated. It swaps in at the end of the cycle.' +
-                        (dropped ? ' ' + dropped + ' rows past the editor were left out.' : ''));
-                });
-            }, 300);
-        };
-        attempt(3);
+        flashEditor(item.code).then(function (result) {
+            command(COMPILE).then(function (ok) {
+                if (!ok) return;
+                toast('Loaded "' + item.title + '" and updated. It swaps in at the end of the cycle.' +
+                    (result.dropped ? ' ' + result.dropped + ' rows past the editor were left out.' : ''));
+            });
+        });
     }
 
     initKeysPopup();

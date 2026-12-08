@@ -193,7 +193,8 @@ asks whether to add it to the macro tank.
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
-buffer out of emulated RAM. `make site` copies the pages, `site/css`, `site/js`, the emulators in
+buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets
+straight into that buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in
 `js/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes
 `roms/tiamat.a78.json` (the `repl_storage` address from `tiamat.map` plus the buffer size from
 `src/a78/config.mk`) for the capture button. Pages reference ROMs as `./roms/...`, so preview by
