@@ -427,6 +427,7 @@ goldens:
 | Randomness, bends, paddles, adsr, tuning in ABC | Seeded take + `% tiamat:` comments | — |
 | Chords on one channel, chord symbols, `!arpeggio!` | Top note, or an emulated arpeggio `[g4 e4 c4]*n` | **Arpeggio stacks**, §6.1 |
 | `!slide!`, grace scoops, glissando | Dropped | **Glide (portamento)**, §6.2 |
+| Pickups: the first pass has no pickup, and a pickup before a repeat that is not the whole tune is unrolled | Move the pickup into the short last bar (§10) | **Intro and shrink**, §6.3 |
 
 Everything below is a proposal that is not being pursued now (D8).
 
@@ -490,6 +491,49 @@ Gaps it closes:
 would close both: a hold event `_` (Strudel's elongation) or a `legato=1` setting that suppresses the
 envelope restart when the pitch changes. Paired with glide, `legato=1` also gives real slurred
 portamento.
+
+### 6.3 Proposal: intro and shrink
+
+A pickup (anacrusis) is the note or notes before the first full bar, like the `A` in
+`M:6/8 … A|:dfa afd|…|D3 D2:|`. By convention the tune's last bar is short by the same amount, and
+there are two ways to read it:
+
+- **Literal ABC** (and programs that play it literally): the pickup is played once, and the repeat
+  goes back to bar 1 without it, so the second pass starts an eighth early.
+- **How musicians play it:** the pickup fills the short last bar, so it leads into every pass. Careful
+  writers make this explicit by writing it in the bar: `D3 D2A:|`.
+
+TIAMAT cannot write either one exactly, for two reasons:
+
+1. **Nothing at the top level is shorter than a step.** Inside a cycle, weights give any fraction
+   (`[~@5 a4]`), but a top-level item takes at least one whole step, and `@n` only lengthens it.
+2. **Everything loops.** The program already loops forever; what is missing is a part that plays only
+   once, before the loop.
+
+Today the translator moves the pickup into the short last bar (§10). In a looping program that is the
+musicians' reading on every pass but the first, which starts on bar 1 without its pickup. A pickup
+before a repeat with music after it (`A|: … D3 D2:| d6|]`) has no short last bar to go into, so the
+repeat is unrolled. First and second endings (`D3 D2 A`, then `D3 D2 ~`) would give the musicians'
+reading there too, again without the first pickup.
+
+The proposal adds two pieces:
+
+- **A shrink operator:** the opposite of `@`, so a top-level item takes a fraction of a step and the
+  next item starts right after it. The player makes this cheap: `@` divides a cycle's speed (Q8.8),
+  and a shrink multiplies it. It needs a symbol other than `/`, which `reference.md` keeps for
+  Strudel's slow-down (`x/2`), the opposite meaning.
+- **An intro:** a part that plays once at the start and is skipped when the program loops, like a
+  tracker's loop point.
+
+Gaps it closes:
+
+| Gap | With intro and shrink |
+| --- | --- |
+| Musicians' reading | Exact: the pickup, shrunk to its fraction of a step, in the intro; the loop as today |
+| Literal reading | Exact: the pickup in the intro, and the short bar shrunk to its length |
+| Pickup before a repeat that is not the whole tune | The pickup goes in the intro; no unrolling |
+| Meter changes and partial bars generally | A short bar is one shrunk step instead of a padded or merged one |
+| TIAMAT → ABC | An intro becomes the music before `\|:`, and a shrunk step a short bar |
 
 ---
 
@@ -639,7 +683,8 @@ What the code does where it differs from, or adds to, the plan above.
 - **Pickups.** A pickup of at most half a bar that completes the tune's (or the repeat's) short last
   bar is moved to the end of that bar, so the bars fall on whole steps and long repeats can split. In
   a looping program this plays the same, except that the first pickup comes one pass later. A pickup
-  that completes nothing gets a leading rest.
+  that completes nothing gets a leading rest. §6.3 proposes the language change that would make
+  pickups exact (not being pursued).
 - **A repeat of the whole tune** (one `|: … :|` with no endings, in every voice, all the same length)
   is played once and left to the program's loop, with an `info` warning: Karri's melody is 16 plain
   bars (263 bytes). With `repeats: 'unroll'` it is still written out. The reverse direction then has
