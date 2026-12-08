@@ -9,7 +9,7 @@ design. Run them with `make test-abc`, or directly:
 
 | Path | What |
 | --- | --- |
-| `examples/` | Real tunes. `karri.abc` is a melody contributed by Karri, as given (a fragment with no header). `lantern_street.abc` is a jig written for the translator page, which loads it first |
+| `examples/` | Real tunes. `karri.abc` is a melody contributed by Karri, as given (a fragment with no header). `lantern_street.abc` is a jig written for the ABC translator on the Tools page, which loads it first |
 | `spec/` | Our own fragments, one per case, named by the section of the ABC 2.1 standard they test (`4.09a_endings`) or of the plan (`1.4_pickup`) |
 | `standard/` | The ABC 2.1 standard's own examples, verbatim (CC BY-NC-SA 3.0, see its `LICENSE.md`) |
 | `corpus/oneills/` | Forty O'Neill's Music of Ireland transcriptions (GPLv2 or later, see its `NOTICE.md` and `COPYING`), chosen by `scripts/abc_corpus_coverage.mjs` |

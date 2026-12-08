@@ -8,7 +8,7 @@
 //   of emulated RAM with js7800.Memory.Read. Its address comes from
 //   roms/tiamat.a78.json, which `make site` writes from the link map.
 // - Macro tank: snippets kept in localStorage.
-// - Translator handoff: a program from translate.html is written straight into
+// - Translator handoff: a program from the translator on tools.html is written straight into
 //   repl_storage with js7800.Memory.Write once the ROM has booted (the display
 //   list draws from that buffer), then Esc U compiles it.
 (function () {
@@ -17,7 +17,7 @@
     var ROM_URL = './roms/tiamat.a78';
     var LAYOUT_URL = './roms/tiamat.a78.json';
     var TANK_KEY = 'tiamat7800-macro-tank';
-    var HANDOFF_KEY = 'tiamat7800-import'; // a program left by the translator page (translate.js)
+    var HANDOFF_KEY = 'tiamat7800-import'; // a program left by the ABC translator (translate.js)
     var KEY_HOLD_MS = 40;   // > 2 frames at 60 Hz, so the ROM polls it at least once
     var KEY_GAP_MS = 40;    // key-up long enough for get_key() to re-arm
     // Enter splits the line, which shifts the rest of the buffer down and
@@ -368,6 +368,7 @@
         var enters = snippet.code.split('\n').length - 1;
         var secs = Math.max(1, Math.round((keys * (KEY_HOLD_MS + KEY_GAP_MS) + enters * ENTER_SETTLE_MS) / 1000));
         var kind = snippet.source === 'capture' ? 'CAPTURE' : (snippet.source === 'example' ? 'EXAMPLE' : 'MINE');
+        if (state.flash && state.mode === 'replace') return kind + ' · INSTANT';
         return kind + ' · ' + keys + ' KEYS · ~' + secs + 'S';
     }
 
@@ -454,6 +455,7 @@
         $('mode-replace').setAttribute('aria-pressed', String(mode === 'replace'));
         $('mode-cursor').setAttribute('aria-pressed', String(mode === 'cursor'));
         $('flash-load').disabled = mode !== 'replace'; // a flash replaces the whole editor
+        renderTank();
     }
 
     function selectTab(name) {
@@ -538,7 +540,7 @@
         $('mode-replace').addEventListener('click', function () { setMode('replace'); });
         $('mode-cursor').addEventListener('click', function () { setMode('cursor'); });
         $('compile-after').addEventListener('change', function (e) { state.compileAfter = e.target.checked; });
-        $('flash-load').addEventListener('change', function (e) { state.flash = e.target.checked; });
+        $('flash-load').addEventListener('change', function (e) { state.flash = e.target.checked; renderTank(); });
         $('tab-tank').addEventListener('click', function () { selectTab('tank'); });
         $('tab-guide').addEventListener('click', function () { selectTab('guide'); });
 

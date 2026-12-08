@@ -2,7 +2,7 @@
 
 Status: phases 1–3 implemented (2026-12-06) in `site/js/tiamat-abc.js`, tested by
 `scripts/run_abc_tests.mjs` (`make test-abc`). Phases 4–6 implemented (2026-12-07): the page
-(`site/translate.html`, `site/js/translate.js`), the O'Neill's corpus and the standard's examples
+(`site/translate.html`, since renamed `site/tools.html`, the Tools page, where the translator is the one section; `site/js/translate.js`), the O'Neill's corpus and the standard's examples
 (`test/abc/corpus/oneills/`, `test/abc/standard/`), and abcjs for the staff preview and as a test
 oracle. The language proposals in §6 are not being pursued (D8). §10 lists what the implementation
 changed or left out.
@@ -600,6 +600,9 @@ standard.
 ---
 
 ## 8. Web page: `site/translate.html`
+
+Since renamed: the page is `site/tools.html`, **Tools** in the nav, and the translator is its first
+(and so far only) section, `#abc-translator`. The design below is otherwise as built.
 
 Add **Translator** to the site nav (`index.html`, `tiamat78.html`, `demos.html` and `downloads.html`)
 and to `make site`, which already copies `site/*.html` and `site/js/*.js`. The page uses the shared

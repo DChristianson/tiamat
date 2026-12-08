@@ -1,4 +1,4 @@
-// Translator page: ABC on the left, TIAMAT on the right, through tiamat-abc.js.
+// The ABC translator on the Tools page (tools.html): ABC on the left, TIAMAT on the right, through tiamat-abc.js.
 //
 // The pane last edited is the source; the other is rewritten from it after a short pause.
 // Options and the source text are kept in localStorage. "Play on 7800" leaves the program
