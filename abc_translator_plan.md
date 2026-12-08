@@ -640,8 +640,8 @@ They turn red when over, with a hint to try "strip comments" or "compress repeat
 
 **Actions**
 - **Copy** and **Download** (`.tmt` / `.abc`).
-- **▶ 7800:** adds the TIAMAT program to the macro tank (the same localStorage key `tiamat78.js` uses)
-  and opens `tiamat78.html`, which is how you hear it.
+- **▶ 7800:** opens `tiamat78.html`, which loads the TIAMAT program into the editor and plays it,
+  and offers to add it to the macro tank (see §10).
 - **Examples:** a few O'Neill's tunes from the corpus, credited.
 
 **Later, optional:** a staff preview of the ABC pane with abcjs (D3), and click-to-highlight between a
@@ -720,7 +720,9 @@ What the code does where it differs from, or adds to, the plan above.
   whole buffer is source, ended by a 0 at `REPL_BUFFER_SIZE` that `repl_init` now writes (it wrote a
   space). `tiamat_test` reads all 32 rows of its grid; `test_14_program_size` has a section on the last row.
 - **Play on 7800** leaves `{title, code}` under its own localStorage key, `tiamat7800-import`.
-  `tiamat78.js` takes it when the page opens: it adds a copy to the macro tank, and once the ROM has
+  `tiamat78.js` takes it when the page opens and asks, in a dialog, whether to add it to the macro
+  tank ("Yes, add it" / "No, just play"; the suggested name gets the lowest free number if the tank
+  already has one by that name), so repeated plays don't fill the tank. Either way, once the ROM has
   booted it writes the program straight into the editor buffer (`js7800.Memory.Write` into
   `repl_storage`, which the display list draws from), checks it reads back, and sends Esc U. That
   takes about a second; typing it key by key took 45 for a 23-row tune. Writing the tank's own key

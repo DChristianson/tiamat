@@ -2,7 +2,7 @@
 //
 // The pane last edited is the source; the other is rewritten from it after a short pause.
 // Options and the source text are kept in localStorage. "Play on 7800" leaves the program
-// under HANDOFF_KEY for tiamat78.js, which adds it to the macro tank when that page opens.
+// under HANDOFF_KEY for tiamat78.js, which plays it when that page opens and offers to add it to the macro tank.
 (function () {
     'use strict';
 

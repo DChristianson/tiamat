@@ -549,10 +549,19 @@
         document.querySelector('.sidebar').addEventListener('keyup', guard);
     }
 
-    // The translator's "Play on 7800" leaves {title, code} here. Keep a copy in the tank, and once
-    // the cartridge has booted, write it into the editor and update, so it plays.
+    // The translator's "Play on 7800" leaves {title, code} here. Once the cartridge has booted, write
+    // it into the editor and update, so it plays. Meanwhile ask whether to keep a copy in the tank.
     var BOOT_SETTLE_MS = 1500; // the ROM clears and fills the editor as it starts
     var handoff = null;
+
+    // The title, or the title with the lowest number after it that no snippet in the tank has.
+    function freeTitle(title) {
+        var taken = {};
+        state.tank.forEach(function (s) { taken[s.title.trim().toLowerCase()] = true; });
+        if (!taken[title.toLowerCase()]) return title;
+        var base = title.replace(/\s+\d+$/, '');
+        for (var n = 2; ; n++) if (!taken[(base + ' ' + n).toLowerCase()]) return base + ' ' + n;
+    }
 
     function takeHandoff() {
         var item = null;
@@ -561,10 +570,33 @@
             localStorage.removeItem(HANDOFF_KEY);
         } catch (e) { return; }
         if (!item || typeof item.code !== 'string') return;
-        handoff = { title: String(item.title || 'Translated tune'), code: item.code };
-        addSnippet(handoff.title, handoff.code, 'mine');
-        selectTab('tank');
+        handoff = { title: String(item.title || 'Translated tune').trim() || 'Translated tune', code: item.code };
         showStatus('Starting the emulator, then loading "' + handoff.title + '"…');
+        askToKeep(handoff);
+    }
+
+    function askToKeep(item) {
+        var dialog = $('handoff'), name = $('handoff-name');
+        if (!dialog.showModal) return; // no <dialog>: play only, as "No" would
+        name.value = freeTitle(item.title);
+        // js7800 reads keys from the whole document: typing a name must not type into the editor
+        var guard = function (e) {
+            e.stopPropagation();
+            // Enter in the name means add (the form alone would take its first button, "No")
+            if (e.type === 'keydown' && e.key === 'Enter' && e.target === name) { e.preventDefault(); dialog.close('add'); }
+        };
+        dialog.addEventListener('keydown', guard);
+        dialog.addEventListener('keyup', guard);
+        dialog.addEventListener('close', function () {
+            if (dialog.returnValue !== 'add') return; // "No", Esc
+            var title = name.value.trim() || freeTitle(item.title);
+            addSnippet(title, item.code, 'mine');
+            renderTank();
+            selectTab('tank'); // the new snippet at the top of the list says it was added
+        }, { once: true });
+        dialog.returnValue = '';
+        dialog.showModal();
+        name.select();
     }
 
     function playHandoff() {
