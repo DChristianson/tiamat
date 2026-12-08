@@ -1,0 +1,836 @@
+Source code (816 bytes):
+-----------
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]
+[c4 <d4 [e4 f4]?>]@2
+
+
+
+Compiled output (512 bytes):
+---------------
+000: IL_CYCLE speed: 40.000, count: 40, skip: 0
+005: EVENT code: 0 = ---
+006: EVENT code: 0 = ---
+007: EVENT code: 0 = ---
+008: EVENT code: 0 = ---
+009: EVENT code: 0 = ---
+010: EVENT code: 0 = ---
+011: EVENT code: 0 = ---
+012: EVENT code: 0 = ---
+013: EVENT code: 0 = ---
+014: EVENT code: 0 = ---
+015: EVENT code: 0 = ---
+016: EVENT code: 0 = ---
+017: EVENT code: 0 = ---
+018: EVENT code: 0 = ---
+019: EVENT code: 0 = ---
+020: EVENT code: 0 = ---
+021: EVENT code: 0 = ---
+022: EVENT code: 0 = ---
+023: EVENT code: 0 = ---
+024: EVENT code: 0 = ---
+025: EVENT code: 0 = ---
+026: EVENT code: 0 = ---
+027: EVENT code: 0 = ---
+028: EVENT code: 0 = ---
+029: EVENT code: 0 = ---
+030: EVENT code: 0 = ---
+031: EVENT code: 0 = ---
+032: EVENT code: 0 = ---
+033: EVENT code: 0 = ---
+034: EVENT code: 0 = ---
+035: EVENT code: 0 = ---
+036: EVENT code: 0 = ---
+037: EVENT code: 0 = ---
+038: EVENT code: 0 = ---
+039: EVENT code: 0 = ---
+040: EVENT code: 0 = ---
+041: EVENT code: 0 = ---
+042: EVENT code: 0 = ---
+043: EVENT code: 0 = ---
+044: EVENT code: 0 = ---
+045: IL_BCNE offset: 5
+048: IL_CYCLE speed: 40.000, count: 40, skip: 0
+053: EVENT code: 0 = ---
+054: EVENT code: 0 = ---
+055: EVENT code: 0 = ---
+056: EVENT code: 0 = ---
+057: EVENT code: 0 = ---
+058: EVENT code: 0 = ---
+059: EVENT code: 0 = ---
+060: EVENT code: 0 = ---
+061: EVENT code: 0 = ---
+062: EVENT code: 0 = ---
+063: EVENT code: 0 = ---
+064: EVENT code: 0 = ---
+065: EVENT code: 0 = ---
+066: EVENT code: 0 = ---
+067: EVENT code: 0 = ---
+068: EVENT code: 0 = ---
+069: EVENT code: 0 = ---
+070: EVENT code: 0 = ---
+071: EVENT code: 0 = ---
+072: EVENT code: 0 = ---
+073: EVENT code: 0 = ---
+074: EVENT code: 0 = ---
+075: EVENT code: 0 = ---
+076: EVENT code: 0 = ---
+077: EVENT code: 0 = ---
+078: EVENT code: 0 = ---
+079: EVENT code: 0 = ---
+080: EVENT code: 0 = ---
+081: EVENT code: 0 = ---
+082: EVENT code: 0 = ---
+083: EVENT code: 0 = ---
+084: EVENT code: 0 = ---
+085: EVENT code: 0 = ---
+086: EVENT code: 0 = ---
+087: EVENT code: 0 = ---
+088: EVENT code: 0 = ---
+089: EVENT code: 0 = ---
+090: EVENT code: 0 = ---
+091: EVENT code: 0 = ---
+092: EVENT code: 0 = ---
+093: IL_BCNE offset: 53
+096: IL_CYCLE speed: 40.000, count: 40, skip: 0
+101: EVENT code: 0 = ---
+102: EVENT code: 0 = ---
+103: EVENT code: 0 = ---
+104: EVENT code: 0 = ---
+105: EVENT code: 0 = ---
+106: EVENT code: 0 = ---
+107: EVENT code: 0 = ---
+108: EVENT code: 0 = ---
+109: EVENT code: 0 = ---
+110: EVENT code: 0 = ---
+111: EVENT code: 0 = ---
+112: EVENT code: 0 = ---
+113: EVENT code: 0 = ---
+114: EVENT code: 0 = ---
+115: EVENT code: 0 = ---
+116: EVENT code: 0 = ---
+117: EVENT code: 0 = ---
+118: EVENT code: 0 = ---
+119: EVENT code: 0 = ---
+120: EVENT code: 0 = ---
+121: EVENT code: 0 = ---
+122: EVENT code: 0 = ---
+123: EVENT code: 0 = ---
+124: EVENT code: 0 = ---
+125: EVENT code: 0 = ---
+126: EVENT code: 0 = ---
+127: EVENT code: 0 = ---
+128: EVENT code: 0 = ---
+129: EVENT code: 0 = ---
+130: EVENT code: 0 = ---
+131: EVENT code: 0 = ---
+132: EVENT code: 0 = ---
+133: EVENT code: 0 = ---
+134: EVENT code: 0 = ---
+135: EVENT code: 0 = ---
+136: EVENT code: 0 = ---
+137: EVENT code: 0 = ---
+138: EVENT code: 0 = ---
+139: EVENT code: 0 = ---
+140: EVENT code: 0 = ---
+141: IL_BCNE offset: 101
+144: IL_CYCLE speed: 40.000, count: 40, skip: 0
+149: EVENT code: 0 = ---
+150: EVENT code: 0 = ---
+151: EVENT code: 0 = ---
+152: EVENT code: 0 = ---
+153: EVENT code: 0 = ---
+154: EVENT code: 0 = ---
+155: EVENT code: 0 = ---
+156: EVENT code: 0 = ---
+157: EVENT code: 0 = ---
+158: EVENT code: 0 = ---
+159: EVENT code: 0 = ---
+160: EVENT code: 0 = ---
+161: EVENT code: 0 = ---
+162: EVENT code: 0 = ---
+163: EVENT code: 0 = ---
+164: EVENT code: 0 = ---
+165: EVENT code: 0 = ---
+166: EVENT code: 0 = ---
+167: EVENT code: 0 = ---
+168: EVENT code: 0 = ---
+169: EVENT code: 0 = ---
+170: EVENT code: 0 = ---
+171: EVENT code: 0 = ---
+172: EVENT code: 0 = ---
+173: EVENT code: 0 = ---
+174: EVENT code: 0 = ---
+175: EVENT code: 0 = ---
+176: EVENT code: 0 = ---
+177: EVENT code: 0 = ---
+178: EVENT code: 0 = ---
+179: EVENT code: 0 = ---
+180: EVENT code: 0 = ---
+181: EVENT code: 0 = ---
+182: EVENT code: 0 = ---
+183: EVENT code: 0 = ---
+184: EVENT code: 0 = ---
+185: EVENT code: 0 = ---
+186: EVENT code: 0 = ---
+187: EVENT code: 0 = ---
+188: EVENT code: 0 = ---
+189: IL_BCNE offset: 149
+192: IL_CYCLE speed: 40.000, count: 40, skip: 0
+197: EVENT code: 0 = ---
+198: EVENT code: 0 = ---
+199: EVENT code: 0 = ---
+200: EVENT code: 0 = ---
+201: EVENT code: 0 = ---
+202: EVENT code: 0 = ---
+203: EVENT code: 0 = ---
+204: EVENT code: 0 = ---
+205: EVENT code: 0 = ---
+206: EVENT code: 0 = ---
+207: EVENT code: 0 = ---
+208: EVENT code: 0 = ---
+209: EVENT code: 0 = ---
+210: EVENT code: 0 = ---
+211: EVENT code: 0 = ---
+212: EVENT code: 0 = ---
+213: EVENT code: 0 = ---
+214: EVENT code: 0 = ---
+215: EVENT code: 0 = ---
+216: EVENT code: 0 = ---
+217: EVENT code: 0 = ---
+218: EVENT code: 0 = ---
+219: EVENT code: 0 = ---
+220: EVENT code: 0 = ---
+221: EVENT code: 0 = ---
+222: EVENT code: 0 = ---
+223: EVENT code: 0 = ---
+224: EVENT code: 0 = ---
+225: EVENT code: 0 = ---
+226: EVENT code: 0 = ---
+227: EVENT code: 0 = ---
+228: EVENT code: 0 = ---
+229: EVENT code: 0 = ---
+230: EVENT code: 0 = ---
+231: EVENT code: 0 = ---
+232: EVENT code: 0 = ---
+233: EVENT code: 0 = ---
+234: EVENT code: 0 = ---
+235: EVENT code: 0 = ---
+236: EVENT code: 0 = ---
+237: IL_BCNE offset: 197
+240: IL_CYCLE speed: 40.000, count: 40, skip: 0
+245: EVENT code: 0 = ---
+246: EVENT code: 0 = ---
+247: EVENT code: 0 = ---
+248: EVENT code: 0 = ---
+249: EVENT code: 0 = ---
+250: EVENT code: 0 = ---
+251: EVENT code: 0 = ---
+252: EVENT code: 0 = ---
+253: EVENT code: 0 = ---
+254: EVENT code: 0 = ---
+255: EVENT code: 0 = ---
+256: EVENT code: 0 = ---
+257: EVENT code: 0 = ---
+258: EVENT code: 0 = ---
+259: EVENT code: 0 = ---
+260: EVENT code: 0 = ---
+261: EVENT code: 0 = ---
+262: EVENT code: 0 = ---
+263: EVENT code: 0 = ---
+264: EVENT code: 0 = ---
+265: EVENT code: 0 = ---
+266: EVENT code: 0 = ---
+267: EVENT code: 0 = ---
+268: EVENT code: 0 = ---
+269: EVENT code: 0 = ---
+270: EVENT code: 0 = ---
+271: EVENT code: 0 = ---
+272: EVENT code: 0 = ---
+273: EVENT code: 0 = ---
+274: EVENT code: 0 = ---
+275: EVENT code: 0 = ---
+276: EVENT code: 0 = ---
+277: EVENT code: 0 = ---
+278: EVENT code: 0 = ---
+279: EVENT code: 0 = ---
+280: EVENT code: 0 = ---
+281: EVENT code: 0 = ---
+282: EVENT code: 0 = ---
+283: EVENT code: 0 = ---
+284: EVENT code: 0 = ---
+285: IL_BCNE offset: 245
+288: IL_CYCLE speed: 40.000, count: 40, skip: 0
+293: EVENT code: 0 = ---
+294: EVENT code: 0 = ---
+295: EVENT code: 0 = ---
+296: EVENT code: 0 = ---
+297: EVENT code: 0 = ---
+298: EVENT code: 0 = ---
+299: EVENT code: 0 = ---
+300: EVENT code: 0 = ---
+301: EVENT code: 0 = ---
+302: EVENT code: 0 = ---
+303: EVENT code: 0 = ---
+304: EVENT code: 0 = ---
+305: EVENT code: 0 = ---
+306: EVENT code: 0 = ---
+307: EVENT code: 0 = ---
+308: EVENT code: 0 = ---
+309: EVENT code: 0 = ---
+310: EVENT code: 0 = ---
+311: EVENT code: 0 = ---
+312: EVENT code: 0 = ---
+313: EVENT code: 0 = ---
+314: EVENT code: 0 = ---
+315: EVENT code: 0 = ---
+316: EVENT code: 0 = ---
+317: EVENT code: 0 = ---
+318: EVENT code: 0 = ---
+319: EVENT code: 0 = ---
+320: EVENT code: 0 = ---
+321: EVENT code: 0 = ---
+322: EVENT code: 0 = ---
+323: EVENT code: 0 = ---
+324: EVENT code: 0 = ---
+325: EVENT code: 0 = ---
+326: EVENT code: 0 = ---
+327: EVENT code: 0 = ---
+328: EVENT code: 0 = ---
+329: EVENT code: 0 = ---
+330: EVENT code: 0 = ---
+331: EVENT code: 0 = ---
+332: EVENT code: 0 = ---
+333: IL_BCNE offset: 293
+336: IL_CYCLE speed: 40.000, count: 40, skip: 0
+341: EVENT code: 0 = ---
+342: EVENT code: 0 = ---
+343: EVENT code: 0 = ---
+344: EVENT code: 0 = ---
+345: EVENT code: 0 = ---
+346: EVENT code: 0 = ---
+347: EVENT code: 0 = ---
+348: EVENT code: 0 = ---
+349: EVENT code: 0 = ---
+350: EVENT code: 0 = ---
+351: EVENT code: 0 = ---
+352: EVENT code: 0 = ---
+353: EVENT code: 0 = ---
+354: EVENT code: 0 = ---
+355: EVENT code: 0 = ---
+356: EVENT code: 0 = ---
+357: EVENT code: 0 = ---
+358: EVENT code: 0 = ---
+359: EVENT code: 0 = ---
+360: EVENT code: 0 = ---
+361: EVENT code: 0 = ---
+362: EVENT code: 0 = ---
+363: EVENT code: 0 = ---
+364: EVENT code: 0 = ---
+365: EVENT code: 0 = ---
+366: EVENT code: 0 = ---
+367: EVENT code: 0 = ---
+368: EVENT code: 0 = ---
+369: EVENT code: 0 = ---
+370: EVENT code: 0 = ---
+371: EVENT code: 0 = ---
+372: EVENT code: 0 = ---
+373: EVENT code: 0 = ---
+374: EVENT code: 0 = ---
+375: EVENT code: 0 = ---
+376: EVENT code: 0 = ---
+377: EVENT code: 0 = ---
+378: EVENT code: 0 = ---
+379: EVENT code: 0 = ---
+380: EVENT code: 0 = ---
+381: IL_BCNE offset: 341
+384: IL_CYCLE speed: 40.000, count: 40, skip: 0
+389: EVENT code: 0 = ---
+390: EVENT code: 0 = ---
+391: EVENT code: 0 = ---
+392: EVENT code: 0 = ---
+393: EVENT code: 0 = ---
+394: EVENT code: 0 = ---
+395: EVENT code: 0 = ---
+396: EVENT code: 0 = ---
+397: EVENT code: 0 = ---
+398: EVENT code: 0 = ---
+399: EVENT code: 0 = ---
+400: EVENT code: 0 = ---
+401: EVENT code: 0 = ---
+402: EVENT code: 0 = ---
+403: EVENT code: 0 = ---
+404: EVENT code: 0 = ---
+405: EVENT code: 0 = ---
+406: EVENT code: 0 = ---
+407: EVENT code: 0 = ---
+408: EVENT code: 0 = ---
+409: EVENT code: 0 = ---
+410: EVENT code: 0 = ---
+411: EVENT code: 0 = ---
+412: EVENT code: 0 = ---
+413: EVENT code: 0 = ---
+414: EVENT code: 0 = ---
+415: EVENT code: 0 = ---
+416: EVENT code: 0 = ---
+417: EVENT code: 0 = ---
+418: EVENT code: 0 = ---
+419: EVENT code: 0 = ---
+420: EVENT code: 0 = ---
+421: EVENT code: 0 = ---
+422: EVENT code: 0 = ---
+423: EVENT code: 0 = ---
+424: EVENT code: 0 = ---
+425: EVENT code: 0 = ---
+426: EVENT code: 0 = ---
+427: EVENT code: 0 = ---
+428: EVENT code: 0 = ---
+429: IL_BCNE offset: 389
+432: IL_CYCLE speed: 27.000, count: 27, skip: 0
+437: EVENT code: 0 = ---
+438: EVENT code: 0 = ---
+439: EVENT code: 0 = ---
+440: EVENT code: 0 = ---
+441: EVENT code: 0 = ---
+442: EVENT code: 0 = ---
+443: EVENT code: 0 = ---
+444: EVENT code: 0 = ---
+445: EVENT code: 0 = ---
+446: EVENT code: 0 = ---
+447: EVENT code: 0 = ---
+448: EVENT code: 0 = ---
+449: EVENT code: 0 = ---
+450: EVENT code: 0 = ---
+451: EVENT code: 0 = ---
+452: EVENT code: 0 = ---
+453: EVENT code: 0 = ---
+454: EVENT code: 0 = ---
+455: EVENT code: 0 = ---
+456: EVENT code: 0 = ---
+457: EVENT code: 0 = ---
+458: EVENT code: 0 = ---
+459: EVENT code: 0 = ---
+460: EVENT code: 0 = ---
+461: EVENT code: 0 = ---
+462: EVENT code: 0 = ---
+463: EVENT code: 0 = ---
+464: IL_BCNE offset: 437
+467: IL_CYCLE speed: 1.000, count: 2, skip: 0
+472: EVENT code: 37 =  c4
+473: IL_CYCLE speed: 1.000, count: 1, skip: 0
+478: IL_ALTER modulus: 2, index: 0
+481: IL_DBCNE offset: 487, next_source_pos: 10/07
+486: EVENT code: 39 =  d4
+487: IL_DBCNE offset: 502, next_source_pos: 10/15
+492: IL_CYCLE speed: 2.000, count: 2, skip: 1
+497: EVENT code: 41 =  e4
+498: EVENT code: 42 =  f4
+499: IL_BCNE offset: 497
+502: IL_BCNE offset: 481
+505: IL_BCNE offset: 478
+508: IL_BCNE offset: 472
+511: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:0030 Sd:1 Sp:00/01
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+002: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:0060 Sd:1 Sp:00/03
+003: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:0090 Sd:1 Sp:00/05
+005: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:00c0 Sd:1 Sp:00/07
+006: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:00f0 Sd:1 Sp:00/09
+008: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:0120 Sd:1 Sp:00/11
+009: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:0150 Sd:1 Sp:00/13
+011: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:0180 Sd:1 Sp:00/15
+012: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:01b0 Sd:1 Sp:00/17
+014: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:01e0 Sd:1 Sp:00/19
+015: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:0210 Sd:1 Sp:00/21
+017: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:0240 Sd:1 Sp:00/23
+018: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:0270 Sd:1 Sp:00/25
+020: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:02a0 Sd:1 Sp:00/27
+021: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:02d0 Sd:1 Sp:00/29
+023: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:0300 Sd:1 Sp:00/31
+024: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:0330 Sd:1 Sp:00/33
+026: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:0360 Sd:1 Sp:00/35
+027: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:0390 Sd:1 Sp:00/37
+029: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:03c0 Sd:1 Sp:00/39
+030: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:03f0 Sd:1 Sp:00/41
+032: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:0420 Sd:1 Sp:00/43
+033: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:0450 Sd:1 Sp:00/45
+035: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:0480 Sd:1 Sp:00/47
+036: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:04b0 Sd:1 Sp:00/49
+038: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:04e0 Sd:1 Sp:00/51
+039: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:0510 Sd:1 Sp:00/53
+041: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:0540 Sd:1 Sp:00/55
+042: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:0570 Sd:1 Sp:00/57
+044: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:05a0 Sd:1 Sp:00/59
+045: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:05d0 Sd:1 Sp:00/61
+047: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:0600 Sd:1 Sp:00/63
+048: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:0630 Sd:1 Sp:00/65
+050: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:0660 Sd:1 Sp:00/67
+051: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:0690 Sd:1 Sp:00/69
+053: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:06c0 Sd:1 Sp:00/71
+054: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:06f0 Sd:1 Sp:00/73
+056: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:0720 Sd:1 Sp:00/75
+057: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:0750 Sd:1 Sp:00/77
+059: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:0780 Sd:1 Sp:00/79
+060: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:07b0 Sd:1 Sp:01/01
+062: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:07e0 Sd:1 Sp:01/03
+063: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:0810 Sd:1 Sp:01/05
+065: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:0840 Sd:1 Sp:01/07
+066: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:0870 Sd:1 Sp:01/09
+068: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:08a0 Sd:1 Sp:01/11
+069: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:08d0 Sd:1 Sp:01/13
+071: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:0900 Sd:1 Sp:01/15
+072: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:0930 Sd:1 Sp:01/17
+074: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:0960 Sd:1 Sp:01/19
+075: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:0990 Sd:1 Sp:01/21
+077: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:09c0 Sd:1 Sp:01/23
+078: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:09f0 Sd:1 Sp:01/25
+080: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:0a20 Sd:1 Sp:01/27
+081: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:0a50 Sd:1 Sp:01/29
+083: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:0a80 Sd:1 Sp:01/31
+084: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:0ab0 Sd:1 Sp:01/33
+086: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:0ae0 Sd:1 Sp:01/35
+087: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:0b10 Sd:1 Sp:01/37
+089: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:0b40 Sd:1 Sp:01/39
+090: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:0b70 Sd:1 Sp:01/41
+092: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:0ba0 Sd:1 Sp:01/43
+093: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:0bd0 Sd:1 Sp:01/45
+095: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:0c00 Sd:1 Sp:01/47
+096: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:0c30 Sd:1 Sp:01/49
+098: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:0c60 Sd:1 Sp:01/51
+099: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:0c90 Sd:1 Sp:01/53
+101: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:0cc0 Sd:1 Sp:01/55
+102: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:0cf0 Sd:1 Sp:01/57
+104: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:0d20 Sd:1 Sp:01/59
+105: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:0d50 Sd:1 Sp:01/61
+107: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:0d80 Sd:1 Sp:01/63
+108: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:0db0 Sd:1 Sp:01/65
+110: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:0de0 Sd:1 Sp:01/67
+111: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:0e10 Sd:1 Sp:01/69
+113: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:0e40 Sd:1 Sp:01/71
+114: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:0e70 Sd:1 Sp:01/73
+116: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:0ea0 Sd:1 Sp:01/75
+117: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:0ed0 Sd:1 Sp:01/77
+119: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:0f00 Sd:1 Sp:01/79
+120: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:0f30 Sd:1 Sp:02/01
+122: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:0f60 Sd:1 Sp:02/03
+123: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:0f90 Sd:1 Sp:02/05
+125: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:0fc0 Sd:1 Sp:02/07
+126: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:0ff0 Sd:1 Sp:02/09
+128: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:1020 Sd:1 Sp:02/11
+129: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:1050 Sd:1 Sp:02/13
+131: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:1080 Sd:1 Sp:02/15
+132: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:10b0 Sd:1 Sp:02/17
+134: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:10e0 Sd:1 Sp:02/19
+135: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:1110 Sd:1 Sp:02/21
+137: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:1140 Sd:1 Sp:02/23
+138: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:1170 Sd:1 Sp:02/25
+140: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:11a0 Sd:1 Sp:02/27
+141: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:11d0 Sd:1 Sp:02/29
+143: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:1200 Sd:1 Sp:02/31
+144: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:1230 Sd:1 Sp:02/33
+146: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:1260 Sd:1 Sp:02/35
+147: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:1290 Sd:1 Sp:02/37
+149: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:12c0 Sd:1 Sp:02/39
+150: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:12f0 Sd:1 Sp:02/41
+152: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:1320 Sd:1 Sp:02/43
+153: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:1350 Sd:1 Sp:02/45
+155: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:1380 Sd:1 Sp:02/47
+156: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:13b0 Sd:1 Sp:02/49
+158: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:13e0 Sd:1 Sp:02/51
+159: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:1410 Sd:1 Sp:02/53
+161: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:1440 Sd:1 Sp:02/55
+162: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:1470 Sd:1 Sp:02/57
+164: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:14a0 Sd:1 Sp:02/59
+165: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:14d0 Sd:1 Sp:02/61
+167: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:1500 Sd:1 Sp:02/63
+168: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:1530 Sd:1 Sp:02/65
+170: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:1560 Sd:1 Sp:02/67
+171: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:1590 Sd:1 Sp:02/69
+173: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:15c0 Sd:1 Sp:02/71
+174: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:15f0 Sd:1 Sp:02/73
+176: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:1620 Sd:1 Sp:02/75
+177: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:1650 Sd:1 Sp:02/77
+179: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:1680 Sd:1 Sp:02/79
+180: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:16b0 Sd:1 Sp:03/01
+182: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:16e0 Sd:1 Sp:03/03
+183: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:1710 Sd:1 Sp:03/05
+185: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:1740 Sd:1 Sp:03/07
+186: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:1770 Sd:1 Sp:03/09
+188: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:17a0 Sd:1 Sp:03/11
+189: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:17d0 Sd:1 Sp:03/13
+191: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:1800 Sd:1 Sp:03/15
+192: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:1830 Sd:1 Sp:03/17
+194: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:1860 Sd:1 Sp:03/19
+195: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:1890 Sd:1 Sp:03/21
+197: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:18c0 Sd:1 Sp:03/23
+198: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:18f0 Sd:1 Sp:03/25
+200: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:1920 Sd:1 Sp:03/27
+201: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:1950 Sd:1 Sp:03/29
+203: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:1980 Sd:1 Sp:03/31
+204: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:19b0 Sd:1 Sp:03/33
+206: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:19e0 Sd:1 Sp:03/35
+207: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:1a10 Sd:1 Sp:03/37
+209: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:1a40 Sd:1 Sp:03/39
+210: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:1a70 Sd:1 Sp:03/41
+212: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:1aa0 Sd:1 Sp:03/43
+213: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:1ad0 Sd:1 Sp:03/45
+215: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:1b00 Sd:1 Sp:03/47
+216: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:1b30 Sd:1 Sp:03/49
+218: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:1b60 Sd:1 Sp:03/51
+219: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:1b90 Sd:1 Sp:03/53
+221: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:1bc0 Sd:1 Sp:03/55
+222: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:1bf0 Sd:1 Sp:03/57
+224: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:1c20 Sd:1 Sp:03/59
+225: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:1c50 Sd:1 Sp:03/61
+227: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:1c80 Sd:1 Sp:03/63
+228: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:1cb0 Sd:1 Sp:03/65
+230: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:1ce0 Sd:1 Sp:03/67
+231: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:1d10 Sd:1 Sp:03/69
+233: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:1d40 Sd:1 Sp:03/71
+234: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:1d70 Sd:1 Sp:03/73
+236: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:1da0 Sd:1 Sp:03/75
+237: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:1dd0 Sd:1 Sp:03/77
+239: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:1e00 Sd:1 Sp:03/79
+240: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:1e30 Sd:1 Sp:04/01
+242: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:1e60 Sd:1 Sp:04/03
+243: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:1e90 Sd:1 Sp:04/05
+245: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:1ec0 Sd:1 Sp:04/07
+246: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:1ef0 Sd:1 Sp:04/09
+248: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:1f20 Sd:1 Sp:04/11
+249: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:1f50 Sd:1 Sp:04/13
+251: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:1f80 Sd:1 Sp:04/15
+252: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:1fb0 Sd:1 Sp:04/17
+254: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:1fe0 Sd:1 Sp:04/19
+255: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:2010 Sd:1 Sp:04/21
+257: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:2040 Sd:1 Sp:04/23
+258: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:2070 Sd:1 Sp:04/25
+260: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:20a0 Sd:1 Sp:04/27
+261: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:20d0 Sd:1 Sp:04/29
+263: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:2100 Sd:1 Sp:04/31
+264: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:2130 Sd:1 Sp:04/33
+266: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:2160 Sd:1 Sp:04/35
+267: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:2190 Sd:1 Sp:04/37
+269: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:21c0 Sd:1 Sp:04/39
+270: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:21f0 Sd:1 Sp:04/41
+272: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:2220 Sd:1 Sp:04/43
+273: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:2250 Sd:1 Sp:04/45
+275: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:2280 Sd:1 Sp:04/47
+276: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:22b0 Sd:1 Sp:04/49
+278: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:22e0 Sd:1 Sp:04/51
+279: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:2310 Sd:1 Sp:04/53
+281: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:2340 Sd:1 Sp:04/55
+282: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:2370 Sd:1 Sp:04/57
+284: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:23a0 Sd:1 Sp:04/59
+285: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:23d0 Sd:1 Sp:04/61
+287: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:2400 Sd:1 Sp:04/63
+288: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:2430 Sd:1 Sp:04/65
+290: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:2460 Sd:1 Sp:04/67
+291: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:2490 Sd:1 Sp:04/69
+293: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:24c0 Sd:1 Sp:04/71
+294: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:24f0 Sd:1 Sp:04/73
+296: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:2520 Sd:1 Sp:04/75
+297: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:2550 Sd:1 Sp:04/77
+299: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:2580 Sd:1 Sp:04/79
+300: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:25b0 Sd:1 Sp:05/01
+302: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:25e0 Sd:1 Sp:05/03
+303: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:2610 Sd:1 Sp:05/05
+305: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:2640 Sd:1 Sp:05/07
+306: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:2670 Sd:1 Sp:05/09
+308: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:26a0 Sd:1 Sp:05/11
+309: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:26d0 Sd:1 Sp:05/13
+311: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:2700 Sd:1 Sp:05/15
+312: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:2730 Sd:1 Sp:05/17
+314: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:2760 Sd:1 Sp:05/19
+315: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:2790 Sd:1 Sp:05/21
+317: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:27c0 Sd:1 Sp:05/23
+318: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:27f0 Sd:1 Sp:05/25
+320: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:2820 Sd:1 Sp:05/27
+321: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:2850 Sd:1 Sp:05/29
+323: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:2880 Sd:1 Sp:05/31
+324: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:28b0 Sd:1 Sp:05/33
+326: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:28e0 Sd:1 Sp:05/35
+327: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:2910 Sd:1 Sp:05/37
+329: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:2940 Sd:1 Sp:05/39
+330: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:2970 Sd:1 Sp:05/41
+332: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:29a0 Sd:1 Sp:05/43
+333: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:29d0 Sd:1 Sp:05/45
+335: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:2a00 Sd:1 Sp:05/47
+336: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:2a30 Sd:1 Sp:05/49
+338: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:2a60 Sd:1 Sp:05/51
+339: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:2a90 Sd:1 Sp:05/53
+341: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:2ac0 Sd:1 Sp:05/55
+342: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:2af0 Sd:1 Sp:05/57
+344: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:2b20 Sd:1 Sp:05/59
+345: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:2b50 Sd:1 Sp:05/61
+347: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:2b80 Sd:1 Sp:05/63
+348: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:2bb0 Sd:1 Sp:05/65
+350: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:2be0 Sd:1 Sp:05/67
+351: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:2c10 Sd:1 Sp:05/69
+353: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:2c40 Sd:1 Sp:05/71
+354: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:2c70 Sd:1 Sp:05/73
+356: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:2ca0 Sd:1 Sp:05/75
+357: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:2cd0 Sd:1 Sp:05/77
+359: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:2d00 Sd:1 Sp:05/79
+360: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:2d30 Sd:1 Sp:06/01
+362: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:2d60 Sd:1 Sp:06/03
+363: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:2d90 Sd:1 Sp:06/05
+365: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:2dc0 Sd:1 Sp:06/07
+366: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:2df0 Sd:1 Sp:06/09
+368: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:2e20 Sd:1 Sp:06/11
+369: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:2e50 Sd:1 Sp:06/13
+371: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:2e80 Sd:1 Sp:06/15
+372: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:2eb0 Sd:1 Sp:06/17
+374: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:2ee0 Sd:1 Sp:06/19
+375: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:2f10 Sd:1 Sp:06/21
+377: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:2f40 Sd:1 Sp:06/23
+378: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:2f70 Sd:1 Sp:06/25
+380: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:2fa0 Sd:1 Sp:06/27
+381: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:2fd0 Sd:1 Sp:06/29
+383: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:3000 Sd:1 Sp:06/31
+384: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:3030 Sd:1 Sp:06/33
+386: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:3060 Sd:1 Sp:06/35
+387: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:3090 Sd:1 Sp:06/37
+389: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:30c0 Sd:1 Sp:06/39
+390: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:30f0 Sd:1 Sp:06/41
+392: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:3120 Sd:1 Sp:06/43
+393: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:3150 Sd:1 Sp:06/45
+395: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:3180 Sd:1 Sp:06/47
+396: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:31b0 Sd:1 Sp:06/49
+398: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:31e0 Sd:1 Sp:06/51
+399: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:3210 Sd:1 Sp:06/53
+401: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:3240 Sd:1 Sp:06/55
+402: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:3270 Sd:1 Sp:06/57
+404: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:32a0 Sd:1 Sp:06/59
+405: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:32d0 Sd:1 Sp:06/61
+407: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:3300 Sd:1 Sp:06/63
+408: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:3330 Sd:1 Sp:06/65
+410: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:3360 Sd:1 Sp:06/67
+411: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:3390 Sd:1 Sp:06/69
+413: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:33c0 Sd:1 Sp:06/71
+414: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:33f0 Sd:1 Sp:06/73
+416: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:3420 Sd:1 Sp:06/75
+417: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:3450 Sd:1 Sp:06/77
+419: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:3480 Sd:1 Sp:06/79
+420: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:34b0 Sd:1 Sp:07/01
+422: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:34e0 Sd:1 Sp:07/03
+423: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:3510 Sd:1 Sp:07/05
+425: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:3540 Sd:1 Sp:07/07
+426: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:3570 Sd:1 Sp:07/09
+428: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:35a0 Sd:1 Sp:07/11
+429: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:35d0 Sd:1 Sp:07/13
+431: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:3600 Sd:1 Sp:07/15
+432: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:3630 Sd:1 Sp:07/17
+434: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:3660 Sd:1 Sp:07/19
+435: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:3690 Sd:1 Sp:07/21
+437: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:36c0 Sd:1 Sp:07/23
+438: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:36f0 Sd:1 Sp:07/25
+440: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:3720 Sd:1 Sp:07/27
+441: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:3750 Sd:1 Sp:07/29
+443: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:3780 Sd:1 Sp:07/31
+444: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:37b0 Sd:1 Sp:07/33
+446: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:37e0 Sd:1 Sp:07/35
+447: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:3810 Sd:1 Sp:07/37
+449: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:3840 Sd:1 Sp:07/39
+450: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:3870 Sd:1 Sp:07/41
+452: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:38a0 Sd:1 Sp:07/43
+453: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:38d0 Sd:1 Sp:07/45
+455: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:3900 Sd:1 Sp:07/47
+456: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:3930 Sd:1 Sp:07/49
+458: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:3960 Sd:1 Sp:07/51
+459: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:3990 Sd:1 Sp:07/53
+461: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:39c0 Sd:1 Sp:07/55
+462: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:39f0 Sd:1 Sp:07/57
+464: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:3a20 Sd:1 Sp:07/59
+465: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:3a50 Sd:1 Sp:07/61
+467: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:3a80 Sd:1 Sp:07/63
+468: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:3ab0 Sd:1 Sp:07/65
+470: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:3ae0 Sd:1 Sp:07/67
+471: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:3b10 Sd:1 Sp:07/69
+473: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:3b40 Sd:1 Sp:07/71
+474: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:3b70 Sd:1 Sp:07/73
+476: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:3ba0 Sd:1 Sp:07/75
+477: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:3bd0 Sd:1 Sp:07/77
+479: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:3c00 Sd:1 Sp:07/79
+480: Ch0: --- Co: 039 Sp:40.000 Ti:000 Tm:3c30 Sd:1 Sp:08/01
+482: Ch0: --- Co: 038 Sp:40.000 Ti:000 Tm:3c60 Sd:1 Sp:08/03
+483: Ch0: --- Co: 037 Sp:40.000 Ti:000 Tm:3c90 Sd:1 Sp:08/05
+485: Ch0: --- Co: 036 Sp:40.000 Ti:000 Tm:3cc0 Sd:1 Sp:08/07
+486: Ch0: --- Co: 035 Sp:40.000 Ti:000 Tm:3cf0 Sd:1 Sp:08/09
+488: Ch0: --- Co: 034 Sp:40.000 Ti:000 Tm:3d20 Sd:1 Sp:08/11
+489: Ch0: --- Co: 033 Sp:40.000 Ti:000 Tm:3d50 Sd:1 Sp:08/13
+491: Ch0: --- Co: 032 Sp:40.000 Ti:000 Tm:3d80 Sd:1 Sp:08/15
+492: Ch0: --- Co: 031 Sp:40.000 Ti:000 Tm:3db0 Sd:1 Sp:08/17
+494: Ch0: --- Co: 030 Sp:40.000 Ti:000 Tm:3de0 Sd:1 Sp:08/19
+495: Ch0: --- Co: 029 Sp:40.000 Ti:000 Tm:3e10 Sd:1 Sp:08/21
+497: Ch0: --- Co: 028 Sp:40.000 Ti:000 Tm:3e40 Sd:1 Sp:08/23
+498: Ch0: --- Co: 027 Sp:40.000 Ti:000 Tm:3e70 Sd:1 Sp:08/25
+500: Ch0: --- Co: 026 Sp:40.000 Ti:000 Tm:3ea0 Sd:1 Sp:08/27
+501: Ch0: --- Co: 025 Sp:40.000 Ti:000 Tm:3ed0 Sd:1 Sp:08/29
+503: Ch0: --- Co: 024 Sp:40.000 Ti:000 Tm:3f00 Sd:1 Sp:08/31
+504: Ch0: --- Co: 023 Sp:40.000 Ti:000 Tm:3f30 Sd:1 Sp:08/33
+506: Ch0: --- Co: 022 Sp:40.000 Ti:000 Tm:3f60 Sd:1 Sp:08/35
+507: Ch0: --- Co: 021 Sp:40.000 Ti:000 Tm:3f90 Sd:1 Sp:08/37
+509: Ch0: --- Co: 020 Sp:40.000 Ti:000 Tm:3fc0 Sd:1 Sp:08/39
+510: Ch0: --- Co: 019 Sp:40.000 Ti:000 Tm:3ff0 Sd:1 Sp:08/41
+512: Ch0: --- Co: 018 Sp:40.000 Ti:000 Tm:4020 Sd:1 Sp:08/43
+513: Ch0: --- Co: 017 Sp:40.000 Ti:000 Tm:4050 Sd:1 Sp:08/45
+515: Ch0: --- Co: 016 Sp:40.000 Ti:000 Tm:4080 Sd:1 Sp:08/47
+516: Ch0: --- Co: 015 Sp:40.000 Ti:000 Tm:40b0 Sd:1 Sp:08/49
+518: Ch0: --- Co: 014 Sp:40.000 Ti:000 Tm:40e0 Sd:1 Sp:08/51
+519: Ch0: --- Co: 013 Sp:40.000 Ti:000 Tm:4110 Sd:1 Sp:08/53
+521: Ch0: --- Co: 012 Sp:40.000 Ti:000 Tm:4140 Sd:1 Sp:08/55
+522: Ch0: --- Co: 011 Sp:40.000 Ti:000 Tm:4170 Sd:1 Sp:08/57
+524: Ch0: --- Co: 010 Sp:40.000 Ti:000 Tm:41a0 Sd:1 Sp:08/59
+525: Ch0: --- Co: 009 Sp:40.000 Ti:000 Tm:41d0 Sd:1 Sp:08/61
+527: Ch0: --- Co: 008 Sp:40.000 Ti:000 Tm:4200 Sd:1 Sp:08/63
+528: Ch0: --- Co: 007 Sp:40.000 Ti:000 Tm:4230 Sd:1 Sp:08/65
+530: Ch0: --- Co: 006 Sp:40.000 Ti:000 Tm:4260 Sd:1 Sp:08/67
+531: Ch0: --- Co: 005 Sp:40.000 Ti:000 Tm:4290 Sd:1 Sp:08/69
+533: Ch0: --- Co: 004 Sp:40.000 Ti:000 Tm:42c0 Sd:1 Sp:08/71
+534: Ch0: --- Co: 003 Sp:40.000 Ti:000 Tm:42f0 Sd:1 Sp:08/73
+536: Ch0: --- Co: 002 Sp:40.000 Ti:000 Tm:4320 Sd:1 Sp:08/75
+537: Ch0: --- Co: 001 Sp:40.000 Ti:000 Tm:4350 Sd:1 Sp:08/77
+539: Ch0: --- Co: 000 Sp:40.000 Ti:000 Tm:4380 Sd:1 Sp:08/79
+540: Ch0: --- Co: 026 Sp:27.000 Ti:000 Tm:43c7 Sd:1 Sp:09/01
+543: Ch0: --- Co: 025 Sp:27.000 Ti:000 Tm:440e Sd:1 Sp:09/03
+545: Ch0: --- Co: 024 Sp:27.000 Ti:000 Tm:4455 Sd:1 Sp:09/05
+547: Ch0: --- Co: 023 Sp:27.000 Ti:000 Tm:449c Sd:1 Sp:09/07
+549: Ch0: --- Co: 022 Sp:27.000 Ti:000 Tm:44e3 Sd:1 Sp:09/09
+552: Ch0: --- Co: 021 Sp:27.000 Ti:000 Tm:452a Sd:1 Sp:09/11
+554: Ch0: --- Co: 020 Sp:27.000 Ti:000 Tm:4571 Sd:1 Sp:09/13
+556: Ch0: --- Co: 019 Sp:27.000 Ti:000 Tm:45b8 Sd:1 Sp:09/15
+558: Ch0: --- Co: 018 Sp:27.000 Ti:000 Tm:45ff Sd:1 Sp:09/17
+560: Ch0: --- Co: 017 Sp:27.000 Ti:000 Tm:4646 Sd:1 Sp:09/19
+563: Ch0: --- Co: 016 Sp:27.000 Ti:000 Tm:468d Sd:1 Sp:09/21
+565: Ch0: --- Co: 015 Sp:27.000 Ti:000 Tm:46d4 Sd:1 Sp:09/23
+567: Ch0: --- Co: 014 Sp:27.000 Ti:000 Tm:471b Sd:1 Sp:09/25
+569: Ch0: --- Co: 013 Sp:27.000 Ti:000 Tm:4762 Sd:1 Sp:09/27
+572: Ch0: --- Co: 012 Sp:27.000 Ti:000 Tm:47a9 Sd:1 Sp:09/29
+574: Ch0: --- Co: 011 Sp:27.000 Ti:000 Tm:47f0 Sd:1 Sp:09/31
+576: Ch0: --- Co: 010 Sp:27.000 Ti:000 Tm:4837 Sd:1 Sp:09/33
+578: Ch0: --- Co: 009 Sp:27.000 Ti:000 Tm:487e Sd:1 Sp:09/35
+580: Ch0: --- Co: 008 Sp:27.000 Ti:000 Tm:48c5 Sd:1 Sp:09/37
+583: Ch0: --- Co: 007 Sp:27.000 Ti:000 Tm:490c Sd:1 Sp:09/39
+585: Ch0: --- Co: 006 Sp:27.000 Ti:000 Tm:4953 Sd:1 Sp:09/41
+587: Ch0: --- Co: 005 Sp:27.000 Ti:000 Tm:499a Sd:1 Sp:09/43
+589: Ch0: --- Co: 004 Sp:27.000 Ti:000 Tm:49e1 Sd:1 Sp:09/45
+592: Ch0: --- Co: 003 Sp:27.000 Ti:000 Tm:4a28 Sd:1 Sp:09/47
+594: Ch0: --- Co: 002 Sp:27.000 Ti:000 Tm:4a6f Sd:1 Sp:09/49
+596: Ch0: --- Co: 001 Sp:27.000 Ti:000 Tm:4ab6 Sd:1 Sp:09/51
+598: Ch0: --- Co: 000 Sp:27.000 Ti:000 Tm:4afd Sd:1 Sp:09/53
+600: Ch0:  c4 Co: 001 Sp:1.000 Ti:000 Tm:527d Sd:1 Sp:10/01
+660: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:59fd Sd:3 Sp:10/05
+720: END

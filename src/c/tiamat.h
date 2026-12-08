@@ -161,10 +161,6 @@
 #define ERROR_NUMBER_OUT_OF_RANGE 9 // a number above 15, a count of 0, or a repeat count above 127
 #define ERROR_CHANNEL_USED_TWICE 10 // a second label for a channel; anything before the first label is ch0
 
-/* upper bound on IL bytes a single token can emit (alternator open + branch + wrapped
-   skip, or closing operators + IL_STOP); compilation stops this far short of capacity */
-#define IL_MAX_TOKEN_BYTES 24
-
 #define BASE_CPS 60
 #define BASE_CYCLE_FRACTION 0x20
 /* tempo= 1..15 scales the clock; 8 plays a top-level step in BASE_CPS frames */

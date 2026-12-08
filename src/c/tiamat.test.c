@@ -99,9 +99,9 @@ uint8_t *layout_source(const uint8_t *src, size_t src_len) {
         if (src[i] == '\r') {
             continue;
         }
-        /* the last row is end of input to the compiler */
-        if (row >= REPL_BUFFER_ROWS - 1 || col >= REPL_BUFFER_COLS) {
-            fprintf(stderr, "Error: source does not fit in %d x %d grid at line %zu\n", REPL_BUFFER_COLS, REPL_BUFFER_ROWS - 1, row + 1);
+        /* every row is source; grid[REPL_BUFFER_SIZE] (0) ends it */
+        if (row >= REPL_BUFFER_ROWS || col >= REPL_BUFFER_COLS) {
+            fprintf(stderr, "Error: source does not fit in %d x %d grid at line %zu\n", REPL_BUFFER_COLS, REPL_BUFFER_ROWS, row + 1);
             return NULL;
         }
         grid[row * REPL_BUFFER_COLS + col++] = src[i];
