@@ -15,10 +15,10 @@ the following, each under its own license.
   notice in `js/stellerator.js.LICENSE.txt`), async-mutex, microevent.ts, screenfull, seedrandom,
   thumbulator.ts, worker-rpc and other npm packages under their own permissive licenses.
 
-## Translator page
+## Tools page (ABC translator)
 
-- **abcjs** 6.7.3 (`js/abcjs-basic-min.js`), by Paul Rosen and Gregory Dyke: the staff notation on the
-  translator page, and a second reader of ABC in the translator tests. MIT License; the text is in
+- **abcjs** 6.7.3 (`js/abcjs-basic-min.js`), by Paul Rosen and Gregory Dyke: the staff notation in the
+  ABC translator on the Tools page, and a second reader of ABC in the translator tests. MIT License; the text is in
   `js/abcjs-basic-min.js.LICENSE.txt`. Source: <https://github.com/paulrosen/abcjs>.
 
 ## Cartridge code

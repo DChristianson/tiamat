@@ -180,12 +180,12 @@ one-off tools kept for reference; nothing depends on them.
 ### Web site / emulator front end
 
 Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
-with the macro tank), `translate.html` (the ABC translator), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
+with the macro tank), `tools.html` (the Tools page; its one section is the ABC translator), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
 holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
 `site/js/theme.js` (themes, saved in localStorage); `site/js/analytics.js` adds Google Analytics on
 github.io only;
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
-script for both the browser and node; `translate.html` (with `site/js/translate.js`) is its two-pane page,
+script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,
 whose "Play on 7800" hands the program to `tiamat78.js` under the localStorage key `tiamat7800-import`;
 that page writes it straight into the emulated editor buffer (`js7800.Memory.Write`), sends Esc U, and
 asks whether to add it to the macro tank.
