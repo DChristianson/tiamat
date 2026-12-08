@@ -1,10 +1,11 @@
 # scripts
 
-Standalone Python tools. Python 3.10+; run everything from the repo root.
+Standalone tools: Python 3.10+, and node for the ABC translator tests. Run everything from the repo root.
 
 | Script | Purpose | Run by | Tests |
 | --- | --- | --- | --- |
 | [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
+| [run_abc_tests.mjs](#run_abc_testsmjs) | ABC translator tests | `make test-abc`, CI | Is a test |
 | [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
 | [tiamat_compile_pitch_table.py](#tiamat_compile_pitch_tablepy) | Generate pitch tables | Hand | Yes |
 | [parse_furnace.py](#parse_furnacepy) | Furnace text export to TIAMAT | Hand | None: finish it first |
@@ -42,6 +43,22 @@ the line has to be removed.
 
 Known limits: golden names include the section number, so inserting a section renames every later
 golden in the file; and unused goldens are only a warning.
+
+## run_abc_tests.mjs
+
+Tests the ABC <-> TIAMAT translator, `site/js/tiamat-abc.js`, with node and no packages. It compares
+translations with the goldens in `test/abc/`, plays every translated program with `tiamat_test` and
+compares the notes and onsets with what the translator meant, checks round trips both ways, and checks
+the translator's TIAMAT evaluator against the playback log in each `test/golden/` file.
+`test/abc/README.md` describes the layout and the checks.
+
+    make test-abc
+    node scripts/run_abc_tests.mjs --binary build/darwin_arm64/tiamat_test --only 'spec/4.09*'
+    node scripts/run_abc_tests.mjs --binary build/darwin_arm64/tiamat_test --only 'spec/4.09*' --update
+
+`--only GLOB` matches test names such as `spec/4.09a_endings`, `tmt2abc/example_00_korobeiniki` or
+`evaluator/test_01_alternator__000_multiply_with_alternator_in_subcycle` (`*` is the only wildcard).
+`--update` rewrites the text goldens of failing cases; the other checks still have to pass.
 
 ## check_pitch_tables.py
 

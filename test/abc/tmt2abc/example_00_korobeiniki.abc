@@ -1,0 +1,9 @@
+X:1
+T:Korobeiniki
+% use of subcycles to create looping melody
+M:4/4
+L:1/4
+Q:4/4=60
+K:C
+e B/c/ d c/B/ | A A/c/ e d/c/ | B z/c/ d e | c A A z |
+z/d/ z/f/ a g/f/ | e z/c/ e d/c/ | B B/c/ d e | c A A z |]

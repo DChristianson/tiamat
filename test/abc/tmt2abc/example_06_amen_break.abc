@@ -1,0 +1,20 @@
+X:1
+T:Amen break
+M:4/4
+L:1/8
+Q:4/4=60
+%%percmap F 36
+%%percmap c 38
+%%percmap g 42
+%%percmap a 49
+%%percmap f 51
+K:C
+V:1 clef=perc
+FF FF FF | c3/2c/ | z/c/F/F/ z/c/F/F/ | [M:1/4] c3/2c/ |
+z/c/F/F/ | c3/2c/ | [M:4/4] z/c/F z/c/F | c3/2c/ |
+FF FF FF | c3/2c/ | z/c/F/F/ z/c/F/F/ | [M:1/4] zc |
+z/c/F/F/ | c3/2c/ | [M:4/4] z/c/F z/c/F | zc |]
+V:2 clef=perc
+ff ff ff3 | ff | z4 | ff ff fa ff |
+z2 | ff ff ff3 | ff | z4 |
+ff ff fa ff | z2 |]

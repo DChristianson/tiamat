@@ -1,0 +1,7 @@
+# Programs and sections of test/tmt that the JS evaluator does not reproduce, with the reason.
+# The evaluator works in exact time; the player's Q8.8 speeds drift further than the 0.5% tolerance here.
+test_08_speed_calibration__002_slow_speed       # Q8.8 speed drift past the tolerance
+test_08_speed_calibration__003_slower_speed     # Q8.8 speed drift past the tolerance
+test_08_speed_calibration__004_even_slower_speed # Q8.8 speed drift past the tolerance
+test_08_speed_calibration__005_much_slower_speed # Q8.8 speed drift past the tolerance
+test_10_paddle_input__010_paddles_as_notes      # reads the paddles as notes; the evaluator has no paddle input

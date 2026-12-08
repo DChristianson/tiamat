@@ -1,0 +1,9 @@
+; X:1
+; T:4.07_beams
+; M:4/4
+; L:1/8
+; K:C
+key=c scale=0
+[[a4 b4] c4 [d4 e4] f4]
+[[a4 b4] c4 [d4 e4] f4]
+[[a4 b4] c4 [d4 e4] f4]

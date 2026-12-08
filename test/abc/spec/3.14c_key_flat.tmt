@@ -1,0 +1,7 @@
+; X:1
+; T:3.14c_key_flat
+; M:4/4
+; L:1/8
+; K:Bb
+key=a# scale=0
+[a#4 c5 d5 a#4 d#5 d5 c5 a#4]

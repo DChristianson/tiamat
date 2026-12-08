@@ -1,0 +1,8 @@
+X:1
+T:quick arpeggiation
+% Bach or ??? https://in-thread.sonic-pi.net/t/is-this-bach-in-the-daft-punk-work/3693/4
+M:4/4
+L:1/8
+Q:4/4=60
+K:A
+DF, B,F, DG, B,G, | =GB, EB, EA, CA, |]

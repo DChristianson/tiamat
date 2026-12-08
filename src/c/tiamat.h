@@ -31,6 +31,7 @@
 #define ILT_VAR_RANGE_START 0x70
 #define ILT_VAR_RANGE_END 0x78
 #define ILT_RAND_NOTE 0x70
+#define ILT_TEMPO 0x70 // tempo= shares the random note's code: ra is read only, tempo write only
 #define ILT_LAST_NOTE 0x71
 #define ILT_KEY 0x72
 #define ILT_SCALE 0x73
@@ -158,6 +159,7 @@
 #define ERROR_UNMATCHED_CLOSE 7
 #define ERROR_PROGRAM_TOO_LARGE 8
 #define ERROR_NUMBER_OUT_OF_RANGE 9 // a number above 15, a count of 0, or a repeat count above 127
+#define ERROR_CHANNEL_USED_TWICE 10 // a second label for a channel; anything before the first label is ch0
 
 /* upper bound on IL bytes a single token can emit (alternator open + branch + wrapped
    skip, or closing operators + IL_STOP); compilation stops this far short of capacity */
@@ -165,6 +167,9 @@
 
 #define BASE_CPS 60
 #define BASE_CYCLE_FRACTION 0x20
+/* tempo= 1..15 scales the clock; 8 plays a top-level step in BASE_CPS frames */
+#define TEMPO_DEFAULT 8
+#define TEMPO_CLOCK_STEP (BASE_CYCLE_FRACTION / TEMPO_DEFAULT)
 
 /* custom typedefs */
 #define token_code_t uint8_t
@@ -228,6 +233,7 @@ extern uint16_t channel_timer[MAX_CHANNELS];
 extern Cursor channel_start_cursor[MAX_CHANNELS];
 
 extern uint16_t global_clock;
+extern uint8_t global_tempo_step;
 extern uint8_t global_inputs[2]; // hardware inputs
 #define INPUT_CENTER 16 // paddle reading for no bend, inputs are 0..31
 

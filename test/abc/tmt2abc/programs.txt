@@ -1,0 +1,9 @@
+# test/tmt programs translated to ABC, with goldens <name>.abc and <name>.warn here
+example_00_korobeiniki
+example_01_scale
+example_02_entertainer
+example_03_ring_tone
+example_04_ring_tone_revisited
+example_05_quick_arpeggiation
+example_06_amen_break
+example_07_korobeiniki_2ch

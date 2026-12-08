@@ -1,0 +1,7 @@
+; X:1
+; T:1.4b_pickup_left_over
+; M:3/4
+; L:1/8
+; K:C
+key=c scale=0
+[[~@2 g4] [c5 e5 g5] [e5@2 d5] [c5]]@4

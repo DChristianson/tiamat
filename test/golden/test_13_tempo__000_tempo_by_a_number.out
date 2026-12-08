@@ -1,0 +1,40 @@
+Source code (47 bytes):
+-----------
+tempo=4 c4 tempo=8 d4 tempo=12 e4 tempo=15 f4
+
+
+
+Compiled output (17 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 112 = rnd
+002: EVENT code: 100 = #04
+003: EVENT code: 37 =  c4
+004: IL_OP_SET
+005: EVENT code: 112 = rnd
+006: EVENT code: 104 = #08
+007: EVENT code: 39 =  d4
+008: IL_OP_SET
+009: EVENT code: 112 = rnd
+010: EVENT code: 108 = #12
+011: EVENT code: 41 =  e4
+012: IL_OP_SET
+013: EVENT code: 112 = rnd
+014: EVENT code: 111 = #15
+015: EVENT code: 42 =  f4
+016: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: tempo 4
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/08
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+120: tempo 8
+120: Ch0:  d4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/19
+180: tempo 12
+180: Ch0:  e4 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:00/31
+220: tempo 15
+220: Ch0:  f4 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:00/43
+252: END

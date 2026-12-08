@@ -1,0 +1,9 @@
+; X:1
+; T:1.4_tempo_setting
+; M:4/4
+; L:1/8
+; Q:1/4=120
+; K:C
+tempo=4 key=c scale=0
+[c4 d4 e4 f4 g4 a4 b4 c5]
+[c5 b4 a4 g4 f4 e4 d4 c4]

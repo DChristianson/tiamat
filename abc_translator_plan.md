@@ -1,6 +1,8 @@
 # ABC ⇄ TIAMAT translator: plan
 
-Status: planning draft, 2026-12-05. Nothing here is implemented yet.
+Status: phases 1–3 implemented (2026-12-06) in `site/js/tiamat-abc.js`, tested by
+`scripts/run_abc_tests.mjs` (`make test-abc`). Phases 4–6 are not started. §10 lists what the
+implementation changed or left out.
 
 This plan covers three pieces:
 
@@ -24,7 +26,7 @@ sections. Claims marked *(verified)* were checked against the host build
 | D2 | Corpus | **O'Neill's Project transcriptions only** (GPLv2-or-later, public-domain music). **TheSession and Nottingham are left out.** |
 | D3 | ABC parser | Our own parser in the library. **abcjs (MIT) is vendored** into `js/`, with its license file, for the staff preview and as a test oracle. |
 | D4 | Node | **Declared** in `tools.mk`, `local.mk.example`, CLAUDE.md, and CI (`actions/setup-node`, pinned). |
-| D5 | Tempo | **Add a `tempo=` setting to the compiler** that scales `BASE_CPS` (§1.4). Until it lands, the translator uses step = bar. |
+| D5 | Tempo | **Add a `tempo=` setting to the compiler** that scales `BASE_CPS` (§1.4). Done: it shares `ra`'s code, 0x70 (§10). |
 | D6 | Chords | **Emulate an arpeggio by default** (`chords: 'arp'`, §4.17). |
 | D7 | Drums | The percussion mapping in §4.6 is accepted. |
 | D8 | Other language changes | **None for now.** Arpeggio stacks, glide, hold/legato, extra modes, flat spelling and the alternator stretch fix stay proposals (§6). |
@@ -425,6 +427,7 @@ goldens:
 | Randomness, bends, paddles, adsr, tuning in ABC | Seeded take + `% tiamat:` comments | — |
 | Chords on one channel, chord symbols, `!arpeggio!` | Top note, or an emulated arpeggio `[g4 e4 c4]*n` | **Arpeggio stacks**, §6.1 |
 | `!slide!`, grace scoops, glissando | Dropped | **Glide (portamento)**, §6.2 |
+| Pickups: the first pass has no pickup, and a pickup before a repeat that is not the whole tune is unrolled | Move the pickup into the short last bar (§10) | **Intro and shrink**, §6.3 |
 
 Everything below is a proposal that is not being pursued now (D8).
 
@@ -489,6 +492,49 @@ would close both: a hold event `_` (Strudel's elongation) or a `legato=1` settin
 envelope restart when the pitch changes. Paired with glide, `legato=1` also gives real slurred
 portamento.
 
+### 6.3 Proposal: intro and shrink
+
+A pickup (anacrusis) is the note or notes before the first full bar, like the `A` in
+`M:6/8 … A|:dfa afd|…|D3 D2:|`. By convention the tune's last bar is short by the same amount, and
+there are two ways to read it:
+
+- **Literal ABC** (and programs that play it literally): the pickup is played once, and the repeat
+  goes back to bar 1 without it, so the second pass starts an eighth early.
+- **How musicians play it:** the pickup fills the short last bar, so it leads into every pass. Careful
+  writers make this explicit by writing it in the bar: `D3 D2A:|`.
+
+TIAMAT cannot write either one exactly, for two reasons:
+
+1. **Nothing at the top level is shorter than a step.** Inside a cycle, weights give any fraction
+   (`[~@5 a4]`), but a top-level item takes at least one whole step, and `@n` only lengthens it.
+2. **Everything loops.** The program already loops forever; what is missing is a part that plays only
+   once, before the loop.
+
+Today the translator moves the pickup into the short last bar (§10). In a looping program that is the
+musicians' reading on every pass but the first, which starts on bar 1 without its pickup. A pickup
+before a repeat with music after it (`A|: … D3 D2:| d6|]`) has no short last bar to go into, so the
+repeat is unrolled. First and second endings (`D3 D2 A`, then `D3 D2 ~`) would give the musicians'
+reading there too, again without the first pickup.
+
+The proposal adds two pieces:
+
+- **A shrink operator:** the opposite of `@`, so a top-level item takes a fraction of a step and the
+  next item starts right after it. The player makes this cheap: `@` divides a cycle's speed (Q8.8),
+  and a shrink multiplies it. It needs a symbol other than `/`, which `reference.md` keeps for
+  Strudel's slow-down (`x/2`), the opposite meaning.
+- **An intro:** a part that plays once at the start and is skipped when the program loops, like a
+  tracker's loop point.
+
+Gaps it closes:
+
+| Gap | With intro and shrink |
+| --- | --- |
+| Musicians' reading | Exact: the pickup, shrunk to its fraction of a step, in the intro; the loop as today |
+| Literal reading | Exact: the pickup in the intro, and the short bar shrunk to its length |
+| Pickup before a repeat that is not the whole tune | The pickup goes in the intro; no unrolling |
+| Meter changes and partial bars generally | A short bar is one shrunk step instead of a padded or merged one |
+| TIAMAT → ABC | An intro becomes the music before `\|:`, and a shrunk step a short bar |
+
 ---
 
 ## 7. Tests
@@ -515,7 +561,9 @@ test/abc/spec/<case>.rt.abc        golden round trip
 test/abc/spec/<case>.warn          golden warnings
 test/abc/corpus/<source>/*.abc     real tunes + NOTICE (+ the same goldens)
 test/abc/tmt2abc/                  goldens for test/tmt programs → ABC
-scripts/run_abc_tests.mjs          node runner (or a node CLI driven from the Python runner)
+scripts/run_abc_tests.mjs          node runner
+test/abc/examples/*.abc            real tunes (Karri's melody), with the same goldens
+test/abc/evaluator_skip.txt        test/tmt sections the evaluator does not reproduce
 ```
 
 `make test-abc` runs the suite, and `test-golden` depends on it. Like the golden runner, it accepts
@@ -612,3 +660,52 @@ TIAMAT bar and its ABC bar using the IR source positions.
    folder with its license or NOTICE, and goldens.
 5. **Page:** `translate.html`, the nav link, the macro-tank handoff and the meters.
 6. **Later:** the abcjs staff preview; the proposals in §6.1–6.2 if wanted.
+
+---
+
+## 10. Implementation notes (phases 1–3)
+
+What the code does where it differs from, or adds to, the plan above.
+
+- **`tempo=` (D5)** compiles to `0x70`, the code of `ra`: `ra` is read only and `tempo` write only, so
+  `tempo=4` sets the tempo and `tempo` read as a value is a random note. It is global, scales the
+  frame clock (`global_clock` advances `tempo * 4` a frame instead of 32), and lasts until changed;
+  0 plays as 1, and slow tempos lengthen the decay. `tiamat_test` logs `tempo n` when it changes. The
+  translator's default is now `tempo: 'setting'`: `Q:` becomes the nearest `tempo=` (with an `approx`
+  warning past 2%), written with channel 0's settings, and the reverse writes an exact `Q:` from
+  `tempo=`. Only the starting tempo becomes `Q:`; later changes are dropped with a warning. The
+  evaluator returns a tempo map, and the test runner converts steps to frames with it.
+  `tempo: 'bar'` and `'match'` are still options.
+- **`@` and `!` on an alternator choice** stretch and repeat that choice within the visit:
+  `<cr@3 sn>!3` plays cr for 3 steps. That is the "mis-timing" in §1.3, and the evaluator models it.
+- **Bars in a group are always bracketed** (`[[g4] [c5 e5 g5]@3 …]`), so the reverse direction can tell
+  a group of bars from one bar.
+- **Pickups.** A pickup of at most half a bar that completes the tune's (or the repeat's) short last
+  bar is moved to the end of that bar, so the bars fall on whole steps and long repeats can split. In
+  a looping program this plays the same, except that the first pickup comes one pass later. A pickup
+  that completes nothing gets a leading rest. §6.3 proposes the language change that would make
+  pickups exact (not being pursued).
+- **A repeat of the whole tune** (one `|: … :|` with no endings, in every voice, all the same length)
+  is played once and left to the program's loop, with an `info` warning: Karri's melody is 16 plain
+  bars (263 bytes). With `repeats: 'unroll'` it is still written out. The reverse direction then has
+  no repeat signs to restore.
+- **No bar lines.** A bar longer than `M:` is split at the bar length (Karri's melody has no bar lines).
+  With no `M:`, the tune is read as 4/4.
+- **The fixed-point check ignores comments.** A fragment gains an ABC header on the way back.
+- **`&` overlays** play on channel 1 when the tune has one voice: the first overlay of each bar, padded
+  with a rest or cut to the bar, with the bar's D.C./D.S. marks so it unrolls the same. They come
+  before the chord symbol bass and split chords. With two voices they are dropped with a warning.
+- **Not done:** transposing macros are not supported;
+  crescendo/diminuendo, staccato-as-default and `!arpeggio!` are dropped.
+- **TIAMAT → ABC** plays the program until its alternators are back on their first choice (at most 16
+  passes or 64 steps), detects repeats from `!n` and alternator periods, endings from a trailing
+  alternator, `[M:]` changes from runs of bars of another length, and fast rising `[c4 e4 g4]*n`
+  arpeggios of 3–4 notes as chords.
+- **A second label for a channel** fails to compile, and anything before the first label is channel 0,
+  so `key=d4 ch0: c4` fails. It used to report "unexpected operator"; it is now error 10, "channel used
+  twice". The emitter writes `key=`/`scale=` (and `tempo=`) after each channel label.
+- **`tiamat_test`** read source into a 96 x 20 grid, smaller than the 7800 editor's 40 x 24. Its grid
+  is now 96 x 31 (the host build's source index row offsets are 16-bit), so the test runner compiles
+  the translator's output as written.
+- **Evaluator exceptions:** the Q8.8 speed-calibration sections drift more than the 0.5% tolerance, and
+  the paddles-as-notes section needs paddle input (`test/abc/evaluator_skip.txt`).

@@ -10,6 +10,7 @@
 #         atari7800 target. https://github.com/cc65/cc65
 #   dasm  2.20.x: https://github.com/dasm-assembler/dasm
 #   arm-none-eabi-gcc (with newlib): Arm GNU Toolchain, or Debian/Ubuntu gcc-arm-none-eabi
+#   node  20 or newer: runs the ABC translator tests (scripts/run_abc_tests.mjs). No npm packages.
 
 TOOLS_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 -include $(TOOLS_MK_DIR)local.mk
@@ -27,6 +28,7 @@ AR65 ?= $(call tool_path,$(CC65_BIN),ar65)
 DASM ?= dasm
 ARM_CC ?= $(call tool_path,$(ARM_BIN),arm-none-eabi-gcc)
 ARM_AR ?= $(call tool_path,$(ARM_BIN),arm-none-eabi-ar)
+NODE ?= node
 
 # $(call require_tool,<command>) as a recipe line: fails with a pointer to the setup notes
 require_tool = @command -v $(1) >/dev/null 2>&1 || { echo "$(1): not found. Install it, or set its location in local.mk (see tools.mk)" >&2; exit 1; }

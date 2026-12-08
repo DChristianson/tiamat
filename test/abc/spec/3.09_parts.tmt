@@ -1,0 +1,16 @@
+; X:1
+; T:3.09_parts
+; M:4/4
+; L:1/8
+; P:ABA
+; K:G
+key=g scale=0
+; P:A
+[[g4 a4 b4 c5 d5 e5 d5 b4]
+ [d5 e5 d5 b4 d5 e5 d5 b4]]@2!2
+; P:B
+[[c5 [e5 c5] b4 [d5 b4]]
+ [c5 [e5 c5] [b4 a4] [g4 f#4]]]@2!2
+; P:A
+[[g4 a4 b4 c5 d5 e5 d5 b4]
+ [d5 e5 d5 b4 d5 e5 d5 b4]]@2!2

@@ -84,7 +84,7 @@ There must be no space between an operator and the value after it: `n+1`, not `n
 ### Settings
 
 `key=f#`, `scale=1` (0 major, 1 minor, 2 dorian, 3 phrygian, 4 chromatic, 5 BASIC), `vol=8`,
-`bend=4`, `freq=12`, `adsr=1`, and paddles as values (`vol=p0`, `c4|~p1`). See
+`bend=4`, `freq=12`, `adsr=1`, `tempo=4` (half speed, for both channels), and paddles as values (`vol=p0`, `c4|~p1`). See
 [settings.md](settings.md) for what each one does and how long it lasts.
 
 ### Comments

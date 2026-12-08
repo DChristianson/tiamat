@@ -1,4 +1,4 @@
-Error 9: number out of range 0xb0 at index 2016
+Error 9: number out of range 0xb0 at index 3072
 Source code (14 bytes):
 -----------
 [c4 d4]*15*8
