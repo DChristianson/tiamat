@@ -1,0 +1,6 @@
+info: slurs ignored (TIAMAT has no legato)
+dropped: fermata dropped (it would break the bar grid) [line 1]
+info: no M: field, read as 4/4
+approx: chords played as fast arpeggios (x4) [line 1]
+approx: a partial bar was padded with a rest to a whole step [line 1]
+--- tiamat -> abc

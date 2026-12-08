@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TIAMAT translator</title>
+    <meta name="description" content="Translate ABC notation to TIAMAT patterns for the Atari 2600 and 7800, and TIAMAT back to ABC.">
+    <link rel="icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/site.css">
+    <script src="js/theme.js"></script>
+    <script src="js/analytics.js"></script>
+    <style>
+        .workspace {
+            flex: 1;
+            width: 100%;
+            max-width: 1680px;
+            margin: 0 auto;
+            padding: 16px 40px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+        /* top bar: tune picker, examples, options */
+        .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 14px; color: var(--muted); }
+        .bar label { display: flex; align-items: center; gap: 8px; }
+        .bar .select { max-width: 340px; }
+        .bar .intro { margin: 0 0 0 auto; font-size: 13px; }
+
+        .options { border: 1px solid var(--border); background: var(--surface); }
+        .options summary { min-height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
+        .options summary .changed { font-family: var(--font-code); font-size: 12px; font-weight: 400; color: var(--muted); }
+        .options .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; padding: 4px 14px 14px; }
+        .options label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+        .options .select { width: 100%; }
+
+        /* the two panes */
+        .panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+        .pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); }
+        .pane.dragging { border-color: var(--accent); }
+        .pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); }
+        .pane-head h2 { margin: 0 auto 0 0; font-family: var(--font-pixel); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; display: flex; align-items: baseline; gap: 10px; }
+        .pane-head h2 .role { font-family: var(--font-code); font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+        .pane.output .role { color: var(--alt-text); }
+        .pane-head .btn { min-height: 36px; padding: 0 12px; font-size: 14px; }
+        .pane textarea {
+            flex: 1;
+            width: 100%;
+            min-height: 440px;
+            height: calc(100vh - 430px);
+            margin: 0;
+            padding: 12px 14px;
+            border: 0;
+            resize: vertical;
+            background: var(--bg);
+            color: var(--accent-text);
+            font-family: var(--font-code);
+            font-size: 13px;
+            line-height: 1.55;
+            white-space: pre;
+            overflow: auto;
+            tab-size: 4;
+        }
+        .pane.output textarea { color: var(--ink); }
+        .pane textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .pane-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-height: 40px; padding: 8px 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+        .pane-foot .drop { margin-left: auto; }
+
+        .meter { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-code); }
+        .meter .track { display: inline-block; width: 90px; height: 8px; background: var(--raised); }
+        .meter .fill { display: block; height: 8px; width: 0; background: var(--accent); }
+        .meter.over { color: var(--alt-text); }
+        .meter.over .fill { background: var(--alt); }
+        .hint-over { color: var(--alt-text); }
+
+        /* notes: the translator's warnings */
+        .notes { border: 1px solid var(--border); background: var(--surface); }
+        .notes h2 { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); font-family: var(--font-pixel); font-size: 14px; letter-spacing: 0.08em; }
+        .notes h2 .count { font-family: var(--font-code); font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+        .notes ul { list-style: none; margin: 0; padding: 6px 0; max-height: 240px; overflow-y: auto; }
+        .notes li { display: flex; align-items: baseline; gap: 10px; padding: 3px 14px; font-size: 13px; line-height: 1.5; }
+        .notes li button { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 10px; flex: 1; }
+        .notes li button:hover .msg { text-decoration: underline; text-underline-offset: 3px; }
+        .notes li button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .notes .sev { flex: none; width: 74px; font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.06em; color: var(--muted); }
+        .notes .sev.error { color: var(--alt-text); }
+        .notes .sev.approx { color: var(--accent-text); }
+        .notes .where { flex: none; font-family: var(--font-code); font-size: 12px; color: var(--muted); }
+        .notes .times { font-family: var(--font-code); font-size: 12px; color: var(--muted); }
+        .notes .empty { color: var(--muted); }
+
+        .staff { border: 1px solid var(--border); background: var(--surface); }
+        .staff summary { min-height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
+        .staff summary .muted { font-size: 12px; font-weight: 400; }
+        .staff-body { padding: 6px 14px 14px; color: var(--ink); overflow-x: auto; }
+        .staff-body svg { max-width: 100%; }
+
+        .toast {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 5;
+            max-width: 420px;
+            padding: 10px 16px;
+            background: var(--raised);
+            color: var(--ink);
+            font-size: 14px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+        }
+
+        @media (max-width: 900px) {
+            .workspace { padding: 16px; }
+            .panes { grid-template-columns: minmax(0, 1fr); }
+            .pane textarea { height: 360px; min-height: 240px; }
+            .bar .intro { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <a class="wordmark" href="index.html">TIAMAT</a>
+            <span class="badge plain px">ABC</span>
+        </div>
+        <nav class="site-nav" aria-label="Main">
+            <a href="index.html">Home</a>
+            <a href="tiamat78.html">Tiamat 7800</a>
+            <a href="demos.html">Demos</a>
+            <a href="translate.html" aria-current="page">Translator</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="https://github.com/DChristianson/tiamat">GitHub</a>
+            <label>Theme <select class="select" data-theme-select></select></label>
+        </nav>
+    </header>
+    <div class="tia-stripe" aria-hidden="true"></div>
+
+    <main class="workspace">
+        <h1 class="sr">ABC to TIAMAT translator</h1>
+
+        <div class="bar">
+            <label id="tune-label" hidden>Tune <select class="select" id="tune"></select></label>
+            <label>Examples
+                <select class="select" id="examples">
+                    <option value="">Load an example…</option>
+                </select>
+            </label>
+            <p class="intro">Type or drop <a href="https://abcnotation.com/wiki/abc:standard:v2.1">ABC</a> on the left or TIAMAT on the right. The other side follows.</p>
+        </div>
+
+        <details class="options" id="options">
+            <summary>Options <span class="changed" id="options-changed"></span></summary>
+            <div class="grid">
+                <label>Tempo
+                    <select class="select" data-opt="tempo">
+                        <option value="setting">Q: becomes tempo=</option>
+                        <option value="bar">One bar per step</option>
+                        <option value="match">Match Q: by grouping bars</option>
+                    </select>
+                </label>
+                <label>Chords
+                    <select class="select" data-opt="chords">
+                        <option value="arp">Fast arpeggio</option>
+                        <option value="top">Top note only</option>
+                        <option value="split">Top on ch0, bottom on ch1</option>
+                    </select>
+                </label>
+                <label>Chord symbols
+                    <select class="select" data-opt="chordSymbols">
+                        <option value="drop">Drop</option>
+                        <option value="bass">Bass line on ch1</option>
+                    </select>
+                </label>
+                <label>Ornaments (rolls, trills)
+                    <select class="select" data-opt="ornaments">
+                        <option value="drop">Drop</option>
+                        <option value="expand">Play them out</option>
+                    </select>
+                </label>
+                <label>Grace notes
+                    <select class="select" data-opt="graces">
+                        <option value="drop">Drop</option>
+                        <option value="steal">Take time from the next note</option>
+                    </select>
+                </label>
+                <label>Staccato
+                    <select class="select" data-opt="staccato">
+                        <option value="drop">Ignore</option>
+                        <option value="half">Half length, then a rest</option>
+                    </select>
+                </label>
+                <label>Repeats
+                    <select class="select" data-opt="repeats">
+                        <option value="compress">Compress</option>
+                        <option value="unroll">Write out</option>
+                    </select>
+                </label>
+                <label>Comments
+                    <select class="select" data-opt="comments">
+                        <option value="keep">Keep</option>
+                        <option value="ascii">Keep, ASCII only</option>
+                        <option value="strip">Strip (for the cartridge)</option>
+                    </select>
+                </label>
+            </div>
+        </details>
+
+        <div class="panes">
+            <section class="pane" id="pane-abc" aria-labelledby="abc-h">
+                <div class="pane-head">
+                    <h2 id="abc-h">ABC <span class="role" id="abc-role"></span></h2>
+                    <button class="btn" id="abc-open">Open</button>
+                    <button class="btn" id="abc-download">Download</button>
+                    <button class="btn" id="abc-copy">Copy</button>
+                </div>
+                <textarea id="abc" spellcheck="false" autocomplete="off" aria-label="ABC notation"
+                    placeholder="X:1&#10;T:My tune&#10;M:6/8&#10;L:1/8&#10;K:D&#10;|:DFA dAF|...:|"></textarea>
+                <div class="pane-foot">
+                    <span id="abc-info"></span>
+                    <span class="drop">Drop an .abc file here</span>
+                </div>
+            </section>
+
+            <section class="pane" id="pane-tmt" aria-labelledby="tmt-h">
+                <div class="pane-head">
+                    <h2 id="tmt-h">TIAMAT <span class="role" id="tmt-role"></span></h2>
+                    <button class="btn" id="tmt-open">Open</button>
+                    <button class="btn" id="tmt-download">Download</button>
+                    <button class="btn" id="tmt-copy">Copy</button>
+                    <button class="btn primary px" id="to-7800" title="Add this program to the macro tank on the Tiamat 7800 page, and open it">Play on 7800 ▸</button>
+                </div>
+                <textarea id="tmt" spellcheck="false" autocomplete="off" aria-label="TIAMAT program"
+                    placeholder="ch0:&#10;[e5 [b4 c5] d5 [c5 b4]]"></textarea>
+                <div class="pane-foot">
+                    <span class="meter" id="meter-bytes" title="Estimated compiled size against the cartridge's 512 byte program buffer"><span id="bytes-text"></span><span class="track"><span class="fill" id="bytes-fill"></span></span></span>
+                    <span class="meter" id="meter-rows" title="Lines against the 7800 editor's 24 rows"><span id="rows-text"></span><span class="track"><span class="fill" id="rows-fill"></span></span></span>
+                    <span class="meter" id="meter-cols" title="Longest line against the 7800 editor's 40 columns"><span id="cols-text"></span></span>
+                    <span class="hint-over" id="over-hint"></span>
+                </div>
+            </section>
+        </div>
+
+        <details class="staff" id="staff">
+            <summary>Staff notation <span class="muted" id="staff-note">drawn by abcjs</span></summary>
+            <div class="staff-body" id="staff-body"></div>
+        </details>
+
+        <section class="notes" aria-labelledby="notes-h">
+            <h2 id="notes-h">NOTES <span class="count" id="notes-count"></span></h2>
+            <ul id="notes"></ul>
+        </section>
+
+        <input type="file" id="file" accept=".abc,.tmt,.txt,text/plain" hidden>
+        <div class="toast" id="toast" role="status" hidden></div>
+    </main>
+
+    <footer class="site-footer">
+        <p>The translator follows the <a href="https://abcnotation.com/wiki/abc:standard:v2.1">ABC 2.1 standard</a>. It runs in your browser: nothing you type is sent anywhere. Staff notation by <a href="https://www.abcjs.net/">abcjs</a>. How each part of ABC maps to TIAMAT, and what is lost, is in the <a href="https://github.com/DChristianson/tiamat/blob/main/abc_translator_plan.md">translator plan</a>. The O'Neill's examples are transcriptions by the contributors to the <a href="https://trillian.mit.edu/~jc/music/book/ONeills/_1850/">O'Neill's Project</a> (GPL 2 or later), each credited in its <code>Z:</code> line.</p>
+    </footer>
+
+    <script src="js/abcjs-basic-min.js" defer></script>
+    <script src="js/tiamat-abc.js"></script>
+    <script src="js/translate.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+info: slurs ignored (TIAMAT has no legato) (x16)
+info: invisible rests (x) play as rests [line 11]
+dropped: fermata dropped (it would break the bar grid) [line 11]
+approx: bars longer than M: were played faster to fit the bar [line 11]
+info: 25 rows: more than the 7800 editor's 24
+--- tiamat -> abc

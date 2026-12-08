@@ -1,0 +1,26 @@
+; X:539
+; T:The Fenian Stronghold
+; M:3/4
+; L:1/8
+; B:O'Neill's 539
+; N:"With feeling" "collected by F.
+; +:O'Neill"
+; Z:Transcribed by Dave Wooldridge
+; K:Dphr
+key=d scale=3
+[a#4 [a#4 c5] [d5 a#4]]
+[c5@2 f5@3 d#5]
+[d5 a#4 a#4]
+[a4 f4 f4]
+[a#4 [a#4 c5] [d5 a#4]]
+[c5@2 f5@3 d#5]
+[d5 a#4 c5]
+[[a#4]@2 [c5]]
+[d5 [d5 e5] [f5 d5]]
+[c5 a4 f4]
+[g4 [g4 a4] [a4 g4]]
+[f4 d4 a4]
+[d5 [d5 e5] [f5 d5]]
+[c5 a4 f4]
+[g4 [g4 f4] [e4 f4]]
+[d4@2 f4]

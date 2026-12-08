@@ -721,6 +721,11 @@
                     return;
                 case 'M':
                     var m = parseMeter(value);
+                    // the first M: after some bars: those bars get the meter they show
+                    if (!inHeader && score.meter === undefined && score.voices.some(function (vv) { return vv.bars.length; })) {
+                        score.voices.forEach(function (vv) { if (vv.bar && vv.bar.events.length) closeBar(vv); });
+                        defaultMeter();
+                    }
                     if (inHeader || score.meter === undefined) {
                         score.meter = m; score.meterText = value.trim();
                         if (inHeader || !score.voices.some(function (vv) { return vv.bars.length; })) {
@@ -941,6 +946,24 @@
             lastLineEvents = lineEvents;
         }
 
+        // no M: field: the meter the bars show (inferAbcMeter), else 4/4, for every bar so far
+        function defaultMeter() {
+            var inferred = inferAbcMeter(score);
+            score.meter = inferred || { num: 4, den: 4, groups: null, text: '4/4' };
+            score.meterDefaulted = true;
+            var mLen = meterBarLength(score.meter);
+            score.voices.forEach(function (vv) {
+                if (!vv.meter) vv.meter = score.meter;
+                vv.bars.forEach(function (b) {
+                    if (!b.meter) { b.meter = score.meter; b.nominal = mLen; }
+                    b.events.forEach(function (e) { if (e.mrest) e.dur = mLen; });
+                });
+            });
+            if (score.voices.some(function (vv) { return vv.bars.length; })) {
+                warnings.add('info', inferred ? 'no M: field: read as ' + inferred.text + ', the length of most bars' : 'no M: field, read as 4/4', null);
+            }
+        }
+
         function percDrum(p, code) {
             var name = (p.acc === 1 ? '^' : p.acc === -1 ? '_' : p.acc === 0 ? '=' : '') +
                 (p.octave >= 5 ? p.letter : p.letter.toUpperCase()) +
@@ -1006,15 +1029,46 @@
             var lv = score.voices[0];
             if (lv.bars.length) lv.bars[lv.bars.length - 1].after = (lv.bars[lv.bars.length - 1].after || []).concat(pendingComments);
         }
-        if (score.meter === undefined) {
-            score.meter = { num: 4, den: 4, groups: null, text: '4/4' };
-            score.meterDefaulted = true;
-            score.voices.forEach(function (v) { if (!v.meter) v.meter = score.meter; v.bars.forEach(function (b) { if (!b.meter) { b.meter = score.meter; b.nominal = meterBarLength(score.meter); } }); });
-            if (score.voices.some(function (v) { return v.bars.length; })) warnings.add('info', 'no M: field, read as 4/4', null);
-        }
+        if (score.meter === undefined) defaultMeter();
         if (!score.key) score.key = finishKey({ text: '', tonic: 'C', mode: 'maj', sig: 0, acc: {}, explicit: {}, clef: {}, none: false, absent: true });
         score.voices = score.voices.filter(function (v) { return v.bars.length; });
         return score;
+    }
+
+    // A tune with no M: field: the meter its bars show, if most closed bars (not whole-bar rests) have
+    // one length. Half a whole is 2/4, a whole 4/4, three quarters 6/8 when the bars split at 3/8
+    // (else 3/4); others are written in eighths or quarters. Null if there is no such length.
+    function inferAbcMeter(score) {
+        var counts = {}, bars = {};
+        score.voices.forEach(function (v) {
+            v.bars.forEach(function (b, i) {
+                if (i === v.bars.length - 1 && !b.sectionEnd && !b.repEnd) return; // no bar line after it
+                if (!b.events.length || b.events.some(function (e) { return e.mrest; })) return;
+                var len = b.events.reduce(function (t, e) { return add(t, e.dur); }, ZERO);
+                var k = rstr(len);
+                counts[k] = (counts[k] || 0) + 1;
+                (bars[k] = bars[k] || []).push(b);
+            });
+        });
+        var best = null, bc = 0;
+        Object.keys(counts).forEach(function (k) { if (counts[k] > bc) { bc = counts[k]; best = k; } });
+        if (!best) return null;
+        var len = parseFraction(best);
+        if (cmp(len, R(2)) > 0) return null; // no bar lines: leave it to the split at 4/4
+        var text;
+        if (eq(len, R(1, 2))) text = '2/4';
+        else if (eq(len, ONE)) text = '4/4';
+        else if (eq(len, R(3, 4))) {
+            var splitsAt3 = bars[best].every(function (b) {
+                var t = ZERO;
+                return b.events.some(function (e) { t = add(t, e.dur); return eq(t, R(3, 8)); });
+            });
+            text = splitsAt3 ? '6/8' : '3/4';
+        } else {
+            var den = len.d < 4 ? 4 : len.d;
+            text = mul(len, R(den)).n + '/' + den;
+        }
+        return parseMeter(text);
     }
 
     function parseTempo(value) {
@@ -1064,19 +1118,30 @@
         });
         score.voices = withOverlays;
         score.voices.forEach(function (v, vi) {
-            // split bars that are longer than their meter (no bar lines in the source)
+            // Bars longer than their meter. A whole number of bars is missing its bar lines, and is
+            // split at the bar length. Anything else (an ornamental run written into an air, a typo)
+            // is played faster to fit the bar: a stretch that does not land on a whole step would
+            // leave the rest of the tune off the step grid.
             var out = [];
-            var splitCount = 0;
+            var splitCount = 0, fitCount = 0;
             v.bars.forEach(function (bar) {
                 var len = bar.events.reduce(function (s, e) { return add(s, e.dur); }, ZERO);
                 bar.len = len;
                 if (bar.nominal && cmp(len, bar.nominal) > 0 && !bar.events.some(function (e) { return e.mrest; })) {
-                    var pieces = splitBar(bar, bar.nominal);
-                    splitCount += pieces.length - 1;
-                    pieces.forEach(function (p) { out.push(p); });
-                } else {
-                    out.push(bar);
+                    var times = div(len, bar.nominal);
+                    if (isInt(times) || num(times) > 2) {
+                        var pieces = splitBar(bar, bar.nominal);
+                        splitCount += pieces.length - 1;
+                        pieces.forEach(function (p) { out.push(p); });
+                        return;
+                    }
+                    var k = div(bar.nominal, len);
+                    bar.events.forEach(function (e) { e.dur = mul(e.dur, k); });
+                    bar.len = bar.nominal;
+                    fitCount++;
+                    warnings.add('approx', 'bars longer than M: were played faster to fit the bar', bar.src, 'fit-bar');
                 }
+                out.push(bar);
             });
             if (splitCount) warnings.add('info', 'bars longer than M: were split at the bar length (' + splitCount + ' bar lines added)', null);
             v.bars = out;
@@ -1275,7 +1340,8 @@
     }
 
     // Voice structure: units in play order, with parts and D.C./D.S. unrolled.
-    function voiceStructure(score, voice, warnings) {
+    // literal: the bars in play order as written, the pickup not moved (for comparing with abcjs)
+    function voiceStructure(score, voice, warnings, literal) {
         var bars = voice.bars;
         var units;
         if (score.parts && bars.some(function (b) { return b.part; })) {
@@ -1301,7 +1367,8 @@
         } else {
             units = buildUnits(bars, warnings);
         }
-        return rotatePickup(unrollNavigation(units, warnings), warnings);
+        units = unrollNavigation(units, warnings);
+        return literal ? units : rotatePickup(units, warnings);
     }
 
     // A repeat of the whole tune, with no endings, is what the program's loop does anyway: play
@@ -1420,9 +1487,11 @@
     // ================================================================ realize: events in play order
 
     // events: [{t, dur, pitches}] in whole notes, ties merged, rests merged
-    function realizeUnits(units) {
+    // extraRests: [{bar, nth, dur}], rests the emitter wrote after the nth copy of a bar (emitPlain)
+    function realizeUnits(units, extraRests) {
         var out = [];
         var t = ZERO;
+        var seen = new Map();
         playOrder(units).forEach(function (bar) {
             bar.events.forEach(function (e) {
                 if (e.render) {
@@ -1441,6 +1510,13 @@
                 }
                 t = add(t, e.dur);
             });
+            var nth = seen.get(bar) || 0;
+            seen.set(bar, nth + 1);
+            (extraRests || []).forEach(function (x) {
+                if (x.bar !== bar || x.nth !== nth) return;
+                pushEvent(out, { t: t, dur: x.dur, pitches: [] }, false);
+                t = add(t, x.dur);
+            });
         });
         return out;
     }
@@ -1456,6 +1532,8 @@
 
     // ================================================================ ABC -> TIAMAT
 
+    var PROGRAM_LIMIT = 512; // MAX_PROGRAM_SIZE: the compiler can fill the whole buffer
+
     var DEFAULT_OPTS = { tune: 0, tempo: 'setting', chords: 'arp', chordSymbols: 'drop', ornaments: 'drop',
         graces: 'drop', staccato: 'drop', repeats: 'compress', comments: 'keep', width: 40 };
 
@@ -1470,14 +1548,15 @@
         return { tiamat: result.text, warnings: warnings.list, stats: result.stats, score: score, events: result.events, stepsPerWhole: result.stepsPerWhole, tempo: result.tempo };
     }
 
-    // Parse an ABC tune to the IR and its realized events (for tests): {score, voices: [{events}]}
+    // Parse an ABC tune to the IR and its realized events (for tests): {score, voices: [{events}]}.
+    // opts.literal keeps the pickup where it is written.
     function abcEvents(abcText, opts) {
         opts = Object.assign({}, DEFAULT_OPTS, opts || {});
         var warnings = new Warnings();
         var tunes = splitTunes(abcText);
         var score = parseAbcTune(tunes[Math.min(opts.tune || 0, tunes.length - 1)], opts, warnings);
         normalizeVoices(score, opts, warnings);
-        return { score: score, voices: score.voices.map(function (v) { return realizeUnits(voiceStructure(score, v, new Warnings())); }), warnings: warnings.list };
+        return { score: score, voices: score.voices.map(function (v) { return realizeUnits(voiceStructure(score, v, new Warnings(), opts.literal)); }), warnings: warnings.list };
     }
 
     // split text at spaces into lines of at most `width`
@@ -1503,15 +1582,18 @@
     function emitTiamat(score, opts, warnings) {
         var lines = [];
         var comments = opts.comments !== 'strip';
-        function comment(text) {
+        // a field comment that wraps goes on with +: lines, which ABC joins back onto the field
+        function comment(text, isField) {
             if (!comments) return;
-            wrapText(asciiComment(text, opts.comments), opts.width - 2).forEach(function (l) { lines.push('; ' + l); });
+            wrapText(asciiComment(text, opts.comments), opts.width - 2 - (isField ? 2 : 0)).forEach(function (l, i) {
+                lines.push('; ' + (isField && i > 0 ? '+:' : '') + l);
+            });
         }
 
         score.fields.forEach(function (f) {
-            if (f.key === '%') comment(f.value);
-            else if (f.comment) comment(f.key + ':' + f.value);
-            else comment(f.key + ':' + f.value);
+            // a commented-out field (%Q:60) keeps its %, so the way back does not bring it to life
+            if (f.key === '%') comment(/^\s*[A-Za-z+]:/.test(f.value) ? '%' + f.value.trim() : f.value);
+            else comment(f.key + ':' + f.value, true);
         });
         // key and scale
         var k = score.key;
@@ -1606,8 +1688,11 @@
             }
             var units = voiceUnits[vi];
             prepareEvents(units, ctx);
+            ctx.extraRests = [];
+            ctx.barSeen = new Map();
             var items = emitUnits(units, ctx);
-            allEvents.push(realizeUnits(units));
+            items.forEach(splitRests);
+            allEvents.push(realizeUnits(units, ctx.extraRests));
             var scope = { vol: null };
             items.forEach(function (node) { printTop(node, lines, opts.width, comments, scope); });
         });
@@ -1616,8 +1701,9 @@
         var parsed = parseTiamat(text);
         var stats = { bytes: estimateSize(parsed), chars: text.length, rows: lines.length,
             cols: lines.reduce(function (m, l) { return Math.max(m, l.length); }, 0) };
-        if (stats.bytes > 512) warnings.add('error', 'about ' + stats.bytes + ' bytes compiled: over the 512 byte limit', null);
-        if (stats.rows > 24) warnings.add('info', stats.rows + ' rows: more than the 7800 editor\'s 24 rows', null, 'rows');
+        if (stats.bytes > PROGRAM_LIMIT) warnings.add('error', 'about ' + stats.bytes + ' bytes compiled: over the ' + PROGRAM_LIMIT + ' bytes the compiler accepts', null);
+        // the 7800 editor has 24 rows, but the compiler stops before the last one (read_token in tiamat.c)
+        if (stats.rows > 24) warnings.add('info', stats.rows + ' rows: more than the 7800 editor\'s 24', null, 'rows');
         if (stats.cols > 40) warnings.add('info', 'lines of ' + stats.cols + ' columns: wider than the 7800 editor\'s 40', null, 'cols');
         return { text: text, stats: stats, events: allEvents, stepsPerWhole: stepsPerWhole, tempo: tempoSetting };
     }
@@ -1766,6 +1852,37 @@
     // node: {k: 'cycle', ch: [...], w, rep, mul} | {k: 'alt', ch, w, rep} | {k: 'atom', text, w, rep}
     //       | {k: 'set', text} | {k: 'comment', text}
     function atom(text) { return { k: 'atom', text: text, w: 1, rep: 1, mul: 1 }; }
+
+    // The player's speeds are Q8.8, exact only when a child's weight divides its cycle's total by a
+    // power of two: [~@6 d5 c5] starts d5 a frame late. In a cycle whose weights total a power of
+    // two, a rest is split into power-of-two parts ([~@4 ~@2 d5 c5]); rests do not retrigger.
+    function splitRests(node) {
+        if (!node || !node.ch) return;
+        node.ch.forEach(splitRests);
+        if (node.k !== 'cycle') return;
+        var wOf = function (c) { return typeof c.w === 'number' ? c.w : (c.w && c.w.d === 1 ? c.w.n : null); };
+        var pow2 = function (x) { return x > 0 && (x & (x - 1)) === 0; };
+        var plainRest = function (c) {
+            return c.k === 'atom' && c.text === '~' && c.mul === 1 && c.rep === 1 &&
+                Object.keys(c).every(function (key) { return /^(k|text|w|rep|mul)$/.test(key); });
+        };
+        var total = 0;
+        for (var i = 0; i < node.ch.length; i++) {
+            var w = wOf(node.ch[i]);
+            if (w === null || node.ch[i].rep !== 1) return;
+            total += w;
+        }
+        if (!pow2(total) || !node.ch.some(function (c) { return plainRest(c) && !pow2(wOf(c)); })) return;
+        var out = [];
+        node.ch.forEach(function (c) {
+            var w = wOf(c);
+            if (!plainRest(c) || pow2(w)) { out.push(c); return; }
+            for (var b = 1 << Math.floor(Math.log2(w)); w > 0; b >>= 1) {
+                if (w >= b) { var r = atom('~'); r.w = b; out.push(r); w -= b; }
+            }
+        });
+        node.ch = out;
+    }
     function cyc(ch) { return { k: 'cycle', ch: ch, w: 1, rep: 1, mul: 1 }; }
 
     function suffix(node) {
@@ -1825,7 +1942,28 @@
     function emitPlain(bars, ctx) {
         var out = [];
         var spans = spansOf(bars, ctx);
+        // which copy of each bar a span holds, counted in play order, for rests outside any bar
+        spans.forEach(function (sp) {
+            sp.nths = sp.bars.map(function (b) {
+                var n = ctx.barSeen ? ctx.barSeen.get(b) || 0 : 0;
+                if (ctx.barSeen) ctx.barSeen.set(b, n + 1);
+                return n;
+            });
+        });
         var group = [], acc = ZERO;
+        // An unrolled repeat lists the same bar objects once per pass, so padding a bar pads every
+        // copy: never pad one that is already written out, and keep the lengths of its spans current.
+        var flushedBars = new Set();
+        function copiesIn(list, bar) {
+            return list.filter(function (sp) { return sp.bars && sp.bars.indexOf(bar) >= 0; }).length;
+        }
+        function refreshLens(bar) {
+            spans.forEach(function (sp) {
+                if (sp.bars && sp.bars.indexOf(bar) >= 0) {
+                    sp.len = sp.bars.reduce(function (t, b) { return add(t, barSteps(b, ctx)); }, ZERO);
+                }
+            });
+        }
         function flushGroup(pad) {
             if (!group.length) return;
             if (pad) {
@@ -1839,15 +1977,76 @@
                         var restEv = { pitches: [], dur: div(missing, ctx.stepsPerWhole), bar: pb };
                         pb.events.unshift(restEv);
                         pb.len = add(pb.len, restEv.dur);
-                        group[0] = { bars: [pb], len: add(group[0].len, missing) };
-                    } else group.push({ rest: true, len: missing });
+                        pb.padded = true;
+                        refreshLens(pb);
+                        regroup();
+                        return;
+                    }
+                    // the rest goes into the last bar, where the round trip's ABC puts it
+                    var lastSpan = group[group.length - 1];
+                    var lb = !lastSpan.rest && lastSpan.bars[lastSpan.bars.length - 1];
+                    if (lb && !lb.padded && !flushedBars.has(lb)) {
+                        // every copy of the bar in the group gets the rest
+                        var each = div(div(missing, R(copiesIn(group, lb))), ctx.stepsPerWhole);
+                        lb.events.push({ pitches: [], dur: each, bar: lb });
+                        lb.len = add(lb.len, each);
+                        lb.padded = true;
+                        refreshLens(lb);
+                        regroup();
+                        return;
+                    }
+                    // no bar can take the rest: it follows the group, and the realized events need it
+                    var tailSpan = null;
+                    for (var ti = group.length - 1; ti >= 0 && !tailSpan; ti--) if (!group[ti].rest) tailSpan = group[ti];
+                    if (tailSpan && ctx.extraRests) {
+                        ctx.extraRests.push({ bar: tailSpan.bars[tailSpan.bars.length - 1], nth: tailSpan.nths[tailSpan.nths.length - 1],
+                            dur: div(missing, ctx.stepsPerWhole) });
+                    }
+                    group.push({ rest: true, len: missing });
                     acc = add(acc, missing);
                 }
             }
             out.push.apply(out, groupNodes(group, acc, ctx));
+            group.forEach(function (sp) { (sp.bars || []).forEach(function (b) { flushedBars.add(b); }); });
             group = []; acc = ZERO;
         }
+        // A group with a short bar in it (a pickup into a later part, a bar cut short by a typo) that
+        // never lands on a whole step would pass 15 steps. Pad its first short bar with the rest that
+        // puts the group back on the step grid: before a pickup that starts the group, else after.
+        function padPartial() {
+            var idx = -1;
+            for (var i = 0; i < group.length && idx < 0; i++) {
+                var gs = group[i];
+                if (!gs.rest && gs.bars.length === 1 && partialBar(gs.bars[0]) && !gs.bars[0].padded && !flushedBars.has(gs.bars[0])) idx = i;
+            }
+            if (idx < 0) return false;
+            var pb = group[idx].bars[0];
+            // every copy of the bar in the group gets the rest, so they share what is missing
+            var missing = div(sub(R(Math.ceil(num(acc))), acc), R(copiesIn(group, pb)));
+            ctx.warnings.add('approx', 'a partial bar was padded with a rest to a whole step', pb.src);
+            var restEv = { pitches: [], dur: div(missing, ctx.stepsPerWhole), bar: pb };
+            if (idx === 0) pb.events.unshift(restEv);
+            else pb.events.push(restEv);
+            pb.len = add(pb.len, restEv.dur);
+            pb.padded = true;
+            refreshLens(pb);
+            regroup(true);
+            return true;
+        }
+        // after a bar was padded: group again from the start, now that the bars land on whole steps.
+        // `open` leaves what does not end on a whole step in the group, for more bars to join.
+        function regroup(open) {
+            var g = group;
+            group = []; acc = ZERO;
+            g.forEach(function (sp) {
+                group.push(sp);
+                acc = add(acc, sp.len);
+                if (isInt(acc)) flushGroup(false);
+            });
+            if (!open && group.length) flushGroup(true);
+        }
         spans.forEach(function (sp) {
+            if (group.length && !isInt(acc) && num(add(acc, sp.len)) > 15) padPartial();
             group.push(sp);
             acc = add(acc, sp.len);
             if (isInt(acc)) flushGroup(false);
@@ -1936,7 +2135,14 @@
             node = eventNode(events[0], ctx);
         } else {
             var full = span.bars.length === 1 && bar.nominal && eq(bar.len, bar.nominal);
-            node = seqNode(events, total, full ? bar.meter : null, ctx);
+            var meter = full ? bar.meter : null;
+            // a bar padded past its meter is grouped by the meter the ABC side writes for it ([M:7/8])
+            if (span.bars.length === 1 && bar.nominal && bar.meter && cmp(bar.len, bar.nominal) > 0) {
+                var den = bar.meter.den;
+                if (!isInt(mul(bar.len, R(den)))) den = lcm(den, bar.len.d);
+                meter = parseMeter(mul(bar.len, R(den)).n + '/' + den);
+            }
+            node = seqNode(events, total, meter, ctx);
         }
         // comments and annotations
         var pre = [];
@@ -2218,10 +2424,12 @@
         return doc.open + parts.join(' ') + doc.close;
     }
 
-    // lay out a doc starting at column `indent`; returns lines (the first without indent)
-    function layoutDoc(doc, indent, width) {
+    // lay out a doc starting at column `indent`; returns lines (the first without indent).
+    // `tail` is the number of characters the enclosing docs append after its last line (their closers).
+    function layoutDoc(doc, indent, width, tail) {
+        tail = tail || 0;
         var flat = docInline(doc);
-        if (flat !== null && indent + flat.length <= width) return [flat];
+        if (flat !== null && indent + flat.length + tail <= width) return [flat];
         if (doc.text !== undefined) return [doc.text];
         if (doc.comment !== undefined) return ['; ' + doc.comment];
         var pad = ' '.repeat(indent + doc.open.length);
@@ -2230,7 +2438,8 @@
         if (compound) {
             // one child per line
             doc.items.forEach(function (it, i) {
-                var sub = layoutDoc(it, indent + doc.open.length, width);
+                var lastItem = i === doc.items.length - 1;
+                var sub = layoutDoc(it, indent + doc.open.length, width, lastItem ? doc.close.length + tail : 0);
                 if (it.comment !== undefined && it.trailing && lines.length) {
                     lines[lines.length - 1] += ' ; ' + it.comment;
                     return;
@@ -2254,7 +2463,8 @@
         doc.items.forEach(function (it, i) {
             var t = it.text;
             var sep = i === 0 ? '' : ' ';
-            if (i > 0 && (line.length + 1 + t.length + (lines.length ? 0 : indent)) > width) {
+            var after = i === doc.items.length - 1 ? doc.close.length + tail : 0;
+            if (i > 0 && (line.length + 1 + t.length + after + (lines.length ? 0 : indent)) > width) {
                 lines.push(line);
                 line = pad + t;
             } else line += sep + t;
@@ -2727,7 +2937,7 @@
             var each = div(slot, R(times));
             var sk = skip + (it.skip || 0);
             var used = ZERO;
-            var arp = opts.chords && it.k === 'cycle' && times > 1 && arpNotes(it);
+            var arp = opts.chords && it.k === 'cycle' && arpNotes(it);
             var firstEvent = ch.events.length;
             for (var m = 0; m < times; m++) {
                 var start = add(t, used);
@@ -2742,8 +2952,9 @@
                 } else if (it.k === 'alt') c = yield* playAlt(ch, it, each, start, scope, sk, marks);
                 used = add(used, c);
             }
-            // a fast arpeggio of three or four rising notes is a chord
-            if (arp && num(div(each, R(arp.length))) * 60 <= 6) {
+            // a fast arpeggio of two to four rising notes is a chord (two notes at least a third apart)
+            // played once ([c4 e4 g4 c5], a short chord), only notes too fast for a run (2.5 frames)
+            if (arp && num(div(each, R(arp.length))) * 60 <= (times > 1 ? 6 : 2.5)) {
                 var evs = ch.events.splice(firstEvent);
                 ch.events.push({ t: t, dur: used, code: arp[arp.length - 1], chord: arp, vol: evs[0] ? evs[0].vol : ch.vol, src: it.src });
             }
@@ -2757,8 +2968,10 @@
                 if (x.k !== 'event' || x.op || x.mul || x.rep || x.skip || (x.w && x.w !== 1) || x.term.k !== 'note' || !x.term.code || x.term.code > 84) return null;
                 codes.push(x.term.code);
             }
-            if (codes.length < 3 || codes.length > 4) return null;
+            if (codes.length < 2 || codes.length > 4) return null;
             for (var j = 1; j < codes.length; j++) if (codes[j] <= codes[j - 1]) return null;
+            // two notes a step apart are a trill, not a chord
+            if (codes.length === 2 && codes[1] - codes[0] < 3) return null;
             return codes;
         }
         function* playAlt(ch, it, slot, t, scope, skip, marks) {
@@ -2938,7 +3151,7 @@
         parsed.items.forEach(function (it) { if (it.k !== 'comment' && it.src && it.src.line < firstMusicLine) firstMusicLine = it.src.line; });
         var headerComments = topComments.filter(function (c) { return c.line < firstMusicLine; });
         headerComments.filter(function (c) { return !/^Q matched: /.test(c.text); }).forEach(function (c) {
-            var m = /^([A-Za-z]):(.*)$/.exec(c.text);
+            var m = /^([A-Za-z+]):(.*)$/.exec(c.text);
             if (m) fields.push({ key: m[1], value: m[2] });
             else otherComments.push(c.text);
         });
@@ -2974,7 +3187,7 @@
             if (f.key === 'P') { out.push('% P:' + f.value + ' (parts unrolled)'); return; }
             out.push(f.key === '%' ? '%' + f.value : f.key + ':' + f.value);
         });
-        otherComments.forEach(function (c) { out.push('% ' + c); });
+        otherComments.forEach(function (c) { out.push(/^%/.test(c) ? c : '% ' + c); });
         out.push('M:' + meter.text);
         out.push('L:' + rstr(L));
         out.push('Q:' + (field('Q') || qFromTempo(meter, barLen, stepsPerBar, res.tempoMap[0].tempo)));
@@ -3185,7 +3398,16 @@
             var compound = function (x) { return x.k === 'cycle' || x.k === 'alt'; };
             var isGroup = (node.k === 'cycle' && kids.length > 1 && kids.every(compound)) ||
                 (node.k === 'alt' && kids.every(function (x) { return x.k === 'cycle' && x.items.filter(function (y) { return y.k !== 'set' && y.k !== 'comment'; }).every(compound); }));
-            if (isGroup && cmp(span, stepsPerBar) > 0 && tp.marks && tp.marks.length) {
+            // a bar of one note is bracketed only in a group of bars ([[d5]@2 [d5 e5]]: a short bar and
+            // a pickup); a beat of one note is written d5@2
+            var oneNoteBar = isGroup && node.k === 'cycle' && kids.some(function (x) {
+                var inner = x.items ? x.items.filter(function (y) { return y.k !== 'set' && y.k !== 'comment'; }) : [];
+                return x.k === 'cycle' && inner.length === 1 && inner[0].k === 'event';
+            });
+            // and beats are equal, so children of unequal weight in one step are bars too (a short
+            // second ending and the next part's pickup: [[a4 d5 d5 c#5 d5@2]@3 [d5 e5]])
+            var unequal = isGroup && node.k === 'cycle' && kids.some(function (x) { return String(x.w || 1) !== String(kids[0].w || 1); });
+            if (isGroup && (cmp(span, stepsPerBar) > 0 || oneNoteBar || unequal) && tp.marks && tp.marks.length) {
                 tp.marks.forEach(function (m) { bounds.add(rstr(m)); });
             } else {
                 for (var s = stepsPerBar; cmp(s, span) < 0; s = add(s, stepsPerBar)) bounds.add(rstr(add(tp.start, s)));
@@ -3267,7 +3489,7 @@
             if (curLine.trim()) { lines.push(curLine.trim()); curLine = ''; barsOnLine = 0; }
             list.forEach(function (t) {
                 if (/^[MLKQV]:/.test(t)) return; // structure the ABC already carries
-                lines.push(/^[A-Za-z]:/.test(t) ? t : '%' + t);
+                lines.push(/^[A-Za-z]:|^%/.test(t) ? t : '%' + t);
             });
         }
         // repeat structure from top-level copies
@@ -3309,16 +3531,17 @@
             barsOnLine++;
             if (barsOnLine >= 4) { lines.push(curLine.trim()); curLine = ''; barsOnLine = 0; }
         }
-        // runs of two or more bars of another length are meter changes
+        // runs of two or more bars of another length are meter changes, and so is any bar longer than
+        // the meter (read back without one, it would be played faster to fit the bar)
         var nominal = ctx.barLen;
         var barMeter = new Map();
         var lens = bars.map(function (b) { return mul(sub(b.end, b.start), ctx.wholePerStep); });
         bars.forEach(function (b, i) {
             var l = lens[i];
             if (eq(l, nominal)) return;
-            if ((i > 0 && eq(lens[i - 1], l)) || (i + 1 < bars.length && eq(lens[i + 1], l))) {
+            if (cmp(l, nominal) > 0 || (i > 0 && eq(lens[i - 1], l)) || (i + 1 < bars.length && eq(lens[i + 1], l))) {
                 var den = ctx.meter.den;
-                while (!isInt(mul(l, R(den)))) den *= 2;
+                if (!isInt(mul(l, R(den)))) den = lcm(den, l.d);
                 barMeter.set(b, mul(l, R(den)).n + '/' + den);
             }
         });
@@ -3493,6 +3716,7 @@
 
     return {
         VERSION: VERSION,
+        PROGRAM_LIMIT: PROGRAM_LIMIT,
         listTunes: listTunes,
         abcToTiamat: abcToTiamat,
         tiamatToAbc: tiamatToAbc,

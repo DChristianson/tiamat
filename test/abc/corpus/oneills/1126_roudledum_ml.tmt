@@ -1,0 +1,22 @@
+; X:1126
+; T:Roudledum
+; N:"2nd Setting."
+; R:slipjig
+; B:O'Neill's 1126
+; Z:Transcribed by Michael D. Long,
+; +:1/9/99
+; M:9/8
+; L:1/8
+; K:D
+key=d scale=0
+[[d4 d5 d5 d5 a4 g4 f#4 g4 e4]
+ [d4 d5 d5 d5 c#5 b4 c#5 d5 e5]
+ [[d5 e5 f#5] [g5 e5 c#5] [d5@2 b4]]
+ <[a4 b4 c#5 d5 a4 g4 f#4 g4 e4]
+  [b4 a4 f#4 d5 a4 f#4 e4 f#4 a4]>]@4!2
+; K:G
+[[[b4 e4 b4] [b4 a4 g4] [f#4@2 f#4]]
+ [e4 b4 b4 b4 a4 f#4 a4 b4 c5]
+ [[b4 e4 e4] [b4 a4 g4] [f#4@2 f#4]]
+ <[d4 e4 d4 f#4 d4 f#4 a4 b4 c5]
+  [d4 e4 d4 b4 a4 f#4 e4 f#4 a4]>]@4!2

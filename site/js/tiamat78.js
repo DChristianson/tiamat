@@ -14,6 +14,7 @@
     var ROM_URL = './roms/tiamat.a78';
     var LAYOUT_URL = './roms/tiamat.a78.json';
     var TANK_KEY = 'tiamat7800-macro-tank';
+    var HANDOFF_KEY = 'tiamat7800-import'; // a program left by the translator page (translate.js)
     var KEY_HOLD_MS = 40;   // > 2 frames at 60 Hz, so the ROM polls it at least once
     var KEY_GAP_MS = 40;    // key-up long enough for get_key() to re-arm
     // Enter splits the line, which shifts the rest of the buffer down and
@@ -529,9 +530,24 @@
         document.querySelector('.sidebar').addEventListener('keyup', guard);
     }
 
+    // The translator's "Play on 7800" leaves {title, code} here: add it to the tank, once.
+    function takeHandoff() {
+        var item = null;
+        try {
+            item = JSON.parse(localStorage.getItem(HANDOFF_KEY));
+            localStorage.removeItem(HANDOFF_KEY);
+        } catch (e) { return; }
+        if (!item || typeof item.code !== 'string') return;
+        var title = String(item.title || 'Translated tune');
+        addSnippet(title, item.code, 'mine');
+        selectTab('tank');
+        toast('Added "' + title + '" from the translator. Press its play button to type it in.');
+    }
+
     initKeysPopup();
     initGuide();
     initControls();
+    takeHandoff();
     renderTank();
     initEmulator();
 }());

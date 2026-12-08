@@ -1,0 +1,7 @@
+info: slurs ignored (TIAMAT has no legato) (x13)
+dropped: 2 chord symbol(s) dropped
+dropped: staccato dropped (notes already decay with adsr=0) (x3) [line 11]
+dropped: grace notes dropped [line 14]
+approx: a partial bar was padded with a rest to a whole step [line 12]
+info: 27 rows: more than the 7800 editor's 24
+--- tiamat -> abc

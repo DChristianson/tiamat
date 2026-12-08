@@ -1,0 +1,20 @@
+; X:1170
+; T:Road to Athlone., The
+; B:O'Neill's Music of Ireland
+; N:O'Neill's - 1170
+; Z:Transcribed by Stephen Foy
+; +:(shf@access.digex.net)
+; Z:abc 1.6
+; M:9/8
+; R:slipjig
+; K:F
+key=f scale=0
+[[c5 d5 a#4 a4 a#4 g4 f4 a4 c5]
+ [[c5 a4 f4] [f4 a4 c5] [d5@2 f5]]
+ [c5 d5 a#4 a4 a#4 g4 f4 a4 c5]
+ [[f5 g5 a5] [g5 f5 e5] [d5@2 f5]]]@4!2
+[[c5]
+ [f5 e5 f5 g5 f5 e5 d5 c5 a4]@9
+ [[f5 e5 f5] [g5 f5 e5] [d5@4 f5 g5]]@9
+ [a5 f5 f5 g5 f5 e5 d5 e5 f5]@9
+ [c5 a4 f4 f4 a4 c5 d5@2]@8]@4!2

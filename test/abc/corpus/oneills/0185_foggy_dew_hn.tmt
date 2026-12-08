@@ -1,0 +1,28 @@
+; X:185
+; T:The Foggy Dew
+; N:"Moderate" "1st Setting."
+; +:"collected by F. O'Neill"
+; B:O'Neill's 185
+; Z:Transcribed by
+; +:henrik.norbeck@mailbox.swipnet.se
+; M:2/4
+; L:1/8
+; K:Em
+key=e scale=1
+[[g5 f#5]
+ [e5 f#5 e5 d5]@2
+ [b4 [g4 b4]]@2
+ [a4 b4 a4 f#4]@2
+ [d4 [e4 f#4]]@2
+ [g4 [a4 g4]]@2
+ [e4 e4]@2
+ [e4]@2
+ [d4]]@8
+[[b4]
+ [e4 e4]@2
+ [g4 a4 b4 c5]@2
+ [d5 [b4 a4]]@2
+ [g4 a4]@2
+ [b4 e5]@2
+ [d5 f#5]@2
+ [e5]@3]@8!2

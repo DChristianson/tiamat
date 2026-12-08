@@ -1,0 +1,6 @@
+info: slurs ignored (TIAMAT has no legato) (x11)
+dropped: fermata dropped (it would break the bar grid) [line 15]
+approx: the pickup was moved to the end of the last bar, so each pass ends with it
+dropped: staccato dropped (notes already decay with adsr=0) (x3) [line 14]
+info: 30 rows: more than the 7800 editor's 24
+--- tiamat -> abc

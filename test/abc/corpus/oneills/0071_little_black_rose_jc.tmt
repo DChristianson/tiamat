@@ -1,0 +1,28 @@
+; X:71
+; T:THE LITTLE BLACK ROSE
+; B:O'Neill's 71
+; M:3/4
+; L:1/8
+; Z:Transcribed by John Chambers
+; +:<jc@trillian.mit.edu>
+; N:"Tenderly"
+; N:2nd Setting.
+; K:Cm
+key=c scale=1
+[g4 g4 [g4 f#4]]
+[[g4@10 g4@10 g4 g#4 b4 c5 d5]@5
+ [d#5 d5 [c5 b4]]@6
+ [c5@2 [c5 d5]]@6
+ [d#5 g5 [f5@3 d5]]@6
+ [[c5@3 a#4] [g4 g#4] [b4 c5]]@6
+ [d5 c5 [c5@3 d5]]@6
+ [c5]@4
+ [c5 d5]@2
+ [d#5 d5 [g5@3 f5]]@6
+ [f5 d5 [c5@3 a#4]]@6
+ [g4 f4 [g4 g#4]]@6
+ [a#4@2 [g4 a#4]]@6
+ [c5 d#5 [d5 c5]]@6
+ [a#4@6 c5@2 a#4@3 g4]@6
+ [f4 d#4 [c4@3 b3]]@6
+ [c4@8 c5@3 a#4 ~@2]@7]@15

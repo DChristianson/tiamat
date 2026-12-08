@@ -1,0 +1,30 @@
+; X:932
+; T:Wait Awhile.
+; T:Lady Wemys' Jig.
+; B:O'Neill's 932
+; N:"collected by J. O'Neill."
+; Z:Transcribed by Tom Keays
+; +:(htkeays@mailbox.syr.edu)
+; Z:abc 1.6
+; M:6/8
+; R:Jig
+; L:1/8
+; K:Dlyd
+key=d
+[[c#5 d5 e5 e5 c#5 a5]
+ [[c#5 a4 c#5] [e5@2 d5]]
+ [c#5 d5 e5 e5 f#5 g5]
+ [[b4 g#4 b4] [d5@2 b4]]
+ [c#5 d5 e5 e5 f#5 g#5]
+ [a5 g#5 f#5 e5 d5 c#5]
+ [d5 f#5 d5 c#5 a5 c#5]
+ [[b4 g#4 b4] [d5@2 b4]]]@8!2
+[[b4]
+ [a5 c#5 a4 e5 c#5 a4]@6
+ [a5 c#5 a4 e5 f#5 g#5]@6
+ [a5 c#5 a4 e5 c#5 a4]@6
+ [[b4 g#4 b4] [d5@2 b4]]@6
+ [a5 c#5 a4 e5 c#5 a4]@6
+ [a5 c#5 a4 e5 f#5 g#5]@6
+ [a5 g#5 f#5 e5 d5 c#5]@6
+ [b4 g#4 b4 d5@2]@5]@8!2

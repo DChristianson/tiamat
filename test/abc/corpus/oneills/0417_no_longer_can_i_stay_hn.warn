@@ -1,0 +1,9 @@
+info: slurs ignored (TIAMAT has no legato) (x9)
+info: invisible rests (x) play as rests [line 10]
+dropped: fermata dropped (it would break the bar grid) [line 10]
+dropped: grace notes dropped [line 11]
+dropped: staccato dropped (notes already decay with adsr=0) (x4) [line 11]
+info: a repeat was unrolled (the repeated section is not a whole number of bars) [line 10]
+approx: a partial bar was padded with a rest to a whole step (x2) [line 10]
+info: 27 rows: more than the 7800 editor's 24
+--- tiamat -> abc

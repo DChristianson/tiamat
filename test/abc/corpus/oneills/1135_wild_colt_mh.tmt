@@ -1,0 +1,21 @@
+; X:1135
+; T:Wild Colt, The
+; R:slip jig
+; B:O'Neill's 1135
+; Z:Transcribed by Michael Hogan
+; M:9/8
+; L:1/8
+; K:G
+key=g scale=0
+[[b4 a4 g4 f#4 d4 d4 d4 f#4 g4]
+ [[a4 b4 c5] [b4 a4 g4] [a4@2 c5]]
+ [b4 a4 g4 f#4 d4 d4 d4 f#4 g4]
+ [[a4 b4 c5@2 a4@2]
+  [b4 g4 g4]
+  [g4@2 c5]]]@4!2
+[[g4 a4]
+ [b4 c5 d5 e5 f#5 g5 f#5 d5 c5]@9
+ [[b4 b4 b4] [a4 b4 g4] [a4@4 d5 c5]]@9
+ [b4 a4 g4 f#4 d4 d4 d4 f#4 g4]@9
+ [a4 b4 c5@2 a4@2 b4@2 g4@2 g4@2
+  g4@4]@8]@4!2

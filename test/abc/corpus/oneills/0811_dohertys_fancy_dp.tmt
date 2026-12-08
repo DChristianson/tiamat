@@ -1,0 +1,27 @@
+; X:811
+; T:Doherty's Fancy
+; N:"Collected by J.O'Neill"
+; B:O'Neill's 811
+; Z:Transcribed by Dan G. Petersen,
+; +:dangp@post6.tele.dk
+; M:6/8
+; L:1/8
+; K:A
+key=a scale=0
+[[[e4 a4]*5 [c#5 b4 a4]]
+ [e5 c#5 a4 a5 e5 c#5]
+ [[e4 a4]*5 [c#5 b4 a4]]
+ [b4 g#4 e4 d5 b4 g#4]
+ [[e4 a4]*5 [c#5 b4 a4]]
+ [e5 c#5 a4 a5 e5 c#5]
+ [f#5 g#5 a5 e5 c#5 a4]
+ [[d5 b4 g#4] [g#4@2 e4]]]@8!2
+[[e5]
+ [a5 g#5 a5 f#5 g#5 a5]@6
+ [g#5 b5 a5 g#5 f#5 e5]@6
+ [a5 g#5 a5 f#5 g#5 a5]@6
+ [[b5 a5 g#5] [a5@6 e5 f#5 g#5]]@6
+ [a5 g#5 f#5 e5 d5 c#5]@6
+ [f#5 e5 d5 c#5 b4 a4]@6
+ [f#5 g#5 a5 e5 c#5 a4]@6
+ [d5 b4 g#4 a4@2]@5]@8!2

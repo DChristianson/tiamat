@@ -1,0 +1,28 @@
+; X:1525
+; T:Monday Morning
+; R:reel
+; N:"collected from Dillon"
+; B:"O'Neill's Dance Music of Ireland,
+; +:1525"
+; T:maidin dia luain.
+; Z:transcribed by John B. Walsh,
+; +:walsh@math.ubc.ca 8/23/96
+; Z:The key is wrong--it's really in
+; +:G.
+; M:C|
+; L:1/8
+; K:D
+key=d scale=0
+[[g4 b4 d5 g5 e5 d5 c#5 b4]
+ [[g5@3 b5 a5 g5] [a5 a4 a4 b4]]
+ [g4 b4 d5 g5 e5 d5 c#5 b4]
+ [c#5 e5 d5 c#5 b4 g4 g4@2 ~]]@4!2
+[[g5@2 g5 f#5] [g5 b5 a5 g5]]
+[f#5 g5 a5 f#5 b5 g5 a5 f#5]
+[[g5@2 g5 f#5] [g5 b5 a5 g5]]
+[[f#5 g5 a5 f#5] [b5 g5 g5@2]]
+[b4 g5 g5 f#5 g5 b5 a5 g5]
+[f#5 g5 a5 g5 b5 g5 a5 f#5]
+[g5 b5 a5 g5 f#5 a5 g5 f#5]
+[[e5@2 f#5@2 g5@2 f#5@3 a5@3]
+ [g5 e5 d5 b4]]

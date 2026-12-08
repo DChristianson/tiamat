@@ -1,0 +1,29 @@
+; X:801
+; T:Con Casey's Jig.
+; B:O'Neill's Music of Ireland
+; N:O'Neill's - 801
+; Z:Transcribed by Stephen Foy
+; +:(shf@access.digex.net)
+; Z:abc 1.6
+; Z:All ornaments (~) are trills.
+; R:Jig
+; M:6/8
+; K:Ddor
+key=d scale=2
+[[e4 a4 e4 a4 e4 a4]
+ [g4 [g4 e4 g4]]
+ [e4 a4 e4 a4 e4 d5]
+ [a4 g4 e4 e4 d4 c4]
+ [e4 a4 e4 a4 e4 a4]
+ [g4 [g4 a4 b4]]
+ [c5 b4 a4 b4 g4 e4]
+ [[e4 d4 d4] [d4@4 a4 g4]]]@8!2
+[[e5]
+ [f5 e5 d5 e5 c5 a4]@6
+ [g4 e4 e4 g4 c5 e5]@6
+ [f5 e5 d5 e5 c5 a4]@6
+ [[g4 e4 g4] [a4@2 e5]]@6
+ [f5 e5 d5 e5 c5 a4]@6
+ [[g4@2 e4] [g4 a4 b4]]@6
+ [c5 b4 a4 b4 g4 e4]@6
+ [e4 d4 d4 d4@2]@5]@8!2

@@ -1,0 +1,27 @@
+; X:1088
+; T:The House in the Glen
+; R:double jig
+; B:O'Neill's 1088
+; Z:Transcribed by
+; +:henrik.norbeck@mailbox.swipnet.se
+; M:6/8
+; L:1/8
+; K:D
+key=d scale=0
+[[f#4 d4 a3 d4 f#4 b4]
+ [a4 f#4 d4 e4 d4 b3]
+ [a3 d4 f#4 a4 d5 f#5]
+ [f#5 g5 f#5 e5 a5 g5]
+ [f#5 e5 d5 a4 f#4 d4]
+ [e4 d4 b3 d4 f#4 a4]
+ [d5 c#5 d5 e5 a5 g5]
+ [[f#5 d5 d5] [d5@2 a4]]]@8!2
+[[f#5 g5]
+ [a5 f#5 a5 g5 e5 g5]@6
+ [f#5 e5 d5 e5 c#5 a4]@6
+ [d5 c#5 d5 e5 d5 e5]@6
+ [f#5 d5 f#5 e5 f#5 g5]@6
+ [a5 f#5 a5 g5 e5 g5]@6
+ [f#5 e5 d5 e5 c#5 a4]@6
+ [d5 c#5 d5 a4 f#4 d4]@6
+ [e4 d4 d4 d4@2]@5]@8!2

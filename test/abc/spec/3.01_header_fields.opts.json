@@ -1,0 +1,6 @@
+{
+  "expect": {
+    "abcjs": false,
+    "abcjsReason": "abcjs reads the H: field's +: continuation line as music"
+  }
+}
