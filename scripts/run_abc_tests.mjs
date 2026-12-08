@@ -5,7 +5,7 @@
 //
 // Three kinds of test:
 //
-// 1. ABC cases: every test/abc/<folder>/<case>.abc (folders other than tmt2abc). A case may have a
+// 1. ABC cases: every test/abc/<folder>/.../<case>.abc (folders other than tmt2abc). A case may have a
 //    <case>.opts.json with {"options": {...}} for abcToTiamat. Goldens next to it:
 //      <case>.tmt     ABC -> TIAMAT
 //      <case>.rt.abc  TIAMAT -> ABC (the round trip)
@@ -13,10 +13,12 @@
 //    Checks: the goldens; the compiler oracle (tiamat_test plays the .tmt and its notes and onsets
 //    must match the events the translator derived from the ABC); the JS evaluator gives the same
 //    events; the estimated size matches the compiler's; the round trip ABC has the same events as
-//    the original; and TIAMAT -> ABC -> TIAMAT gives the .tmt back (fixed point).
+//    the original; TIAMAT -> ABC -> TIAMAT gives the .tmt back (fixed point); and abcjs (js/, vendored)
+//    reads the same notes from the ABC, in the same order. A check that does not hold for a case is
+//    turned off in its .opts.json: {"expect": {"fixedPoint": false, "abcjs": false, "reason": "..."}}.
 // 2. TIAMAT -> ABC: the programs listed in test/abc/tmt2abc/programs.txt, with goldens
 //    test/abc/tmt2abc/<name>.abc and .warn. Checks: the goldens, the evaluator against tiamat_test,
-//    and that the ABC translates back to the same events.
+//    that the ABC translates back to the same events, and that abcjs reads the same notes from it.
 // 3. Evaluator: every program and section in test/tmt is evaluated in JS and compared with the
 //    playback log in its golden file in test/golden.
 //
@@ -31,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T = require(path.join(ROOT, 'site/js/tiamat-abc.js'));
+// abcjs (vendored, MIT): an independent reading of the ABC, for the pitch check
+const ABCJS = require(path.join(ROOT, 'js/abcjs-basic-min.js'));
 
 // ------------------------------------------------------------------ args
 
@@ -212,14 +216,20 @@ function report(name, problems, notes) {
 function abcCases() {
     const root = abs(args.abcDir);
     const cases = [];
-    for (const dir of fs.readdirSync(root).sort()) {
-        const d = path.join(root, dir);
-        if (!fs.statSync(d).isDirectory() || dir === 'tmt2abc') continue;
+    // every folder below test/abc (corpus/oneills/ is two deep), but tmt2abc
+    const walk = (d) => {
         for (const f of fs.readdirSync(d).sort()) {
-            if (!f.endsWith('.abc') || f.endsWith('.rt.abc')) continue;
-            cases.push({ name: `${dir}/${f.slice(0, -4)}`, file: path.join(d, f), stem: path.join(d, f.slice(0, -4)) });
+            const p = path.join(d, f);
+            if (fs.statSync(p).isDirectory()) {
+                if (path.relative(root, p) !== 'tmt2abc') walk(p);
+                continue;
+            }
+            if (d === root || !f.endsWith('.abc') || f.endsWith('.rt.abc')) continue;
+            const stem = p.slice(0, -4);
+            cases.push({ name: path.relative(root, stem).split(path.sep).join('/'), file: p, stem });
         }
-    }
+    };
+    walk(root);
     return cases;
 }
 
@@ -257,7 +267,7 @@ function runAbcCase(c) {
     if (run.status !== 0 || log.bytes === null) {
         problems.push(`tiamat_test failed (exit ${run.status}): ${(log.error || run.output.slice(0, 300)).trim()}`);
     } else {
-        if (log.bytes > 512) problems.push(`compiled to ${log.bytes} bytes, over 512`);
+        if (log.bytes > T.PROGRAM_LIMIT) problems.push(`compiled to ${log.bytes} bytes, over ${T.PROGRAM_LIMIT}`);
         if (fwd.stats.bytes !== log.bytes) problems.push(`size estimate ${fwd.stats.bytes} bytes, compiler ${log.bytes}`);
         expected.forEach((ev, ch) => {
             const exp = mergeRests(ev.map((e) => ({ frame: toFrames(e.t.n / e.t.d), code: e.pitches.length ? e.pitches[e.pitches.length - 1] : 0 })));
@@ -280,6 +290,12 @@ function runAbcCase(c) {
             if (diff) problems.push(`round trip, ch${ch}: ${diff}`);
         });
     } else notes.push('round trip not expected: ' + (expect.reason || ''));
+    // abcjs: the same notes in the same order (top note of a chord), read literally: repeats and
+    // endings played, no pickup moved, grace notes and ornaments left out
+    if (expect.abcjs !== false) {
+        const diff = abcjsCheck(abc, opts);
+        if (diff) problems.push('abcjs: ' + diff);
+    } else notes.push('abcjs not expected: ' + (expect.abcjsReason || expect.reason || ''));
     // fixed point
     if (expect.fixedPoint !== false) {
         const music = (t) => t.split('\n').map((l) => l.replace(/\s*;.*$/, '')).filter((l) => l.trim()).join('\n');
@@ -287,6 +303,50 @@ function runAbcCase(c) {
     } else notes.push('fixed point not expected: ' + (expect.reason || ''));
 
     report(c.name, problems, notes);
+}
+
+function abcjsCheck(abc, opts) {
+    const lit = T.abcEvents(abc, Object.assign({}, opts, { literal: true }));
+    const tune = ABCJS.parseOnly(/^X:/m.test(abc) ? abc : 'X:1\n' + abc)[opts.tune || 0];
+    if (!tune) return 'abcjs read no tune';
+    const audio = tune.setUpAudio();
+    const voices = audio.tracks.map((track) => {
+        const top = new Map();
+        const put = (start, pitch) => {
+            const k = start.toFixed(6);
+            top.set(k, Math.max(top.get(k) || 0, pitch - 23)); // MIDI 60 = c4 = code 37
+        };
+        // abcjs plays an ornament (trill, mordent, turn) in place of its note, as notes of style
+        // decoration that end on the written note; grace notes have style grace
+        let run = null;
+        const notesOf = track.filter((e) => e.cmd === 'note').sort((a, b) => a.start - b.start);
+        let melody = false;
+        for (const e of notesOf) {
+            if (e.style === 'grace') continue;
+            if (e.style === 'decoration') {
+                if (!run) run = { start: e.start, pitch: e.pitch };
+                else run.pitch = e.pitch;
+                continue;
+            }
+            if (run) { put(run.start, run.pitch); run = null; }
+            if (e.startChar === undefined) continue; // chord-symbol accompaniment
+            melody = true;
+            put(e.start, e.pitch);
+        }
+        if (run) put(run.start, run.pitch);
+        return melody ? [...top.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]) : [];
+    }).filter((v) => v.length);
+    const ours = lit.voices.map((v) => v.filter((e) => e.pitches.length).map((e) => Math.max(...e.pitches)));
+    for (let ch = 0; ch < Math.max(ours.length, voices.length); ch++) {
+        const a = ours[ch] || [], b = voices[ch] || [];
+        if (a.some((code) => code > 84)) continue; // drums: our percussion mapping is not abcjs's
+        let i = 0;
+        while (i < a.length && i < b.length && a[i] === b[i]) i++;
+        if (i < a.length || i < b.length) {
+            return `voice ${ch + 1}, note ${i}: ours ${a.slice(i, i + 4).map(T.noteName).join(' ') || '(end)'}, abcjs ${b.slice(i, i + 4).map(T.noteName).join(' ') || '(end)'}`;
+        }
+    }
+    return null;
 }
 
 // ------------------------------------------------------------------ 2. TIAMAT -> ABC
@@ -306,6 +366,9 @@ function runTmtCase(name) {
         const diff = compareEvents(ev, again[ch] || [], 'program', 'abc');
         if (diff) problems.push(`round trip, ch${ch}: ${diff}`);
     });
+    // abcjs reads the ABC we wrote the same way
+    const ajs = abcjsCheck(back.abc, {});
+    if (ajs) problems.push('abcjs: ' + ajs);
     report('tmt2abc/' + name, problems, notes);
 }
 

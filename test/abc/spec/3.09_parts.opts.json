@@ -1,0 +1,6 @@
+{
+  "expect": {
+    "abcjs": false,
+    "abcjsReason": "abcjs does not play P: parts in order"
+  }
+}

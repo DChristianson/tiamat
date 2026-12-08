@@ -62,16 +62,21 @@ test-golden: build-tests test-scripts test-abc
 
 # static web site: pages from site/, emulators from js/, ROMs from the build
 SITE_DIR := build/site
+# the translator page's examples (site/js/translate.js lists them)
+SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.abc \
+	$(foreach T,1262_green_linnet_to 0625_angels_whisper_jw 1160_up_and_down_again_sf,test/abc/corpus/oneills/$(T).abc) \
+	$(foreach T,00_korobeiniki 07_korobeiniki_2ch 02_entertainer 06_amen_break,test/tmt/example_$(T).tmt)
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
 	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26)
 
 site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos
 	rm -rf $(SITE_DIR)
-	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets
+	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets $(SITE_DIR)/examples
 	cp site/*.html $(SITE_DIR)/
 	cp js/*.js js/*.LICENSE.txt site/js/*.js $(SITE_DIR)/js/
 	cp site/css/*.css $(SITE_DIR)/css/
 	cp $(SITE_ROMS) $(SITE_DIR)/roms/
+	cp $(SITE_EXAMPLES) $(SITE_DIR)/examples/
 	# where the 7800 editor buffer lives, for the page's capture button
 	printf '{"repl_storage":"%s","cols":%s,"rows":%s}\n' \
 		"$$(sed -n 's/^_repl_storage  *\([0-9A-F]*\) .*/\1/p' build/a78_6502/tiamat.map | head -1)" \

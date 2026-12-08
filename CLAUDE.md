@@ -121,7 +121,8 @@ python3 scripts/run_tmt_golden_tests.py \
 ### ABC translator tests
 
 `make test-abc` runs `scripts/run_abc_tests.mjs` (see `test/abc/README.md`). It checks the translator in
-`site/js/tiamat-abc.js` three ways: ABC cases in `test/abc/<folder>/` against `.tmt`, `.rt.abc` and
+`site/js/tiamat-abc.js` three ways: ABC cases in `test/abc/<folder>/` (our `spec/` fragments, the standard's
+own examples in `standard/`, and O'Neill's tunes in `corpus/oneills/`, each with its own license) against `.tmt`, `.rt.abc` and
 `.warn` goldens, with `tiamat_test` playing each translated program as an oracle; `test/tmt` programs
 translated to ABC (`test/abc/tmt2abc/`); and the JS evaluator against the playback log in every golden
 in `test/golden/` (exceptions with reasons in `test/abc/evaluator_skip.txt`). It takes `--only GLOB`
@@ -179,14 +180,21 @@ one-off tools kept for reference; nothing depends on them.
 ### Web site / emulator front end
 
 Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
-with the macro tank), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
+with the macro tank), `translate.html` (the ABC translator), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
 holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
 `site/js/theme.js` (themes, saved in localStorage); `site/js/analytics.js` adds Google Analytics on
 github.io only;
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
-script for both the browser and node; its page is not built yet.
+script for both the browser and node; `translate.html` (with `site/js/translate.js`) is its two-pane page,
+whose "Play on 7800" hands the program to `tiamat78.js` under the localStorage key `tiamat7800-import`;
+that page writes it straight into the emulated editor buffer (`js7800.Memory.Write`), sends Esc U, and
+asks whether to add it to the macro tank.
+`make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
+draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
+second reader.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
-buffer out of emulated RAM. `make site` copies the pages, `site/css`, `site/js`, the emulators in
+buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets
+straight into that buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in
 `js/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes
 `roms/tiamat.a78.json` (the `repl_storage` address from `tiamat.map` plus the buffer size from
 `src/a78/config.mk`) for the capture button. Pages reference ROMs as `./roms/...`, so preview by

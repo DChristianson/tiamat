@@ -25,7 +25,8 @@ uint8_t editor_command = 0;
 /* Initialize editor buffer (fills with spaces) */
 void repl_init(void)
 {
-    memset(repl_storage, ' ', (size_t)REPL_BUFFER_ROWS * (size_t)REPL_BUFFER_COLS + 1);
+    memset(repl_storage, ' ', (size_t)REPL_BUFFER_ROWS * (size_t)REPL_BUFFER_COLS);
+    repl_storage[REPL_BUFFER_SIZE] = 0; /* ends the source: the compiler reads the whole buffer up to it */
     memset(repl_index, 0, SOURCE_INDEX_SIZE);
 #ifdef __TRACK_ROW_STATUS__
     memset(row_status, 0, (size_t)REPL_BUFFER_ROWS);

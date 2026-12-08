@@ -1,0 +1,6 @@
+{
+  "expect": {
+    "abcjs": false,
+    "abcjsReason": "abcjs plays ::| repeats twice, not three times"
+  }
+}

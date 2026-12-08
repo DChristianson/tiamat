@@ -1,0 +1,8 @@
+info: slurs ignored (TIAMAT has no legato)
+dropped: !downbow! dropped (no articulation in TIAMAT) [line 1]
+info: no M: field, read as 4/4
+dropped: 1 chord symbol(s) dropped
+dropped: staccato dropped (notes already decay with adsr=0) [line 1]
+dropped: ornaments (roll) dropped [line 1]
+approx: a partial bar was padded with a rest to a whole step [line 1]
+--- tiamat -> abc

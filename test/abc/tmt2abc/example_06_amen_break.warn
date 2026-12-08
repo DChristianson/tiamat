@@ -1,4 +1,4 @@
 info: alternators: the ABC plays the program 4 times, until it repeats
 --- abc -> tiamat
-error: about 514 bytes compiled: over the 512 byte limit
-info: 47 rows: more than the 7800 editor's 24 rows
+error: about 514 bytes compiled: over the 512 bytes the compiler accepts
+info: 47 rows: more than the 7800 editor's 24

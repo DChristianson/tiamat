@@ -1,0 +1,30 @@
+; X:598
+; T:Dermot and His Lass.
+; T:diarmuid agus a .cailin.
+; R:air
+; N:"Slow."
+; B:O'Neill's 598
+; Z:Transcribed by John Walsh
+; +:(walsh@math.ubc.ca)
+; M:3/8
+; L:1/16
+; %Q:50
+; K:Dm
+key=d scale=1
+[[a3 d4 [d4 e4]] ; > ; >
+ [d4@2 [e4 f4]] ; >
+ [g4 [f4 e4] [d4@3 e4]]
+ [a3@2 [c5@3 a#4]]
+ [a4 g4 [a4 b4 c5]]
+ [c4 [c4@3 d4] [e4@3 d4]]
+ [d4@2 d4]
+ [d4@2 d4]]@8!2
+[[a4]
+ [a4 d5 d5]@3
+ [d5@2 [c5 d5]]@3
+ [e5@6 d5@2 d5@3 c5]@3
+ [c5@2 [c5 b4]]@3
+ [a4 g4 [a4 b4 c5]]@3
+ [c4 [c4@3 d4] [e4@3 d4]]@3
+ [d4@2 d4]@3
+ [d4]@2]@8!2

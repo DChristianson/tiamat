@@ -1,0 +1,6 @@
+info: slurs ignored (TIAMAT has no legato) (x19)
+approx: bars longer than M: were played faster to fit the bar (x14) [line 13]
+dropped: staccato dropped (notes already decay with adsr=0) (x14) [line 12]
+approx: a partial bar was padded with a rest to a whole step (x2) [line 12]
+info: 31 rows: more than the 7800 editor's 24
+--- tiamat -> abc

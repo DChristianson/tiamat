@@ -1,0 +1,6 @@
+{
+  "expect": {
+    "abcjs": false,
+    "abcjsReason": "abcjs does not repeat a section with endings that has no start repeat"
+  }
+}

@@ -1,0 +1,20 @@
+; X:1160
+; T:Up and Down Again.
+; C:F. O'Neill.
+; B:O'Neill's Music of Ireland
+; N:O'Neill's - 1160
+; Z:Transcribed by Stephen Foy
+; +:(shf@access.digex.net)
+; Z:abc 1.6
+; M:9/8
+; R:slipjig
+; K:G
+key=g scale=0
+[[g4 a4 b4 e4 f#4 e4 e4 f#4 e4]
+ [g4 a4 b4 e4 f#4 e4 a4 f#4 d4]
+ [g4 a4 b4 e4 f#4 e4 e4 f#4 e4]
+ [f#4 e4 d4 a4 d5 b4 a4 f#4 d4]]@4!2
+[[g4 a4 b4 b4 d5 b4 b4 d5 b4]
+ [g4 a4 b4 b4 d5 b4 a4 f#4 d4]
+ [g4 a4 b4 b4 d5 b4 b4 d5 b4]
+ [c5 b4 a4 a4 d5 b4 a4 f#4 d4]]@4!2

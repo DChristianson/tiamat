@@ -1,0 +1,110 @@
+Source code (553 bytes):
+-----------
+; row 1 of 32
+; row 2 of 32
+; row 3 of 32
+; row 4 of 32
+; row 5 of 32
+; row 6 of 32
+; row 7 of 32
+; row 8 of 32
+; row 9 of 32
+; row 10 of 32
+; row 11 of 32
+; row 12 of 32
+; row 13 of 32
+; row 14 of 32
+; row 15 of 32
+; row 16 of 32
+; row 17 of 32
+; row 18 of 32
+; row 19 of 32
+; row 20 of 32
+; row 21 of 32
+; row 22 of 32
+; row 23 of 32
+; row 24 of 32
+; row 25 of 32
+; row 26 of 32
+; row 27 of 32
+; row 28 of 32
+; row 29 of 32
+; row 30 of 32
+; row 31 of 32
+ c4 d4 e4 f4 g4 a4 b4 c5 c4 d4 e4 f4 g4 a4 b4 c5 c4 d4 e4 f4 g4 a4 b4 c5 c4 d4 e4 f4 g4 a4 b4 c5
+
+
+Compiled output (33 bytes):
+---------------
+000: EVENT code: 37 =  c4
+001: EVENT code: 39 =  d4
+002: EVENT code: 41 =  e4
+003: EVENT code: 42 =  f4
+004: EVENT code: 44 =  g4
+005: EVENT code: 46 =  a4
+006: EVENT code: 48 =  b4
+007: EVENT code: 49 =  c5
+008: EVENT code: 37 =  c4
+009: EVENT code: 39 =  d4
+010: EVENT code: 41 =  e4
+011: EVENT code: 42 =  f4
+012: EVENT code: 44 =  g4
+013: EVENT code: 46 =  a4
+014: EVENT code: 48 =  b4
+015: EVENT code: 49 =  c5
+016: EVENT code: 37 =  c4
+017: EVENT code: 39 =  d4
+018: EVENT code: 41 =  e4
+019: EVENT code: 42 =  f4
+020: EVENT code: 44 =  g4
+021: EVENT code: 46 =  a4
+022: EVENT code: 48 =  b4
+023: EVENT code: 49 =  c5
+024: EVENT code: 37 =  c4
+025: EVENT code: 39 =  d4
+026: EVENT code: 41 =  e4
+027: EVENT code: 42 =  f4
+028: EVENT code: 44 =  g4
+029: EVENT code: 46 =  a4
+030: EVENT code: 48 =  b4
+031: EVENT code: 49 =  c5
+032: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:31/01
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: Ch0:  d4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:31/04
+120: Ch0:  e4 Co: -04 Sp:1.000 Ti:000 Tm:1680 Sd:0 Sp:31/07
+180: Ch0:  f4 Co: -05 Sp:1.000 Ti:000 Tm:1e00 Sd:0 Sp:31/10
+240: Ch0:  g4 Co: -06 Sp:1.000 Ti:000 Tm:2580 Sd:0 Sp:31/13
+300: Ch0:  a4 Co: -07 Sp:1.000 Ti:000 Tm:2d00 Sd:0 Sp:31/16
+360: Ch0:  b4 Co: -08 Sp:1.000 Ti:000 Tm:3480 Sd:0 Sp:31/19
+420: Ch0:  c5 Co: -09 Sp:1.000 Ti:000 Tm:3c00 Sd:0 Sp:31/22
+480: Ch0:  c4 Co: -10 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:31/25
+540: Ch0:  d4 Co: -11 Sp:1.000 Ti:000 Tm:4b00 Sd:0 Sp:31/28
+600: Ch0:  e4 Co: -12 Sp:1.000 Ti:000 Tm:5280 Sd:0 Sp:31/31
+660: Ch0:  f4 Co: -13 Sp:1.000 Ti:000 Tm:5a00 Sd:0 Sp:31/34
+720: Ch0:  g4 Co: -14 Sp:1.000 Ti:000 Tm:6180 Sd:0 Sp:31/37
+780: Ch0:  a4 Co: -15 Sp:1.000 Ti:000 Tm:6900 Sd:0 Sp:31/40
+840: Ch0:  b4 Co: -16 Sp:1.000 Ti:000 Tm:7080 Sd:0 Sp:31/43
+900: Ch0:  c5 Co: -17 Sp:1.000 Ti:000 Tm:7800 Sd:0 Sp:31/46
+960: Ch0:  c4 Co: -18 Sp:1.000 Ti:000 Tm:7f80 Sd:0 Sp:31/49
+1020: Ch0:  d4 Co: -19 Sp:1.000 Ti:000 Tm:8700 Sd:0 Sp:31/52
+1080: Ch0:  e4 Co: -20 Sp:1.000 Ti:000 Tm:8e80 Sd:0 Sp:31/55
+1140: Ch0:  f4 Co: -21 Sp:1.000 Ti:000 Tm:9600 Sd:0 Sp:31/58
+1200: Ch0:  g4 Co: -22 Sp:1.000 Ti:000 Tm:9d80 Sd:0 Sp:31/61
+1260: Ch0:  a4 Co: -23 Sp:1.000 Ti:000 Tm:a500 Sd:0 Sp:31/64
+1320: Ch0:  b4 Co: -24 Sp:1.000 Ti:000 Tm:ac80 Sd:0 Sp:31/67
+1380: Ch0:  c5 Co: -25 Sp:1.000 Ti:000 Tm:b400 Sd:0 Sp:31/70
+1440: Ch0:  c4 Co: -26 Sp:1.000 Ti:000 Tm:bb80 Sd:0 Sp:31/73
+1500: Ch0:  d4 Co: -27 Sp:1.000 Ti:000 Tm:c300 Sd:0 Sp:31/76
+1560: Ch0:  e4 Co: -28 Sp:1.000 Ti:000 Tm:ca80 Sd:0 Sp:31/79
+1620: Ch0:  f4 Co: -29 Sp:1.000 Ti:000 Tm:d200 Sd:0 Sp:31/82
+1680: Ch0:  g4 Co: -30 Sp:1.000 Ti:000 Tm:d980 Sd:0 Sp:31/85
+1740: Ch0:  a4 Co: -31 Sp:1.000 Ti:000 Tm:e100 Sd:0 Sp:31/88
+1800: Ch0:  b4 Co: -32 Sp:1.000 Ti:000 Tm:e880 Sd:0 Sp:31/91
+1860: Ch0:  c5 Co: -33 Sp:1.000 Ti:000 Tm:f000 Sd:0 Sp:31/94
+1920: END

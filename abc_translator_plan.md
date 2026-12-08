@@ -1,8 +1,11 @@
 # ABC ⇄ TIAMAT translator: plan
 
 Status: phases 1–3 implemented (2026-12-06) in `site/js/tiamat-abc.js`, tested by
-`scripts/run_abc_tests.mjs` (`make test-abc`). Phases 4–6 are not started. §10 lists what the
-implementation changed or left out.
+`scripts/run_abc_tests.mjs` (`make test-abc`). Phases 4–6 implemented (2026-12-07): the page
+(`site/translate.html`, `site/js/translate.js`), the O'Neill's corpus and the standard's examples
+(`test/abc/corpus/oneills/`, `test/abc/standard/`), and abcjs for the staff preview and as a test
+oracle. The language proposals in §6 are not being pursued (D8). §10 lists what the implementation
+changed or left out.
 
 This plan covers three pieces:
 
@@ -637,8 +640,8 @@ They turn red when over, with a hint to try "strip comments" or "compress repeat
 
 **Actions**
 - **Copy** and **Download** (`.tmt` / `.abc`).
-- **▶ 7800:** adds the TIAMAT program to the macro tank (the same localStorage key `tiamat78.js` uses)
-  and opens `tiamat78.html`, which is how you hear it.
+- **▶ 7800:** opens `tiamat78.html`, which loads the TIAMAT program into the editor and plays it,
+  and offers to add it to the macro tank (see §10).
 - **Examples:** a few O'Neill's tunes from the corpus, credited.
 
 **Later, optional:** a staff preview of the ABC pane with abcjs (D3), and click-to-highlight between a
@@ -709,3 +712,62 @@ What the code does where it differs from, or adds to, the plan above.
   the translator's output as written.
 - **Evaluator exceptions:** the Q8.8 speed-calibration sections drift more than the 0.5% tolerance, and
   the paddles-as-notes section needs paddle input (`test/abc/evaluator_skip.txt`).
+
+### Phase 5, the page
+
+- **The 7800 compiled 23 rows, not 24** (found by typing a 24-row translation into the emulator: error
+  3). `read_token` stopped one row before the end of the source buffer. Fixed in the compiler: the
+  whole buffer is source, ended by a 0 at `REPL_BUFFER_SIZE` that `repl_init` now writes (it wrote a
+  space). `tiamat_test` reads all 32 rows of its grid; `test_14_program_size` has a section on the last row.
+- **Play on 7800** leaves `{title, code}` under its own localStorage key, `tiamat7800-import`.
+  `tiamat78.js` takes it when the page opens and asks, in a dialog, whether to add it to the macro
+  tank ("Yes, add it" / "No, just play"; the suggested name gets the lowest free number if the tank
+  already has one by that name), so repeated plays don't fill the tank. Either way, once the ROM has
+  booted it writes the program straight into the editor buffer (`js7800.Memory.Write` into
+  `repl_storage`, which the display list draws from), checks it reads back, and sends Esc U. That
+  takes about a second; typing it key by key took 45 for a 23-row tune. Writing the tank's own key
+  would have replaced the example snippets when the tank has never been saved.
+- **Examples** are files that `make site` copies into `build/site/examples/`: `lantern_street.abc`
+  (written for the page, and tested in `test/abc/examples/`), Karri's melody, and four `test/tmt`
+  programs. The O'Neill's tunes join them in phase 4.
+- **TIAMAT → ABC takes no options**, so the options only apply when ABC is the source.
+- **Not done:** click-to-highlight between a TIAMAT bar and its ABC bar (phase 6). A note with a
+  source line selects that line in the source pane.
+
+### Phases 4 and 6: corpus, standard examples, abcjs
+
+- **The compiler accepted 488 bytes, not 512** (found when a 501-byte translation failed). It kept
+  `IL_MAX_TOKEN_BYTES` (24) free before every token, the end of the source included. Fixed: each write
+  in the compiler first reserves exactly what it adds (`reserve()` in `tiamat.c`), so a program can
+  fill the 512 byte buffer and nothing is written past it. `test_14_program_size` compiles 512 bytes
+  and rejects 513. The same work found `apply_operator` keeping an output offset in a `uint8_t`: a `?`
+  past byte 255 wrapped its cycle around the wrong event; it is an `offset_t` now.
+- **Corpus.** All 39 O'Neill's block files (2009 tunes) were fetched to a scratch folder;
+  `scripts/abc_corpus_coverage.mjs` chose 40, one transcription per tune. Of the 2009, about 1220 are
+  too big for the cartridge (at the 488 byte limit of the time), a handful have bars the translator
+  cannot write, 54 have more rows than `tiamat_test` read, and about 735 fit every limit.
+- **What the corpus fixed in the translator:**
+  - Bars longer than `M:` that are not a whole number of bars (runs written into airs, typos) are
+    played faster to fit the bar (`approx`), not split; split pieces left the tune off the step grid.
+  - A group that never lands on a whole step pads its first short bar (a pickup into a later part, a
+    short bar) instead of failing past 15 steps. A padding rest goes into the bar, shared by its copies
+    in an unrolled repeat; the realized events include any rest that cannot.
+  - After padding, bars are grouped again, so they stand as their own steps.
+  - In a cycle whose weights total a power of two, a rest of another weight is split
+    (`~@6` → `~@4 ~@2`): Q8.8 speeds are exact only for power-of-two ratios.
+  - Lines are wrapped counting the closing brackets and suffixes that follow them.
+  - A commented-out field (`%Q:60`) stays a comment on the way back; a wrapped field comment goes on
+    with `+:` lines.
+  - TIAMAT → ABC: a bar longer than the meter gets `[M:]`; one-note bars (`[d5]@2`) and children of
+    unequal weight mark a group of bars; two notes at least a third apart can be a chord; a chord
+    played once counts only at 2.5 frames a note or less.
+- **No `M:` field:** the meter is the most common bar length (1/2 → 2/4, 3/4 → 6/8 when the bars split
+  at 3/8), not 4/4. A first `M:` after some bars applies from there.
+- **The standard's examples:** 21 blocks from §3.2–4.20, verbatim. Tables and syntax templates are
+  left out, and `[DD]` duplicates `spec/4.17d`. Four do not reach a fixed point (recorded with reasons).
+- **abcjs oracle:** a literal reading (no pickup moved) must give the same note sequence as abcjs's
+  `setUpAudio`, top note per onset, ornaments and grace notes left out. Eight cases differ for reasons
+  recorded in their `.opts.json`: abcjs does not play `P:`, `D.C.`/`D.S.` or `::|` three times, reads an
+  `H:` continuation as music, and takes another of the standard's two readings of an end repeat with
+  no start.
+- **Staff preview:** a collapsible panel draws the selected tune with abcjs in the theme's ink.

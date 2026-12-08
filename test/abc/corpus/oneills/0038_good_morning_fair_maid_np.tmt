@@ -1,0 +1,31 @@
+; X:38
+; T:Good Morning Fair Maid
+; M:3/4
+; L:1/4
+; B:"O'Neill's 38"
+; N:"Moderate" "collected by F.
+; +:O'Neill"
+; Z:"Transcribed by Norbert Paap,
+; +:norbertp@bdu.uva.nl"
+; K:G
+key=g scale=0
+[b4 a4 g4]
+[e4 g4 e4]
+[d4 b3 d4]
+[e4 g4 g4]
+[g4@2 d4]
+[g4 a4 b4]
+[c5@2 [d5 c5]]
+[b4 a4 g4]
+[b4 d5 b4]
+[a4@2 d4]
+[g4 a4 b4]
+[c5@2 [d5 c5]]
+[b4 a4 g4]
+[b4 d5 b4]
+[a4@2 [g4 a4]]
+[b4 a4 g4]
+[e4 g4 e4]
+[d4 b3 d4]
+[e4 g4 g4]
+[g4@2 [g4 a4]]

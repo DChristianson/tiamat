@@ -6,6 +6,7 @@ Standalone tools: Python 3.10+, and node for the ABC translator tests. Run every
 | --- | --- | --- | --- |
 | [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
 | [run_abc_tests.mjs](#run_abc_testsmjs) | ABC translator tests | `make test-abc`, CI | Is a test |
+| [abc_corpus_coverage.mjs](#abc_corpus_coveragemjs) | Chooses ABC test tunes for feature coverage | By hand | None |
 | [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
 | [tiamat_compile_pitch_table.py](#tiamat_compile_pitch_tablepy) | Generate pitch tables | Hand | Yes |
 | [parse_furnace.py](#parse_furnacepy) | Furnace text export to TIAMAT | Hand | None: finish it first |
@@ -126,3 +127,15 @@ Kept for reference, not maintained, and nothing depends on them.
   ignores taken branches and page crossings, so totals can be too low.
 - `parse_tiuna_export.py`: prints the commands in a TIunA song's `.text x"..."` data.
 - `parse_tunings.py`: text tuning guide to byte tables, not used by the drivers.
+
+## abc_corpus_coverage.mjs
+
+Chooses a small ABC test corpus from a larger set of tunes. It translates every tune with
+`site/js/tiamat-abc.js`, keeps those that compile within the cartridge's limits (512 bytes, and 32 rows
+for `tiamat_test`), finds the features each uses (meter, rhythm, mode, broken rhythm, triplets, grace
+notes, endings, pickups, ...) and picks tunes greedily until each feature is covered `--per` times,
+one transcription per tune number.
+
+    node scripts/abc_corpus_coverage.mjs --per 3 --pick 40 --out test/abc/corpus/oneills F/*.abc
+
+Without `--out` it only prints the choice and the feature counts.

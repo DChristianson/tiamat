@@ -392,7 +392,9 @@ int8_t read_token(void) {
         token_src_next_line_index += token_src_line_length;
     }
 
-    if (token_src_index >= (REPL_BUFFER_SIZE - REPL_BUFFER_COLS)) {
+    // the whole buffer is source; token_src[REPL_BUFFER_SIZE] is a 0 that ends it, so the
+    // scans below (comments, whitespace, names, a comment's jump to the next row) stop there
+    if (token_src_index >= REPL_BUFFER_SIZE) {
         return 0; // end of input
     }
     c = token_src[token_src_index++];
@@ -422,7 +424,7 @@ int8_t read_token(void) {
     /* open/close characters are standalone tokens */
     if (CODE_TYPE[c] == CODE_TYPE_OPEN_CLOSE) {
         token[0] = c;
-        if (c == '<' && token_src_index < (REPL_BUFFER_SIZE - REPL_BUFFER_COLS) && token_src[token_src_index] == '?') {
+        if (c == '<' && token_src_index < REPL_BUFFER_SIZE && token_src[token_src_index] == '?') {
             token[1] = '?';
             token[2] = '\0';
             token_src_index++; // consume '?'
@@ -444,7 +446,7 @@ int8_t read_token(void) {
 
     if (CODE_TYPE[c] == CODE_TYPE_MODIFIER) {
         token[0] = c;
-        if (token_src_index < (REPL_BUFFER_SIZE - REPL_BUFFER_COLS)) {
+        if (token_src_index < REPL_BUFFER_SIZE) {
             c = token_src[token_src_index];
             if (CODE_TYPE[c] == CODE_TYPE_OPERATOR) {
                 token[1] = c;
@@ -704,13 +706,23 @@ static void patch_last_branch(void) {
     }
 }
 
+/* Room for n more IL bytes, or ERROR_PROGRAM_TOO_LARGE. Called just before each write, with what
+   that write adds, so a program can use the whole buffer and nothing is written past it. */
+static int8_t reserve(uint8_t n) {
+    if (output_queue_length + n > output_queue_capacity) {
+        error(ERROR_PROGRAM_TOO_LARGE, 0, token_src_index);
+        return -1;
+    }
+    return 0;
+}
+
 static int8_t apply_operator(token_code_t op) {
     uint8_t *cycle_start;
     uint8_t multiplier;
     uint8_t evt;
     Cycle *cycle;
     Branch *bcne;
-    uint8_t prior;
+    offset_t prior; // an output offset (a program passes 255 bytes), or a channel token
     
     TIAMAT_DEBUG("apply_operator: operator %02x at index %d, output_queue_length=%d, cycle_sp=%d, parse_tree_offset=%d, parse_tree[parse_tree_offset-1]=%d,  parse_tree[parse_tree_offset-2]=%d \n", op, token_src_index, output_queue_length, (int)(cycle_sp - parse_stack), cycle_sp->parse_tree_offset, parse_tree[cycle_sp->parse_tree_offset - 1], parse_tree[cycle_sp->parse_tree_offset - 2]);
 
@@ -736,7 +748,8 @@ static int8_t apply_operator(token_code_t op) {
             TIAMAT_ASSERT((uint8_t *)cycle == parse_tree[cycle_sp->parse_tree_offset - 2] + output_queue); // sanity check
             cycle->speed = cycle_speed_div(cycle->speed, multiplier);
         } else {
-            /* create a new cycle with one event */
+            /* create a new cycle with one event: [evt n] becomes [CYCLE evt BCNE] */
+            if (reserve(sizeof(Cycle) + sizeof(Branch) - 1)) return -1;
             evt = output_queue[--output_queue_length];
             TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + output_queue_length);
@@ -782,7 +795,8 @@ static int8_t apply_operator(token_code_t op) {
             }
             cycle->count = cycle->count * multiplier;
         } else {
-            /* create a new cycle with one event */
+            /* create a new cycle with one event: [evt n] becomes [CYCLE evt BCNE] */
+            if (reserve(sizeof(Cycle) + sizeof(Branch) - 1)) return -1;
             evt = output_queue[--output_queue_length];
             TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + output_queue_length);
@@ -831,7 +845,8 @@ static int8_t apply_operator(token_code_t op) {
             }
             cycle->count = cycle->count * multiplier;
         } else {
-            /* create a new cycle with one event */
+            /* create a new cycle with one event: [evt n] becomes [CYCLE evt BCNE] */
+            if (reserve(sizeof(Cycle) + sizeof(Branch) - 1)) return -1;
             evt = output_queue[--output_queue_length];
             TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 2] == output_queue_length);
             cycle = (Cycle *)(output_queue + output_queue_length);
@@ -870,7 +885,8 @@ static int8_t apply_operator(token_code_t op) {
             cycle->skip = cycle->skip + 1;
 
         } else {
-            /* create a new cycle with one event */
+            /* create a new cycle with one event: [evt] becomes [CYCLE evt BCNE] */
+            if (reserve(sizeof(Cycle) + sizeof(Branch))) return -1;
             output_queue_length--; // pop the prior event
             TIAMAT_ASSERT(parse_tree[cycle_sp->parse_tree_offset - 1] == output_queue_length); // sanity check
             cycle = (Cycle *)(output_queue + prior);
@@ -954,6 +970,7 @@ static int8_t apply_operator(token_code_t op) {
         if (op == TOKEN_CODE_ASSIGN) {
             unmark_last_source_event();
         }
+        if (reserve(1)) return -1; // IL_OP goes in before the two operands
         parse_tree[prior] = output_queue_length - 2;
         output_queue[output_queue_length] = output_queue[output_queue_length-1];
         output_queue[output_queue_length-1] = output_queue[output_queue_length-2];
@@ -1016,11 +1033,6 @@ int8_t compile_token(void) {
     uint8_t lastp;
     token_code_t last_token;
 
-    if (output_queue_length > output_queue_capacity - IL_MAX_TOKEN_BYTES) {
-        error(ERROR_PROGRAM_TOO_LARGE, 0, token_src_index);
-        return -1;
-    }
-
     if (read_token() == 0) {
         /* after all tokens processed, apply remaining operators */
         while (operator_sp > 0) {
@@ -1029,11 +1041,12 @@ int8_t compile_token(void) {
                 return -1; // error
             } 
         }
+        if (reserve(1)) return -1;
         output_queue[output_queue_length++] = IL_STOP;
         compile_complete = 1;
         return 0; // end of input
     }
-    
+
 TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=%d, cycle_sp=%d\n", token, token_src_index, output_queue_length, operator_sp, (int)(cycle_sp - parse_stack));
     // parse the token into a canonical 8-bit token code
     token_code = parse_token();
@@ -1056,6 +1069,8 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
             return -1;
         }
         if (cycle_sp < parse_stack) return -1; // error
+        // the closing BCNE, and for an alternator the BCNE back to its alter
+        if (reserve(token_code == TOKEN_CODE_CLOSE_ALTER ? 2 * sizeof(Branch) : sizeof(Branch))) return -1;
         cycle = cycle_sp->cycle;
         if (token_code == TOKEN_CODE_CLOSE_ALTER) {
             cycle->speed = SPEED_1;
@@ -1124,6 +1139,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
     // so check if we are computing an event chain
     if (operator_sp > 0 && operator_stack[operator_sp-1] == TOKEN_CODE_OPEN_ALTER) {
     TIAMAT_DEBUG("dbcne check, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
+        if (reserve(sizeof(DBranch))) return -1;
         patch_last_branch();
         cycle_sp->last_branch = (DBranch *)(output_queue + output_queue_length);
         cycle_sp->last_branch->il_code = IL_DBCNE;
@@ -1151,6 +1167,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
         cycle_sp->cycle = (Cycle *)(output_queue + output_queue_length);
         cycle_sp->last_branch = 0;
         cycle_sp->parse_tree_offset = (cycle_sp - 1)->parse_tree_offset;
+        if (reserve(sizeof(Cycle) + sizeof(Alter))) return -1;
         output_queue[output_queue_length++] = IL_CYCLE;
         // BUGBUG: better way to allocate?
         output_queue[output_queue_length++] = 0; // speed_t lo 
@@ -1193,6 +1210,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
         cycle_sp->last_branch = 0;
         cycle_sp->parse_tree_offset = (cycle_sp - 1)->parse_tree_offset;
         // emit event
+        if (reserve(sizeof(Cycle))) return -1;
         output_queue[output_queue_length++] = IL_CYCLE;
         // BUGBUG: better way to allocate?
         output_queue[output_queue_length++] = 0; // speed_t lo
@@ -1222,6 +1240,7 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
         error(ERROR_PARSE_TREE_OVERFLOW, 0, token_src_index);
         return -1;
     }
+    if (reserve(1)) return -1;
     parse_tree[cycle_sp->parse_tree_offset++] = output_queue_length;
     output_queue[output_queue_length++] = token_code;
     return 1;

@@ -1,0 +1,7 @@
+info: slurs ignored (TIAMAT has no legato) (x12)
+dropped: grace notes dropped (x4) [line 11]
+dropped: ornaments (trill) dropped (x3) [line 11]
+info: a repeat was unrolled (endings of unequal length) [line 10]
+approx: a partial bar was padded with a rest to a whole step [line 10]
+info: 29 rows: more than the 7800 editor's 24
+--- tiamat -> abc

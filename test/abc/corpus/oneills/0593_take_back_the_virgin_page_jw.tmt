@@ -1,0 +1,27 @@
+; X:593
+; T:Take Back the Virgin Page.
+; R:waltz
+; N:"Gracefully."
+; B:O'Neill's 593
+; Z:Transcribed by John B. Walsh
+; M:3/4
+; L:1/8
+; %Q:105
+; K:F
+key=f scale=0
+[c5@3 a#4 a4@2]
+[f5@3 e5 d5@2]
+[c5 [a#4 a4] [g4 f4]]
+[a4@3 g4 g4@2]
+[c5@3 a#4 a4@2]
+[f5@3 g5 a5@2]
+[f4@3 g4 a4@6 f4@2]
+[[g4]@2
+ [f5@3 e5 d5 e5]@3
+ [f5@3 f4 f4@2]@3
+ [f5@3 e5 f5 g5]@3
+ [a5@3 f5 d5@2]@3
+ [c5 a#4 a4]@3
+ [f5@3 g5 a5@2]@3
+ [f4@3 g4 a4@6 g4@2]@3
+ [f4 ~]@4]@9

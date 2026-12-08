@@ -1,0 +1,9 @@
+info: slurs ignored (TIAMAT has no legato) (x11)
+info: ignored "R" in the tune body [line 12]
+dropped: 6 chord symbol(s) dropped
+approx: the pickup was moved to the end of the last bar, so each pass ends with it
+dropped: grace notes dropped (x3) [line 12]
+dropped: staccato dropped (notes already decay with adsr=0) (x4) [line 12]
+approx: a partial bar was padded with a rest to a whole step [line 12]
+info: 26 rows: more than the 7800 editor's 24
+--- tiamat -> abc

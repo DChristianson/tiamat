@@ -1,0 +1,3 @@
+{
+  "expect": {"fixedPoint": false, "reason": "a chord short enough to play its arpeggio once reads back as a run of notes"}
+}

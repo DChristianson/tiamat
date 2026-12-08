@@ -1,0 +1,19 @@
+; X:1228
+; T:A Bright May Morning
+; M:C|
+; L:1/8
+; R:Reel
+; B:O'Neill's 1228
+; N:Collected by McNamara
+; Z:Transcribed by Trish O'Neil
+; K:G
+key=g scale=0
+[[[g4 g5 e5 d5] [b4@2 a4 g4]]
+ [[f#4@2 e4@2 d4@2 a4@3 d4@3]
+  [b4 d4 a4 d4]]
+ [[g4 g5 e5 d5] [b4@2 a4 f#4]]
+ [[d4 e4 g4 a4] [b4 g4 g4@2]]]@4!2
+[[g5 e5 d5 b4 c5 b4 c5 d5]
+ [e5 a5 a5 g#5 a5 e5 e5 f#5]
+ [g5 e5 d5 c5 b4 c5 b4 a4]
+ [[g4 g5 g5 a5] [b5 g5 g5@2]]]@4!2

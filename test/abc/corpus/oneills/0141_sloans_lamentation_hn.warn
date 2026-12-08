@@ -1,0 +1,7 @@
+info: slurs ignored (TIAMAT has no legato) (x8)
+dropped: 1 chord symbol(s) dropped
+approx: the pickup was moved to the end of the last bar, so each pass ends with it
+dropped: ornaments (roll) dropped (x3) [line 9]
+dropped: grace notes dropped (x4) [line 9]
+dropped: staccato dropped (notes already decay with adsr=0) (x2) [line 9]
+--- tiamat -> abc

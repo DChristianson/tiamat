@@ -1,0 +1,6 @@
+{
+  "expect": {
+    "abcjs": false,
+    "abcjsReason": "the translator moves the voice up an octave to fit c1-b7"
+  }
+}

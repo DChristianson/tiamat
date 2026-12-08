@@ -8,12 +8,16 @@
 //   of emulated RAM with js7800.Memory.Read. Its address comes from
 //   roms/tiamat.a78.json, which `make site` writes from the link map.
 // - Macro tank: snippets kept in localStorage.
+// - Translator handoff: a program from translate.html is written straight into
+//   repl_storage with js7800.Memory.Write once the ROM has booted (the display
+//   list draws from that buffer), then Esc U compiles it.
 (function () {
     'use strict';
 
     var ROM_URL = './roms/tiamat.a78';
     var LAYOUT_URL = './roms/tiamat.a78.json';
     var TANK_KEY = 'tiamat7800-macro-tank';
+    var HANDOFF_KEY = 'tiamat7800-import'; // a program left by the translator page (translate.js)
     var KEY_HOLD_MS = 40;   // > 2 frames at 60 Hz, so the ROM polls it at least once
     var KEY_GAP_MS = 40;    // key-up long enough for get_key() to re-arm
     // Enter splits the line, which shifts the rest of the buffer down and
@@ -61,6 +65,7 @@
     function loadRom() {
         js7800.Events.addListener(new js7800.Events.Listener('onEmulationStarted', function () {
             emulatorReady = true;
+            if (handoff) setTimeout(playHandoff, BOOT_SETTLE_MS);
             showStatus('Running');
         }));
         var xhr = new XMLHttpRequest();
@@ -216,6 +221,7 @@
     async function typeSnippet(id, code) {
         if (job) return;
         var replace = state.mode === 'replace';
+        if (replace && state.flash) return flashSnippet(id, code);
         var body = textToKeys(code);
         var keys = (replace ? CLEAR : []).concat(body).concat(state.compileAfter ? COMPILE : []);
         job = { id: id, canceled: false, done: 0, total: keys.length };
@@ -235,7 +241,56 @@
         return finished;
     }
 
+    // "Flash to memory": write the snippet into the editor at once instead of typing it.
+    async function flashSnippet(id, code) {
+        job = { id: id, canceled: false, done: 0, total: 1 };
+        renderTank();
+        showKeys(['flash']);
+        var result = await flashEditor(code);
+        job.done = 1;
+        updateProgress();
+        var finished = job;
+        job = null;
+        var ok = result.ok && (!state.compileAfter || await command(COMPILE));
+        renderTank();
+        var left = result.dropped ? ' ' + result.dropped + ' rows past the editor were left out.' : '';
+        if (!ok) toast('The editor did not take the snippet. Try again once the emulator has started.');
+        else if (state.compileAfter) toast('Flashed and updated. Swaps in at the end of the cycle.' + left);
+        else toast('Flashed. Press Esc then U to update.' + left);
+        return finished;
+    }
+
     // ------------------------------------------------------------------ capture
+
+    // Put text straight into the editor buffer: the display list draws from it, so it shows at
+    // once, and Esc U compiles it. Much faster than typing it key by key. Rows past the editor's
+    // are dropped (returns how many); the byte after the buffer (the end of source) is left alone.
+    function writeEditor(text) {
+        var lines = text.replace(/\r/g, '').split('\n');
+        for (var r = 0; r < layout.rows; r++) {
+            var line = (lines[r] || '').replace(/[^ -~]/g, ' ');
+            for (var c = 0; c < layout.cols; c++) {
+                js7800.Memory.Write(layout.repl_storage + r * layout.cols + c, c < line.length ? line.charCodeAt(c) : 32);
+            }
+        }
+        while (lines.length && lines[lines.length - 1] === '') lines.pop();
+        return Math.max(0, lines.length - layout.rows);
+    }
+
+    // writeEditor, then check the text reads back (the ROM may still be setting up its editor
+    // as it boots) and write again if not. Resolves to { ok, dropped }.
+    async function flashEditor(code) {
+        var want = code.replace(/\r/g, '').split('\n').slice(0, layout.rows)
+            .map(function (l) { return l.replace(/[^ -~]/g, ' ').slice(0, layout.cols).replace(/\s+$/, ''); })
+            .join('\n').replace(/\n+$/, '');
+        var dropped = 0;
+        for (var tries = 0; tries < 4; tries++) {
+            dropped = writeEditor(code);
+            await sleep(300);
+            if (readEditor() === want) return { ok: true, dropped: dropped };
+        }
+        return { ok: false, dropped: dropped };
+    }
 
     function readEditor() {
         var lines = [];
@@ -267,7 +322,7 @@
 
     // ------------------------------------------------------------------ tank
 
-    var state = { tank: loadTank(), editingId: null, mode: 'replace', compileAfter: true };
+    var state = { tank: loadTank(), editingId: null, mode: 'replace', compileAfter: true, flash: false };
 
     function loadTank() {
         try {
@@ -398,6 +453,7 @@
         state.mode = mode;
         $('mode-replace').setAttribute('aria-pressed', String(mode === 'replace'));
         $('mode-cursor').setAttribute('aria-pressed', String(mode === 'cursor'));
+        $('flash-load').disabled = mode !== 'replace'; // a flash replaces the whole editor
     }
 
     function selectTab(name) {
@@ -482,6 +538,7 @@
         $('mode-replace').addEventListener('click', function () { setMode('replace'); });
         $('mode-cursor').addEventListener('click', function () { setMode('cursor'); });
         $('compile-after').addEventListener('change', function (e) { state.compileAfter = e.target.checked; });
+        $('flash-load').addEventListener('change', function (e) { state.flash = e.target.checked; });
         $('tab-tank').addEventListener('click', function () { selectTab('tank'); });
         $('tab-guide').addEventListener('click', function () { selectTab('guide'); });
 
@@ -529,9 +586,73 @@
         document.querySelector('.sidebar').addEventListener('keyup', guard);
     }
 
+    // The translator's "Play on 7800" leaves {title, code} here. Once the cartridge has booted, write
+    // it into the editor and update, so it plays. Meanwhile ask whether to keep a copy in the tank.
+    var BOOT_SETTLE_MS = 1500; // the ROM clears and fills the editor as it starts
+    var handoff = null;
+
+    // The title, or the title with the lowest number after it that no snippet in the tank has.
+    function freeTitle(title) {
+        var taken = {};
+        state.tank.forEach(function (s) { taken[s.title.trim().toLowerCase()] = true; });
+        if (!taken[title.toLowerCase()]) return title;
+        var base = title.replace(/\s+\d+$/, '');
+        for (var n = 2; ; n++) if (!taken[(base + ' ' + n).toLowerCase()]) return base + ' ' + n;
+    }
+
+    function takeHandoff() {
+        var item = null;
+        try {
+            item = JSON.parse(localStorage.getItem(HANDOFF_KEY));
+            localStorage.removeItem(HANDOFF_KEY);
+        } catch (e) { return; }
+        if (!item || typeof item.code !== 'string') return;
+        handoff = { title: String(item.title || 'Translated tune').trim() || 'Translated tune', code: item.code };
+        showStatus('Starting the emulator, then loading "' + handoff.title + '"…');
+        askToKeep(handoff);
+    }
+
+    function askToKeep(item) {
+        var dialog = $('handoff'), name = $('handoff-name');
+        if (!dialog.showModal) return; // no <dialog>: play only, as "No" would
+        name.value = freeTitle(item.title);
+        // js7800 reads keys from the whole document: typing a name must not type into the editor
+        var guard = function (e) {
+            e.stopPropagation();
+            // Enter in the name means add (the form alone would take its first button, "No")
+            if (e.type === 'keydown' && e.key === 'Enter' && e.target === name) { e.preventDefault(); dialog.close('add'); }
+        };
+        dialog.addEventListener('keydown', guard);
+        dialog.addEventListener('keyup', guard);
+        dialog.addEventListener('close', function () {
+            if (dialog.returnValue !== 'add') return; // "No", Esc
+            var title = name.value.trim() || freeTitle(item.title);
+            addSnippet(title, item.code, 'mine');
+            renderTank();
+            selectTab('tank'); // the new snippet at the top of the list says it was added
+        }, { once: true });
+        dialog.returnValue = '';
+        dialog.showModal();
+        name.select();
+    }
+
+    function playHandoff() {
+        if (!handoff || job) return;
+        var item = handoff;
+        handoff = null;
+        flashEditor(item.code).then(function (result) {
+            command(COMPILE).then(function (ok) {
+                if (!ok) return;
+                toast('Loaded "' + item.title + '" and updated. It swaps in at the end of the cycle.' +
+                    (result.dropped ? ' ' + result.dropped + ' rows past the editor were left out.' : ''));
+            });
+        });
+    }
+
     initKeysPopup();
     initGuide();
     initControls();
+    takeHandoff();
     renderTank();
     initEmulator();
 }());

@@ -1,0 +1,3 @@
+{
+  "expect": {"fixedPoint": false, "reason": "the example's 9/8 bar holds 8 eighths; it is padded to whole steps, and the way back writes the padding in bars of 6/8"}
+}

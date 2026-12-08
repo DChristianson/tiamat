@@ -1,0 +1,8 @@
+info: slurs ignored (TIAMAT has no legato) (x2)
+dropped: fermata dropped (it would break the bar grid) [line 14]
+approx: the pickup was moved to the end of the last bar, so each pass ends with it
+dropped: grace notes dropped (x2) [line 11]
+dropped: ornaments (trill) dropped [line 12]
+approx: a partial bar was padded with a rest to a whole step [line 11]
+info: 28 rows: more than the 7800 editor's 24
+--- tiamat -> abc

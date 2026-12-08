@@ -15,6 +15,12 @@ the following, each under its own license.
   notice in `js/stellerator.js.LICENSE.txt`), async-mutex, microevent.ts, screenfull, seedrandom,
   thumbulator.ts, worker-rpc and other npm packages under their own permissive licenses.
 
+## Translator page
+
+- **abcjs** 6.7.3 (`js/abcjs-basic-min.js`), by Paul Rosen and Gregory Dyke: the staff notation on the
+  translator page, and a second reader of ABC in the translator tests. MIT License; the text is in
+  `js/abcjs-basic-min.js.LICENSE.txt`. Source: <https://github.com/paulrosen/abcjs>.
+
 ## Cartridge code
 
 - **`src/a26_elf/vcsLib.h`**, the interface to the ELF cartridge loader on the Atari 2600, from the
@@ -35,6 +41,19 @@ the following, each under its own license.
 - **The Entertainer** is by Scott Joplin (1902, public domain); the arrangement in the examples is
   by Karri.
 - The **Amen break** example is a drum pattern after "Amen, Brother" by The Winstons (1969).
+
+## Test data
+
+- **O'Neill's Music of Ireland** transcriptions in `test/abc/corpus/oneills/`: forty tunes in ABC by
+  the contributors to the O'Neill's Project (1997-2000), from
+  <https://trillian.mit.edu/~jc/music/book/ONeills/_1850/>. GNU General Public License, version 2 or
+  later; the text is in that folder's `COPYING`, and its `NOTICE.md` credits each transcriber. The
+  music (Francis O'Neill, 1903) is in the public domain.
+- **Examples from the ABC 2.1 standard** in `test/abc/standard/`, by Chris Walshaw
+  (<https://abcnotation.com/wiki/abc:standard:v2.1>). Creative Commons
+  Attribution-NonCommercial-ShareAlike 3.0; see that folder's `LICENSE.md`.
+
+The goldens made from these files carry the same licenses. The build does not use them.
 
 ## Fonts
 

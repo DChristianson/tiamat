@@ -1,0 +1,6 @@
+{
+  "expect": {
+    "abcjs": false,
+    "abcjsReason": "an end repeat with no start: the standard allows the last double bar (here) or the start of the tune (abcjs)"
+  }
+}
