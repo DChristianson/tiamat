@@ -186,7 +186,8 @@ holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every R
 github.io only;
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
 script for both the browser and node; `translate.html` (with `site/js/translate.js`) is its two-pane page,
-whose "Play on 7800" hands the program to `tiamat78.js` under the localStorage key `tiamat7800-import`.
+whose "Play on 7800" hands the program to `tiamat78.js` under the localStorage key `tiamat7800-import`;
+that page writes it straight into the emulated editor buffer (`js7800.Memory.Write`) and sends Esc U.
 `make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.

@@ -719,9 +719,12 @@ What the code does where it differs from, or adds to, the plan above.
   3). `read_token` stopped one row before the end of the source buffer. Fixed in the compiler: the
   whole buffer is source, ended by a 0 at `REPL_BUFFER_SIZE` that `repl_init` now writes (it wrote a
   space). `tiamat_test` reads all 32 rows of its grid; `test_14_program_size` has a section on the last row.
-- **The macro tank handoff** uses its own localStorage key, `tiamat7800-import`, holding
-  `{title, code}`. `tiamat78.js` adds it to the tank when the page opens and deletes the key. Writing the
-  tank's own key would replace the example snippets when the tank has never been saved.
+- **Play on 7800** leaves `{title, code}` under its own localStorage key, `tiamat7800-import`.
+  `tiamat78.js` takes it when the page opens: it adds a copy to the macro tank, and once the ROM has
+  booted it writes the program straight into the editor buffer (`js7800.Memory.Write` into
+  `repl_storage`, which the display list draws from), checks it reads back, and sends Esc U. That
+  takes about a second; typing it key by key took 45 for a 23-row tune. Writing the tank's own key
+  would have replaced the example snippets when the tank has never been saved.
 - **Examples** are files that `make site` copies into `build/site/examples/`: `lantern_street.abc`
   (written for the page, and tested in `test/abc/examples/`), Karri's melody, and four `test/tmt`
   programs. The O'Neill's tunes join them in phase 4.

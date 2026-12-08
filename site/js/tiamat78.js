@@ -8,6 +8,9 @@
 //   of emulated RAM with js7800.Memory.Read. Its address comes from
 //   roms/tiamat.a78.json, which `make site` writes from the link map.
 // - Macro tank: snippets kept in localStorage.
+// - Translator handoff: a program from translate.html is written straight into
+//   repl_storage with js7800.Memory.Write once the ROM has booted (the display
+//   list draws from that buffer), then Esc U compiles it.
 (function () {
     'use strict';
 
@@ -62,6 +65,7 @@
     function loadRom() {
         js7800.Events.addListener(new js7800.Events.Listener('onEmulationStarted', function () {
             emulatorReady = true;
+            if (handoff) setTimeout(playHandoff, BOOT_SETTLE_MS);
             showStatus('Running');
         }));
         var xhr = new XMLHttpRequest();
@@ -237,6 +241,21 @@
     }
 
     // ------------------------------------------------------------------ capture
+
+    // Put text straight into the editor buffer: the display list draws from it, so it shows at
+    // once, and Esc U compiles it. Much faster than typing it key by key. Rows past the editor's
+    // are dropped (returns how many); the byte after the buffer (the end of source) is left alone.
+    function writeEditor(text) {
+        var lines = text.replace(/\r/g, '').split('\n');
+        for (var r = 0; r < layout.rows; r++) {
+            var line = (lines[r] || '').replace(/[^ -~]/g, ' ');
+            for (var c = 0; c < layout.cols; c++) {
+                js7800.Memory.Write(layout.repl_storage + r * layout.cols + c, c < line.length ? line.charCodeAt(c) : 32);
+            }
+        }
+        while (lines.length && lines[lines.length - 1] === '') lines.pop();
+        return Math.max(0, lines.length - layout.rows);
+    }
 
     function readEditor() {
         var lines = [];
@@ -530,7 +549,11 @@
         document.querySelector('.sidebar').addEventListener('keyup', guard);
     }
 
-    // The translator's "Play on 7800" leaves {title, code} here: add it to the tank, once.
+    // The translator's "Play on 7800" leaves {title, code} here. Keep a copy in the tank, and once
+    // the cartridge has booted, write it into the editor and update, so it plays.
+    var BOOT_SETTLE_MS = 1500; // the ROM clears and fills the editor as it starts
+    var handoff = null;
+
     function takeHandoff() {
         var item = null;
         try {
@@ -538,10 +561,33 @@
             localStorage.removeItem(HANDOFF_KEY);
         } catch (e) { return; }
         if (!item || typeof item.code !== 'string') return;
-        var title = String(item.title || 'Translated tune');
-        addSnippet(title, item.code, 'mine');
+        handoff = { title: String(item.title || 'Translated tune'), code: item.code };
+        addSnippet(handoff.title, handoff.code, 'mine');
         selectTab('tank');
-        toast('Added "' + title + '" from the translator. Press its play button to type it in.');
+        showStatus('Starting the emulator, then loading "' + handoff.title + '"…');
+    }
+
+    function playHandoff() {
+        if (!handoff || job) return;
+        var item = handoff;
+        handoff = null;
+        var want = function () {
+            return item.code.split('\n').slice(0, layout.rows).map(function (l) { return l.replace(/[^ -~]/g, ' ').slice(0, layout.cols).replace(/\s+$/, ''); })
+                .join('\n').replace(/\n+$/, '');
+        };
+        var attempt = function (tries) {
+            var dropped = writeEditor(item.code);
+            // the ROM may still be setting up its editor: check the text stuck before updating
+            setTimeout(function () {
+                if (readEditor() !== want() && tries > 0) { attempt(tries - 1); return; }
+                command(COMPILE).then(function (ok) {
+                    if (!ok) return;
+                    toast('Loaded "' + item.title + '" and updated. It swaps in at the end of the cycle.' +
+                        (dropped ? ' ' + dropped + ' rows past the editor were left out.' : ''));
+                });
+            }, 300);
+        };
+        attempt(3);
     }
 
     initKeysPopup();
