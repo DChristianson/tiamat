@@ -1,13 +1,14 @@
 include tools.mk
+include emulatorjs.mk
 
 .PHONY: all build check-tools test-golden test-scripts test-abc \
 	build-host build-a26-lib build-a78-lib \
-	build-a26-elf build-a78 build-a26-demos build-tests site \
+	build-a26-elf build-a78 build-a26-demos build-enkidu build-tests site fetch-emulatorjs \
 	clean
 
 all: build
 
-build: build-host build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-tests
+build: build-host build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-enkidu build-tests
 
 build-host:
 	$(MAKE) -C src/c build
@@ -27,6 +28,9 @@ build-a78:
 build-a26-demos:
 	$(MAKE) -C src/a26_demos all
 
+build-enkidu:
+	$(MAKE) -C src/enkidu all
+
 build-tests:
 	$(MAKE) -C src/c test
 
@@ -41,6 +45,9 @@ check-tools:
 	@echo "dasm: $(DASM)"; $(DASM) 2>&1 | head -1
 	@echo "arm-none-eabi-gcc: $(ARM_CC)"; $(ARM_CC) --version | head -1
 	@echo "node: $(NODE)"; $(NODE) --version
+	@echo "curl: $(CURL)"; $(CURL) --version | head -1
+	@echo "unzip: $(UNZIP)"; $(UNZIP) -v | head -1
+	@echo "shasum: $(SHASUM)"; $(SHASUM) --version
 
 HOST_TARGET := $(shell uname -s | tr 'A-Z' 'a-z')_$(shell uname -m)
 
@@ -67,13 +74,37 @@ SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.ab
 	$(foreach T,1262_green_linnet_to 0625_angels_whisper_jw 1160_up_and_down_again_sf,test/abc/corpus/oneills/$(T).abc) \
 	$(foreach T,00_korobeiniki 07_korobeiniki_2ch 02_entertainer 06_amen_break,test/tmt/example_$(T).tmt)
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
-	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26)
+	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26) \
+	build/enkidu/inputtest.nes
 
-site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos
+# EmulatorJS and its FCEUmm cores for the Enkidu page: a release of DChristianson/libretro-fceumm,
+# pinned by URL and SHA-256 in emulatorjs.mk, downloaded once into build/downloads
+EMULATORJS_ZIP := build/downloads/$(notdir $(EMULATORJS_URL))
+EMULATORJS_DIR := build/emulatorjs
+
+$(EMULATORJS_ZIP):
+	$(call require_tool,$(CURL))
+	$(call require_tool,$(SHASUM))
+	@mkdir -p $(dir $@)
+	$(CURL) -fsSL -o $@.part $(EMULATORJS_URL)
+	echo "$(EMULATORJS_SHA256)  $@.part" | $(SHASUM) -a 256 -c -
+	mv $@.part $@
+
+$(EMULATORJS_DIR)/.unpacked: $(EMULATORJS_ZIP)
+	$(call require_tool,$(UNZIP))
+	rm -rf $(EMULATORJS_DIR)
+	mkdir -p $(EMULATORJS_DIR)
+	$(UNZIP) -q $< -d $(EMULATORJS_DIR)
+	touch $@
+
+fetch-emulatorjs: $(EMULATORJS_DIR)/.unpacked
+
+site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-enkidu fetch-emulatorjs
 	rm -rf $(SITE_DIR)
 	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets $(SITE_DIR)/examples
 	cp site/*.html $(SITE_DIR)/
 	cp js/*.js js/*.LICENSE.txt site/js/*.js $(SITE_DIR)/js/
+	cp -R $(EMULATORJS_DIR)/emulatorjs $(SITE_DIR)/js/
 	cp site/css/*.css $(SITE_DIR)/css/
 	cp $(SITE_ROMS) $(SITE_DIR)/roms/
 	cp $(SITE_EXAMPLES) $(SITE_DIR)/examples/

@@ -28,15 +28,16 @@ Status: proposal, not started. Enkidu is the name of the port; the language and 
 | Cartridge board | MMC3 (mapper 4) with 8 KB PRG-RAM at `$6000` (battery optional), 32–64 KB PRG-ROM, 8 KB CHR-ROM font | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
 | Compiler | cc65's `nes` target with a custom `enkidu.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
 
-**Keyboard and paddle can't both be plugged in on real hardware.** Both use the expansion port, and
-the Family BASIC keyboard has no pass-through. FCEUmm also offers only one device on that port at a
-time. So the inputs work like this:
+**Decided (Dec 2026): two NES-port Vaus controllers plus the keyboard.** The Famicom Vaus and the
+keyboard both need the expansion port, which has no pass-through, so the paddles are NES-style Vaus
+controllers on the two controller ports (libretro users 1 and 2) and the keyboard is on the expansion port
+(user 5):
 
-- `global_inputs[0]` and `[1]` come from the Vaus knob when one is detected.
-- Otherwise the d-pad sets them: left/right moves input 0 and up/down moves input 1. Every famiclone
-  has a joypad.
-- An NES-side Vaus on controller port 2 can run alongside the keyboard in emulators. On hardware it
-  shares `$4017` bits with the keyboard, so that combination needs testing before we promise it.
+- `global_inputs[0]` comes from the port-1 Vaus ($4016 D4) and `[1]` from the port-2 Vaus ($4017 D4).
+- Without a Vaus, the d-pad sets them: left/right moves input 0 and up/down moves input 1.
+- The port-2 Vaus shares `$4017` D3/D4 with the keyboard. On hardware a disabled keyboard ($4016 bit 2
+  = 0) reads as 0, so the ROM reads both Vauses with the keyboard disabled, then scans the keyboard.
+  Stock FCEUmm doesn't model that: `FKB_Read` overwrites D1-D4 on every $4017 read (see section 6).
 
 It is not confirmed which keyboard protocol is the more common one on actual famiclones (open question 1).
 
@@ -128,12 +129,27 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
 - It does what `tiamat78.html` does: an embedded emulator, the macro tank, synthetic keystrokes, and a
   capture button that reads the editor buffer from emulated RAM. On top of that, a sample drop zone for
   the 5 drum slots.
-- **Emulator: recommended to fork jsnes**, the way js7800 was forked. It's plain JavaScript and
-  supports MMC3 with PRG-RAM. The fork adds Family BASIC keyboard and Vaus devices, plus RAM read/write
-  for capture and samples.
-  - EmulatorJS (FCEUmm) is more accurate, but its menu of Famicom expansion devices leaves out the
-    keyboards. Using it would mean patching the core and building it to WebAssembly, which needs a new
-    toolchain (Emscripten).
+- **Emulator (decided): EmulatorJS 4.3.0-pre with the FCEUmm core**, built from the fork
+  [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`) and
+  pinned in `emulatorjs.mk` (see CLAUDE.md). Started: `site/enkidu.html` boots `src/enkidu/inputtest.s`, a ROM that shows both
+  Vaus values and the keyboard matrix. Findings:
+  - Ports are set by number with `gameManager.setControllerPortDevice`: Vaus (514) on ports 0 and 1,
+    keyboard (1283) on port 4. The core's menus list neither the keyboard nor a port-0 Vaus.
+  - `fceumm_arkanoid_mode=stelladaptor` makes each Vaus read the analog X of its own port, so the page's
+    two sliders drive them independently through `simulateInput` (indices 16/17). Verified: $62..$F2
+    on each, independently.
+  - "Direct Keyboard Input" (`setKeyboardEnabled`) passes key events on the player element to the core
+    as a libretro keyboard; the page sends synthetic events the same way.
+  - RAM: the core exports `Module.EmulatorJSGetMemoryData("RETRO_MEMORY_SYSTEM_RAM" | "..._SAVE_RAM")`,
+    a live view (SAVE_RAM only with the iNES battery bit set). That is the capture/flash path.
+  - **Why a custom core.** EmulatorJS's fork of libretro-fceumm predates upstream's keyboard support
+    (upstream commit 29a0caf, Sept 2025), so the shipped core has no Family BASIC keyboard. Upstream's
+    `FKB_Read` (`src/input/fkb.c`) also clears $4017 D1-D4 on every read, enabled or not, which hides
+    the port-2 Vaus. The fork is upstream plus EmulatorJS's Makefile change (threads flag, -O3) and an
+    `FKB_Read` fix: $4016 bit 2 is kept in its own latch (FCEUmm's strobe clears `ksmode`, enable bit
+    included, before the ROM reads column 0) and D1-D4 are only driven while it is set. Its CI builds
+    the cores with EmulatorJS/build and RetroArch at the commits that built 4.3.0-pre and Emscripten
+    3.1.74, so Emscripten stays out of this repo. An upstream PR for the fix is still to do.
 - **Look:** an original famiclone-style design. Maroon-and-gold case colors on cream, a chunky 8×8
   pixel font, and a bold slanted wordmark "ENKIDU" with a cartridge-label stripe and a little "8-BIT"
   badge. It won't use Nintendo, Famicom, Dendy or Subor logos or marks. It can become a fourth theme for
@@ -149,7 +165,7 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
    DMC drums.
 4. **Input.** Family BASIC keyboard, then the Vaus and joypad paddles, then the Subor keyboard.
 5. **RAM samples.** The IRQ player and slot replacement.
-6. **The jsnes fork and the web page**, then `make site` integration and docs (an `enkidu.md` that maps
+6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps
    settings to channels).
 
 ## Open questions
@@ -158,8 +174,7 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
    more common on Chinese famiclones)?
 2. **Is the ~15-line loop change in `tiamat.c` acceptable?** Without it, Enkidu is limited to 2
    channels.
-3. **Web emulator:** a jsnes fork (no new tools) or a patched FCEUmm WebAssembly build (needs
-   Emscripten)?
+3. ~~**Web emulator**~~: decided, EmulatorJS with a patched FCEUmm core (needs Emscripten).
 
 ## Sources
 

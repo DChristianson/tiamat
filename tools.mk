@@ -11,6 +11,7 @@
 #   dasm  2.20.x: https://github.com/dasm-assembler/dasm
 #   arm-none-eabi-gcc (with newlib): Arm GNU Toolchain, or Debian/Ubuntu gcc-arm-none-eabi
 #   node  20 or newer: runs the ABC translator tests (scripts/run_abc_tests.mjs). No npm packages.
+#   curl, unzip, shasum: `make site` downloads the pinned EmulatorJS bundle (emulatorjs.mk) with them.
 
 TOOLS_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 -include $(TOOLS_MK_DIR)local.mk
@@ -29,6 +30,9 @@ DASM ?= dasm
 ARM_CC ?= $(call tool_path,$(ARM_BIN),arm-none-eabi-gcc)
 ARM_AR ?= $(call tool_path,$(ARM_BIN),arm-none-eabi-ar)
 NODE ?= node
+CURL ?= curl
+UNZIP ?= unzip
+SHASUM ?= shasum
 
 # $(call require_tool,<command>) as a recipe line: fails with a pointer to the setup notes
 require_tool = @command -v $(1) >/dev/null 2>&1 || { echo "$(1): not found. Install it, or set its location in local.mk (see tools.mk)" >&2; exit 1; }

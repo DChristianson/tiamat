@@ -62,6 +62,8 @@ the CI workflow.
 - `dasm` (`DASM`), 2.20.x.
 - `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
 - `node` (`NODE`), 20 or newer, for `make test-abc`. The translator and its tests use no npm packages.
+- `curl`, `unzip`, `shasum` (`CURL`/`UNZIP`/`SHASUM`), for `make site`'s download of the pinned EmulatorJS
+  bundle (`emulatorjs.mk`). Emscripten is not needed here: the fork's CI builds the cores.
 
 CI (`.github/workflows/build.yml`) builds cc65 and dasm from pinned commits, sets up node with a pinned
 `actions/setup-node`, writes a `local.mk`
@@ -165,6 +167,10 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
+- `src/enkidu/` — the start of Enkidu, the NES/Famicom port (`enkidu_plan.md`). For now only
+  `inputtest.s`, an NROM ROM (ca65/ld65, `nrom.cfg`) that shows two NES-port Vaus values and the
+  Family BASIC keyboard matrix. Its CHR font is the 7800 editor font, converted at build time by
+  `scripts/a78_font_to_chr.py`. `make build-enkidu` writes `build/enkidu/`.
 - `056_korobeiniki/`, `tiuna/`, `study/` — older/experimental assembly demos, sample players, and
   scratch work; not part of the main build graph.
 
@@ -192,6 +198,15 @@ asks whether to add it to the macro tank.
 `make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
+`enkidu.html` (not linked from the nav yet) boots `inputtest.nes` in EmulatorJS 4.3.0-pre with the FCEUmm
+core. Those files are not in this repo: they are a release of the fork
+[DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`: the
+Family BASIC keyboard fix plus `.github/workflows/emulatorjs.yml`, which builds the cores with pinned
+EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
+`make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
+`build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.
+`site/js/enkidu.js` sets the ports (Vaus 514 on 0 and 1, keyboard 1283 on 4), drives the Vaus from two
+sliders through `simulateInput`, and sends synthetic keys.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
 buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets
 straight into that buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in
