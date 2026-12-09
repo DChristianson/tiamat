@@ -33,13 +33,33 @@
 #define SPRITE_BEHIND       0x20    // the text shows through the block
 #define SPRITE_HIDDEN       0xFF
 
-/* the editor's memory: all in the cart's PRG-RAM (see mmc3.cfg) */
+/* Working state lives in the console's 2 KB; the cart's battery-backed PRG-RAM (the CART
+   segment, see mmc3.cfg) holds what may persist: the editor buffer, and the two compiled
+   program buffers, which are only a cache (every compile rewrites them) but don't fit in 2 KB.
+   crt0 doesn't clear CART. */
+#pragma bss-name (push, "CART")
 uint8_t repl_storage[REPL_BUFFER_SIZE + 1];
-uint8_t repl_index[SOURCE_INDEX_SIZE];
 uint8_t progRAM0[MAX_PROGRAM_SIZE];
 uint8_t progRAM1[MAX_PROGRAM_SIZE];
+#pragma bss-name (pop)
+uint8_t repl_index[SOURCE_INDEX_SIZE];
 
-static uint8_t status_rows[2][SCREEN_COLS];
+/* the example library, in PRG bank 0 (example_library.c): only bank_peek can read it */
+extern const char * const example_library[EXAMPLE_LIBRARY_SIZE];
+static const char *example_char;
+
+uint8_t repl_example_open(uint8_t index) {
+    const uint8_t *entry = (const uint8_t *)&example_library[index];
+    example_char = (const char *)(bank_peek(entry) | (bank_peek(entry + 1) << 8));
+    return example_char != NULL;
+}
+
+uint8_t repl_example_next(void) {
+    return bank_peek(example_char++);
+}
+
+/* the status bar is written straight into the NMI's row buffer, slots 2 and 3 */
+#define status_rows ((uint8_t (*)[SCREEN_COLS])(vram_buf + 2 * VRAM_SLOT_COLS))
 
 static uint8_t last_nmi;
 // frames counted over the last main loop pass, and playback ticks not yet run
@@ -51,11 +71,6 @@ static uint8_t region;
 static uint8_t ticks_per_frame = 5;
 static uint8_t tick_phase;
 
-// the driver's period table, rescaled from the NTSC one for this machine (audio_driver.h)
-uint8_t note_period_lo[84];
-uint8_t note_period_hi[84];
-// CPU clock / NTSC clock, times 65536, for each region
-static const uint16_t REGION_CLOCK[3] = { 0, 60880u, 64938u };
 static const char REGION_NAME[3] = { 'N', 'P', 'D' };
 // next row to redraw when no row is marked as changed
 static uint8_t refresh_row;
@@ -282,8 +297,11 @@ static void stage_screen(void) {
         row_status[row] = 0;
         stage_slot(slot, SCREEN_TEXT_ROW + row, repl_storage + row * REPL_BUFFER_COLS);
     }
-    stage_slot(2, SCREEN_STATUS_ROW, status_rows[0]);
-    stage_slot(3, SCREEN_STATUS_ROW + 1, status_rows[1]);
+    // the status rows are already in slots 2 and 3: just their addresses
+    vram_addr_hi[2] = (uint8_t)((NT0 + SCREEN_STATUS_ROW * SCREEN_COLS) >> 8);
+    vram_addr_lo[2] = (uint8_t)(NT0 + SCREEN_STATUS_ROW * SCREEN_COLS);
+    vram_addr_hi[3] = (uint8_t)((NT0 + (SCREEN_STATUS_ROW + 1) * SCREEN_COLS) >> 8);
+    vram_addr_lo[3] = (uint8_t)(NT0 + (SCREEN_STATUS_ROW + 1) * SCREEN_COLS);
     vram_ready = 1;
 }
 
@@ -316,21 +334,11 @@ static void place_cursors(void) {
 /* ------------------------------------------------------------------ audio */
 
 static void init_audio(void) {
-    uint8_t i;
-    uint16_t period;
     region = detect_region();
     if (region != REGION_NTSC) {
         ticks_per_frame = 6;
     }
-    for (i = 0; i < 84; i++) {
-        period = nes_period_lo[i] | (nes_period_hi[i] << 8);
-        if (region != REGION_NTSC) {
-            period = (uint16_t)(((uint32_t)period * REGION_CLOCK[region] + 0x8000u) >> 16);
-        }
-        note_period_lo[i] = (uint8_t)period;
-        note_period_hi[i] = (uint8_t)(period >> 8);
-    }
-    audio_init();
+    audio_init(region);
 }
 
 /* ------------------------------------------------------------------ main loop */
@@ -346,7 +354,8 @@ void main(void)
     reset_compiler_state();
     reset_playback_state();
 
-    repl_load_data(example_library[0]);
+    repl_example_open(0);
+    repl_load_stream(repl_example_next);
     last_nmi = nmi_count;
 
     while (1) {

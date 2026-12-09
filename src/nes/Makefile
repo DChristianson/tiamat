@@ -32,6 +32,9 @@ $(OUTDIR)/audio_tables.inc: ../../scripts/nes_audio_tables.py
 
 $(OUTDIR)/obj/audio_driver.o: $(OUTDIR)/audio_tables.inc
 
+# the example library goes in PRG bank 0 (mmc3.cfg)
+$(OUTDIR)/obj/example_library.o: CFLAGS += --rodata-name EXAMPLES
+
 $(OUTDIR)/inputtest.nes: inputtest.s nrom.cfg $(OUTDIR)/font.chr
 	$(call require_tool,$(CA65))
 	$(call require_tool,$(LD65))

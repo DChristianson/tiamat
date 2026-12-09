@@ -7,16 +7,14 @@
 ;             silent for now
 ;
 ; Drum names on ch0-ch3 play short per-frame sequences (drum_tonal, drum_noise) instead.
-; Pitches come from note_period_lo/hi in RAM: the NTSC table, rescaled by main.c on PAL and
-; Dendy machines. Bends interpolate between neighbouring notes in 1/8 semitones, the envelope
+; Pitches come from the period table for this machine's CPU clock (NTSC, PAL or Dendy), which
+; audio_init picks. Bends interpolate between neighbouring notes in 1/8 semitones, the envelope
 ; is the same as the 2600/7800 drivers' (BASIC_ADSR, ADSR_ATTACK_TICKS, channel_decay_shift),
 ; and the driver advances channel_ticks, as they do.
 
         .export     _update_audio, _clear_audio, _audio_init
-        .export     _nes_period_lo, _nes_period_hi
         .import     _channel_note, _channel_ticks, _channel_decay_shift
         .import     _channel_volume, _channel_bend, _channel_tuning
-        .import     _note_period_lo, _note_period_hi
         .include    "nes.inc"
 
 .ifndef MAX_CHANNELS
@@ -51,6 +49,8 @@ period:     .res 2          ; clock / (16 f): pulse period + 1, twice the triang
 diff:       .res 2
 frac:       .res 1          ; bend within a semitone, in 1/8ths
 kind:       .res 1          ; drum table: 0 = tonal (pulse, triangle), NES_DRUM_COUNT = noise
+period_lo:  .res 2          ; this machine's period table, less 1: (period_lo), y is note y's
+period_hi:  .res 2
 
         .segment "BSS"
 pulse_hi:   .res 2          ; last $4003/$4007 high bits: rewriting them resets the phase (a click)
@@ -60,8 +60,16 @@ tri_gate:   .res 1
         .segment "AUDIO"
 
         .include "audio_tables.inc"
-_nes_period_lo = nes_period_lo
-_nes_period_hi = nes_period_hi
+
+; period tables less 1, by region (REGION_NTSC, REGION_PAL, REGION_DENDY in audio_driver.h)
+region_lo_lo:
+        .byte <(nes_period_ntsc_lo - 1), <(nes_period_pal_lo - 1), <(nes_period_dendy_lo - 1)
+region_lo_hi:
+        .byte >(nes_period_ntsc_lo - 1), >(nes_period_pal_lo - 1), >(nes_period_dendy_lo - 1)
+region_hi_lo:
+        .byte <(nes_period_ntsc_hi - 1), <(nes_period_pal_hi - 1), <(nes_period_dendy_hi - 1)
+region_hi_hi:
+        .byte >(nes_period_ntsc_hi - 1), >(nes_period_pal_hi - 1), >(nes_period_dendy_hi - 1)
 
 ; 2600/7800 envelope: ADSR_ATTACK_TICKS attack steps, then the decay
 adsr:
@@ -98,8 +106,18 @@ drum_frames:
 
 ; ---------------------------------------------------------------- entry points
 
-; void audio_init(void): center the DMC level the samples were encoded from
+; void __fastcall__ audio_init(uint8_t region): pick the period table for this machine and
+; center the DMC level the samples were encoded from
 .proc _audio_init
+        tax
+        lda     region_lo_lo, x
+        sta     period_lo
+        lda     region_lo_hi, x
+        sta     period_lo + 1
+        lda     region_hi_lo, x
+        sta     period_hi
+        lda     region_hi_hi, x
+        sta     period_hi + 1
         lda     #NES_DMC_START_LEVEL
         sta     DMC_RAW
         lda     #0
@@ -363,20 +381,20 @@ silent:
 @in_range:
         sta     note
         tay
-        lda     _note_period_lo - 1, y
+        lda     (period_lo), y
         sta     period
-        lda     _note_period_hi - 1, y
+        lda     (period_hi), y
         sta     period + 1
-        ldy     frac
+        lda     frac
         beq     @done
         ; move frac/8 of the way to the next note: period -= (P[n] - P[n+1]) * frac / 8
-        ldy     note                    ; P[n+1] is at index n
+        iny
         sec
         lda     period
-        sbc     _note_period_lo, y
+        sbc     (period_lo), y
         sta     diff
         lda     period + 1
-        sbc     _note_period_hi, y
+        sbc     (period_hi), y
         sta     diff + 1
         lda     #0
         sta     note                    ; product, low byte (note is free now)
@@ -412,9 +430,9 @@ silent:
 ; note = a note 1..84: period = its unbent period
 .proc plain_period
         ldy     note
-        lda     _note_period_lo - 1, y
+        lda     (period_lo), y
         sta     period
-        lda     _note_period_hi - 1, y
+        lda     (period_hi), y
         sta     period + 1
         rts
 .endproc

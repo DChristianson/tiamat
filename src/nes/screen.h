@@ -29,6 +29,9 @@ extern uint8_t nmi_count;
 /* sprite page, copied to OAM every NMI: 64 x (y, tile, attributes, x) */
 extern uint8_t oam[256];
 
+/* the byte at addr in the example bank (PRG bank 0, mapped at $8000 for the read) */
+uint8_t __fastcall__ bank_peek(const void *addr);
+
 /* joypad 1 (or a Famicom expansion joypad): A B Select Start Up Down Left Right, bits 7..0 */
 uint8_t read_joypad(void);
 

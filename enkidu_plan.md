@@ -25,7 +25,7 @@ Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio
 | Console | Famicom-compatible (the 15-pin expansion port), NTSC and Dendy timing | Famiclones copy the Famicom expansion port, not the NES one. Dendy is the most common famiclone family |
 | Keyboard | Family BASIC keyboard protocol first, Subor protocol as a second driver | Both are documented. libretro FCEUmm implements both, Family BASIC as `RETRO_DEVICE_FC_FKB` and Subor as `RETRO_DEVICE_FC_SUBORKB` |
 | Paddle | Arkanoid Vaus controller, with the joypad as a fallback | Explained below |
-| Cartridge board | MMC3 (mapper 4) with 8 KB PRG-RAM at `$6000` (battery optional), 32–64 KB PRG-ROM, 8 KB CHR-ROM font | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
+| Cartridge board | **Decided (Dec 2026): TNROM**, Nintendo's Famicom MMC3 board (mapper 4): 128 KB PRG-ROM (it allows up to 512 KB), 8 KB CHR-ROM font, 8 KB battery-backed PRG-RAM at `$6000`. TKROM, the NES equivalent, needs 128 KB of CHR-ROM | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
 | Compiler | cc65's `nes` target with a custom `mmc3.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
 
 **Decided (Dec 2026): two NES-port Vaus controllers plus the keyboard.** The Famicom Vaus and the
@@ -102,17 +102,16 @@ can't read the `$6000` RAM.
   and the NMI copies at most 1–2 rows per frame to video memory. The cursor is a sprite.
 - **Status bar:** the frontend lays it out again for 5 notes, the memory status, the paddles and the
   run rate.
-- **8 KB PRG-RAM budget:**
+- **RAM (decided Dec 2026): working state in the console's 2 KB, the battery-backed 8 KB for what
+  persists.** As built:
 
-| Item | Size |
-|---|---|
-| Editor buffer and source index | about 1 KB |
-| 2 × `MAX_PROGRAM_SIZE` (1024 if the budget holds) | 2 KB |
-| Activation stack (5 × 8 frames) | about 360 B |
-| BSS and C stack | about 0.5 KB |
-| RAM samples | the remaining 3–4 KB |
-
-Zero page, the hardware stack and the sprite page stay in internal RAM.
+| RAM | Holds | Used | Free |
+|---|---|---|---|
+| Zero page | cc65 runtime, driver and NMI variables | 46 B | 210 B |
+| `$0100–$0187` | the NMI's row buffer (the CPU stack grows down from `$01FF`; measured 22 B) | 136 B | – |
+| `$0200` | sprite page | 256 B | – |
+| `$0300–$07FF` | DATA, BSS (playback stack 360 B, source index, editor and player state), parse stack and tree, C stack (128 B, measured 29 B) | 1,149 B | 131 B |
+| PRG-RAM `$6000–$7FFF` (battery) | editor buffer 769 B; 2 × `MAX_PROGRAM_SIZE`, a cache every compile rewrites (they don't fit in 2 KB) | 1,793 B | 6,399 B for a user library and RAM samples |
 
 ## 5. Repo layout and build
 
@@ -180,9 +179,12 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
    *Done (Dec 2026):* `build/nes/enkidu.nes` (5 channels since phase 1). Tested in
    EmulatorJS/FCEUmm (headless Chrome): boots into Korobeiniki; A compiles, B plays with the playback
    cursors moving and the notes in the status bar; Select steps through the examples. The editor
-   buffer shows up in the core's SAVE_RAM (battery bit set). ROM space is tight: code and data fill
+   buffer shows up in the core's SAVE_RAM (battery bit set). ROM space was tight: code and data filled
    all but 490 bytes of the 28 KB at `$8000-$EFFF`, plus 3.8 KB free in the fixed `$F000` area, so the audio
-   driver (phase 3) will need a larger PRG-ROM with bank switching.
+   driver (phase 3) needed a larger PRG-ROM with bank switching. Now TNROM at 128 KB: the example
+   library moved to bank 0, and banks 1-11 (88 KB) are free for data. C code stays in the linear
+   32 KB (about 1.6 KB free below `$F000`, 0.9 KB in the fixed top); banking code would need
+   trampolines.
 3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
    DMC drums.
    *Done (Dec 2026):* `src/nes/audio_driver.s`. Drum names on ch0-ch3 play short note or noise

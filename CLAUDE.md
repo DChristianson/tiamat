@@ -173,9 +173,15 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
 - `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, with 5
-  channels (`MAX_CHANNELS=5`): an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
-  8 KB PRG-RAM at `$6000`) built with cc65's `nes` target against `libtiamat.a` from
-  `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`). `main.c` stages two
+  channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,
+  8 KB CHR, 8 KB battery-backed PRG-RAM at `$6000`) built with cc65's `nes` target against
+  `libtiamat.a` from `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`,
+  `REPL_EXAMPLE_LOADER`). The code sees PRG banks 12-15 as one linear 32 KB; banks 0-11 are data,
+  read through `bank_peek` (`nmi.s`), which maps one at `$8000` for a moment, so the NMI and
+  `bank_peek` live in `HICODE` above `$A000` (link-time asserts). Bank 0 holds the example library,
+  read by `repl_example_open`/`repl_example_next` (`main.c`). Working state stays in the console's
+  2 KB; the battery-backed PRG-RAM holds only the `CART` segment (editor buffer, and the two
+  compiled program buffers as a cache), which crt0 doesn't clear. `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
   (`nmi.s`) copies them to the nametable; cursors are sprites. The joypad stands in for the
   keyboard (d-pad = arrows, A = Esc U, B = Esc P, Select = next example). `audio_driver.s` plays the
@@ -183,7 +189,7 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`
   (`build/nes/audio_tables.inc`). At boot `detect_region` (`nmi.s`) times a frame to tell NTSC, PAL
   and Dendy apart: `main.c` rescales the period table for the CPU clock and, at 50 Hz, runs 6
-  playback ticks every 5 frames. Driver, samples and startup live in the fixed `$F000` bank.
+  playback ticks every 5 frames. Driver, samples and startup live in the fixed `$F000` area.
   `example_library.c` is the
   7800 library reflowed to 31 columns. `inputtest.s` is an NROM ROM (ca65/ld65, `nrom.cfg`) that
   shows two NES-port Vaus values and the Family BASIC keyboard matrix. The CHR font is the 7800

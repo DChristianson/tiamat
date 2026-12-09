@@ -7,13 +7,14 @@
 
         .export     nmi, irq
         .export     _vram_buf, _vram_addr_hi, _vram_addr_lo, _vram_ready, _nmi_count
-        .export     _oam, _read_joypad, _detect_region
+        .export     _oam, _read_joypad, _detect_region, _bank_peek
         .include    "nes.inc"
 
         .zeropage
 _nmi_count:     .res 1
 _vram_ready:    .res 1
 pad_bits:       .res 1
+peek_ptr:       .res 2
 loop_count:     .res 2
 
         .segment "OAM"
@@ -24,7 +25,8 @@ _vram_buf:      .res VRAM_SLOTS * VRAM_SLOT_COLS
 _vram_addr_hi:  .res VRAM_SLOTS
 _vram_addr_lo:  .res VRAM_SLOTS
 
-        .code
+; The NMI and bank_peek must not be in $8000-$9FFF, which bank_peek switches out (mmc3.cfg)
+        .segment "HICODE"
 
 nmi:
         pha
@@ -71,6 +73,29 @@ nmi:
         pla
 irq:
         rti
+
+; uint8_t __fastcall__ bank_peek(const void *addr): the byte at addr ($8000-$9FFF) in the
+; example bank. Maps it at $8000, reads, and maps the code's bank back.
+.proc _bank_peek
+        sta     peek_ptr
+        stx     peek_ptr + 1
+        lda     #6                      ; R6: the $8000 bank
+        sta     MMC3_BANK_SELECT
+        lda     #EXAMPLES_BANK
+        sta     MMC3_BANK_DATA
+        ldy     #0
+        lda     (peek_ptr), y
+        tay
+        lda     #6
+        sta     MMC3_BANK_SELECT
+        lda     #PRG_BANK_8000
+        sta     MMC3_BANK_DATA
+        tya
+        ldx     #0
+        rts
+.endproc
+.assert nmi >= $A000, lderror, "the NMI must not be in the bank bank_peek switches out"
+.assert _bank_peek >= $A000, lderror, "bank_peek must not be in the bank it switches out"
 
 ; uint8_t read_joypad(void): A B Select Start Up Down Left Right in bits 7..0.
 ; D0 is the NES joypad, D1 a Famicom expansion-port joypad; either counts.
