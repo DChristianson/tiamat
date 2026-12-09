@@ -183,8 +183,12 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   2 KB; the battery-backed PRG-RAM holds only the `CART` segment (editor buffer, and the two
   compiled program buffers as a cache), which crt0 doesn't clear. `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
-  (`nmi.s`) copies them to the nametable; cursors are sprites. The joypad stands in for the
-  keyboard (d-pad = arrows, A = Esc U, B = Esc P, Select = next example). `audio_driver.s` plays the
+  (`nmi.s`) copies them to the nametable; cursors are sprites. Typing is on the Family
+  BASIC keyboard: `kbd_scan.s` scans the matrix (and tells whether a keyboard answers) and
+  `keyboard.c` maps it to editor keys (JIS shift legends, CTR+2 = `@` and CTR+- = `_`, F1 compile,
+  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The joypad also works (d-pad = arrows,
+  A = Esc U, B = Esc P, Select = next example); it is read until two reads agree, as DMC fetches
+  can corrupt it. `audio_driver.s` plays the
   channels on the APU (ch0-1 pulse, ch2 triangle, ch3 noise, ch4 DMC drums); its period table and
   DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`
   (`build/nes/audio_tables.inc`). At boot `detect_region` (`nmi.s`) times a frame to tell NTSC, PAL
@@ -229,7 +233,10 @@ Family BASIC keyboard fix plus `.github/workflows/emulatorjs.yml`, which builds 
 EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
 `make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
 `build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.
-`site/js/enkidu.js` sets the ports (joypad 1 on 0, Vaus 514 on 1, keyboard 1283 on 4), drives the joypad
+`site/js/enkidu.js` sets the ports (joypad 1 on 0, Vaus 514 on 1, keyboard 1283 on 4). FCEUmm maps PC keys
+to Family BASIC keys by position (no browser key presses `@`, `_` or GRPH; Backspace is STOP), so the page
+catches typing on the player and taps, for each character (`event.key`), the Family BASIC keys that type it
+(`FBK`/`CHARS`); the Send box types through the same taps. It drives the joypad
 from on-page buttons through `simulateInput`, and sends synthetic keys. The editor reads only the joypad
 so far; the Vaus sliders are hidden until it reads them.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor

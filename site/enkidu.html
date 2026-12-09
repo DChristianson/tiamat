@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enkidu</title>
-    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the editor in EmulatorJS (FCEUmm), playing on the APU, with the joypad standing in for the keyboard.">
+    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the editor in EmulatorJS (FCEUmm), playing on the APU, typed on the Family BASIC keyboard.">
     <link rel="icon" href="assets/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -187,6 +187,8 @@
             </div>
 
             <div class="keyline">
+                <span>Click the screen and type.</span>
+                <span>·</span>
                 <span id="status">Preparing emulator…</span>
             </div>
         </section>
@@ -194,15 +196,27 @@
         <aside class="sidebar" aria-label="Input setup">
             <h2>Editor</h2>
             <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
-                and five channels (two pulses, triangle, noise and DMC drums), and it reads only the joypad: the arrows move the cursor, A compiles
-                the buffer, B plays it (the colored blocks are each channel's playback position) and
-                Select loads the next example. The status bar shows the buffer, the mode flags
-                (Update/Error, Play/Swap, Insert/Overwrite), memory use and each channel's note.</p>
+                and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
+                the page turns each character into the Family BASIC keys that type it. The joypad buttons
+                still work: the arrows move the cursor, A compiles, B plays (the colored blocks are each
+                channel's playback position) and Select loads the next example. The status bar shows the
+                buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, K when the
+                keyboard answers, and each channel's note.</p>
+            <table>
+                <tbody>
+                    <tr><th scope="row">F1</th><td>Compile (Esc U)</td></tr>
+                    <tr><th scope="row">F2</th><td>Play/pause (Esc P)</td></tr>
+                    <tr><th scope="row">F3</th><td>Load an example (Esc L, then 0-9)</td></tr>
+                    <tr><th scope="row">Esc</th><td>Then a command: U, P, I(nsert/overwrite), D(elete line), C(lear), L(oad)</td></tr>
+                    <tr><th scope="row">Insert</th><td>Insert/overwrite</td></tr>
+                    <tr><th scope="row">Backspace, Delete</th><td>Delete back, forward</td></tr>
+                </tbody>
+            </table>
             <table>
                 <tbody>
                     <tr><th scope="row">NES port 1</th><td>Joypad, the buttons below the screen</td><td class="state" id="port-0">…</td></tr>
                     <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus (not read yet)</td><td class="state" id="port-1">…</td></tr>
-                    <tr><th scope="row">Expansion</th><td>Family BASIC keyboard (not read yet)</td><td class="state" id="port-4">…</td></tr>
+                    <tr><th scope="row">Expansion</th><td>Family BASIC keyboard</td><td class="state" id="port-4">…</td></tr>
                 </tbody>
             </table>
             <p>The core is FCEUmm built from
@@ -210,10 +224,9 @@
                 the keyboard off $4017 while the ROM has it disabled, so Vaus 2 and the keyboard can be
                 read in the same frame, as on hardware.</p>
             <h2>Send keys</h2>
-            <p>Types text as synthetic key events, the way the macro tank will. Letters, digits, space and
-                Enter (as a line break) are sent to the keyboard, which the editor doesn't read yet.</p>
+            <p>Types text the way the macro tank will, through the same keys as typing on the screen.</p>
             <div class="type-box">
-                <input id="type-text" value="abc 123" autocomplete="off" spellcheck="false" aria-label="Text to send">
+                <input id="type-text" value="ch2: [c3 g3]@2 ~" autocomplete="off" spellcheck="false" aria-label="Text to send">
                 <button class="btn px" id="type-send">Send</button>
             </div>
             <p id="last-keys"></p>

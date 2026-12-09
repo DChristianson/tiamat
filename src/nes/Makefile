@@ -13,8 +13,8 @@ include config.mk
 CFLAGS  := -O -t nes -I . -I ../c $(NES_DFLAGS)
 ASFLAGS := -t nes -I . -I ../c -I $(OUTDIR) --bin-include-dir $(OUTDIR) $(NES_DFLAGS)
 
-TIAMAT_C := main.c example_library.c
-TIAMAT_S := crt0.s nmi.s audio_driver.s
+TIAMAT_C := main.c example_library.c keyboard.c
+TIAMAT_S := crt0.s nmi.s audio_driver.s kbd_scan.s
 TIAMAT_OBJS := $(patsubst %.c,$(OUTDIR)/obj/%.o,$(TIAMAT_C)) $(patsubst %.s,$(OUTDIR)/obj/%.o,$(TIAMAT_S))
 LIB := $(LIBDIR)/libtiamat.a
 
@@ -41,7 +41,7 @@ $(OUTDIR)/inputtest.nes: inputtest.s nrom.cfg $(OUTDIR)/font.chr
 	$(CA65) -t nes --bin-include-dir $(OUTDIR) -l $(OUTDIR)/inputtest.lst -o $(OUTDIR)/inputtest.o $<
 	$(LD65) -C nrom.cfg -m $(OUTDIR)/inputtest.map -Ln $(OUTDIR)/inputtest.sym -o $@ $(OUTDIR)/inputtest.o
 
-$(OUTDIR)/obj/%.o: %.c config.mk screen.h audio_driver.h
+$(OUTDIR)/obj/%.o: %.c config.mk screen.h audio_driver.h input.h
 	$(call require_tool,$(CL65))
 	@mkdir -p $(dir $@)
 	$(CL65) -c $(CFLAGS) -l $(OUTDIR)/obj/$*.lst -o $@ $<

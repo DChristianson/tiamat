@@ -152,7 +152,9 @@ can't read the `$6000` RAM.
     included, before the ROM reads column 0) and D1-D4 are only driven while it is set. Its CI builds
     the cores with EmulatorJS/build and RetroArch at the commits that built 4.3.0-pre and Emscripten
     3.1.74, so Emscripten stays out of this repo. An upstream PR for the fix is still to do.
-  - **To do: key remapping.** FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
+  - **Key remapping (done, Dec 2026):** `enkidu.js` catches typing on the player and taps the Family
+    BASIC keys for each character; `@` and `_`, which no browser key reaches, are CTR+2 and CTR+- in
+    the ROM. Earlier note: FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
     `src/drivers/libretro/libretro.c`), which does not fit a PC keyboard well. Examples: `@` is bound
     to `RETROK_TILDE`, which a browser probably never sends (it sends Backquote); `_` is Right Alt, KANA
     is Insert, GRPH is Left Alt, and CLR/INS/DEL are Delete/End/Page Down. The page needs its own
@@ -195,6 +197,10 @@ can't read the `$6000` RAM.
    the tempo at 50 Hz. Also fixed in the core: a channel with no program kept the last program's
    note after a swap (on the 7800 too).
 4. **Input.** Family BASIC keyboard, then the Vaus and joypad paddles, then the Subor keyboard.
+   *Family BASIC keyboard done (Dec 2026):* `kbd_scan.s` and `keyboard.c`; the page remaps typing (section
+   6). Under FCEUmm, Lode Runner's keyless-row detection made the next scan miss row 0's D1/D2 (RETURN,
+   F8), so the ROM instead treats "every key held" as no keyboard. The joypad is read until two reads
+   agree (DMC fetches). The Vaus, joypad paddles and the Subor keyboard are still to do.
 5. **RAM samples.** The IRQ player and slot replacement.
 6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps
    settings to channels).

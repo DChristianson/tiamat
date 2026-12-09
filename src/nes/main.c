@@ -1,5 +1,5 @@
 /* Enkidu: the TIAMAT editor on NES/Famicom hardware, playing on the APU (audio_driver.s).
-   The joypad stands in for the keyboard:
+   Typing is on the Family BASIC keyboard (keyboard.c); the joypad works too:
 
      D-pad   move the cursor (held, it repeats)
      A       Esc U: compile the buffer (it plays once it compiles, if playing)
@@ -11,6 +11,7 @@
 #include "notes.h"
 #include "screen.h"
 #include "audio_driver.h"
+#include "input.h"
 
 #if REPL_VIEWPORT_ROWS != REPL_BUFFER_ROWS
 #error "the Enkidu screen shows the whole buffer: no viewport scrolling yet"
@@ -103,7 +104,7 @@ uint8_t randbyte(void) {
 
 /* ------------------------------------------------------------------ input */
 
-static void push_key(uint8_t key) {
+void push_key(uint8_t key) {
     uint8_t next = (key_tail + 1) & (sizeof(key_queue) - 1);
     if (next != key_head) {   // full: drop it
         key_queue[key_tail] = key;
@@ -121,7 +122,7 @@ static uint8_t pop_key(void) {
     return key;
 }
 
-static void push_command(uint8_t command) {
+void push_command(uint8_t command) {
     push_key(KEY_ESCAPE);
     push_key(command);
 }
@@ -221,6 +222,9 @@ static void live_status(void) {
     col++;
     row[col++] = HEX[global_inputs[1] >> 4];
     row[col++] = HEX[global_inputs[1] & 0x0f];
+
+    // keyboard attached
+    row[23] = keyboard_present ? 'K' : '.';
 
     // region (NTSC, PAL, Dendy) and run rate ('!' = last pass took more than one frame)
     row[SCREEN_COLS - 3] = REGION_NAME[region];
@@ -424,6 +428,7 @@ void main(void)
             tick_phase = 0;
         }
 
+        poll_keyboard();
         poll_joypad();
     }
 }

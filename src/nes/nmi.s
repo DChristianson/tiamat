@@ -14,6 +14,7 @@
 _nmi_count:     .res 1
 _vram_ready:    .res 1
 pad_bits:       .res 1
+pad_last:       .res 1
 peek_ptr:       .res 2
 loop_count:     .res 2
 
@@ -98,9 +99,19 @@ irq:
 .assert _bank_peek >= $A000, lderror, "bank_peek must not be in the bank it switches out"
 
 ; uint8_t read_joypad(void): A B Select Start Up Down Left Right in bits 7..0.
-; D0 is the NES joypad, D1 a Famicom expansion-port joypad; either counts.
-; (Nothing plays DMC samples yet, so a single read is safe.)
+; D0 is the NES joypad, D1 a Famicom expansion-port joypad; either counts. A DMC sample fetch
+; during a read can clock the joypad an extra time and lose a bit, so it reads until two reads
+; agree.
 .proc _read_joypad
+        jsr     read_once
+@again:
+        sta     pad_last
+        jsr     read_once
+        cmp     pad_last
+        bne     @again
+        ldx     #0
+        rts
+read_once:
         lda     #1
         sta     JOY1
         sta     pad_bits                ; the 1 shifts out after 8 bits
@@ -113,7 +124,6 @@ irq:
         rol     pad_bits
         bcc     @bit
         lda     pad_bits
-        ldx     #0
         rts
 .endproc
 
