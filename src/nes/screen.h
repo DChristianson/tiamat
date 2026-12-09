@@ -32,8 +32,17 @@ extern uint8_t oam[256];
 /* the byte at addr in the example bank (PRG bank 0, mapped at $8000 for the read) */
 uint8_t __fastcall__ bank_peek(const void *addr);
 
-/* joypad 1 (or a Famicom expansion joypad): A B Select Start Up Down Left Right, bits 7..0 */
-uint8_t read_joypad(void);
+/* joypad 1 (or a Famicom expansion joypad): A B Select Start Up Down Left Right, bits 7..0.
+   Also reads an Arkanoid Vaus on each NES port into vaus[0] and vaus[1]: about $62..$F2, or
+   $FF for a port without one (nmi.s) */
+uint8_t read_controllers(void);
+extern uint8_t vaus[2];
+#pragma zpsym("vaus")
+
+/* sets global_inputs[i] from a Vaus on NES port i+1, if it has one, and returns the d-pad bits
+   those paddles no longer take (PAD_LEFT | PAD_RIGHT for port 1, PAD_UP | PAD_DOWN for port 2).
+   Call it after read_controllers */
+uint8_t read_vaus(void);
 
 #define PAD_A       0x80
 #define PAD_B       0x40

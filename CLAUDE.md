@@ -186,10 +186,11 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   (`nmi.s`) copies them to the nametable; cursors are sprites. Typing is on the Family
   BASIC keyboard: `kbd_scan.s` scans the matrix (and tells whether a keyboard answers) and
   `keyboard.c` maps it to editor keys (JIS shift legends, CTR+2 = `@` and CTR+- = `_`, F1 compile,
-  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The joypad's d-pad steers the paddles
-  (left/right `p0`, up/down `p1`, 0-31, until a Vaus driver reads them) and A = Esc U, B = Esc P,
-  Select = next example; it is read until two reads agree, as DMC fetches
-  can corrupt it. `audio_driver.s` plays the
+  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The paddles `p0`/`p1` (0-31) come from an
+  Arkanoid Vaus on NES port 1/2 (`read_controllers`/`read_vaus` in `nmi.s`; the fire button is
+  ignored); a port without one leaves its paddle to the joypad's d-pad (left/right `p0`, up/down
+  `p1`). The joypad's A = Esc U, B = Esc P, Select = next example. The controllers are read until
+  two reads agree, as DMC fetches can corrupt a read. `audio_driver.s` plays the
   channels on the APU (ch0-1 pulse, ch2 triangle, ch3 noise, ch4 DMC drums); its period table and
   DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`
   (`build/nes/audio_tables.inc`). At boot `detect_region` (`nmi.s`) times a frame to tell NTSC, PAL
@@ -234,12 +235,12 @@ Family BASIC keyboard fix plus `.github/workflows/emulatorjs.yml`, which builds 
 EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
 `make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
 `build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.
-`site/js/enkidu.js` sets the ports (joypad 1 on 0, Vaus 514 on 1, keyboard 1283 on 4). FCEUmm maps PC keys
+`site/js/enkidu.js` sets the ports (Vaus 514 on 0 and 1, keyboard 1283 on 4; a setting swaps port 0 for
+joypad 1). FCEUmm maps PC keys
 to Family BASIC keys by position (no browser key presses `@`, `_` or GRPH; Backspace is STOP), so the page
 catches typing on the player and taps, for each character (`event.key`), the Family BASIC keys that type it
-(`FBK`/`CHARS`); the Send box types through the same taps. It drives the joypad
-from on-page buttons through `simulateInput`, and sends synthetic keys. The editor reads only the joypad
-so far; the Vaus sliders are hidden until it reads them.
+(`FBK`/`CHARS`); the Send box types through the same taps. Its sliders drive the Vaus
+controllers and its buttons the joypad, through `simulateInput`, and it sends synthetic keys.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
 buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets
 straight into that buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in

@@ -2,14 +2,14 @@
 //
 // - Ports (libretro numbering): 0 and 1 are the NES controller ports, 4 the Famicom expansion port.
 //   Port 4 has the Family BASIC keyboard (RETRO_DEVICE_FC_FKB = 1283), the editor's keyboard
-//   (src/nes/keyboard.c). Port 0 has a joypad (RETRO_DEVICE_JOYPAD = 1), driven by the page's
-//   buttons through simulateInput (retropad indices: 0 = B, 2 = Select, 4-7 = Up Down Left Right,
-//   8 = A). Port 1 has an Arkanoid Vaus (RETRO_DEVICE_ARKANOID = 514), which the editor doesn't
-//   read yet. The core takes devices by number: its port menu lists neither the keyboard nor a
+//   (src/nes/keyboard.c). Ports 0 and 1 have Arkanoid Vaus controllers (RETRO_DEVICE_ARKANOID =
+//   514), the paddles p0 and p1. The NES port 1 setting swaps port 0 for a joypad
+//   (RETRO_DEVICE_JOYPAD = 1), driven by the page's buttons through simulateInput (retropad
+//   indices: 0 = B, 2 = Select, 4-7 = Up Down Left Right, 8 = A); the editor then steers p0 with
+//   the d-pad. The core takes devices by number: its port menu lists neither the keyboard nor a
 //   Vaus on port 0.
 // - Paddles: in FCEUmm's "stelladaptor" Arkanoid mode each Vaus reads the analog X of its own
-//   port (simulateInput index 16 = X+, 17 = X-, each 0..0x7fff). The sliders are hidden until the
-//   editor reads the Vaus; slider p1 drives port 1, and p0 will need port 0 back as a Vaus.
+//   port (simulateInput index 16 = X+, 17 = X-, each 0..0x7fff), so each slider drives its own.
 // - Keyboard: with "Direct Keyboard Input" on, EmulatorJS passes key events on its player element
 //   to the core as a libretro keyboard instead of mapping them to joypad buttons. Synthetic
 //   events dispatched on that element take the same path. FCEUmm maps PC keys to the Family BASIC
@@ -24,7 +24,7 @@
     var DEVICE_ARKANOID = 514;
     var DEVICE_FC_FKB = 1283;
     var PORTS = [
-        { port: 0, device: DEVICE_JOYPAD, name: 'joypad' },
+        { port: 0, device: DEVICE_ARKANOID, name: 'Vaus' },
         { port: 1, device: DEVICE_ARKANOID, name: 'Vaus' },
         { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
     ];
@@ -67,6 +67,7 @@
                 gm.setControllerPortDevice(p.port, p.device);
                 $('port-' + p.port).textContent = p.name + ' (' + p.device + ')';
             });
+            showPort0();
             sendPaddles();
             showStatus('Running');
         } catch (e) {
@@ -174,6 +175,31 @@
             window.addEventListener('touchend', release, true);
             slider.addEventListener('change', release);
         });
+    }
+
+    // ------------------------------------------------------------------ NES port 1
+
+    // Port 0 holds a Vaus (slider p0) or a joypad (the buttons); the page shows the one plugged in.
+    function showPort0() {
+        var vaus = PORTS[0].device === DEVICE_ARKANOID;
+        $('paddle0-wheel').hidden = !vaus;
+        $('joypad').hidden = vaus;
+        $('port0-device').value = String(PORTS[0].device);
+    }
+
+    function initPort0() {
+        $('port0-device').addEventListener('change', function (e) {
+            var device = Number(e.target.value);
+            PORTS[0].device = device;
+            PORTS[0].name = device === DEVICE_ARKANOID ? 'Vaus' : 'joypad';
+            options['controller-port-device-p1'] = String(device);
+            showPort0();
+            if (!emulator) return;
+            emulator.gameManager.setControllerPortDevice(0, device);
+            $('port-0').textContent = PORTS[0].name + ' (' + device + ')';
+            sendPaddle(0);
+        });
+        showPort0();
     }
 
     // ------------------------------------------------------------------ joypad
@@ -313,6 +339,7 @@
     });
 
     initPaddles();
+    initPort0();
     initJoypad();
     loadEmulator();
 })();

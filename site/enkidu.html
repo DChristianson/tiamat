@@ -156,9 +156,9 @@
                     <div id="game"></div>
                 </div>
                 <!-- Arkanoid Vaus controllers = p0/p1. Each slider drives the analog X of its own port
-                     (FCEUmm's "stelladaptor" Arkanoid mode). Hidden until the editor reads the Vaus. -->
-                <div class="wheels" role="group" aria-label="Vaus paddles" hidden>
-                    <div class="wheel">
+                     (FCEUmm's "stelladaptor" Arkanoid mode). p0 is hidden while NES port 1 has a joypad. -->
+                <div class="wheels" role="group" aria-label="Vaus paddles">
+                    <div class="wheel" id="paddle0-wheel">
                         <label for="paddle0">p0</label>
                         <input type="range" id="paddle0" min="0" max="1000" value="500">
                         <output id="paddle0-value" for="paddle0">500</output>
@@ -175,8 +175,8 @@
                 </div>
             </div>
 
-            <!-- joypad on NES port 1; data-pad is the retropad button index -->
-            <div class="pad" role="group" aria-label="Joypad">
+            <!-- joypad, when NES port 1 has one; data-pad is the retropad button index -->
+            <div class="pad" id="joypad" role="group" aria-label="Joypad" hidden>
                 <button class="btn px dpad" data-pad="6" aria-pressed="false" title="Left: p0 down">&larr; p0</button>
                 <button class="btn px dpad" data-pad="7" aria-pressed="false" title="Right: p0 up">p0 &rarr;</button>
                 <button class="btn px dpad" data-pad="5" aria-pressed="false" title="Down: p1 down">&darr; p1</button>
@@ -197,10 +197,11 @@
             <h2>Editor</h2>
             <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
                 and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
-                the page turns each character into the Family BASIC keys that type it. The joypad buttons
-                still work: the d-pad steers the paddles (left/right p0, up/down p1, 0-31), A compiles,
-                B plays (the colored blocks are each channel's playback position) and Select loads the
-                next example. The status bar shows the
+                the page turns each character into the Family BASIC keys that type it. The sliders are
+                two Arkanoid Vaus controllers, the paddles p0 and p1 (0-31). Switch NES port 1 to a
+                joypad for buttons: its d-pad steers p0 (left/right), A compiles, B plays (the colored
+                blocks are each channel's playback position) and Select loads the next example.
+                The status bar shows the
                 buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, K when the
                 keyboard answers, and each channel's note.</p>
             <table>
@@ -215,8 +216,11 @@
             </table>
             <table>
                 <tbody>
-                    <tr><th scope="row">NES port 1</th><td>Joypad, the buttons below the screen</td><td class="state" id="port-0">…</td></tr>
-                    <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus (not read yet)</td><td class="state" id="port-1">…</td></tr>
+                    <tr><th scope="row">NES port 1</th><td><select class="select" id="port0-device" aria-label="NES port 1 device">
+                        <option value="514">Arkanoid Vaus, slider p0</option>
+                        <option value="1">Joypad, the buttons below the screen</option>
+                    </select></td><td class="state" id="port-0">…</td></tr>
+                    <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
                     <tr><th scope="row">Expansion</th><td>Family BASIC keyboard</td><td class="state" id="port-4">…</td></tr>
                 </tbody>
             </table>

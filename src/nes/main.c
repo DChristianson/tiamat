@@ -1,11 +1,14 @@
 /* Enkidu: the TIAMAT editor on NES/Famicom hardware, playing on the APU (audio_driver.s).
    Typing is on the Family BASIC keyboard (keyboard.c). The joypad:
 
-     D-pad   the paddles: left/right move p0, up/down move p1 (0..PADDLE_MAX), until the Vaus
-             driver reads them from Arkanoid controllers
+     D-pad   the paddles without a Vaus: left/right move p0, up/down move p1 (0..PADDLE_MAX)
      A       Esc U: compile the buffer (it plays once it compiles, if playing)
      B       Esc P: play/pause
      Select  Esc L: load the next example program
+
+   The paddles: an Arkanoid Vaus on NES port 1 sets p0 and one on port 2 sets p1; the d-pad
+   steers a paddle whose port has none, so a joypad on port 1 and a Vaus on port 2 work too.
+   The Vaus fire button is ignored.
 */
 #include "repl.h"
 #include "tiamat.h"
@@ -137,9 +140,10 @@ static void step_paddles(uint8_t pad) {
     if ((pad & PAD_DOWN) && global_inputs[1] > 0)           global_inputs[1]--;
 }
 
-static void poll_joypad(void) {
-    uint8_t pad = read_joypad();
+static void poll_controllers(void) {
+    uint8_t pad = read_controllers();
     uint8_t pressed = pad & ~last_pad;
+    uint8_t vaus_dpad;
     last_pad = pad;
 
     if (pressed & PAD_A) {
@@ -156,6 +160,10 @@ static void poll_joypad(void) {
         }
     }
 
+    // a Vaus takes its paddle from the d-pad
+    vaus_dpad = read_vaus();
+    pad &= ~vaus_dpad;
+    pressed &= ~vaus_dpad;
     if (pressed & 0x0f) {
         step_paddles(pressed); // a tap moves one step
         paddle_timer = PADDLE_DELAY;
@@ -432,6 +440,6 @@ void main(void)
         }
 
         poll_keyboard();
-        poll_joypad();
+        poll_controllers();
     }
 }

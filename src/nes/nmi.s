@@ -7,7 +7,8 @@
 
         .export     nmi, irq
         .export     _vram_buf, _vram_addr_hi, _vram_addr_lo, _vram_ready, _nmi_count
-        .export     _oam, _read_joypad, _detect_region, _bank_peek
+        .import     _global_inputs
+        .export     _oam, _vaus, _read_controllers, _read_vaus, _detect_region, _bank_peek
         .include    "nes.inc"
 
         .zeropage
@@ -15,6 +16,11 @@ _nmi_count:     .res 1
 _vram_ready:    .res 1
 pad_bits:       .res 1
 pad_last:       .res 1
+vaus_bits:      .res 2
+vaus_last:      .res 2
+_vaus:          .res 2
+vaus_mask:      .res 1
+vaus_tmp:       .res 1
 peek_ptr:       .res 2
 loop_count:     .res 2
 
@@ -98,20 +104,51 @@ irq:
 .assert nmi >= $A000, lderror, "the NMI must not be in the bank bank_peek switches out"
 .assert _bank_peek >= $A000, lderror, "bank_peek must not be in the bank it switches out"
 
-; uint8_t read_joypad(void): A B Select Start Up Down Left Right in bits 7..0.
-; D0 is the NES joypad, D1 a Famicom expansion-port joypad; either counts. A DMC sample fetch
-; during a read can clock the joypad an extra time and lose a bit, so it reads until two reads
-; agree.
-.proc _read_joypad
+; uint8_t read_controllers(void): the joypad, A B Select Start Up Down Left Right in bits 7..0,
+; and the position of an Arkanoid Vaus on each NES port in vaus[0] and vaus[1].
+; - Joypad: D0 is the NES joypad, D1 a Famicom expansion-port joypad; either counts.
+; - Vaus: 8 bits from D4 of $4016 (port 1) and $4017 (port 2), MSB first and inverted; vaus[]
+;   holds them inverted back, about $62..$F2. A port without a Vaus reads D4 = 0, so $FF. Its
+;   fire button (D3) is not read.
+; The strobe write leaves $4016 bit 2 clear, so a Family BASIC keyboard stays off $4017 while
+; port 2 shifts out (kbd_scan.s also leaves it disabled). A DMC sample fetch during a read can
+; clock a port an extra time and lose a bit, so it reads until two reads agree, at most
+; READ_TRIES times (a Vaus between two positions may not settle), keeping the last read.
+READ_TRIES = 8
+
+.proc _read_controllers
+        ldy     #READ_TRIES
         jsr     read_once
 @again:
+        lda     pad_bits
         sta     pad_last
+        lda     vaus_bits
+        sta     vaus_last
+        lda     vaus_bits + 1
+        sta     vaus_last + 1
+        dey
+        beq     @done
         jsr     read_once
+        lda     pad_bits
         cmp     pad_last
         bne     @again
+        lda     vaus_bits
+        cmp     vaus_last
+        bne     @again
+        lda     vaus_bits + 1
+        cmp     vaus_last + 1
+        bne     @again
+@done:
+        lda     vaus_bits
+        eor     #$FF
+        sta     _vaus
+        lda     vaus_bits + 1
+        eor     #$FF
+        sta     _vaus + 1
+        lda     pad_bits
         ldx     #0
         rts
-read_once:
+read_once:                              ; A, X; keeps Y
         lda     #1
         sta     JOY1
         sta     pad_bits                ; the 1 shifts out after 8 bits
@@ -119,13 +156,89 @@ read_once:
         sta     JOY1
 @bit:
         lda     JOY1
+        tax
+        and     #$10
+        cmp     #$10                    ; carry = D4: Vaus 1
+        rol     vaus_bits
+        lda     JOY2
+        and     #$10
+        cmp     #$10                    ; Vaus 2
+        rol     vaus_bits + 1
+        txa
         and     #$03
-        cmp     #1                      ; carry = D0 or D1
+        cmp     #1                      ; carry = D0 or D1: the joypad
         rol     pad_bits
         bcc     @bit
-        lda     pad_bits
         rts
 .endproc
+
+; uint8_t read_vaus(void): sets global_inputs[i] from the Vaus on NES port i+1, if it has one,
+; and returns the d-pad bits those paddles no longer take: PAD_LEFT | PAD_RIGHT for port 1,
+; PAD_UP | PAD_DOWN for port 2. Call it after read_controllers. The position, about
+; VAUS_MIN..VAUS_MIN + VAUS_SPAN - 1, is scaled to 0..31 by x/4 - x/32 (x = position - VAUS_MIN,
+; about x * 7/32, every value reached). A move of less than VAUS_DEADBAND (a paddle step is about
+; 4.5) is ignored, so a knob jittering between two readings doesn't flicker the paddle.
+VAUS_MIN      = $62
+VAUS_SPAN     = 144
+VAUS_DEADBAND = 3
+
+.proc _read_vaus
+        lda     #0
+        sta     vaus_mask
+        ldx     #1
+@port:
+        lda     _vaus,x
+        beq     @none                   ; no Vaus reads 0 ...
+        cmp     #$FF                    ; ... or $FF, an empty port or a joypad
+        beq     @none
+        sec
+        sbc     vaus_held,x
+        bcs     @abs
+        eor     #$FF                    ; carry clear: -A
+        adc     #1
+@abs:
+        cmp     #VAUS_DEADBAND
+        bcc     @mark
+        lda     _vaus,x
+        sta     vaus_held,x
+        sec
+        sbc     #VAUS_MIN
+        bcs     @clamp
+        lda     #0
+@clamp:
+        cmp     #VAUS_SPAN
+        bcc     @scale
+        lda     #VAUS_SPAN - 1
+@scale:
+        tay
+        lsr     a
+        lsr     a
+        lsr     a
+        lsr     a
+        lsr     a
+        sta     vaus_tmp
+        tya
+        lsr     a
+        lsr     a
+        sec
+        sbc     vaus_tmp
+        sta     _global_inputs,x
+@mark:
+        lda     vaus_mask
+        ora     dpad_bits,x
+        sta     vaus_mask
+@none:
+        dex
+        bpl     @port
+        lda     vaus_mask
+        ldx     #0
+        rts
+dpad_bits:
+        .byte   $03, $0C                ; PAD_LEFT | PAD_RIGHT, PAD_UP | PAD_DOWN (screen.h)
+.endproc
+
+        .bss
+vaus_held:      .res 2
 
 ; uint8_t detect_region(void): REGION_NTSC, REGION_PAL or REGION_DENDY (screen.h), by counting
 ; 14-cycle loops through one frame. A frame is 29780 CPU cycles on NTSC, 33247 on PAL and 35464
