@@ -1,0 +1,6 @@
+Error 2: channel assignment out of bounds 0x7b at index 105
+Source code (30 bytes):
+-----------
+ch0: [c4 d4]
+ch1: [ch3 ch0+3]
+

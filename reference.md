@@ -105,8 +105,9 @@ than 127 times in all, like `[c4 d4]*15*8`. To repeat more than 15 times, nest:
 ## Channels
 
 The 7800 and 2600 have two sound channels. `ch0:` and `ch1:` send what follows to a channel, until the
-next channel label. A program with no label plays on channel 0. `ch2:` and above compile, but
-there is no channel to play them.
+next channel label. A program with no label plays on channel 0. Enkidu, the NES build, has five:
+`ch0:` to `ch4:`. A channel the platform doesn't have, as a label or as a note (`ch2:` or `ch2` on
+the 7800), is an error.
 
 ```
 ch0: [d!4 f e d c]
@@ -193,7 +194,7 @@ vol=p1
 ```
 program    := item*
 item       := channel | setting | event
-channel    := 'ch0:' | 'ch1:'
+channel    := 'ch0:' | 'ch1:'                  ; up to 'ch4:' on the NES
 setting    := name '=' value
 event      := term (arith | bend)? suffix*
 term       := note | number | drum | '~' | 'n' | 'ra' | 'ch0' | 'ch1'
@@ -229,6 +230,7 @@ The compiler stops at the first error and reports it with its position:
 | unmatched close | `c4]` |
 | number out of range | `16`, `c4*0`, `[c4 d4]*15*8` |
 | channel used twice | `ch0: c4 ch0: e4`, `key=d4 ch0: c4` (anything before the first label is channel 0) |
+| channel assignment out of bounds | `ch2: c4` or `[ch2 c4]` on the 7800 and 2600, which have only `ch0` and `ch1` |
 | cycle stack overflow, operator stack overflow, parse tree overflow | nesting or a line too deep for the compiler |
 | program too large | more than 512 bytes of compiled code |
 

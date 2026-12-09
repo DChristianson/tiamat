@@ -2,16 +2,20 @@ include tools.mk
 include emulatorjs.mk
 
 .PHONY: all build check-tools test-golden test-scripts test-abc \
-	build-host build-a26-lib build-a78-lib build-nes-lib \
+	build-host build-host-5ch build-a26-lib build-a78-lib build-nes-lib \
 	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs \
 	clean
 
 all: build
 
-build: build-host build-a26-lib build-a78-lib build-nes-lib build-a26-elf build-a78 build-a26-demos build-nes build-tests
+build: build-host build-host-5ch build-a26-lib build-a78-lib build-nes-lib build-a26-elf build-a78 build-a26-demos build-nes build-tests
 
 build-host:
 	$(MAKE) -C src/c build
+
+# tiamat_test with MAX_CHANNELS=5, as on the NES, for the 5-channel goldens
+build-host-5ch:
+	$(MAKE) -C src/c tiamat_test CHANNELS=5
 
 build-a26-lib:
 	$(MAKE) -C src/c build TARGET=a26_elf
@@ -65,11 +69,15 @@ test-abc: build-tests
 	$(call require_tool,$(NODE))
 	$(NODE) scripts/run_abc_tests.mjs --binary build/$(HOST_TARGET)/tiamat_test
 
-# golden-file regression suite against the host tiamat_test binary
-test-golden: build-tests test-scripts test-abc
+# golden-file regression suite against the host tiamat_test binary (2 channels), then the
+# 5-channel programs against the MAX_CHANNELS=5 build
+test-golden: build-tests build-host-5ch test-scripts test-abc
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output
+	python3 scripts/run_tmt_golden_tests.py \
+		--binary build/$(HOST_TARGET)_5ch/tiamat_test \
+		--input-dir test/tmt_5ch --golden-dir test/golden_5ch --output-dir test/output_5ch
 
 # static web site: pages from site/, emulators from js/, ROMs from the build
 SITE_DIR := build/site

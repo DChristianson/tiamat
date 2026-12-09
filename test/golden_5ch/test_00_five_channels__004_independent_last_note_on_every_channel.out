@@ -1,0 +1,82 @@
+Source code (87 bytes):
+-----------
+ch0: [c5 n+1 n+1]
+ch1: [c4 n-1 n-1]
+ch2: [c3 n+2 n+2]
+ch3: [c2 n-2 n-2]
+ch4: [c6 n n]
+
+
+
+Compiled output (76 bytes):
+---------------
+000: IL_CYCLE speed: 3.000, count: 3, skip: 0
+005: EVENT code: 49 =  c5
+006: IL_OP_ADD
+007: EVENT code: 113 =   n
+008: EVENT code: 97 = #01
+009: IL_OP_ADD
+010: EVENT code: 113 =   n
+011: EVENT code: 97 = #01
+012: IL_BCNE offset: 5
+015: IL_STOP
+016: IL_CYCLE speed: 3.000, count: 3, skip: 0
+021: EVENT code: 37 =  c4
+022: IL_OP_SUB
+023: EVENT code: 113 =   n
+024: EVENT code: 97 = #01
+025: IL_OP_SUB
+026: EVENT code: 113 =   n
+027: EVENT code: 97 = #01
+028: IL_BCNE offset: 21
+031: IL_STOP
+032: IL_CYCLE speed: 3.000, count: 3, skip: 0
+037: EVENT code: 25 =  c3
+038: IL_OP_ADD
+039: EVENT code: 113 =   n
+040: EVENT code: 98 = #02
+041: IL_OP_ADD
+042: EVENT code: 113 =   n
+043: EVENT code: 98 = #02
+044: IL_BCNE offset: 37
+047: IL_STOP
+048: IL_CYCLE speed: 3.000, count: 3, skip: 0
+053: EVENT code: 13 =  c2
+054: IL_OP_SUB
+055: EVENT code: 113 =   n
+056: EVENT code: 98 = #02
+057: IL_OP_SUB
+058: EVENT code: 113 =   n
+059: EVENT code: 98 = #02
+060: IL_BCNE offset: 53
+063: IL_STOP
+064: IL_CYCLE speed: 3.000, count: 3, skip: 0
+069: EVENT code: 61 =  c6
+070: EVENT code: 113 =   n
+071: EVENT code: 113 =   n
+072: IL_BCNE offset: 69
+075: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 16
+Channel 2 queue_offset: 32
+Channel 3 queue_offset: 48
+Channel 4 queue_offset: 64
+000: Ch0:  c5 Co: 002 Sp:3.000 Ti:000 Tm:0280 Sd:1 Sp:00/06
+000: Ch1:  c4 Co: 002 Sp:3.000 Ti:000 Tm:0280 Sd:1 Sp:01/06
+000: Ch2:  c3 Co: 002 Sp:3.000 Ti:000 Tm:0280 Sd:1 Sp:02/06
+000: Ch3:  c2 Co: 002 Sp:3.000 Ti:000 Tm:0280 Sd:1 Sp:03/06
+000: Ch4:  c6 Co: 002 Sp:3.000 Ti:000 Tm:0280 Sd:1 Sp:04/06
+020: Ch0:  d5 Co: 001 Sp:3.000 Ti:000 Tm:0500 Sd:1 Sp:00/09
+020: Ch1:  b3 Co: 001 Sp:3.000 Ti:000 Tm:0500 Sd:1 Sp:01/09
+020: Ch2:  e3 Co: 001 Sp:3.000 Ti:000 Tm:0500 Sd:1 Sp:02/09
+020: Ch3:  a1 Co: 001 Sp:3.000 Ti:000 Tm:0500 Sd:1 Sp:03/09
+020: Ch4:  c6 Co: 001 Sp:3.000 Ti:000 Tm:0500 Sd:1 Sp:04/09
+040: Ch0:  e5 Co: 000 Sp:3.000 Ti:000 Tm:0780 Sd:1 Sp:00/13
+040: Ch1:  a3 Co: 000 Sp:3.000 Ti:000 Tm:0780 Sd:1 Sp:01/13
+040: Ch2:  g3 Co: 000 Sp:3.000 Ti:000 Tm:0780 Sd:1 Sp:02/13
+040: Ch3:  f1 Co: 000 Sp:3.000 Ti:000 Tm:0780 Sd:1 Sp:03/13
+040: Ch4:  c6 Co: 000 Sp:3.000 Ti:000 Tm:0780 Sd:1 Sp:04/11
+060: END

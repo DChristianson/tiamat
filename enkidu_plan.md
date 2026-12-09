@@ -1,6 +1,6 @@
 # Enkidu: a TIAMAT port for NES-compatible hardware (plan)
 
-Status: in progress (phase 2, the silent ROM, is done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
+Status: in progress (phases 1 and 2, the core loops and the silent ROM, are done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
 
 ## Summary
 
@@ -166,12 +166,19 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
 
 1. **Core loops.** The `MAX_CHANNELS` loop change, the 5-channel host build and new goldens. Verified
    by `make test-golden`.
+   *Done (Dec 2026):* the loops in `init_context`, `reset_compiler_state` and `swap_code_buffers`, and
+   a check that a channel token (`ch2:` or `ch2`) is below `MAX_CHANNELS`, reported as "channel
+   assignment out of bounds". Before, a 2-channel build indexed past the channel arrays: `ch2:` gave a
+   spurious "channel used twice" and `ch3` as a note read garbage. `make -C src/c tiamat_test
+   CHANNELS=5` builds `build/<host>_5ch/tiamat_test`; `test/tmt_5ch` and `test/golden_5ch` are its
+   goldens, run by `make test-golden` after the 2-channel suite, whose goldens are unchanged. The NES
+   build is 5 channels (`NES_DFLAGS`).
 2. **A silent ROM.** Boots, shows the editor with the joypad as a stand-in keyboard, compiles programs.
-   *Done (Dec 2026):* `build/nes/enkidu.nes`, still 2 channels since phase 1 hasn't landed. Tested in
+   *Done (Dec 2026):* `build/nes/enkidu.nes` (5 channels since phase 1). Tested in
    EmulatorJS/FCEUmm (headless Chrome): boots into Korobeiniki; A compiles, B plays with the playback
    cursors moving and the notes in the status bar; Select steps through the examples. The editor
    buffer shows up in the core's SAVE_RAM (battery bit set). ROM space is tight: code and data fill
-   27.3 of the 28 KB at `$8000-$EFFF`, plus 3.8 KB free in the fixed `$F000` area, so the audio
+   all but 490 bytes of the 28 KB at `$8000-$EFFF`, plus 3.8 KB free in the fixed `$F000` area, so the audio
    driver (phase 3) will need a larger PRG-ROM with bank switching.
 3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
    DMC drums.

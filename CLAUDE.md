@@ -17,15 +17,16 @@ when they and the compiler source (`src/c/tiamat.c`) disagree, the compiler and 
 Top-level `Makefile` orchestrates everything:
 
 ```
-make build            # build-host, build-a26-lib, build-a78-lib, build-nes-lib, build-a26-elf, build-a78, build-a26-demos, build-nes, build-tests
+make build            # build-host, build-host-5ch, build-a26-lib, build-a78-lib, build-nes-lib, build-a26-elf, build-a78, build-a26-demos, build-nes, build-tests
 make build-host       # host (gcc) library, for running tests
+make build-host-5ch   # host tiamat_test with MAX_CHANNELS=5 (as on the NES), in build/<host>_5ch/
 make build-a26-elf    # Atari 2600 ELF cartridge (requires arm-none-eabi-gcc)
 make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
 make build-a26-demos  # 2600 demo/test .a26 ROMs (dasm and ca65) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
 make test-scripts     # Python script tests + pitch table check
 make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
-make test-golden      # host build + unit tests + test-scripts + test-abc + golden-file regression suite
+make test-golden      # host build + unit tests + test-scripts + test-abc + golden-file regression suites (2 and 5 channels)
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -104,6 +105,9 @@ python3 scripts/run_tmt_golden_tests.py \
   markers is run as a whole program against a golden file named after its stem; a file with markers
   (see `test_05_syntax.tmt` for the format) is split into named sub-sections, each compiled/run and
   compared independently against `test/golden/<stem>__<slugified_section_name>.out`.
+- `test/tmt_5ch/` holds programs for five channels (`ch2:`-`ch4:`), run against the `MAX_CHANNELS=5`
+  build (`make -C src/c tiamat_test CHANNELS=5` -> `build/<host>_5ch/tiamat_test`) with goldens in
+  `test/golden_5ch/` and output in `test/output_5ch/`; `make test-golden` runs both suites.
 - Output is written to `test/output/` and diffed against `test/golden/`. On mismatch the script prints
   a section-by-section diff plus playback note/timing analysis (per-channel note sequence diffing and
   an affine fit of expected-vs-actual frame timing) to make timing regressions legible.
@@ -169,7 +173,7 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
 - `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, still
-  silent and still 2 channels: an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
+  silent, with 5 channels (`MAX_CHANNELS=5`): an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
   8 KB PRG-RAM at `$6000`) built with cc65's `nes` target against `libtiamat.a` from
   `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`). `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI

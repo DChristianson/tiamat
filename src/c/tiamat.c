@@ -325,31 +325,28 @@ static void reset_controls(void) {
 }
 
 void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *dst_i, offset_t queue_cap, offset_t line_length) {
+    uint8_t i;
     token_src = src;
     output_queue = dst_r;
     playback_buffer = dst_s;  
     source_index = dst_i;
     output_queue_capacity = queue_cap;
     token_src_line_length = line_length;
-    channel_note[0] = 0;
-    channel_note[1] = 0;
-    channel_last_note[0] = ILT_KEY_DEFAULT;
-    channel_last_note[1] = ILT_KEY_DEFAULT;
-    channel_key[0] = ILT_KEY_DEFAULT;
-    channel_key[1] = ILT_KEY_DEFAULT;
-    channel_scale[0] = 0;
-    channel_scale[1] = 0;
-    channel_adsr[0] = 0;
-    channel_adsr[1] = 0;
-    channel_tuning[0] = 0;
-    channel_tuning[1] = 0;
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        channel_note[i] = 0;
+        channel_last_note[i] = ILT_KEY_DEFAULT;
+        channel_key[i] = ILT_KEY_DEFAULT;
+        channel_scale[i] = 0;
+        channel_adsr[i] = 0;
+        channel_tuning[i] = 0;
+        channel_playback_start[i] = -1;
+    }
     reset_controls();
-    channel_playback_start[0] = -1;
-    channel_playback_start[1] = -1;
     memset(channel_playback_queue, 0, sizeof(channel_playback_queue));
 }
 
 void reset_compiler_state(void) {
+    uint8_t i;
     // BUGBUG: could be more efficient to do a single memset of all compiler vars, but this is more explicit
     error_code = 0;
     compile_complete = 0;
@@ -371,14 +368,14 @@ void reset_compiler_state(void) {
     memset(source_index, 0, SOURCE_INDEX_SIZE);
     source_last_row = 0;
 
-    // TODO: allow variable number of channels
+    // anything before the first channel label is ch0; the other channels start empty
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        channel_compile_index[i] = -1;
+        // just before position 0, so advancing the playback cursor finds an event at 0
+        channel_start_cursor[i].row = 0;
+        channel_start_cursor[i].col = -1;
+    }
     channel_compile_index[0] = 0;
-    channel_compile_index[1] = -1;
-    // just before position 0, so advancing the playback cursor finds an event at 0
-    channel_start_cursor[0].row = 0;
-    channel_start_cursor[0].col = -1;
-    channel_start_cursor[1].row = 0;
-    channel_start_cursor[1].col = -1;
 }
 
 /* Tokenize: returns 0 at the end of input, otherwise nonzero */
@@ -919,7 +916,7 @@ static int8_t apply_operator(token_code_t op) {
             error(ERROR_UNEXPECTED_OPERATOR, op, token_src_index);
             return -1;
         }
-        prior = prior - ILT_CHANNEL_RANGE_START;
+        prior = prior - ILT_CHANNEL_RANGE_START; // below MAX_CHANNELS, checked when it was emitted
         if (output_queue_length == 1) {
             // pop the channel token if it's the only thing on the stack, since it won't be consumed by an event
             output_queue_length = 0; 
@@ -1121,6 +1118,14 @@ TIAMAT_DEBUG("token=%s, token_src_index=%d, output_queue_length=%d, operator_sp=
         return 1;
     }
 
+    // ch0 to ch4 parse on every platform, but only MAX_CHANNELS of them exist, as a label
+    // ("ch2:") or as a note (the note playing on "ch2")
+    if (token_code >= ILT_CHANNEL_RANGE_START && token_code < ILT_CHANNEL_RANGE_END
+            && token_code - ILT_CHANNEL_RANGE_START >= MAX_CHANNELS) {
+        error(ERROR_CHANNEL_ASSIGNMENT_OUT_OF_BOUNDS, token_code, token_src_index);
+        return -1;
+    }
+
     // apply unary operators here
     while (operator_sp > 0) {
     TIAMAT_DEBUG("unary check, parse_tree_offset=%d\n", cycle_sp->parse_tree_offset);
@@ -1267,8 +1272,9 @@ void swap_code_buffers(void) {
     }
     // a new program starts without the last one's volume, bend or envelope
     reset_controls();
-    channel_adsr[0] = ADSR_DECAY;
-    channel_adsr[1] = ADSR_DECAY;
+    for (i = 0; i < MAX_CHANNELS; i++) {
+        channel_adsr[i] = ADSR_DECAY;
+    }
 }
 
 void reset_playback_state(void) {

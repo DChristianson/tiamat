@@ -1,0 +1,5 @@
+Error 1: unexpected operator 0x81 at index 5
+Source code (8 bytes):
+-----------
+ch5: c4
+
