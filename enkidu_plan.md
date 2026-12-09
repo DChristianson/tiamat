@@ -1,6 +1,6 @@
 # Enkidu: a TIAMAT port for NES-compatible hardware (plan)
 
-Status: proposal, not started. Enkidu is the name of the port; the language and core stay TIAMAT.
+Status: in progress (phase 2, the silent ROM, is done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
 
 ## Summary
 
@@ -26,7 +26,7 @@ Status: proposal, not started. Enkidu is the name of the port; the language and 
 | Keyboard | Family BASIC keyboard protocol first, Subor protocol as a second driver | Both are documented. libretro FCEUmm implements both, Family BASIC as `RETRO_DEVICE_FC_FKB` and Subor as `RETRO_DEVICE_FC_SUBORKB` |
 | Paddle | Arkanoid Vaus controller, with the joypad as a fallback | Explained below |
 | Cartridge board | MMC3 (mapper 4) with 8 KB PRG-RAM at `$6000` (battery optional), 32–64 KB PRG-ROM, 8 KB CHR-ROM font | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
-| Compiler | cc65's `nes` target with a custom `enkidu.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
+| Compiler | cc65's `nes` target with a custom `mmc3.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
 
 **Decided (Dec 2026): two NES-port Vaus controllers plus the keyboard.** The Famicom Vaus and the
 keyboard both need the expansion port, which has no pass-through, so the paddles are NES-style Vaus
@@ -113,12 +113,12 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
 
 ## 5. Repo layout and build
 
-- `src/enkidu/`, mirroring `src/a78/`: `main.c`, `config.mk` (the `ENKIDU_DFLAGS` settings, including
-  `MAX_CHANNELS=5`), `enkidu.cfg`, `crt0.s` with the ROM header, `audio_driver.s`, `pcm_irq.s`,
+- `src/nes/`, mirroring `src/a78/`: `main.c`, `config.mk` (the `NES_DFLAGS` settings, including
+  `MAX_CHANNELS=5`), `mmc3.cfg`, `crt0.s` with the ROM header, `audio_driver.s`, `pcm_irq.s`,
   `fkb.s`/`suborkb.s`/`vaus.s`, `nmi.s`, `font.s`, `example_library.c`. An `ENKIDU` signature string in
   the ROM lets the emulator detect it, like the existing `KEYPORTARI` one.
 - `src/c/Makefile` gets a new `TARGET=nes_6502` branch. The top-level `Makefile` gets
-  `build-enkidu-lib`, `build-enkidu` and site rules that write `roms/enkidu.nes.json` (the
+  `build-nes-lib`, `build-nes` and site rules that write `roms/enkidu.nes.json` (the
   `repl_storage` address from the map file).
 - **A 5-channel host test build:** a second host `TARGET` with `MAX_CHANNELS=5`, plus golden tests that
   use `ch2:`–`ch4:`. The existing 2-channel goldens must stay identical after the loop change.
@@ -131,8 +131,8 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
   the 5 drum slots.
 - **Emulator (decided): EmulatorJS 4.3.0-pre with the FCEUmm core**, built from the fork
   [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`) and
-  pinned in `emulatorjs.mk` (see CLAUDE.md). Started: `site/enkidu.html` boots `src/enkidu/inputtest.s`, a ROM that shows both
-  Vaus values and the keyboard matrix. Findings:
+  pinned in `emulatorjs.mk` (see CLAUDE.md). Started: `site/enkidu.html` first booted `src/nes/inputtest.s`, a ROM that shows both
+  Vaus values and the keyboard matrix; it now boots the editor, `enkidu.nes`, with a joypad on port 0. Findings:
   - Ports are set by number with `gameManager.setControllerPortDevice`: Vaus (514) on ports 0 and 1,
     keyboard (1283) on port 4. The core's menus list neither the keyboard nor a port-0 Vaus.
   - `fceumm_arkanoid_mode=stelladaptor` makes each Vaus read the analog X of its own port, so the page's
@@ -150,6 +150,13 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
     included, before the ROM reads column 0) and D1-D4 are only driven while it is set. Its CI builds
     the cores with EmulatorJS/build and RetroArch at the commits that built 4.3.0-pre and Emscripten
     3.1.74, so Emscripten stays out of this repo. An upstream PR for the fix is still to do.
+  - **To do: key remapping.** FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
+    `src/drivers/libretro/libretro.c`), which does not fit a PC keyboard well. Examples: `@` is bound
+    to `RETROK_TILDE`, which a browser probably never sends (it sends Backquote); `_` is Right Alt, KANA
+    is Insert, GRPH is Left Alt, and CLR/INS/DEL are Delete/End/Page Down. The page needs its own
+    remapping: what each PC key (and shifted key) sends, chosen so typing TIAMAT source works. That
+    could be a remap in `enkidu.js` before events reach the core, or a better `fkbmap` in the fork. It
+    also needs a Keys popover like the 7800 page's.
 - **Look:** an original famiclone-style design. Maroon-and-gold case colors on cream, a chunky 8×8
   pixel font, and a bold slanted wordmark "ENKIDU" with a cartridge-label stripe and a little "8-BIT"
   badge. It won't use Nintendo, Famicom, Dendy or Subor logos or marks. It can become a fourth theme for
@@ -160,7 +167,12 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
 1. **Core loops.** The `MAX_CHANNELS` loop change, the 5-channel host build and new goldens. Verified
    by `make test-golden`.
 2. **A silent ROM.** Boots, shows the editor with the joypad as a stand-in keyboard, compiles programs.
-   Tested in FCEUX or Mesen natively.
+   *Done (Dec 2026):* `build/nes/enkidu.nes`, still 2 channels since phase 1 hasn't landed. Tested in
+   EmulatorJS/FCEUmm (headless Chrome): boots into Korobeiniki; A compiles, B plays with the playback
+   cursors moving and the notes in the status bar; Select steps through the examples. The editor
+   buffer shows up in the core's SAVE_RAM (battery bit set). ROM space is tight: code and data fill
+   27.3 of the 28 KB at `$8000-$EFFF`, plus 3.8 KB free in the fixed `$F000` area, so the audio
+   driver (phase 3) will need a larger PRG-ROM with bank switching.
 3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
    DMC drums.
 4. **Input.** Family BASIC keyboard, then the Vaus and joypad paddles, then the Subor keyboard.

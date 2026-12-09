@@ -26,6 +26,17 @@ ifeq ($(TARGET),a78_6502)
   LIB := $(OUTDIR)/libtiamat.a
   OUTPUTS := build
 
+else ifeq ($(TARGET),nes_6502)
+  CC := $(CL65)
+  LINK := $(AR65)
+  CFLAGS := -c -Oirs -t nes -I .
+  CONFIG_MK := ../nes/config.mk
+  include $(CONFIG_MK)
+  DFLAGS := $(NES_DFLAGS)
+  LFLAGS := r
+  LIB := $(OUTDIR)/libtiamat.a
+  OUTPUTS := build
+
 else ifeq ($(TARGET),a26_elf)
   CC := $(ARM_CC)
   LINK := $(ARM_AR)

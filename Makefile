@@ -2,13 +2,13 @@ include tools.mk
 include emulatorjs.mk
 
 .PHONY: all build check-tools test-golden test-scripts test-abc \
-	build-host build-a26-lib build-a78-lib \
-	build-a26-elf build-a78 build-a26-demos build-enkidu build-tests site fetch-emulatorjs \
+	build-host build-a26-lib build-a78-lib build-nes-lib \
+	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs \
 	clean
 
 all: build
 
-build: build-host build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-enkidu build-tests
+build: build-host build-a26-lib build-a78-lib build-nes-lib build-a26-elf build-a78 build-a26-demos build-nes build-tests
 
 build-host:
 	$(MAKE) -C src/c build
@@ -28,8 +28,11 @@ build-a78:
 build-a26-demos:
 	$(MAKE) -C src/a26_demos all
 
-build-enkidu:
-	$(MAKE) -C src/enkidu all
+build-nes-lib:
+	$(MAKE) -C src/c build TARGET=nes_6502
+
+build-nes: build-nes-lib
+	$(MAKE) -C src/nes all
 
 build-tests:
 	$(MAKE) -C src/c test
@@ -37,8 +40,9 @@ build-tests:
 # report each external tool and confirm cc65 has the targets this repo builds for
 check-tools:
 	@echo "cl65: $(CL65)"; $(CL65) --version
-	@for t in atari7800; do \
+	@for t in atari7800 nes; do \
 		test -d "$$($(CL65) --print-target-path)/$$t" || { echo "cc65 has no $$t target: it needs a git build newer than V2.19" >&2; exit 1; }; \
+		test -f "$$($(CL65) --print-target-path)/../lib/$$t.lib" || { echo "cc65 has no $$t.lib: build it with make -C <cc65>/libsrc $$t" >&2; exit 1; }; \
 	done
 	@echo "ca65: $(CA65)"; $(CA65) --version
 	@echo "ld65: $(LD65)"; $(LD65) --version
@@ -75,7 +79,7 @@ SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.ab
 	$(foreach T,00_korobeiniki 07_korobeiniki_2ch 02_entertainer 06_amen_break,test/tmt/example_$(T).tmt)
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
 	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26) \
-	build/enkidu/inputtest.nes
+	build/nes/enkidu.nes build/nes/inputtest.nes
 
 # EmulatorJS and its FCEUmm cores for the Enkidu page: a release of DChristianson/libretro-fceumm,
 # pinned by URL and SHA-256 in emulatorjs.mk, downloaded once into build/downloads
@@ -99,7 +103,7 @@ $(EMULATORJS_DIR)/.unpacked: $(EMULATORJS_ZIP)
 
 fetch-emulatorjs: $(EMULATORJS_DIR)/.unpacked
 
-site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-enkidu fetch-emulatorjs
+site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-nes fetch-emulatorjs
 	rm -rf $(SITE_DIR)
 	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets $(SITE_DIR)/examples
 	cp site/*.html $(SITE_DIR)/

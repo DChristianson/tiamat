@@ -29,7 +29,7 @@ void repl_init(void)
     repl_storage[REPL_BUFFER_SIZE] = 0; /* ends the source: the compiler reads the whole buffer up to it */
     memset(repl_index, 0, SOURCE_INDEX_SIZE);
 #ifdef __TRACK_ROW_STATUS__
-    memset(row_status, 0, (size_t)REPL_BUFFER_ROWS);
+    memset(row_status, 1, (size_t)REPL_BUFFER_ROWS); /* every row was just cleared */
 #endif
     current_line = repl_storage;
     viewport_top_row = 0;
