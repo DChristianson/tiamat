@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enkidu</title>
-    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the editor in EmulatorJS (FCEUmm), still silent, with the joypad standing in for the keyboard.">
+    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the editor in EmulatorJS (FCEUmm), playing on the APU, with the joypad standing in for the keyboard.">
     <link rel="icon" href="assets/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -193,8 +193,8 @@
 
         <aside class="sidebar" aria-label="Input setup">
             <h2>Editor</h2>
-            <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor and the compiler
-                but has no sound yet, and it reads only the joypad: the arrows move the cursor, A compiles
+            <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
+                and five channels (two pulses, triangle, noise and DMC drums), and it reads only the joypad: the arrows move the cursor, A compiles
                 the buffer, B plays it (the colored blocks are each channel's playback position) and
                 Select loads the next example. The status bar shows the buffer, the mode flags
                 (Update/Error, Play/Swap, Insert/Overwrite), memory use and each channel's note.</p>

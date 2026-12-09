@@ -1,6 +1,6 @@
 # Enkidu: a TIAMAT port for NES-compatible hardware (plan)
 
-Status: in progress (phases 1 and 2, the core loops and the silent ROM, are done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
+Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio driver, are done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
 
 ## Summary
 
@@ -52,6 +52,9 @@ It is not confirmed which keyboard protocol is the more common one on actual fam
 
 - **Pitch tables:** new 11-bit period tables for NTSC (1.789773 MHz) and Dendy (1.773447 MHz),
   generated from `assets/tunings.json`. `check_pitch_tables.py` gets an entry for them.
+  *As built:* one NTSC table, equal temperament from A4 = 440 Hz (the TIA tunings don't apply to the
+  APU), generated at build time by `scripts/nes_audio_tables.py`, so there is nothing pasted to
+  check; the ROM rescales it into RAM for PAL and Dendy.
 - **50 Hz machines:** the playback rate (`BASE_CPS`) is 60, and Dendy runs at 50 Hz. The frontend gets
   a fractional tick counter, the same idea as the 7800's DLI catch-up loop: it runs 6 ticks every 5
   frames. The region is detected at boot, so there's no core change.
@@ -182,6 +185,13 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
    driver (phase 3) will need a larger PRG-ROM with bank switching.
 3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
    DMC drums.
+   *Done (Dec 2026):* `src/nes/audio_driver.s`. Drum names on ch0-ch3 play short note or noise
+   sequences; on ch4 they trigger the DMC samples (notes on ch4 are silent until RAM samples). The
+   DMC can't follow bright noise, so its cymbals are quiet: the noise channel suits them better.
+   Recorded from EmulatorJS and checked with an FFT: A4 440.5 Hz, A2 110 Hz, triangle A3 220 Hz, an
+   arpeggio within a few cents; NTSC, PAL and Dendy are detected (the status bar shows N/P/D) and keep
+   the tempo at 50 Hz. Also fixed in the core: a channel with no program kept the last program's
+   note after a swap (on the 7800 too).
 4. **Input.** Family BASIC keyboard, then the Vaus and joypad paddles, then the Subor keyboard.
 5. **RAM samples.** The IRQ player and slot replacement.
 6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps

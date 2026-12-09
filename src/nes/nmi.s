@@ -7,13 +7,14 @@
 
         .export     nmi, irq
         .export     _vram_buf, _vram_addr_hi, _vram_addr_lo, _vram_ready, _nmi_count
-        .export     _oam, _read_joypad
+        .export     _oam, _read_joypad, _detect_region
         .include    "nes.inc"
 
         .zeropage
 _nmi_count:     .res 1
 _vram_ready:    .res 1
 pad_bits:       .res 1
+loop_count:     .res 2
 
         .segment "OAM"
 _oam:           .res 256
@@ -90,3 +91,58 @@ irq:
         ldx     #0
         rts
 .endproc
+
+; uint8_t detect_region(void): REGION_NTSC, REGION_PAL or REGION_DENDY (screen.h), by counting
+; 14-cycle loops through one frame. A frame is 29780 CPU cycles on NTSC, 33247 on PAL and 35464
+; on Dendy: about 2127, 2375 and 2533 loops, less ~40 for the NMI (the sprite copy; nothing may
+; be staged for it). Call it with the NMI on.
+REGION_NTSC  = 0
+REGION_PAL   = 1
+REGION_DENDY = 2
+PAL_LOOPS    = 2250
+DENDY_LOOPS  = 2450
+
+        .segment "STARTUP"
+.proc _detect_region
+        lda     #0
+        sta     loop_count
+        sta     loop_count + 1
+        lda     _nmi_count
+@sync:
+        cmp     _nmi_count
+        beq     @sync
+        lda     _nmi_count
+loop:
+        inc     loop_count              ; 5
+        bne     @same                   ; 3
+        inc     loop_count + 1
+@same:
+        cmp     _nmi_count              ; 3
+        beq     loop                    ; 3
+loop_end:
+        ldx     #0
+        lda     loop_count + 1
+        cmp     #>PAL_LOOPS
+        bne     @pal_hi
+        lda     loop_count
+        cmp     #<PAL_LOOPS
+@pal_hi:
+        bcs     @not_ntsc
+        lda     #REGION_NTSC
+        rts
+@not_ntsc:
+        lda     loop_count + 1
+        cmp     #>DENDY_LOOPS
+        bne     @dendy_hi
+        lda     loop_count
+        cmp     #<DENDY_LOOPS
+@dendy_hi:
+        bcs     @dendy
+        lda     #REGION_PAL
+        rts
+@dendy:
+        lda     #REGION_DENDY
+        rts
+.endproc
+; a branch into another page takes a cycle more, which would throw the count off
+.assert >_detect_region::loop = >_detect_region::loop_end, lderror, "detect_region's loop crosses a page"

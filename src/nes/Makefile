@@ -11,10 +11,10 @@ include ../../tools.mk
 include config.mk
 
 CFLAGS  := -O -t nes -I . -I ../c $(NES_DFLAGS)
-ASFLAGS := -t nes -I . -I ../c --bin-include-dir $(OUTDIR) $(NES_DFLAGS)
+ASFLAGS := -t nes -I . -I ../c -I $(OUTDIR) --bin-include-dir $(OUTDIR) $(NES_DFLAGS)
 
 TIAMAT_C := main.c example_library.c
-TIAMAT_S := crt0.s nmi.s
+TIAMAT_S := crt0.s nmi.s audio_driver.s
 TIAMAT_OBJS := $(patsubst %.c,$(OUTDIR)/obj/%.o,$(TIAMAT_C)) $(patsubst %.s,$(OUTDIR)/obj/%.o,$(TIAMAT_S))
 LIB := $(LIBDIR)/libtiamat.a
 
@@ -25,13 +25,20 @@ $(OUTDIR)/font.chr: ../a78/repl_font.s ../../scripts/a78_font_to_chr.py
 	@mkdir -p $(OUTDIR)
 	python3 ../../scripts/a78_font_to_chr.py $< $@
 
+# period table and DMC drum samples for the audio driver
+$(OUTDIR)/audio_tables.inc: ../../scripts/nes_audio_tables.py
+	@mkdir -p $(OUTDIR)
+	python3 $< $@
+
+$(OUTDIR)/obj/audio_driver.o: $(OUTDIR)/audio_tables.inc
+
 $(OUTDIR)/inputtest.nes: inputtest.s nrom.cfg $(OUTDIR)/font.chr
 	$(call require_tool,$(CA65))
 	$(call require_tool,$(LD65))
 	$(CA65) -t nes --bin-include-dir $(OUTDIR) -l $(OUTDIR)/inputtest.lst -o $(OUTDIR)/inputtest.o $<
 	$(LD65) -C nrom.cfg -m $(OUTDIR)/inputtest.map -Ln $(OUTDIR)/inputtest.sym -o $@ $(OUTDIR)/inputtest.o
 
-$(OUTDIR)/obj/%.o: %.c config.mk screen.h
+$(OUTDIR)/obj/%.o: %.c config.mk screen.h audio_driver.h
 	$(call require_tool,$(CL65))
 	@mkdir -p $(dir $@)
 	$(CL65) -c $(CFLAGS) -l $(OUTDIR)/obj/$*.lst -o $@ $<

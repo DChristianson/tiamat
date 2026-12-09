@@ -1,5 +1,5 @@
-/* Enkidu: the TIAMAT editor on NES/Famicom hardware. Silent for now (no audio driver), and
-   the joypad stands in for the keyboard:
+/* Enkidu: the TIAMAT editor on NES/Famicom hardware, playing on the APU (audio_driver.s).
+   The joypad stands in for the keyboard:
 
      D-pad   move the cursor (held, it repeats)
      A       Esc U: compile the buffer (it plays once it compiles, if playing)
@@ -10,6 +10,7 @@
 #include "tiamat.h"
 #include "notes.h"
 #include "screen.h"
+#include "audio_driver.h"
 
 #if REPL_VIEWPORT_ROWS != REPL_BUFFER_ROWS
 #error "the Enkidu screen shows the whole buffer: no viewport scrolling yet"
@@ -41,9 +42,21 @@ uint8_t progRAM1[MAX_PROGRAM_SIZE];
 static uint8_t status_rows[2][SCREEN_COLS];
 
 static uint8_t last_nmi;
-// frames counted over the last main loop pass, and frames not yet turned into ticks
+// frames counted over the last main loop pass, and playback ticks not yet run
 static uint8_t loop_frames = 1;
-static uint8_t pending_frames = 1;
+static uint8_t pending_ticks = 1;
+// TIAMAT plays 60 ticks a second: one a frame at 60 Hz, 6 every 5 frames at 50 Hz.
+// tick_phase counts fifths of a tick.
+static uint8_t region;
+static uint8_t ticks_per_frame = 5;
+static uint8_t tick_phase;
+
+// the driver's period table, rescaled from the NTSC one for this machine (audio_driver.h)
+uint8_t note_period_lo[84];
+uint8_t note_period_hi[84];
+// CPU clock / NTSC clock, times 65536, for each region
+static const uint16_t REGION_CLOCK[3] = { 0, 60880u, 64938u };
+static const char REGION_NAME[3] = { 'N', 'P', 'D' };
 // next row to redraw when no row is marked as changed
 static uint8_t refresh_row;
 
@@ -194,7 +207,8 @@ static void live_status(void) {
     row[col++] = HEX[global_inputs[1] >> 4];
     row[col++] = HEX[global_inputs[1] & 0x0f];
 
-    // run rate ('!' = last pass took more than one frame)
+    // region (NTSC, PAL, Dendy) and run rate ('!' = last pass took more than one frame)
+    row[SCREEN_COLS - 3] = REGION_NAME[region];
     row[SCREEN_COLS - 1] = loop_frames > 1 ? '!' : '=';
 
     status_text(1, "");
@@ -299,6 +313,26 @@ static void place_cursors(void) {
     }
 }
 
+/* ------------------------------------------------------------------ audio */
+
+static void init_audio(void) {
+    uint8_t i;
+    uint16_t period;
+    region = detect_region();
+    if (region != REGION_NTSC) {
+        ticks_per_frame = 6;
+    }
+    for (i = 0; i < 84; i++) {
+        period = nes_period_lo[i] | (nes_period_hi[i] << 8);
+        if (region != REGION_NTSC) {
+            period = (uint16_t)(((uint32_t)period * REGION_CLOCK[region] + 0x8000u) >> 16);
+        }
+        note_period_lo[i] = (uint8_t)period;
+        note_period_hi[i] = (uint8_t)(period >> 8);
+    }
+    audio_init();
+}
+
 /* ------------------------------------------------------------------ main loop */
 
 void main(void)
@@ -306,6 +340,7 @@ void main(void)
     uint8_t key;
     uint8_t ticks;
 
+    init_audio(); // first: it times a frame, so nothing else may be going on
     repl_init();
     init_context(repl_storage, progRAM0, progRAM1, repl_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
@@ -335,8 +370,8 @@ void main(void)
         if (test_mode(MF_PLAY)) {
             // one playback tick per elapsed frame, so a pass that overruns a frame
             // doesn't stretch the music
-            ticks = pending_frames > MAX_CATCHUP_TICKS ? MAX_CATCHUP_TICKS : pending_frames;
-            pending_frames = 0;
+            ticks = pending_ticks > MAX_CATCHUP_TICKS ? MAX_CATCHUP_TICKS : pending_ticks;
+            pending_ticks = 0;
             while (ticks--) {
                 if (update_channels() <= 0) {
                     if (test_mode(MF_SWAP)) {
@@ -349,11 +384,15 @@ void main(void)
                     update_channels();
                 }
             }
-            update_controls(); // no audio driver yet: the ROM is silent
-        } else if (test_mode(MF_SWAP)) {
-            clear_mode(MF_SWAP);
-            swap_code_buffers();
-            reset_playback_state();
+            update_controls();
+            update_audio();
+        } else {
+            if (test_mode(MF_SWAP)) {
+                clear_mode(MF_SWAP);
+                swap_code_buffers();
+                reset_playback_state();
+            }
+            clear_audio();
         }
 
         refresh_status_bar();
@@ -364,9 +403,16 @@ void main(void)
         while (nmi_count == last_nmi) ;
         loop_frames = nmi_count - last_nmi;
         last_nmi += loop_frames;
-        pending_frames += loop_frames;
+        for (ticks = loop_frames; ticks; ticks--) {
+            tick_phase += ticks_per_frame;
+            while (tick_phase >= 5) {
+                tick_phase -= 5;
+                pending_ticks++;
+            }
+        }
         if (!test_mode(MF_PLAY)) {
-            pending_frames = 1;
+            pending_ticks = 1;
+            tick_phase = 0;
         }
 
         poll_joypad();

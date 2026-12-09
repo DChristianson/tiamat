@@ -1292,6 +1292,10 @@ void reset_playback_state(void) {
         queue = start >= 0 ? playback_buffer + start : NULL;
         channel_playback_queue[i] = queue;
         channel_playback_index[i] = queue;
+        if (queue == NULL) {
+            // a channel with no program rests, rather than holding the last program's note
+            channel_note[i] = 0;
+        }
         channel_playback_cursor[i].row = channel_playback_start_cursor[i].row;
         channel_playback_cursor[i].col = channel_playback_start_cursor[i].col;
         frame->speed = SPEED_1;

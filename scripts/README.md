@@ -9,6 +9,7 @@ Standalone tools: Python 3.10+, and node for the ABC translator tests. Run every
 | [abc_corpus_coverage.mjs](#abc_corpus_coveragemjs) | Chooses ABC test tunes for feature coverage | By hand | None |
 | [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
 | [tiamat_compile_pitch_table.py](#tiamat_compile_pitch_tablepy) | Generate pitch tables | Hand | Yes |
+| [nes_audio_tables.py](#nes_audio_tablespy) | NES period table and DMC drums | `make build-nes` | Yes |
 | [parse_furnace.py](#parse_furnacepy) | Furnace text export to TIAMAT | Hand | None: finish it first |
 | [spritify.py](#spritifypy) | Sprite/font art to assembly | Hand | None: needs a fixture test |
 | [archive/](#archive) | Superseded or one-off tools | Nothing | None needed |
@@ -67,6 +68,17 @@ Compares the 84 pitched notes (C_1 to B_7) of the three `TIUNA` tables in the 78
 2600 ELF drivers with `assets/tunings.json`. It also checks the 7800 pitch bend deltas.
 Percussion entries are written by hand and not checked.
 Standard library only.
+
+## nes_audio_tables.py
+
+Writes the Enkidu audio driver's tables as a ca65 include (`build/nes/audio_tables.inc`, made by
+`src/nes/Makefile`): the NTSC period table for notes C1-B7 (A4 = 440 Hz, equal temperament; the
+ROM rescales it for PAL and Dendy at boot), and five DMC drum samples synthesized and
+delta-encoded here, each 64-byte aligned and 16n + 1 bytes long. Deterministic, standard library
+only, so the build needs nothing beyond python3. The DMC can't follow bright noise, so the cymbals
+come out much quieter than the kick and snare.
+
+    python3 scripts/nes_audio_tables.py build/nes/audio_tables.inc
 
 ## tiamat_compile_pitch_table.py
 

@@ -172,13 +172,19 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
-- `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, still
-  silent, with 5 channels (`MAX_CHANNELS=5`): an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
+- `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, with 5
+  channels (`MAX_CHANNELS=5`): an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
   8 KB PRG-RAM at `$6000`) built with cc65's `nes` target against `libtiamat.a` from
   `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`). `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
   (`nmi.s`) copies them to the nametable; cursors are sprites. The joypad stands in for the
-  keyboard (d-pad = arrows, A = Esc U, B = Esc P, Select = next example). `example_library.c` is the
+  keyboard (d-pad = arrows, A = Esc U, B = Esc P, Select = next example). `audio_driver.s` plays the
+  channels on the APU (ch0-1 pulse, ch2 triangle, ch3 noise, ch4 DMC drums); its period table and
+  DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`
+  (`build/nes/audio_tables.inc`). At boot `detect_region` (`nmi.s`) times a frame to tell NTSC, PAL
+  and Dendy apart: `main.c` rescales the period table for the CPU clock and, at 50 Hz, runs 6
+  playback ticks every 5 frames. Driver, samples and startup live in the fixed `$F000` bank.
+  `example_library.c` is the
   7800 library reflowed to 31 columns. `inputtest.s` is an NROM ROM (ca65/ld65, `nrom.cfg`) that
   shows two NES-port Vaus values and the Family BASIC keyboard matrix. The CHR font is the 7800
   editor font, converted at build time by `scripts/a78_font_to_chr.py`. `make build-nes` writes
