@@ -89,9 +89,19 @@ void repl_set_char(int8_t r, int8_t c, uint8_t ch);
 void repl_set_cursor(int8_t r, int8_t c);
 void repl_process_key(uint8_t key);
 void repl_load_data(const char *data);
+/* type keys from next_key() into the editor until it returns 0 */
+void repl_load_stream(uint8_t (*next_key)(void));
 
 /* Provided by each platform */
+#ifdef REPL_EXAMPLE_LOADER
+/* a library the editor can't read through a pointer (the NES keeps it in a ROM bank):
+   repl_example_open starts reading entry index (0 if it is empty), repl_example_next reads
+   its next character (0 at the end) */
+uint8_t repl_example_open(uint8_t index);
+uint8_t repl_example_next(void);
+#else
 extern const char *example_library[EXAMPLE_LIBRARY_SIZE];
+#endif
 void refresh_source_display(void);
 
 #endif /* REPL_H */

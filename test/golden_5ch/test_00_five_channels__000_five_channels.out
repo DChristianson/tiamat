@@ -1,0 +1,65 @@
+Source code (74 bytes):
+-----------
+ch0: [c4 d4 e4 f4]
+ch1: [c3 g3]
+ch2: [e2 e2 e2]
+ch3: [bd sn]
+ch4: [hh*4]
+
+
+
+Compiled output (65 bytes):
+---------------
+000: IL_CYCLE speed: 4.000, count: 4, skip: 0
+005: EVENT code: 37 =  c4
+006: EVENT code: 39 =  d4
+007: EVENT code: 41 =  e4
+008: EVENT code: 42 =  f4
+009: IL_BCNE offset: 5
+012: IL_STOP
+013: IL_CYCLE speed: 2.000, count: 2, skip: 0
+018: EVENT code: 25 =  c3
+019: EVENT code: 32 =  g3
+020: IL_BCNE offset: 18
+023: IL_STOP
+024: IL_CYCLE speed: 3.000, count: 3, skip: 0
+029: EVENT code: 17 =  e2
+030: EVENT code: 17 =  e2
+031: EVENT code: 17 =  e2
+032: IL_BCNE offset: 29
+035: IL_STOP
+036: IL_CYCLE speed: 2.000, count: 2, skip: 0
+041: EVENT code: 85 = S01
+042: EVENT code: 87 = S03
+043: IL_BCNE offset: 41
+046: IL_STOP
+047: IL_CYCLE speed: 1.000, count: 1, skip: 0
+052: IL_CYCLE speed: 4.000, count: 4, skip: 0
+057: EVENT code: 86 = S02
+058: IL_BCNE offset: 57
+061: IL_BCNE offset: 52
+064: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 13
+Channel 2 queue_offset: 24
+Channel 3 queue_offset: 36
+Channel 4 queue_offset: 47
+000: Ch0:  c4 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:1 Sp:00/06
+000: Ch1:  c3 Co: 001 Sp:2.000 Ti:000 Tm:03c0 Sd:1 Sp:01/06
+000: Ch2:  e2 Co: 002 Sp:3.000 Ti:000 Tm:0280 Sd:1 Sp:02/06
+000: Ch3: S01 Co: 001 Sp:2.000 Ti:000 Tm:03c0 Sd:1 Sp:03/06
+000: Ch4: S02 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:2 Sp:04/06
+015: Ch0:  d4 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:1 Sp:00/09
+015: Ch4: S02 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:2 Sp:04/06
+020: Ch2:  e2 Co: 001 Sp:3.000 Ti:000 Tm:0500 Sd:1 Sp:02/09
+030: Ch0:  e4 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:1 Sp:00/12
+030: Ch1:  g3 Co: 000 Sp:2.000 Ti:000 Tm:0780 Sd:1 Sp:01/09
+030: Ch3: S03 Co: 000 Sp:2.000 Ti:000 Tm:0780 Sd:1 Sp:03/09
+030: Ch4: S02 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:2 Sp:04/06
+040: Ch2:  e2 Co: 000 Sp:3.000 Ti:000 Tm:0780 Sd:1 Sp:02/12
+045: Ch0:  f4 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:1 Sp:00/15
+045: Ch4: S02 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:2 Sp:04/06
+060: END

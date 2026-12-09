@@ -1,0 +1,54 @@
+; Five channels (MAX_CHANNELS=5, the NES build): run against the 5-channel tiamat_test,
+; with goldens in test/golden_5ch.
+
+;-------------------------------------------------
+; TEST: five channels
+ch0: [c4 d4 e4 f4]
+ch1: [c3 g3]
+ch2: [e2 e2 e2]
+ch3: [bd sn]
+ch4: [hh*4]
+
+;-------------------------------------------------
+; TEST: channels of different lengths
+ch0: c4 d4
+ch1: e4
+ch2: f4 g4 a4
+ch3: b4 c5 d5 e5
+ch4: ~
+
+;-------------------------------------------------
+; TEST: channels out of order
+ch4: [a4 b4]
+ch2: [c4 d4]
+ch0: [e4 f4]
+
+;-------------------------------------------------
+; TEST: only the last channel
+ch4:
+[c4 e4 g4]
+
+;-------------------------------------------------
+; TEST: independent last note on every channel
+ch0: [c5 n+1 n+1]
+ch1: [c4 n-1 n-1]
+ch2: [c3 n+2 n+2]
+ch3: [c2 n-2 n-2]
+ch4: [c6 n n]
+
+;-------------------------------------------------
+; TEST: the notes playing on the higher channels
+ch0: [c3 d3 e3 f3]
+ch2: [ch0+12 ch0+7]
+ch4: [ch2 ch2^-1 ch0+3 ch2]
+
+;-------------------------------------------------
+; TEST: a label for the fifth channel twice
+; EXPECT: error - ch4 already has a program
+ch4: c4
+ch4: d4
+
+;-------------------------------------------------
+; TEST: ch5 is not a channel
+; EXPECT: error - channel labels stop at ch4
+ch5: c4

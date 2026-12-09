@@ -161,7 +161,7 @@ static void init_all_notes(void) {
     }
     while (n < ILT_CHANNEL_RANGE_END) {
         int channel_idx = n - ILT_CHANNEL_RANGE_START;
-        snprintf(_ALL_NOTES[n], 4, "ch%02d", channel_idx);
+        snprintf(_ALL_NOTES[n], 4, "ch%d", channel_idx);
         n++;
     }
     snprintf(_ALL_NOTES[n], 4, "ben"); // ILT_BEND
@@ -356,8 +356,9 @@ int main(int argc, char *argv[]) {
 
     swap_code_buffers();
     reset_playback_state();
-    printf("Channel 0 queue_offset: %d\n", queue_offset(channel_playback_queue[0]));
-    printf("Channel 1 queue_offset: %d\n", queue_offset(channel_playback_queue[1]));
+    for (int ch = 0; ch < MAX_CHANNELS; ch++) {
+        printf("Channel %d queue_offset: %d\n", ch, queue_offset(channel_playback_queue[ch]));
+    }
     
     int next_input = 0;
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
@@ -392,9 +393,12 @@ int main(int argc, char *argv[]) {
     }
 
     // emit detailed playback capture; controls are only logged when they change
-    int last_volume[MAX_CHANNELS] = { VOLUME_MAX, VOLUME_MAX };
+    int last_volume[MAX_CHANNELS];
     int last_bend[MAX_CHANNELS] = { 0 };
     int last_adsr[MAX_CHANNELS] = { 0 };
+    for (int ch = 0; ch < MAX_CHANNELS; ch++) {
+        last_volume[ch] = VOLUME_MAX;
+    }
     int last_tempo_step = TEMPO_DEFAULT * TEMPO_CLOCK_STEP;
     for (int cycle = 0; cycle < playback_cycles; cycle++) {
         int num_playing = 0;

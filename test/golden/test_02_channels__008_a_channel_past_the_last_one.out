@@ -1,0 +1,7 @@
+Error 2: channel assignment out of bounds 0x7a at index 99
+Source code (27 bytes):
+-----------
+ch0: [c4 d4]
+ch2: [e4 f4]
+
+

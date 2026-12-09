@@ -53,3 +53,14 @@ ch1:
 
 ch0: 
 [ a5 b5 ]
+;-------------------------------------------------
+; TEST: a channel past the last one
+; EXPECT: error - this build has 2 channels, ch0 and ch1
+ch0: [c4 d4]
+ch2: [e4 f4]
+
+;-------------------------------------------------
+; TEST: the note playing on a channel past the last one
+; EXPECT: error - ch3 is not one of this build's channels
+ch0: [c4 d4]
+ch1: [ch3 ch0+3]

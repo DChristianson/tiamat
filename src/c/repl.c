@@ -254,9 +254,15 @@ void repl_process_key(uint8_t key)
         clear_mode(MF_LOAD);
         if (key >= '0' && key <= '9') {
             index = key - '0';
+#ifdef REPL_EXAMPLE_LOADER
+            if (index >= EXAMPLE_LIBRARY_SIZE || !repl_example_open(index)) return;
+            repl_init(); /* stops playback */
+            repl_load_stream(repl_example_next);
+#else
             if (index >= EXAMPLE_LIBRARY_SIZE || !example_library[index]) return;
             repl_init(); /* stops playback */
             repl_load_data(example_library[index]);
+#endif
         }
         return;
     }
@@ -389,17 +395,28 @@ void repl_process_key(uint8_t key)
     repl_advance_cursor();
 }
 
-void repl_load_data(const char *data) {
+void repl_load_stream(uint8_t (*next_key)(void)) {
     uint8_t key;
     uint8_t mode = editor_mode;
     clear_mode(MF_INSERT); /* type the text over the blank buffer */
-    // type a null-terminated string into the editor
     while (1) {
-        key = (uint8_t)*(data++);
+        key = next_key();
         if (key == 0) {
             break;
         }
         repl_process_key(key);
     }
     editor_mode = mode;
+}
+
+static const char *load_data;
+
+static uint8_t next_data_key(void) {
+    return (uint8_t)*(load_data++);
+}
+
+/* type a null-terminated string into the editor */
+void repl_load_data(const char *data) {
+    load_data = data;
+    repl_load_stream(next_data_key);
 }

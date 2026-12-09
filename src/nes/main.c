@@ -1,7 +1,8 @@
-/* Enkidu: the TIAMAT editor on NES/Famicom hardware. Silent for now (no audio driver), and
-   the joypad stands in for the keyboard:
+/* Enkidu: the TIAMAT editor on NES/Famicom hardware, playing on the APU (audio_driver.s).
+   Typing is on the Family BASIC keyboard (keyboard.c). The joypad:
 
-     D-pad   move the cursor (held, it repeats)
+     D-pad   the paddles: left/right move p0, up/down move p1 (0..PADDLE_MAX), until the Vaus
+             driver reads them from Arkanoid controllers
      A       Esc U: compile the buffer (it plays once it compiles, if playing)
      B       Esc P: play/pause
      Select  Esc L: load the next example program
@@ -10,6 +11,8 @@
 #include "tiamat.h"
 #include "notes.h"
 #include "screen.h"
+#include "audio_driver.h"
+#include "input.h"
 
 #if REPL_VIEWPORT_ROWS != REPL_BUFFER_ROWS
 #error "the Enkidu screen shows the whole buffer: no viewport scrolling yet"
@@ -21,9 +24,11 @@
 // most playback ticks to catch up in one pass after a slow iteration
 #define MAX_CATCHUP_TICKS   4
 
-// joypad auto-repeat, in frames
-#define REPEAT_DELAY        16
-#define REPEAT_RATE         4
+// the d-pad paddles: the 7800's range. A tap moves one step; held, it moves on after
+// PADDLE_DELAY frames, then a step every PADDLE_FRAMES (about 1.2 s end to end)
+#define PADDLE_MAX          31
+#define PADDLE_DELAY        12
+#define PADDLE_FRAMES       2
 
 #define NO_KEY              255
 
@@ -32,18 +37,45 @@
 #define SPRITE_BEHIND       0x20    // the text shows through the block
 #define SPRITE_HIDDEN       0xFF
 
-/* the editor's memory: all in the cart's PRG-RAM (see mmc3.cfg) */
+/* Working state lives in the console's 2 KB; the cart's battery-backed PRG-RAM (the CART
+   segment, see mmc3.cfg) holds what may persist: the editor buffer, and the two compiled
+   program buffers, which are only a cache (every compile rewrites them) but don't fit in 2 KB.
+   crt0 doesn't clear CART. */
+#pragma bss-name (push, "CART")
 uint8_t repl_storage[REPL_BUFFER_SIZE + 1];
-uint8_t repl_index[SOURCE_INDEX_SIZE];
 uint8_t progRAM0[MAX_PROGRAM_SIZE];
 uint8_t progRAM1[MAX_PROGRAM_SIZE];
+#pragma bss-name (pop)
+uint8_t repl_index[SOURCE_INDEX_SIZE];
 
-static uint8_t status_rows[2][SCREEN_COLS];
+/* the example library, in PRG bank 0 (example_library.c): only bank_peek can read it */
+extern const char * const example_library[EXAMPLE_LIBRARY_SIZE];
+static const char *example_char;
+
+uint8_t repl_example_open(uint8_t index) {
+    const uint8_t *entry = (const uint8_t *)&example_library[index];
+    example_char = (const char *)(bank_peek(entry) | (bank_peek(entry + 1) << 8));
+    return example_char != NULL;
+}
+
+uint8_t repl_example_next(void) {
+    return bank_peek(example_char++);
+}
+
+/* the status bar is written straight into the NMI's row buffer, slots 2 and 3 */
+#define status_rows ((uint8_t (*)[SCREEN_COLS])(vram_buf + 2 * VRAM_SLOT_COLS))
 
 static uint8_t last_nmi;
-// frames counted over the last main loop pass, and frames not yet turned into ticks
+// frames counted over the last main loop pass, and playback ticks not yet run
 static uint8_t loop_frames = 1;
-static uint8_t pending_frames = 1;
+static uint8_t pending_ticks = 1;
+// TIAMAT plays 60 ticks a second: one a frame at 60 Hz, 6 every 5 frames at 50 Hz.
+// tick_phase counts fifths of a tick.
+static uint8_t region;
+static uint8_t ticks_per_frame = 5;
+static uint8_t tick_phase;
+
+static const char REGION_NAME[3] = { 'N', 'P', 'D' };
 // next row to redraw when no row is marked as changed
 static uint8_t refresh_row;
 
@@ -51,7 +83,7 @@ static uint8_t key_queue[8];
 static uint8_t key_head;
 static uint8_t key_tail;
 static uint8_t last_pad;
-static uint8_t repeat_timer;
+static uint8_t paddle_timer;
 static uint8_t next_example = 1;
 
 static uint16_t rng_state = 0xace1u;
@@ -75,7 +107,7 @@ uint8_t randbyte(void) {
 
 /* ------------------------------------------------------------------ input */
 
-static void push_key(uint8_t key) {
+void push_key(uint8_t key) {
     uint8_t next = (key_tail + 1) & (sizeof(key_queue) - 1);
     if (next != key_head) {   // full: drop it
         key_queue[key_tail] = key;
@@ -93,16 +125,16 @@ static uint8_t pop_key(void) {
     return key;
 }
 
-static void push_command(uint8_t command) {
+void push_command(uint8_t command) {
     push_key(KEY_ESCAPE);
     push_key(command);
 }
 
-static void push_arrows(uint8_t pad) {
-    if (pad & PAD_UP)    push_key(KEY_UPARROW);
-    if (pad & PAD_DOWN)  push_key(KEY_DOWNARROW);
-    if (pad & PAD_LEFT)  push_key(KEY_LEFTARROW);
-    if (pad & PAD_RIGHT) push_key(KEY_RIGHTARROW);
+static void step_paddles(uint8_t pad) {
+    if ((pad & PAD_RIGHT) && global_inputs[0] < PADDLE_MAX) global_inputs[0]++;
+    if ((pad & PAD_LEFT) && global_inputs[0] > 0)           global_inputs[0]--;
+    if ((pad & PAD_UP) && global_inputs[1] < PADDLE_MAX)    global_inputs[1]++;
+    if ((pad & PAD_DOWN) && global_inputs[1] > 0)           global_inputs[1]--;
 }
 
 static void poll_joypad(void) {
@@ -125,12 +157,12 @@ static void poll_joypad(void) {
     }
 
     if (pressed & 0x0f) {
-        push_arrows(pressed);
-        repeat_timer = REPEAT_DELAY;
+        step_paddles(pressed); // a tap moves one step
+        paddle_timer = PADDLE_DELAY;
     } else if (pad & 0x0f) {
-        if (--repeat_timer == 0) {
-            push_arrows(pad);
-            repeat_timer = REPEAT_RATE;
+        if (--paddle_timer == 0) {
+            step_paddles(pad);
+            paddle_timer = PADDLE_FRAMES;
         }
     }
 }
@@ -194,7 +226,11 @@ static void live_status(void) {
     row[col++] = HEX[global_inputs[1] >> 4];
     row[col++] = HEX[global_inputs[1] & 0x0f];
 
-    // run rate ('!' = last pass took more than one frame)
+    // keyboard attached
+    row[23] = keyboard_present ? 'K' : '.';
+
+    // region (NTSC, PAL, Dendy) and run rate ('!' = last pass took more than one frame)
+    row[SCREEN_COLS - 3] = REGION_NAME[region];
     row[SCREEN_COLS - 1] = loop_frames > 1 ? '!' : '=';
 
     status_text(1, "");
@@ -268,8 +304,11 @@ static void stage_screen(void) {
         row_status[row] = 0;
         stage_slot(slot, SCREEN_TEXT_ROW + row, repl_storage + row * REPL_BUFFER_COLS);
     }
-    stage_slot(2, SCREEN_STATUS_ROW, status_rows[0]);
-    stage_slot(3, SCREEN_STATUS_ROW + 1, status_rows[1]);
+    // the status rows are already in slots 2 and 3: just their addresses
+    vram_addr_hi[2] = (uint8_t)((NT0 + SCREEN_STATUS_ROW * SCREEN_COLS) >> 8);
+    vram_addr_lo[2] = (uint8_t)(NT0 + SCREEN_STATUS_ROW * SCREEN_COLS);
+    vram_addr_hi[3] = (uint8_t)((NT0 + (SCREEN_STATUS_ROW + 1) * SCREEN_COLS) >> 8);
+    vram_addr_lo[3] = (uint8_t)(NT0 + (SCREEN_STATUS_ROW + 1) * SCREEN_COLS);
     vram_ready = 1;
 }
 
@@ -299,6 +338,16 @@ static void place_cursors(void) {
     }
 }
 
+/* ------------------------------------------------------------------ audio */
+
+static void init_audio(void) {
+    region = detect_region();
+    if (region != REGION_NTSC) {
+        ticks_per_frame = 6;
+    }
+    audio_init(region);
+}
+
 /* ------------------------------------------------------------------ main loop */
 
 void main(void)
@@ -306,12 +355,14 @@ void main(void)
     uint8_t key;
     uint8_t ticks;
 
+    init_audio(); // first: it times a frame, so nothing else may be going on
     repl_init();
     init_context(repl_storage, progRAM0, progRAM1, repl_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
     reset_playback_state();
 
-    repl_load_data(example_library[0]);
+    repl_example_open(0);
+    repl_load_stream(repl_example_next);
     last_nmi = nmi_count;
 
     while (1) {
@@ -335,8 +386,8 @@ void main(void)
         if (test_mode(MF_PLAY)) {
             // one playback tick per elapsed frame, so a pass that overruns a frame
             // doesn't stretch the music
-            ticks = pending_frames > MAX_CATCHUP_TICKS ? MAX_CATCHUP_TICKS : pending_frames;
-            pending_frames = 0;
+            ticks = pending_ticks > MAX_CATCHUP_TICKS ? MAX_CATCHUP_TICKS : pending_ticks;
+            pending_ticks = 0;
             while (ticks--) {
                 if (update_channels() <= 0) {
                     if (test_mode(MF_SWAP)) {
@@ -349,11 +400,15 @@ void main(void)
                     update_channels();
                 }
             }
-            update_controls(); // no audio driver yet: the ROM is silent
-        } else if (test_mode(MF_SWAP)) {
-            clear_mode(MF_SWAP);
-            swap_code_buffers();
-            reset_playback_state();
+            update_controls();
+            update_audio();
+        } else {
+            if (test_mode(MF_SWAP)) {
+                clear_mode(MF_SWAP);
+                swap_code_buffers();
+                reset_playback_state();
+            }
+            clear_audio();
         }
 
         refresh_status_bar();
@@ -364,11 +419,19 @@ void main(void)
         while (nmi_count == last_nmi) ;
         loop_frames = nmi_count - last_nmi;
         last_nmi += loop_frames;
-        pending_frames += loop_frames;
+        for (ticks = loop_frames; ticks; ticks--) {
+            tick_phase += ticks_per_frame;
+            while (tick_phase >= 5) {
+                tick_phase -= 5;
+                pending_ticks++;
+            }
+        }
         if (!test_mode(MF_PLAY)) {
-            pending_frames = 1;
+            pending_ticks = 1;
+            tick_phase = 0;
         }
 
+        poll_keyboard();
         poll_joypad();
     }
 }

@@ -20,6 +20,11 @@ MMC3_MIRRORING   = $A000
 MMC3_PRG_RAM     = $A001
 MMC3_IRQ_DISABLE = $E000
 
+; PRG banks (8 KB): see mmc3.cfg
+PRG_BANK_8000   = 12        ; the C code's banks at $8000 and $A000 (14 and 15 are fixed)
+PRG_BANK_A000   = 13
+EXAMPLES_BANK   = 0         ; the example library, mapped at $8000 by bank_peek
+
 PPUCTRL_NMI     = $80       ; NMI on, nametable 0, +1 increment, both pattern tables 0
 PPUMASK_SHOW    = $1E       ; background and sprites, including the left 8 pixels
 

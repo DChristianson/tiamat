@@ -1,18 +1,21 @@
 // Enkidu page: boots the Enkidu TIAMAT editor (build/nes/enkidu.nes) in EmulatorJS (FCEUmm core).
 //
 // - Ports (libretro numbering): 0 and 1 are the NES controller ports, 4 the Famicom expansion port.
-//   The editor reads only a joypad for now (src/nes/main.c), so port 0 has one
-//   (RETRO_DEVICE_JOYPAD = 1), driven by the page's buttons through simulateInput (retropad
-//   indices: 0 = B, 2 = Select, 4-7 = Up Down Left Right, 8 = A). Port 1 has an Arkanoid Vaus
-//   (RETRO_DEVICE_ARKANOID = 514) and port 4 the Family BASIC keyboard (RETRO_DEVICE_FC_FKB = 1283),
-//   which the input phase of the port will read. The core takes devices by number: its port menu
-//   lists neither the keyboard nor a Vaus on port 0.
+//   Port 4 has the Family BASIC keyboard (RETRO_DEVICE_FC_FKB = 1283), the editor's keyboard
+//   (src/nes/keyboard.c). Port 0 has a joypad (RETRO_DEVICE_JOYPAD = 1), driven by the page's
+//   buttons through simulateInput (retropad indices: 0 = B, 2 = Select, 4-7 = Up Down Left Right,
+//   8 = A). Port 1 has an Arkanoid Vaus (RETRO_DEVICE_ARKANOID = 514), which the editor doesn't
+//   read yet. The core takes devices by number: its port menu lists neither the keyboard nor a
+//   Vaus on port 0.
 // - Paddles: in FCEUmm's "stelladaptor" Arkanoid mode each Vaus reads the analog X of its own
 //   port (simulateInput index 16 = X+, 17 = X-, each 0..0x7fff). The sliders are hidden until the
 //   editor reads the Vaus; slider p1 drives port 1, and p0 will need port 0 back as a Vaus.
 // - Keyboard: with "Direct Keyboard Input" on, EmulatorJS passes key events on its player element
 //   to the core as a libretro keyboard instead of mapping them to joypad buttons. Synthetic
-//   events dispatched on that element take the same path.
+//   events dispatched on that element take the same path. FCEUmm maps PC keys to the Family BASIC
+//   keys by position, which doesn't fit a PC keyboard (Backspace is STOP, and no browser key
+//   presses @ or _), so the page catches typing on the player and sends, for each character, the
+//   Family BASIC keys that type it (see FBK and CHARS below).
 (function () {
     'use strict';
 
@@ -26,7 +29,7 @@
         { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
     ];
     var KEY_HOLD_MS = 50;   // 3 frames: the ROM scans the keyboard once a frame
-    var KEY_GAP_MS = 50;
+    var KEY_GAP_MS = 34;    // 2 frames up, so a repeated key reads as a new press
 
     var $ = function (id) { return document.getElementById(id); };
     var statusEl = $('status');
@@ -72,13 +75,52 @@
         }
     };
 
+    // EmulatorJS keeps a downloaded ROM in IndexedDB and reuses it without asking the server, so
+    // the ROM's URL carries its version (roms/enkidu.nes.json, written by make site)
     function loadEmulator() {
+        fetch(ROM_URL + '.json', { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : {}; })
+            .catch(function () { return {}; })
+            .then(function (info) {
+                window.EJS_gameUrl = ROM_URL + '?v=' + (info.version || Date.now());
+                startEmulator();
+            });
+    }
+
+    function startEmulator() {
         var script = document.createElement('script');
         script.src = window.EJS_pathtodata + 'loader.js';
         script.onerror = function () { showStatus('Unable to load EmulatorJS.'); };
         document.body.appendChild(script);
         showStatus('Loading the FCEUmm core…');
     }
+
+    // ------------------------------------------------------------------ audio
+
+    // The game starts without a click, so the browser may create its audio suspended and keep it
+    // that way until the user does something on the page; EmulatorJS only resumes it for netplay
+    // and mobile, and where it keeps the context depends on the core's audio driver. So note every
+    // AudioContext made on this page and resume them on each click or key press.
+    var audioContexts = [];
+    ['AudioContext', 'webkitAudioContext'].forEach(function (name) {
+        var Native = window[name];
+        if (!Native) return;
+        var Tracked = function (options) {
+            var ctx = new Native(options);
+            audioContexts.push(ctx);
+            return ctx;
+        };
+        Tracked.prototype = Native.prototype;
+        window[name] = Tracked;
+    });
+    function resumeAudio() {
+        audioContexts.forEach(function (ctx) {
+            if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+        });
+    }
+    ['pointerdown', 'keydown'].forEach(function (type) {
+        document.addEventListener(type, resumeAudio, true);
+    });
 
     // ------------------------------------------------------------------ paddles
 
@@ -160,44 +202,109 @@
         });
     }
 
-    // ------------------------------------------------------------------ synthetic keys
+    // ------------------------------------------------------------------ keyboard
 
     var sleep = function (ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); };
 
-    // A character as the key event a PC keyboard would send. The core maps keys by position
-    // (letters to letters, Enter to RETURN), so only unshifted letters, digits, space and Enter.
-    function keyFor(ch) {
-        if (ch === '\n') return { key: 'Enter', code: 'Enter', keyCode: 13 };
-        if (ch === ' ') return { key: ' ', code: 'Space', keyCode: 32 };
-        var c = ch.toLowerCase();
-        if (c >= 'a' && c <= 'z') return { key: c, code: 'Key' + c.toUpperCase(), keyCode: c.toUpperCase().charCodeAt(0) };
-        if (c >= '0' && c <= '9') return { key: c, code: 'Digit' + c, keyCode: c.charCodeAt(0) };
+    // The browser key that presses each Family BASIC key, through FCEUmm's positional map (checked
+    // in the core: Backspace presses STOP, PageDown DEL, End INS; nothing presses @, _ or GRPH)
+    function k(code, key, keyCode) { return { code: code, key: key, keyCode: keyCode }; }
+    var FBK = {
+        SHIFT: k('ShiftLeft', 'Shift', 16), CTR: k('ControlLeft', 'Control', 17),
+        RETURN: k('Enter', 'Enter', 13), SPACE: k('Space', ' ', 32), ESC: k('Escape', 'Escape', 27),
+        DEL: k('PageDown', 'PageDown', 34), INS: k('End', 'End', 35), STOP: k('Backspace', 'Backspace', 8),
+        UP: k('ArrowUp', 'ArrowUp', 38), DOWN: k('ArrowDown', 'ArrowDown', 40),
+        LEFT: k('ArrowLeft', 'ArrowLeft', 37), RIGHT: k('ArrowRight', 'ArrowRight', 39),
+        '-': k('Minus', '-', 189), '^': k('Equal', '=', 187), YEN: k('Backslash', '\\', 220),
+        '[': k('BracketLeft', '[', 219), ']': k('BracketRight', ']', 221), ';': k('Semicolon', ';', 186),
+        ':': k('Quote', "'", 222), ',': k('Comma', ',', 188), '.': k('Period', '.', 190), '/': k('Slash', '/', 191)
+    };
+    for (var f = 1; f <= 8; f++) FBK['F' + f] = k('F' + f, 'F' + f, 111 + f);
+    'abcdefghijklmnopqrstuvwxyz'.split('').forEach(function (c) {
+        FBK[c] = k('Key' + c.toUpperCase(), c, c.toUpperCase().charCodeAt(0));
+    });
+    '0123456789'.split('').forEach(function (c) { FBK[c] = k('Digit' + c, c, c.charCodeAt(0)); });
+
+    // What to press for each character (or browser key name): the keyboard's JIS legends, and the
+    // ROM's CTR+2 = @ and CTR+- = _ (src/nes/keyboard.c)
+    var CHARS = {
+        '\n': ['RETURN'], Enter: ['RETURN'], ' ': ['SPACE'], Escape: ['ESC'],
+        Backspace: ['DEL'], Delete: ['SHIFT', 'DEL'], Insert: ['INS'],
+        ArrowUp: ['UP'], ArrowDown: ['DOWN'], ArrowLeft: ['LEFT'], ArrowRight: ['RIGHT'],
+        '-': ['-'], '=': ['SHIFT', '-'], '^': ['^'], '~': ['SHIFT', '^'], '\\': ['YEN'], '|': ['SHIFT', 'YEN'],
+        '[': ['['], '{': ['SHIFT', '['], ']': [']'], '}': ['SHIFT', ']'], ';': [';'], '+': ['SHIFT', ';'],
+        ':': [':'], '*': ['SHIFT', ':'], ',': [','], '<': ['SHIFT', ','], '.': ['.'], '>': ['SHIFT', '.'],
+        '/': ['/'], '?': ['SHIFT', '/'], '@': ['CTR', '2'], '_': ['CTR', '-'],
+        '!': ['SHIFT', '1'], '"': ['SHIFT', '2'], '#': ['SHIFT', '3'], '$': ['SHIFT', '4'], '%': ['SHIFT', '5'],
+        '&': ['SHIFT', '6'], "'": ['SHIFT', '7'], '(': ['SHIFT', '8'], ')': ['SHIFT', '9']
+    };
+    for (f = 1; f <= 8; f++) CHARS['F' + f] = ['F' + f];
+
+    // the Family BASIC keys for a character or key name, or null
+    function combo(ch) {
+        if (CHARS[ch]) return CHARS[ch].map(function (name) { return FBK[name]; });
+        if (/^[a-z0-9]$/.test(ch)) return [FBK[ch]];
+        if (/^[A-Z]$/.test(ch)) return [FBK.SHIFT, FBK[ch.toLowerCase()]];
         return null;
     }
 
-    function dispatch(type, k) {
-        var event = new KeyboardEvent(type, { key: k.key, code: k.code, bubbles: true, cancelable: true });
+    function dispatch(type, key) {
+        var event = new KeyboardEvent(type, { key: key.key, code: key.code, bubbles: true, cancelable: true });
         // keyCode/which aren't settable through the constructor, and some listeners still read them
-        Object.defineProperty(event, 'keyCode', { get: function () { return k.keyCode; } });
-        Object.defineProperty(event, 'which', { get: function () { return k.keyCode; } });
+        Object.defineProperty(event, 'keyCode', { get: function () { return key.keyCode; } });
+        Object.defineProperty(event, 'which', { get: function () { return key.keyCode; } });
         emulator.elements.parent.dispatchEvent(event);
     }
 
-    var typing = false;
-    async function typeText(text) {
-        if (!emulator || typing) return;
-        typing = true;
-        var keys = Array.from(text).map(keyFor).filter(Boolean);
-        var lastKeys = $('last-keys');
-        for (var i = 0; i < keys.length; i++) {
-            lastKeys.textContent = 'Sending ' + (i + 1) + ' of ' + keys.length + ': ' + keys[i].code;
-            dispatch('keydown', keys[i]);
+    // Taps play one at a time: modifiers down, the key down, hold, then all up and a gap
+    var taps = [];
+    var tapping = false;
+    async function playTaps() {
+        if (tapping) return;
+        tapping = true;
+        while (taps.length && emulator) {
+            var keys = taps.shift();
+            keys.forEach(function (key) { dispatch('keydown', key); });
             await sleep(KEY_HOLD_MS);
-            dispatch('keyup', keys[i]);
+            keys.slice().reverse().forEach(function (key) { dispatch('keyup', key); });
             await sleep(KEY_GAP_MS);
         }
-        lastKeys.textContent = keys.length ? 'Sent ' + keys.length + ' keys.' : 'Nothing to send.';
-        typing = false;
+        tapping = false;
+    }
+    function tap(keys) { taps.push(keys); playTaps(); }
+
+    // Typing on the player: each key press (and the browser's own repeats) becomes a tap of the
+    // Family BASIC keys for the character it types. The real events never reach the core.
+    // Shortcuts with Cmd, Ctrl or Alt are left to the browser.
+    function onPlayer(e) {
+        return emulator && emulator.elements.parent.contains(e.target);
+    }
+    window.addEventListener('keydown', function (e) {
+        if (!e.isTrusted || !onPlayer(e)) return;
+        e.stopImmediatePropagation();
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        var keys = combo(e.key);
+        if (!keys) return;
+        e.preventDefault();
+        tap(keys);
+    }, true);
+    window.addEventListener('keyup', function (e) {
+        if (e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
+    }, true);
+
+    // the Send box, and later the macro tank, type through the same taps
+    async function typeText(text) {
+        if (!emulator) return;
+        var lastKeys = $('last-keys');
+        var chars = Array.from(text.replace(/\r\n?/g, '\n'));
+        var sent = 0;
+        chars.forEach(function (ch) {
+            var keys = combo(ch);
+            if (keys) { tap(keys); sent++; }
+        });
+        lastKeys.textContent = 'Sending ' + sent + ' of ' + chars.length + ' characters…';
+        while (tapping) await sleep(50);
+        lastKeys.textContent = 'Sent ' + sent + ' of ' + chars.length + ' characters.';
     }
 
     $('type-send').addEventListener('click', function () { typeText($('type-text').value); });

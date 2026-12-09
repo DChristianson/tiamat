@@ -1,8 +1,10 @@
 #include "repl.h"
 
 /* The 7800 library (src/a78/example_library.c), reflowed so no line is wider than 31
-   characters: the Enkidu editor is 32 columns, and a 32nd character wraps the line. */
-const char *example_library[EXAMPLE_LIBRARY_SIZE] = {
+   characters: the Enkidu editor is 32 columns, and a 32nd character wraps the line.
+   Built with --rodata-name EXAMPLES (Makefile), so the table and its strings are in PRG bank 0,
+   which the code reads only through bank_peek (see repl_example_open in main.c). */
+const char * const example_library[EXAMPLE_LIBRARY_SIZE] = {
 	"; Korobeiniki\r"
 	"ch0:\r"
 	"[e5 [b4 c5] d5 [c5 b4]]\r"

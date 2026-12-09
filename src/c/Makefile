@@ -4,6 +4,7 @@
 #  make -C src/c build TARGET=cc65
 #  make -C src/c clean
 #  make -C src/c build TARGET=arm
+#  make -C src/c tiamat_test CHANNELS=5   -> host tiamat_test with MAX_CHANNELS=5, in build/<host>_5ch
 
 # platform/arch detection
 PLATFORM ?= $(shell uname -s | tr 'A-Z' 'a-z')
@@ -13,6 +14,10 @@ TARGET ?= ${PLATFORM}_${ARCH}
 BUILD_DIR ?= ../../build
 include ../../tools.mk
 OUTDIR := $(BUILD_DIR)/$(TARGET)
+# CHANNELS=n: a host build with MAX_CHANNELS=n (default 2, see platform.h), kept in its own directory
+ifdef CHANNELS
+  OUTDIR := $(OUTDIR)_$(CHANNELS)ch
+endif
 
 
 ifeq ($(TARGET),a78_6502)
@@ -54,9 +59,7 @@ else
   # source grid for tiamat_test: wider and taller than the 7800 editor (40 x 24), so
   # anything the editor holds compiles here; rows include the end of input row.
   # REPL_BUFFER_ROWS is at most 32 (SOURCE_ROW_OFFSET) and REPL_BUFFER_COLS at most 127 (Cursor)
-  DFLAGS := -D REPL_BUFFER_COLS=96 -D REPL_BUFFER_ROWS=32
-  # test objects are built by the implicit rule, which only sees CPPFLAGS
-  CPPFLAGS := $(DFLAGS)
+  DFLAGS := -D REPL_BUFFER_COLS=96 -D REPL_BUFFER_ROWS=32 $(if $(CHANNELS),-D MAX_CHANNELS=$(CHANNELS))
   LFLAGS := rcs
   TFLAGS := -I. -Wall -Wextra -O2
   LIB := $(OUTDIR)/libtiamat.a
@@ -70,7 +73,7 @@ OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(SRCS))
 TEST_OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(TEST_SRCS))
 TESTS := $(patsubst %.test.c,$(OUTDIR)/%_test,$(TEST_SRCS))
 # rebuild objects when the platform size configuration (or the -D flags here) changes
-$(OBJS): $(CONFIG_MK) Makefile
+$(OBJS) $(TEST_OBJS): $(CONFIG_MK) Makefile
 TOKEN_PARSE_NOTES_TEST := $(OUTDIR)/token_parse_notes_test
 SCALES_TEST := $(OUTDIR)/scales_test
 GAUNTLET_TEST := $(OUTDIR)/gauntlet_test
@@ -78,7 +81,7 @@ REPL_TEST := $(OUTDIR)/repl_test
 # repl_test prints the editor buffer after each step; its golden depends on the host grid size
 REPL_GOLDEN := ../../test/repl/repl_test.out
 
-.PHONY: all build clean test
+.PHONY: all build clean test tiamat_test
 all: $(OUTPUTS)
 
 $(OUTDIR)/%.o: %.c
@@ -90,8 +93,11 @@ $(LIB): $(OBJS)
 	@mkdir -p $(dir $(LIB))
 	$(LINK) $(LFLAGS) $(LIB) $^
 
-$(OUTDIR)/%_test: %.test.o $(LIB)
+# test objects go in OUTDIR too, so builds with different flags don't share them
+$(OUTDIR)/%_test: $(OUTDIR)/%.test.o $(LIB)
 	$(CC) $(TFLAGS) $< -L$(OUTDIR) -ltiamat -o $@
+
+tiamat_test: $(OUTDIR)/tiamat_test
 
 test: $(TESTS)
 	$(TOKEN_PARSE_NOTES_TEST)

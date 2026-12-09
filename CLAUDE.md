@@ -17,15 +17,16 @@ when they and the compiler source (`src/c/tiamat.c`) disagree, the compiler and 
 Top-level `Makefile` orchestrates everything:
 
 ```
-make build            # build-host, build-a26-lib, build-a78-lib, build-nes-lib, build-a26-elf, build-a78, build-a26-demos, build-nes, build-tests
+make build            # build-host, build-host-5ch, build-a26-lib, build-a78-lib, build-nes-lib, build-a26-elf, build-a78, build-a26-demos, build-nes, build-tests
 make build-host       # host (gcc) library, for running tests
+make build-host-5ch   # host tiamat_test with MAX_CHANNELS=5 (as on the NES), in build/<host>_5ch/
 make build-a26-elf    # Atari 2600 ELF cartridge (requires arm-none-eabi-gcc)
 make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
 make build-a26-demos  # 2600 demo/test .a26 ROMs (dasm and ca65) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
 make test-scripts     # Python script tests + pitch table check
 make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
-make test-golden      # host build + unit tests + test-scripts + test-abc + golden-file regression suite
+make test-golden      # host build + unit tests + test-scripts + test-abc + golden-file regression suites (2 and 5 channels)
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -104,6 +105,9 @@ python3 scripts/run_tmt_golden_tests.py \
   markers is run as a whole program against a golden file named after its stem; a file with markers
   (see `test_05_syntax.tmt` for the format) is split into named sub-sections, each compiled/run and
   compared independently against `test/golden/<stem>__<slugified_section_name>.out`.
+- `test/tmt_5ch/` holds programs for five channels (`ch2:`-`ch4:`), run against the `MAX_CHANNELS=5`
+  build (`make -C src/c tiamat_test CHANNELS=5` -> `build/<host>_5ch/tiamat_test`) with goldens in
+  `test/golden_5ch/` and output in `test/output_5ch/`; `make test-golden` runs both suites.
 - Output is written to `test/output/` and diffed against `test/golden/`. On mismatch the script prints
   a section-by-section diff plus playback note/timing analysis (per-channel note sequence diffing and
   an affine fit of expected-vs-actual frame timing) to make timing regressions legible.
@@ -168,13 +172,30 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
-- `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, still
-  silent and still 2 channels: an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
-  8 KB PRG-RAM at `$6000`) built with cc65's `nes` target against `libtiamat.a` from
-  `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`). `main.c` stages two
+- `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, with 5
+  channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,
+  8 KB CHR, 8 KB battery-backed PRG-RAM at `$6000`) built with cc65's `nes` target against
+  `libtiamat.a` from `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`,
+  `REPL_EXAMPLE_LOADER`). The code sees PRG banks 12-15 as one linear 32 KB; banks 0-11 are data,
+  read through `bank_peek` (`nmi.s`), which maps one at `$8000` for a moment, so the NMI and
+  `bank_peek` live in `HICODE` above `$A000` (link-time asserts). Bank 0 holds the example library,
+  read by `repl_example_open`/`repl_example_next` (`main.c`). Working state stays in the console's
+  2 KB; the battery-backed PRG-RAM holds only the `CART` segment (editor buffer, and the two
+  compiled program buffers as a cache), which crt0 doesn't clear. `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
-  (`nmi.s`) copies them to the nametable; cursors are sprites. The joypad stands in for the
-  keyboard (d-pad = arrows, A = Esc U, B = Esc P, Select = next example). `example_library.c` is the
+  (`nmi.s`) copies them to the nametable; cursors are sprites. Typing is on the Family
+  BASIC keyboard: `kbd_scan.s` scans the matrix (and tells whether a keyboard answers) and
+  `keyboard.c` maps it to editor keys (JIS shift legends, CTR+2 = `@` and CTR+- = `_`, F1 compile,
+  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The joypad's d-pad steers the paddles
+  (left/right `p0`, up/down `p1`, 0-31, until a Vaus driver reads them) and A = Esc U, B = Esc P,
+  Select = next example; it is read until two reads agree, as DMC fetches
+  can corrupt it. `audio_driver.s` plays the
+  channels on the APU (ch0-1 pulse, ch2 triangle, ch3 noise, ch4 DMC drums); its period table and
+  DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`
+  (`build/nes/audio_tables.inc`). At boot `detect_region` (`nmi.s`) times a frame to tell NTSC, PAL
+  and Dendy apart: `main.c` rescales the period table for the CPU clock and, at 50 Hz, runs 6
+  playback ticks every 5 frames. Driver, samples and startup live in the fixed `$F000` area.
+  `example_library.c` is the
   7800 library reflowed to 31 columns. `inputtest.s` is an NROM ROM (ca65/ld65, `nrom.cfg`) that
   shows two NES-port Vaus values and the Family BASIC keyboard matrix. The CHR font is the 7800
   editor font, converted at build time by `scripts/a78_font_to_chr.py`. `make build-nes` writes
@@ -213,7 +234,10 @@ Family BASIC keyboard fix plus `.github/workflows/emulatorjs.yml`, which builds 
 EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
 `make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
 `build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.
-`site/js/enkidu.js` sets the ports (joypad 1 on 0, Vaus 514 on 1, keyboard 1283 on 4), drives the joypad
+`site/js/enkidu.js` sets the ports (joypad 1 on 0, Vaus 514 on 1, keyboard 1283 on 4). FCEUmm maps PC keys
+to Family BASIC keys by position (no browser key presses `@`, `_` or GRPH; Backspace is STOP), so the page
+catches typing on the player and taps, for each character (`event.key`), the Family BASIC keys that type it
+(`FBK`/`CHARS`); the Send box types through the same taps. It drives the joypad
 from on-page buttons through `simulateInput`, and sends synthetic keys. The editor reads only the joypad
 so far; the Vaus sliders are hidden until it reads them.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor

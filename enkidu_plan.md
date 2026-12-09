@@ -1,6 +1,6 @@
 # Enkidu: a TIAMAT port for NES-compatible hardware (plan)
 
-Status: in progress (phase 2, the silent ROM, is done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
+Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio driver, are done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
 
 ## Summary
 
@@ -25,7 +25,7 @@ Status: in progress (phase 2, the silent ROM, is done; see section 7). Enkidu is
 | Console | Famicom-compatible (the 15-pin expansion port), NTSC and Dendy timing | Famiclones copy the Famicom expansion port, not the NES one. Dendy is the most common famiclone family |
 | Keyboard | Family BASIC keyboard protocol first, Subor protocol as a second driver | Both are documented. libretro FCEUmm implements both, Family BASIC as `RETRO_DEVICE_FC_FKB` and Subor as `RETRO_DEVICE_FC_SUBORKB` |
 | Paddle | Arkanoid Vaus controller, with the joypad as a fallback | Explained below |
-| Cartridge board | MMC3 (mapper 4) with 8 KB PRG-RAM at `$6000` (battery optional), 32–64 KB PRG-ROM, 8 KB CHR-ROM font | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
+| Cartridge board | **Decided (Dec 2026): TNROM**, Nintendo's Famicom MMC3 board (mapper 4): 128 KB PRG-ROM (it allows up to 512 KB), 8 KB CHR-ROM font, 8 KB battery-backed PRG-RAM at `$6000`. TKROM, the NES equivalent, needs 128 KB of CHR-ROM | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
 | Compiler | cc65's `nes` target with a custom `mmc3.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
 
 **Decided (Dec 2026): two NES-port Vaus controllers plus the keyboard.** The Famicom Vaus and the
@@ -35,6 +35,8 @@ controllers on the two controller ports (libretro users 1 and 2) and the keyboar
 
 - `global_inputs[0]` comes from the port-1 Vaus ($4016 D4) and `[1]` from the port-2 Vaus ($4017 D4).
 - Without a Vaus, the d-pad sets them: left/right moves input 0 and up/down moves input 1.
+  *Decided (Dec 2026): the d-pad no longer moves the cursor (the keyboard has arrow keys); it
+  steers the paddles. Done ahead of the Vaus driver, so for now it always does.*
 - The port-2 Vaus shares `$4017` D3/D4 with the keyboard. On hardware a disabled keyboard ($4016 bit 2
   = 0) reads as 0, so the ROM reads both Vauses with the keyboard disabled, then scans the keyboard.
   Stock FCEUmm doesn't model that: `FKB_Read` overwrites D1-D4 on every $4017 read (see section 6).
@@ -52,6 +54,9 @@ It is not confirmed which keyboard protocol is the more common one on actual fam
 
 - **Pitch tables:** new 11-bit period tables for NTSC (1.789773 MHz) and Dendy (1.773447 MHz),
   generated from `assets/tunings.json`. `check_pitch_tables.py` gets an entry for them.
+  *As built:* one NTSC table, equal temperament from A4 = 440 Hz (the TIA tunings don't apply to the
+  APU), generated at build time by `scripts/nes_audio_tables.py`, so there is nothing pasted to
+  check; the ROM rescales it into RAM for PAL and Dendy.
 - **50 Hz machines:** the playback rate (`BASE_CPS`) is 60, and Dendy runs at 50 Hz. The frontend gets
   a fractional tick counter, the same idea as the 7800's DLI catch-up loop: it runs 6 ticks every 5
   frames. The region is detected at boot, so there's no core change.
@@ -99,17 +104,16 @@ can't read the `$6000` RAM.
   and the NMI copies at most 1–2 rows per frame to video memory. The cursor is a sprite.
 - **Status bar:** the frontend lays it out again for 5 notes, the memory status, the paddles and the
   run rate.
-- **8 KB PRG-RAM budget:**
+- **RAM (decided Dec 2026): working state in the console's 2 KB, the battery-backed 8 KB for what
+  persists.** As built:
 
-| Item | Size |
-|---|---|
-| Editor buffer and source index | about 1 KB |
-| 2 × `MAX_PROGRAM_SIZE` (1024 if the budget holds) | 2 KB |
-| Activation stack (5 × 8 frames) | about 360 B |
-| BSS and C stack | about 0.5 KB |
-| RAM samples | the remaining 3–4 KB |
-
-Zero page, the hardware stack and the sprite page stay in internal RAM.
+| RAM | Holds | Used | Free |
+|---|---|---|---|
+| Zero page | cc65 runtime, driver and NMI variables | 46 B | 210 B |
+| `$0100–$0187` | the NMI's row buffer (the CPU stack grows down from `$01FF`; measured 22 B) | 136 B | – |
+| `$0200` | sprite page | 256 B | – |
+| `$0300–$07FF` | DATA, BSS (playback stack 360 B, source index, editor and player state), parse stack and tree, C stack (128 B, measured 29 B) | 1,149 B | 131 B |
+| PRG-RAM `$6000–$7FFF` (battery) | editor buffer 769 B; 2 × `MAX_PROGRAM_SIZE`, a cache every compile rewrites (they don't fit in 2 KB) | 1,793 B | 6,399 B for a user library and RAM samples |
 
 ## 5. Repo layout and build
 
@@ -150,7 +154,9 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
     included, before the ROM reads column 0) and D1-D4 are only driven while it is set. Its CI builds
     the cores with EmulatorJS/build and RetroArch at the commits that built 4.3.0-pre and Emscripten
     3.1.74, so Emscripten stays out of this repo. An upstream PR for the fix is still to do.
-  - **To do: key remapping.** FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
+  - **Key remapping (done, Dec 2026):** `enkidu.js` catches typing on the player and taps the Family
+    BASIC keys for each character; `@` and `_`, which no browser key reaches, are CTR+2 and CTR+- in
+    the ROM. Earlier note: FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
     `src/drivers/libretro/libretro.c`), which does not fit a PC keyboard well. Examples: `@` is bound
     to `RETROK_TILDE`, which a browser probably never sends (it sends Backquote); `_` is Right Alt, KANA
     is Insert, GRPH is Left Alt, and CLR/INS/DEL are Delete/End/Page Down. The page needs its own
@@ -166,16 +172,37 @@ Zero page, the hardware stack and the sprite page stay in internal RAM.
 
 1. **Core loops.** The `MAX_CHANNELS` loop change, the 5-channel host build and new goldens. Verified
    by `make test-golden`.
+   *Done (Dec 2026):* the loops in `init_context`, `reset_compiler_state` and `swap_code_buffers`, and
+   a check that a channel token (`ch2:` or `ch2`) is below `MAX_CHANNELS`, reported as "channel
+   assignment out of bounds". Before, a 2-channel build indexed past the channel arrays: `ch2:` gave a
+   spurious "channel used twice" and `ch3` as a note read garbage. `make -C src/c tiamat_test
+   CHANNELS=5` builds `build/<host>_5ch/tiamat_test`; `test/tmt_5ch` and `test/golden_5ch` are its
+   goldens, run by `make test-golden` after the 2-channel suite, whose goldens are unchanged. The NES
+   build is 5 channels (`NES_DFLAGS`).
 2. **A silent ROM.** Boots, shows the editor with the joypad as a stand-in keyboard, compiles programs.
-   *Done (Dec 2026):* `build/nes/enkidu.nes`, still 2 channels since phase 1 hasn't landed. Tested in
+   *Done (Dec 2026):* `build/nes/enkidu.nes` (5 channels since phase 1). Tested in
    EmulatorJS/FCEUmm (headless Chrome): boots into Korobeiniki; A compiles, B plays with the playback
    cursors moving and the notes in the status bar; Select steps through the examples. The editor
-   buffer shows up in the core's SAVE_RAM (battery bit set). ROM space is tight: code and data fill
-   27.3 of the 28 KB at `$8000-$EFFF`, plus 3.8 KB free in the fixed `$F000` area, so the audio
-   driver (phase 3) will need a larger PRG-ROM with bank switching.
+   buffer shows up in the core's SAVE_RAM (battery bit set). ROM space was tight: code and data filled
+   all but 490 bytes of the 28 KB at `$8000-$EFFF`, plus 3.8 KB free in the fixed `$F000` area, so the audio
+   driver (phase 3) needed a larger PRG-ROM with bank switching. Now TNROM at 128 KB: the example
+   library moved to bank 0, and banks 1-11 (88 KB) are free for data. C code stays in the linear
+   32 KB (about 1.6 KB free below `$F000`, 0.9 KB in the fixed top); banking code would need
+   trampolines.
 3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
    DMC drums.
+   *Done (Dec 2026):* `src/nes/audio_driver.s`. Drum names on ch0-ch3 play short note or noise
+   sequences; on ch4 they trigger the DMC samples (notes on ch4 are silent until RAM samples). The
+   DMC can't follow bright noise, so its cymbals are quiet: the noise channel suits them better.
+   Recorded from EmulatorJS and checked with an FFT: A4 440.5 Hz, A2 110 Hz, triangle A3 220 Hz, an
+   arpeggio within a few cents; NTSC, PAL and Dendy are detected (the status bar shows N/P/D) and keep
+   the tempo at 50 Hz. Also fixed in the core: a channel with no program kept the last program's
+   note after a swap (on the 7800 too).
 4. **Input.** Family BASIC keyboard, then the Vaus and joypad paddles, then the Subor keyboard.
+   *Family BASIC keyboard done (Dec 2026):* `kbd_scan.s` and `keyboard.c`; the page remaps typing (section
+   6). Under FCEUmm, Lode Runner's keyless-row detection made the next scan miss row 0's D1/D2 (RETURN,
+   F8), so the ROM instead treats "every key held" as no keyboard. The joypad is read until two reads
+   agree (DMC fetches). The Vaus, joypad paddles and the Subor keyboard are still to do.
 5. **RAM samples.** The IRQ player and slot replacement.
 6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps
    settings to channels).

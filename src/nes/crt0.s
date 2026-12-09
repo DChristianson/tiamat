@@ -11,7 +11,8 @@
 
         .segment "HEADER"
         .byte   "NES", $1A
-        .byte   2               ; 32 KB PRG-ROM
+        ; TNROM: 128 KB PRG-ROM, 8 KB CHR-ROM, 8 KB battery-backed PRG-RAM
+        .byte   8               ; 128 KB PRG-ROM
         .byte   1               ; 8 KB CHR-ROM
         ; mapper 4 (MMC3), battery-backed PRG-RAM: emulators then expose it as save RAM, the
         ; path the web page uses to read the editor buffer
@@ -51,8 +52,9 @@ start:
         stx     DMC_FREQ                ; no DMC IRQ
         stx     APU_STATUS              ; silence every channel
 
-        ; MMC3: PRG mode 0, CHR mode 0. Banks 0 and 1 at $8000/$A000 (2 and 3 are fixed at
-        ; $C000/$E000), so PRG-ROM is linear; CHR 0-7 in order, so the font is pattern table 0
+        ; MMC3: PRG mode 0, CHR mode 0. Banks 12 and 13 at $8000/$A000 (14 and 15 are fixed at
+        ; $C000/$E000), so the code's 32 KB is linear; CHR 0-7 in order, so the font is pattern
+        ; table 0
         ldy     #0
 @banks:
         sty     MMC3_BANK_SELECT
@@ -164,7 +166,7 @@ _exit:
 
 mmc3_banks:
         .byte   0, 2, 4, 5, 6, 7        ; R0-R5: CHR, 2 KB, 2 KB, then 1 KB each
-        .byte   0, 1                    ; R6-R7: PRG at $8000, $A000
+        .byte   PRG_BANK_8000, PRG_BANK_A000    ; R6-R7: PRG at $8000, $A000
 
         .segment "VECTORS"
         .word   nmi
