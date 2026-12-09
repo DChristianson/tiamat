@@ -35,6 +35,8 @@ controllers on the two controller ports (libretro users 1 and 2) and the keyboar
 
 - `global_inputs[0]` comes from the port-1 Vaus ($4016 D4) and `[1]` from the port-2 Vaus ($4017 D4).
 - Without a Vaus, the d-pad sets them: left/right moves input 0 and up/down moves input 1.
+  *Decided (Dec 2026): the d-pad no longer moves the cursor (the keyboard has arrow keys); it
+  steers the paddles. Done ahead of the Vaus driver, so for now it always does.*
 - The port-2 Vaus shares `$4017` D3/D4 with the keyboard. On hardware a disabled keyboard ($4016 bit 2
   = 0) reads as 0, so the ROM reads both Vauses with the keyboard disabled, then scans the keyboard.
   Stock FCEUmm doesn't model that: `FKB_Read` overwrites D1-D4 on every $4017 read (see section 6).

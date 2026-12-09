@@ -1,7 +1,8 @@
 /* Enkidu: the TIAMAT editor on NES/Famicom hardware, playing on the APU (audio_driver.s).
-   Typing is on the Family BASIC keyboard (keyboard.c); the joypad works too:
+   Typing is on the Family BASIC keyboard (keyboard.c). The joypad:
 
-     D-pad   move the cursor (held, it repeats)
+     D-pad   the paddles: left/right move p0, up/down move p1 (0..PADDLE_MAX), until the Vaus
+             driver reads them from Arkanoid controllers
      A       Esc U: compile the buffer (it plays once it compiles, if playing)
      B       Esc P: play/pause
      Select  Esc L: load the next example program
@@ -23,9 +24,11 @@
 // most playback ticks to catch up in one pass after a slow iteration
 #define MAX_CATCHUP_TICKS   4
 
-// joypad auto-repeat, in frames
-#define REPEAT_DELAY        16
-#define REPEAT_RATE         4
+// the d-pad paddles: the 7800's range. A tap moves one step; held, it moves on after
+// PADDLE_DELAY frames, then a step every PADDLE_FRAMES (about 1.2 s end to end)
+#define PADDLE_MAX          31
+#define PADDLE_DELAY        12
+#define PADDLE_FRAMES       2
 
 #define NO_KEY              255
 
@@ -80,7 +83,7 @@ static uint8_t key_queue[8];
 static uint8_t key_head;
 static uint8_t key_tail;
 static uint8_t last_pad;
-static uint8_t repeat_timer;
+static uint8_t paddle_timer;
 static uint8_t next_example = 1;
 
 static uint16_t rng_state = 0xace1u;
@@ -127,11 +130,11 @@ void push_command(uint8_t command) {
     push_key(command);
 }
 
-static void push_arrows(uint8_t pad) {
-    if (pad & PAD_UP)    push_key(KEY_UPARROW);
-    if (pad & PAD_DOWN)  push_key(KEY_DOWNARROW);
-    if (pad & PAD_LEFT)  push_key(KEY_LEFTARROW);
-    if (pad & PAD_RIGHT) push_key(KEY_RIGHTARROW);
+static void step_paddles(uint8_t pad) {
+    if ((pad & PAD_RIGHT) && global_inputs[0] < PADDLE_MAX) global_inputs[0]++;
+    if ((pad & PAD_LEFT) && global_inputs[0] > 0)           global_inputs[0]--;
+    if ((pad & PAD_UP) && global_inputs[1] < PADDLE_MAX)    global_inputs[1]++;
+    if ((pad & PAD_DOWN) && global_inputs[1] > 0)           global_inputs[1]--;
 }
 
 static void poll_joypad(void) {
@@ -154,12 +157,12 @@ static void poll_joypad(void) {
     }
 
     if (pressed & 0x0f) {
-        push_arrows(pressed);
-        repeat_timer = REPEAT_DELAY;
+        step_paddles(pressed); // a tap moves one step
+        paddle_timer = PADDLE_DELAY;
     } else if (pad & 0x0f) {
-        if (--repeat_timer == 0) {
-            push_arrows(pad);
-            repeat_timer = REPEAT_RATE;
+        if (--paddle_timer == 0) {
+            step_paddles(pad);
+            paddle_timer = PADDLE_FRAMES;
         }
     }
 }

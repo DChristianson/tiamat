@@ -186,8 +186,9 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   (`nmi.s`) copies them to the nametable; cursors are sprites. Typing is on the Family
   BASIC keyboard: `kbd_scan.s` scans the matrix (and tells whether a keyboard answers) and
   `keyboard.c` maps it to editor keys (JIS shift legends, CTR+2 = `@` and CTR+- = `_`, F1 compile,
-  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The joypad also works (d-pad = arrows,
-  A = Esc U, B = Esc P, Select = next example); it is read until two reads agree, as DMC fetches
+  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The joypad's d-pad steers the paddles
+  (left/right `p0`, up/down `p1`, 0-31, until a Vaus driver reads them) and A = Esc U, B = Esc P,
+  Select = next example; it is read until two reads agree, as DMC fetches
   can corrupt it. `audio_driver.s` plays the
   channels on the APU (ch0-1 pulse, ch2 triangle, ch3 noise, ch4 DMC drums); its period table and
   DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`

@@ -177,10 +177,10 @@
 
             <!-- joypad on NES port 1; data-pad is the retropad button index -->
             <div class="pad" role="group" aria-label="Joypad">
-                <button class="btn px dpad" data-pad="6" aria-pressed="false" title="Left">&larr;<span class="sr">Left</span></button>
-                <button class="btn px dpad" data-pad="4" aria-pressed="false" title="Up">&uarr;<span class="sr">Up</span></button>
-                <button class="btn px dpad" data-pad="5" aria-pressed="false" title="Down">&darr;<span class="sr">Down</span></button>
-                <button class="btn px dpad" data-pad="7" aria-pressed="false" title="Right">&rarr;<span class="sr">Right</span></button>
+                <button class="btn px dpad" data-pad="6" aria-pressed="false" title="Left: p0 down">&larr; p0</button>
+                <button class="btn px dpad" data-pad="7" aria-pressed="false" title="Right: p0 up">p0 &rarr;</button>
+                <button class="btn px dpad" data-pad="5" aria-pressed="false" title="Down: p1 down">&darr; p1</button>
+                <button class="btn px dpad" data-pad="4" aria-pressed="false" title="Up: p1 up">p1 &uarr;</button>
                 <button class="btn px" data-pad="8" aria-pressed="false">A: compile</button>
                 <button class="btn px" data-pad="0" aria-pressed="false">B: play/pause</button>
                 <button class="btn px" data-pad="2" aria-pressed="false">Select: next example</button>
@@ -198,8 +198,9 @@
             <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
                 and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
                 the page turns each character into the Family BASIC keys that type it. The joypad buttons
-                still work: the arrows move the cursor, A compiles, B plays (the colored blocks are each
-                channel's playback position) and Select loads the next example. The status bar shows the
+                still work: the d-pad steers the paddles (left/right p0, up/down p1, 0-31), A compiles,
+                B plays (the colored blocks are each channel's playback position) and Select loads the
+                next example. The status bar shows the
                 buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, K when the
                 keyboard answers, and each channel's note.</p>
             <table>
