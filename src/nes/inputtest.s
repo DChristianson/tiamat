@@ -3,7 +3,9 @@
 ;
 ;   VAUS 1  Arkanoid controller on NES port 1: $4016 D4 serial position, D3 button
 ;   VAUS 2  Arkanoid controller on NES port 2: $4017 D4 serial position, D3 button
-;   ROW 0-8 Family BASIC keyboard (Famicom expansion port), 9 rows x 2 columns x 4 keys
+;   ROW 0-12 keyboard (Famicom expansion port), 2 columns x 4 keys a row: the Family BASIC
+;           keyboard has 9 rows, the Subor keyboard 13. It scans 13 either way, to see what
+;           rows 9-12 read with each.
 ;
 ; The Vaus position is shifted out MSB first and inverted; it is shown inverted back, so it
 ; rises as the knob turns clockwise. F means D3 was set on some read this frame.
@@ -13,7 +15,11 @@
 ; The keyboard and Vaus 2 both answer on $4017 D1-D4. On hardware a disabled keyboard
 ; ($4016 bit 2 = 0) reads as 0 and leaves Vaus 2's bits alone, so the ROM reads the Vauses
 ; first, with the keyboard disabled. Stock FCEUmm overwrites D1-D4 with the keyboard matrix
-; on every read, so VAUS 2 shows garbage there while the keyboard is attached.
+; on every read, so VAUS 2 shows garbage there while the keyboard is attached; the fork fixes
+; that for the Family BASIC keyboard, not for the Subor.
+;
+; 112 bytes of text is too much to copy in one vblank, so the NMI copies half the records
+; each frame.
 
 PPUCTRL   = $2000
 PPUMASK   = $2001
@@ -28,9 +34,10 @@ JOY2      = $4017           ; read: port 2 and expansion; write: APU frame count
 NT0       = $2000
 VAUS_COL  = 11              ; where the hex value goes on the VAUS lines
 KBD_COL   = 10              ; where the key bits go on the ROW lines
-VAUS1_ROW = 5
-VAUS2_ROW = 7
-KBD_ROW   = 12              ; ROW 0's screen row
+VAUS1_ROW = 4
+VAUS2_ROW = 5
+KBD_ROW   = 8               ; ROW 0's screen row
+KBD_ROWS  = 13
 
 .define NTADDR(row, col) (NT0 + (row) * 32 + (col))
 
@@ -46,13 +53,14 @@ nmi_count:  .res 1
 ready:      .res 1          ; 1 = buf holds a new frame for the NMI to copy
 vaus:       .res 2          ; position, ports 1 and 2
 fire:       .res 2          ; D3 seen, ports 1 and 2
-kbd:        .res 18         ; $4017 & $1E for row 0 col 0, row 0 col 1, row 1 col 0, ...
+kbd:        .res KBD_ROWS * 2 ; $4017 & $1E for row 0 col 0, row 0 col 1, row 1 col 0, ...
+half:       .res 1          ; which half of the records the NMI copies next
 tmp:        .res 1
 ptr:        .res 2
 
 .segment "BSS"
 ; screen text for the NMI to copy, in the order of the rec_* tables
-buf:        .res 4 + 4 + 9 * 8
+buf:        .res 4 + 4 + KBD_ROWS * 8
 
 .segment "RODATA"
 ; lets a web page or tool recognize the ROM, like the 7800 cart's KEYPORTARI string
@@ -74,35 +82,52 @@ labels:
     .byte "VAUS 1  $", 0
     .dbyt NTADDR(VAUS2_ROW, 2)
     .byte "VAUS 2  $", 0
-    .dbyt NTADDR(10, 2)
-    .byte "FAMILY BASIC KEYBOARD", 0
-.repeat 9, r
-    .dbyt NTADDR(KBD_ROW + r, 3)
-    .byte "ROW ", '0' + r, 0
+    .dbyt NTADDR(7, 2)
+    .byte "KEYBOARD", 0
+.repeat KBD_ROWS, r
+    .dbyt NTADDR(KBD_ROW + r, 2)
+  .if r < 10
+    .byte " ROW ", '0' + r, 0
+  .else
+    .byte " ROW 1", '0' + r - 10, 0
+  .endif
 .endrepeat
-    .dbyt NTADDR(23, 2)
+    .dbyt NTADDR(22, 2)
     .byte "# KEY DOWN   F VAUS D3 SET", 0
-    .dbyt NTADDR(25, 2)
+    .dbyt NTADDR(24, 2)
     .byte "VAUS: NES PORTS 1 AND 2", 0
-    .dbyt NTADDR(26, 2)
+    .dbyt NTADDR(25, 2)
     .byte "KEYBOARD: EXPANSION PORT", 0
+    .dbyt NTADDR(26, 2)
+    .byte "FAMILY BASIC 0-8, SUBOR 0-12", 0
     .byte $FF
 
-; the screen spots buf is copied to, one record per line
-NREC = 11
+; the screen spots buf is copied to, one record per line, and where each starts in buf. The NMI
+; copies records 0 to NREC_A - 1 one frame and the rest the next (56 bytes each)
+NREC   = 2 + KBD_ROWS
+NREC_A = 8
 rec_hi:
     .byte >NTADDR(VAUS1_ROW, VAUS_COL), >NTADDR(VAUS2_ROW, VAUS_COL)
-.repeat 9, r
+.repeat KBD_ROWS, r
     .byte >NTADDR(KBD_ROW + r, KBD_COL)
 .endrepeat
 rec_lo:
     .byte <NTADDR(VAUS1_ROW, VAUS_COL), <NTADDR(VAUS2_ROW, VAUS_COL)
-.repeat 9, r
+.repeat KBD_ROWS, r
     .byte <NTADDR(KBD_ROW + r, KBD_COL)
 .endrepeat
 rec_len:
     .byte 4, 4
-    .res 9, 8
+    .res KBD_ROWS, 8
+rec_off:
+    .byte 0, 4
+.repeat KBD_ROWS, r
+    .byte 8 + r * 8
+.endrepeat
+half_first:
+    .byte 0, NREC_A
+half_end:
+    .byte NREC_A, NREC
 
 .segment "CODE"
 
@@ -258,7 +283,7 @@ read_keyboard:
     and #$1E
     sta kbd, x
     inx
-    cpx #18
+    cpx #KBD_ROWS * 2
     bne @row
     lda #$00                ; disable the keyboard again
     sta JOY1
@@ -290,7 +315,7 @@ format:
     lda kbd, y
     jsr format_nibble
     iny
-    cpy #18
+    cpy #KBD_ROWS * 2
     bne @kbd
     rts
 
@@ -391,8 +416,11 @@ nmi:
     lda ready
     beq @scroll
     bit PPUSTATUS
-    ldx #0                  ; index into buf
-    ldy #0                  ; record
+    ldx half
+    lda half_end, x
+    sta ptr                 ; the record to stop at (ptr is free in the NMI: draw_labels is done)
+    lda half_first, x
+    tay                     ; record
 @record:
     lda rec_hi, y
     sta PPUADDR
@@ -400,6 +428,7 @@ nmi:
     sta PPUADDR
     lda rec_len, y
     sta tmp
+    ldx rec_off, y          ; index into buf
 @byte:
     lda buf, x
     sta PPUDATA
@@ -407,8 +436,12 @@ nmi:
     dec tmp
     bne @byte
     iny
-    cpy #NREC
+    cpy ptr
     bne @record
+    lda half
+    eor #1
+    sta half
+    bne @scroll             ; the second half next frame
     lda #0
     sta ready
 @scroll:

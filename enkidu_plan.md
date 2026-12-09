@@ -208,6 +208,21 @@ can't read the `$6000` RAM.
    joypad and both Vauses in one pass, and `read_vaus` scales the position ($62..$F2) to 0-31 by
    x/4 - x/32, ignoring moves under 3 so a jittery knob doesn't flicker. The Subor keyboard is still
    to do.
+   *Subor test (Dec 2026)*, with `inputtest.nes` (13 rows) on `enkidu.html?rom=inputtest&keyboard=subor`
+   (device 1539, `RETRO_DEVICE_FC_SUBORKB`), against the Family BASIC keyboard:
+   - Both answer with every row reading $1E (nothing held) when idle, so in FCEUmm an idle keyboard
+     can't tell which kind it is. FCEUmm's Family BASIC keyboard wraps after row 8 (rows 9-12 repeat
+     rows 0-3); its Subor has real keys there (F9-F12, the keypad, Alt, Pause).
+   - The Subor matrix matches `suborkb.c`: Enter r4c0d2, Esc r5c1d1, F1 r1c1d1, A r5c1d2, Backspace
+     r2c0d2, Up r4c0d3, Shift r7c1d4, Ctrl r5c1d4. Every Enkidu key is there without CTR tricks. The
+     backquote key isn't reachable (FCEUmm maps no PC key to it).
+   - FCEUmm's Subor drives $4017 D1-D4 on every read (`SuborKB_Read` has no enable check), so Vaus 2
+     reads $00 with the fire bit set. Enkidu treats $00 as no Vaus, so `p1` falls back to the d-pad.
+     The fork's enable latch would need porting to `suborkb.c` (a new core release).
+   - The editor today reads a Subor as a Family BASIC keyboard: typing `abc123` gave `c]5-`.
+   - Because the idle matrix doesn't identify the keyboard (in the emulator at least), the driver
+     will have to tell them apart from a key press, for example by where Enter lands (Family BASIC
+     r0c0d2, Subor r4c0d2), and could keep the answer in the battery RAM.
 5. **RAM samples.** The IRQ player and slot replacement.
 6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps
    settings to channels).

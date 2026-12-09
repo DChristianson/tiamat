@@ -16,17 +16,25 @@
 //   keys by position, which doesn't fit a PC keyboard (Backspace is STOP, and no browser key
 //   presses @ or _), so the page catches typing on the player and sends, for each character, the
 //   Family BASIC keys that type it (see FBK and CHARS below).
+// - Query options, for testing: ?rom=inputtest boots the input test ROM (inputtest.nes) instead
+//   of the editor; ?keyboard=subor plugs in the Subor keyboard (RETRO_DEVICE_FC_SUBORKB = 1539)
+//   instead of the Family BASIC one. FCEUmm maps PC keys to the Subor's PC-style keys by position,
+//   so its key events go to the core as they are, with no remapping.
 (function () {
     'use strict';
 
-    var ROM_URL = 'roms/enkidu.nes';
+    var params = new URLSearchParams(location.search);
+    var ROM_URL = params.get('rom') === 'inputtest' ? 'roms/inputtest.nes' : 'roms/enkidu.nes';
+    var SUBOR = params.get('keyboard') === 'subor';
     var DEVICE_JOYPAD = 1;
     var DEVICE_ARKANOID = 514;
     var DEVICE_FC_FKB = 1283;
+    var DEVICE_FC_SUBORKB = 1539;
     var PORTS = [
         { port: 0, device: DEVICE_ARKANOID, name: 'Vaus' },
         { port: 1, device: DEVICE_ARKANOID, name: 'Vaus' },
-        { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
+        SUBOR ? { port: 4, device: DEVICE_FC_SUBORKB, name: 'Subor keyboard' }
+              : { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
     ];
     var KEY_HOLD_MS = 50;   // 3 frames: the ROM scans the keyboard once a frame
     var KEY_GAP_MS = 34;    // 2 frames up, so a repeated key reads as a new press
@@ -306,7 +314,7 @@
         return emulator && emulator.elements.parent.contains(e.target);
     }
     window.addEventListener('keydown', function (e) {
-        if (!e.isTrusted || !onPlayer(e)) return;
+        if (SUBOR || !e.isTrusted || !onPlayer(e)) return;
         e.stopImmediatePropagation();
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         var keys = combo(e.key);
@@ -315,7 +323,7 @@
         tap(keys);
     }, true);
     window.addEventListener('keyup', function (e) {
-        if (e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
+        if (!SUBOR && e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
     }, true);
 
     // the Send box, and later the macro tank, type through the same taps
@@ -337,6 +345,13 @@
     $('type-text').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); typeText($('type-text').value); }
     });
+
+    // the Subor keyboard (?keyboard=subor) takes key events as they are; Send knows only Family BASIC keys
+    if (SUBOR) {
+        $('port4-desc').textContent = 'Subor keyboard (test)';
+        $('type-send').disabled = true;
+        $('last-keys').textContent = 'Send types Family BASIC keys, so it is off with the Subor keyboard.';
+    }
 
     initPaddles();
     initPort0();
