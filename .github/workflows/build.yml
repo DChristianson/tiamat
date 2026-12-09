@@ -12,6 +12,8 @@ env:
   # Pinned toolchain sources. cc65 must be newer than the V2.19 release (atari7800 target).
   CC65_REPO: cc65/cc65
   CC65_REF: a29ce64fb51c97b7dda58dc5818f8c64b6b6f3ce
+  # cc65 runtime libraries to build (libsrc targets): the 7800 cart and the Enkidu NES cart
+  CC65_TARGETS: atari7800 nes
   DASM_REPO: dasm-assembler/dasm
   DASM_REF: 09270863f5f70e5200c30d2778f654ff7a40adba  # tag 2.20.14.1
 
@@ -36,7 +38,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools
-          key: tools-${{ runner.os }}-cc65-${{ env.CC65_REF }}-dasm-${{ env.DASM_REF }}
+          key: tools-${{ runner.os }}-cc65-${{ env.CC65_REF }}-${{ env.CC65_TARGETS }}-dasm-${{ env.DASM_REF }}
 
       - name: Check out cc65
         if: steps.tools-cache.outputs.cache-hit != 'true'
@@ -60,7 +62,7 @@ jobs:
           make -C .tools/cc65 -j"$(nproc)" bin
           # building a single target skips libsrc's own ../lib setup, so create it first
           mkdir -p .tools/cc65/lib
-          make -C .tools/cc65/libsrc -j"$(nproc)" atari7800
+          make -C .tools/cc65/libsrc -j"$(nproc)" $CC65_TARGETS
           make -C .tools/dasm-src -j"$(nproc)"
           mkdir -p .tools/bin
           cp "$(find .tools/dasm-src -type f -name dasm -perm -u+x | head -1)" .tools/bin/dasm

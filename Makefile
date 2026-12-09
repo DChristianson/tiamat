@@ -40,8 +40,9 @@ build-tests:
 # report each external tool and confirm cc65 has the targets this repo builds for
 check-tools:
 	@echo "cl65: $(CL65)"; $(CL65) --version
-	@for t in atari7800; do \
+	@for t in atari7800 nes; do \
 		test -d "$$($(CL65) --print-target-path)/$$t" || { echo "cc65 has no $$t target: it needs a git build newer than V2.19" >&2; exit 1; }; \
+		test -f "$$($(CL65) --print-target-path)/../lib/$$t.lib" || { echo "cc65 has no $$t.lib: build it with make -C <cc65>/libsrc $$t" >&2; exit 1; }; \
 	done
 	@echo "ca65: $(CA65)"; $(CA65) --version
 	@echo "ld65: $(LD65)"; $(LD65) --version

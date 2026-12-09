@@ -58,7 +58,8 @@ tool without asking. If a tool is missing, report it; new tools get added to `to
 the CI workflow.
 
 - `cc65` (`CL65`/`CA65`/`LD65`/`AR65`, or `CC65_BIN` for their directory). Needs a git build newer
-  than the V2.19 release, which has no `atari7800` target (Homebrew's stable `cc65` is too old).
+  than the V2.19 release, which has no `atari7800` target (Homebrew's stable `cc65` is too old), with
+  the `atari7800` and `nes` runtime libraries built (`make check-tools` checks for both).
 - `dasm` (`DASM`), 2.20.x.
 - `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
 - `node` (`NODE`), 20 or newer, for `make test-abc`. The translator and its tests use no npm packages.
