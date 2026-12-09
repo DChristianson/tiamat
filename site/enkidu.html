@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enkidu</title>
-    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the input test in EmulatorJS (FCEUmm), with the Family BASIC keyboard and two Vaus paddles.">
+    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the editor in EmulatorJS (FCEUmm), still silent, with the joypad standing in for the keyboard.">
     <link rel="icon" href="assets/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,6 +95,10 @@
             .wheel input::-moz-range-track { background: transparent; }
         }
 
+        .pad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .pad .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+        .pad .dpad { min-width: 44px; }
+
         .keyline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--muted); }
 
         /* right: notes */
@@ -151,9 +155,9 @@
                 <div class="screen">
                     <div id="game"></div>
                 </div>
-                <!-- Arkanoid Vaus controllers on NES ports 1 and 2 = p0/p1. Each slider drives the
-                     analog X of its own port (FCEUmm's "stelladaptor" Arkanoid mode). -->
-                <div class="wheels" role="group" aria-label="Vaus paddles">
+                <!-- Arkanoid Vaus controllers = p0/p1. Each slider drives the analog X of its own port
+                     (FCEUmm's "stelladaptor" Arkanoid mode). Hidden until the editor reads the Vaus. -->
+                <div class="wheels" role="group" aria-label="Vaus paddles" hidden>
                     <div class="wheel">
                         <label for="paddle0">p0</label>
                         <input type="range" id="paddle0" min="0" max="1000" value="500">
@@ -171,23 +175,34 @@
                 </div>
             </div>
 
+            <!-- joypad on NES port 1; data-pad is the retropad button index -->
+            <div class="pad" role="group" aria-label="Joypad">
+                <button class="btn px dpad" data-pad="6" aria-pressed="false" title="Left">&larr;<span class="sr">Left</span></button>
+                <button class="btn px dpad" data-pad="4" aria-pressed="false" title="Up">&uarr;<span class="sr">Up</span></button>
+                <button class="btn px dpad" data-pad="5" aria-pressed="false" title="Down">&darr;<span class="sr">Down</span></button>
+                <button class="btn px dpad" data-pad="7" aria-pressed="false" title="Right">&rarr;<span class="sr">Right</span></button>
+                <button class="btn px" data-pad="8" aria-pressed="false">A: compile</button>
+                <button class="btn px" data-pad="0" aria-pressed="false">B: play/pause</button>
+                <button class="btn px" data-pad="2" aria-pressed="false">Select: next example</button>
+            </div>
+
             <div class="keyline">
-                <span>Click the screen and type: keys go to the Family BASIC keyboard.</span>
-                <span>·</span>
                 <span id="status">Preparing emulator…</span>
             </div>
         </section>
 
         <aside class="sidebar" aria-label="Input setup">
-            <h2>Input test</h2>
-            <p>This is the first step of Enkidu, TIAMAT for NES-compatible hardware. The ROM shows the raw
-                inputs the port will read: the two Vaus knobs and the keyboard's 9 × 8 key matrix
-                (# is a key held down).</p>
+            <h2>Editor</h2>
+            <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor and the compiler
+                but has no sound yet, and it reads only the joypad: the arrows move the cursor, A compiles
+                the buffer, B plays it (the colored blocks are each channel's playback position) and
+                Select loads the next example. The status bar shows the buffer, the mode flags
+                (Update/Error, Play/Swap, Insert/Overwrite), memory use and each channel's note.</p>
             <table>
                 <tbody>
-                    <tr><th scope="row">NES port 1</th><td>Arkanoid Vaus, slider p0</td><td class="state" id="port-0">…</td></tr>
-                    <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
-                    <tr><th scope="row">Expansion</th><td>Family BASIC keyboard</td><td class="state" id="port-4">…</td></tr>
+                    <tr><th scope="row">NES port 1</th><td>Joypad, the buttons below the screen</td><td class="state" id="port-0">…</td></tr>
+                    <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus (not read yet)</td><td class="state" id="port-1">…</td></tr>
+                    <tr><th scope="row">Expansion</th><td>Family BASIC keyboard (not read yet)</td><td class="state" id="port-4">…</td></tr>
                 </tbody>
             </table>
             <p>The core is FCEUmm built from
@@ -196,7 +211,7 @@
                 read in the same frame, as on hardware.</p>
             <h2>Send keys</h2>
             <p>Types text as synthetic key events, the way the macro tank will. Letters, digits, space and
-                Enter (as a line break) are sent.</p>
+                Enter (as a line break) are sent to the keyboard, which the editor doesn't read yet.</p>
             <div class="type-box">
                 <input id="type-text" value="abc 123" autocomplete="off" spellcheck="false" aria-label="Text to send">
                 <button class="btn px" id="type-send">Send</button>
@@ -207,7 +222,7 @@
 
     <footer class="site-footer">
         <span>Runs in <a href="https://github.com/EmulatorJS/EmulatorJS">EmulatorJS</a> with the FCEUmm core.</span>
-        <a href="roms/inputtest.nes">Download inputtest.nes</a>
+        <a href="roms/enkidu.nes">Download enkidu.nes</a>
     </footer>
 
     <script src="js/enkidu.js"></script>

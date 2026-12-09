@@ -17,7 +17,7 @@ when they and the compiler source (`src/c/tiamat.c`) disagree, the compiler and 
 Top-level `Makefile` orchestrates everything:
 
 ```
-make build            # build-host, build-a26-lib, build-a78-lib, build-a26-elf, build-a78, build-a26-demos, build-tests
+make build            # build-host, build-a26-lib, build-a78-lib, build-nes-lib, build-a26-elf, build-a78, build-a26-demos, build-nes, build-tests
 make build-host       # host (gcc) library, for running tests
 make build-a26-elf    # Atari 2600 ELF cartridge (requires arm-none-eabi-gcc)
 make build-a78        # Atari 7800 cartridge (requires a git build of cc65)
@@ -167,10 +167,17 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
-- `src/enkidu/` — the start of Enkidu, the NES/Famicom port (`enkidu_plan.md`). For now only
-  `inputtest.s`, an NROM ROM (ca65/ld65, `nrom.cfg`) that shows two NES-port Vaus values and the
-  Family BASIC keyboard matrix. Its CHR font is the 7800 editor font, converted at build time by
-  `scripts/a78_font_to_chr.py`. `make build-enkidu` writes `build/enkidu/`.
+- `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, still
+  silent and still 2 channels: an MMC3 cart (`mmc3.cfg`, 32 KB PRG mapped linearly, all C data in the
+  8 KB PRG-RAM at `$6000`) built with cc65's `nes` target against `libtiamat.a` from
+  `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`). `main.c` stages two
+  changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
+  (`nmi.s`) copies them to the nametable; cursors are sprites. The joypad stands in for the
+  keyboard (d-pad = arrows, A = Esc U, B = Esc P, Select = next example). `example_library.c` is the
+  7800 library reflowed to 31 columns. `inputtest.s` is an NROM ROM (ca65/ld65, `nrom.cfg`) that
+  shows two NES-port Vaus values and the Family BASIC keyboard matrix. The CHR font is the 7800
+  editor font, converted at build time by `scripts/a78_font_to_chr.py`. `make build-nes` writes
+  `build/nes/`.
 - `056_korobeiniki/`, `tiuna/`, `study/` — older/experimental assembly demos, sample players, and
   scratch work; not part of the main build graph.
 
@@ -198,15 +205,16 @@ asks whether to add it to the macro tank.
 `make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
-`enkidu.html` (not linked from the nav yet) boots `inputtest.nes` in EmulatorJS 4.3.0-pre with the FCEUmm
+`enkidu.html` (not linked from the nav yet) boots the Enkidu editor, `enkidu.nes`, in EmulatorJS 4.3.0-pre with the FCEUmm
 core. Those files are not in this repo: they are a release of the fork
 [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`: the
 Family BASIC keyboard fix plus `.github/workflows/emulatorjs.yml`, which builds the cores with pinned
 EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
 `make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
 `build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.
-`site/js/enkidu.js` sets the ports (Vaus 514 on 0 and 1, keyboard 1283 on 4), drives the Vaus from two
-sliders through `simulateInput`, and sends synthetic keys.
+`site/js/enkidu.js` sets the ports (joypad 1 on 0, Vaus 514 on 1, keyboard 1283 on 4), drives the joypad
+from on-page buttons through `simulateInput`, and sends synthetic keys. The editor reads only the joypad
+so far; the Vaus sliders are hidden until it reads them.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
 buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets
 straight into that buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in
