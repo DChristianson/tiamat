@@ -126,6 +126,14 @@ site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-
 		"$$(sed -n 's/.*REPL_BUFFER_COLS=\([0-9]*\).*/\1/p' src/a78/config.mk)" \
 		"$$(sed -n 's/.*REPL_BUFFER_ROWS=\([0-9]*\).*/\1/p' src/a78/config.mk)" \
 		> $(SITE_DIR)/roms/tiamat.a78.json
+	# the Enkidu page loads enkidu.nes?v=<version>: EmulatorJS caches a ROM by URL, so a new
+	# build needs a new URL. Also where its editor buffer is, for a capture button
+	printf '{"version":"%s","repl_storage":"%s","cols":%s,"rows":%s}\n' \
+		"$$($(SHASUM) build/nes/enkidu.nes | cut -c1-12)" \
+		"$$(sed -n 's/^_repl_storage  *\([0-9A-F]*\) .*/\1/p' build/nes/enkidu.map | head -1)" \
+		"$$(sed -n 's/.*REPL_BUFFER_COLS=\([0-9]*\).*/\1/p' src/nes/config.mk)" \
+		"$$(sed -n 's/.*REPL_BUFFER_ROWS=\([0-9]*\).*/\1/p' src/nes/config.mk)" \
+		> $(SITE_DIR)/roms/enkidu.nes.json
 	if [ -f assets/favicon.ico ]; then cp assets/favicon.ico $(SITE_DIR)/assets/; fi
 
 clean:

@@ -72,13 +72,52 @@
         }
     };
 
+    // EmulatorJS keeps a downloaded ROM in IndexedDB and reuses it without asking the server, so
+    // the ROM's URL carries its version (roms/enkidu.nes.json, written by make site)
     function loadEmulator() {
+        fetch(ROM_URL + '.json', { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : {}; })
+            .catch(function () { return {}; })
+            .then(function (info) {
+                window.EJS_gameUrl = ROM_URL + '?v=' + (info.version || Date.now());
+                startEmulator();
+            });
+    }
+
+    function startEmulator() {
         var script = document.createElement('script');
         script.src = window.EJS_pathtodata + 'loader.js';
         script.onerror = function () { showStatus('Unable to load EmulatorJS.'); };
         document.body.appendChild(script);
         showStatus('Loading the FCEUmm core…');
     }
+
+    // ------------------------------------------------------------------ audio
+
+    // The game starts without a click, so the browser may create its audio suspended and keep it
+    // that way until the user does something on the page; EmulatorJS only resumes it for netplay
+    // and mobile, and where it keeps the context depends on the core's audio driver. So note every
+    // AudioContext made on this page and resume them on each click or key press.
+    var audioContexts = [];
+    ['AudioContext', 'webkitAudioContext'].forEach(function (name) {
+        var Native = window[name];
+        if (!Native) return;
+        var Tracked = function (options) {
+            var ctx = new Native(options);
+            audioContexts.push(ctx);
+            return ctx;
+        };
+        Tracked.prototype = Native.prototype;
+        window[name] = Tracked;
+    });
+    function resumeAudio() {
+        audioContexts.forEach(function (ctx) {
+            if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+        });
+    }
+    ['pointerdown', 'keydown'].forEach(function (type) {
+        document.addEventListener(type, resumeAudio, true);
+    });
 
     // ------------------------------------------------------------------ paddles
 
