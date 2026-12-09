@@ -120,6 +120,7 @@
         .sidebar th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--accent-text); vertical-align: top; }
         .sidebar td { padding: 8px 0; color: var(--muted); }
         .sidebar td.state { font-family: var(--font-code); white-space: nowrap; padding-left: 12px; color: var(--ink); }
+        .sidebar td .select { width: 100%; }
         .type-box { display: flex; gap: 8px; }
         .type-box input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font-family: var(--font-code); font-size: 14px; }
 
@@ -217,8 +218,8 @@
             <table>
                 <tbody>
                     <tr><th scope="row">NES port 1</th><td><select class="select" id="port0-device" aria-label="NES port 1 device">
-                        <option value="514">Arkanoid Vaus, slider p0</option>
-                        <option value="1">Joypad, the buttons below the screen</option>
+                        <option value="514">Vaus, p0</option>
+                        <option value="1">Joypad</option>
                     </select></td><td class="state" id="port-0">…</td></tr>
                     <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
                     <tr><th scope="row">Expansion</th><td>Family BASIC keyboard</td><td class="state" id="port-4">…</td></tr>
