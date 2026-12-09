@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Enkidu</title>
+    <meta name="description" content="Enkidu, TIAMAT for NES-compatible hardware: the input test in EmulatorJS (FCEUmm), with the Family BASIC keyboard and two Vaus paddles.">
+    <link rel="icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/site.css">
+    <script src="js/theme.js"></script>
+    <script src="js/analytics.js"></script>
+    <style>
+        .workspace {
+            flex: 1;
+            width: 100%;
+            max-width: 1680px;
+            margin: 0 auto;
+            padding: 20px 40px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 28px;
+        }
+
+        /* left: emulator */
+        .stage { position: relative; flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+        .screen-row { display: flex; flex-direction: column; gap: 14px; }
+        .screen { width: 100%; }
+        /* EmulatorJS fills its container, so the container sets the size: NES pixels are 8:7, about 4:3 overall */
+        #game { width: 100%; aspect-ratio: 4 / 3; background: #000; }
+
+        .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+
+        /* paddles: as on the 7800 page, a row of sliders on narrow screens, wheels beside the screen on wide ones */
+        .wheels { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+        .wheel { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+        .wheel label { font-family: var(--font-code); font-weight: 600; color: var(--ink); }
+        .wheel input { width: 140px; margin: 0; }
+        .wheel output { font-family: var(--font-code); font-size: 13px; min-width: 4ch; text-align: center; }
+        .spring {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+        }
+        .spring[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+        @media (min-width: 901px) {
+            .workspace { justify-content: center; }
+            .stage { max-width: calc((100vh - 250px) * 4 / 3 + 134px); }
+            .screen-row { flex-direction: row; align-items: stretch; gap: 18px; }
+            .screen { flex: 0 1 auto; min-width: 0; width: min(100%, calc((100vh - 250px) * 4 / 3)); }
+            .wheels { flex: none; flex-wrap: nowrap; gap: 12px; }
+            .wheel { flex-direction: column; gap: 8px; }
+            .wheel input {
+                flex: 1;
+                min-height: 180px;
+                width: 52px;
+                writing-mode: vertical-lr;
+                direction: rtl; /* max at the top */
+                -webkit-appearance: none;
+                appearance: none;
+                background:
+                    linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat,
+                    repeating-linear-gradient(to bottom, var(--raised) 0 3px, transparent 3px 9px),
+                    var(--surface);
+                border: 1px solid var(--border);
+                cursor: ns-resize;
+            }
+            .wheel input::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                appearance: none;
+                width: 52px;
+                height: 22px;
+                background: var(--ink);
+                border: 0;
+                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+            }
+            .wheel input::-moz-range-thumb {
+                width: 50px;
+                height: 22px;
+                background: var(--ink);
+                border: 0;
+                border-radius: 0;
+                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+            }
+            .wheel input::-moz-range-track { background: transparent; }
+        }
+
+        .keyline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--muted); }
+
+        /* right: notes */
+        .sidebar {
+            flex: 1 1 360px;
+            max-width: 480px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            padding: 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+        }
+        .sidebar h2 { margin: 0; font-size: 18px; }
+        .sidebar p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+        .sidebar table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .sidebar tr { border-top: 1px solid var(--border); }
+        .sidebar th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--accent-text); vertical-align: top; }
+        .sidebar td { padding: 8px 0; color: var(--muted); }
+        .sidebar td.state { font-family: var(--font-code); white-space: nowrap; padding-left: 12px; color: var(--ink); }
+        .type-box { display: flex; gap: 8px; }
+        .type-box input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font-family: var(--font-code); font-size: 14px; }
+
+        @media (max-width: 900px) {
+            .workspace { padding: 16px; }
+            .sidebar { max-width: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <a class="wordmark" href="index.html">TIAMAT</a>
+            <span class="badge px">ENKIDU</span>
+        </div>
+        <nav class="site-nav" aria-label="Main">
+            <a href="index.html">Home</a>
+            <a href="tiamat78.html">Tiamat 7800</a>
+            <a href="demos.html">Demos</a>
+            <a href="tools.html">Tools</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="https://github.com/DChristianson/tiamat">GitHub</a>
+            <label>Theme <select class="select" data-theme-select></select></label>
+        </nav>
+    </header>
+    <div class="tia-stripe" aria-hidden="true"></div>
+
+    <main class="workspace">
+        <section class="stage" aria-label="Emulator">
+            <h1 class="sr">Enkidu</h1>
+
+            <div class="screen-row">
+                <div class="screen">
+                    <div id="game"></div>
+                </div>
+                <!-- Arkanoid Vaus controllers on NES ports 1 and 2 = p0/p1. Each slider drives the
+                     analog X of its own port (FCEUmm's "stelladaptor" Arkanoid mode). -->
+                <div class="wheels" role="group" aria-label="Vaus paddles">
+                    <div class="wheel">
+                        <label for="paddle0">p0</label>
+                        <input type="range" id="paddle0" min="0" max="1000" value="500">
+                        <output id="paddle0-value" for="paddle0">500</output>
+                        <button class="spring" id="paddle0-spring" aria-pressed="true" title="Spring back to the center when let go">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M11.5 7A4.5 4.5 0 1 1 7 2.5h3M8 0l2.5 2.5L8 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="sr">Spring back</span></button>
+                    </div>
+                    <div class="wheel">
+                        <label for="paddle1">p1</label>
+                        <input type="range" id="paddle1" min="0" max="1000" value="500">
+                        <output id="paddle1-value" for="paddle1">500</output>
+                        <button class="spring" id="paddle1-spring" aria-pressed="false" title="Spring back to the center when let go">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M11.5 7A4.5 4.5 0 1 1 7 2.5h3M8 0l2.5 2.5L8 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="sr">Spring back</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="keyline">
+                <span>Click the screen and type: keys go to the Family BASIC keyboard.</span>
+                <span>·</span>
+                <span id="status">Preparing emulator…</span>
+            </div>
+        </section>
+
+        <aside class="sidebar" aria-label="Input setup">
+            <h2>Input test</h2>
+            <p>This is the first step of Enkidu, TIAMAT for NES-compatible hardware. The ROM shows the raw
+                inputs the port will read: the two Vaus knobs and the keyboard's 9 × 8 key matrix
+                (# is a key held down).</p>
+            <table>
+                <tbody>
+                    <tr><th scope="row">NES port 1</th><td>Arkanoid Vaus, slider p0</td><td class="state" id="port-0">…</td></tr>
+                    <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
+                    <tr><th scope="row">Expansion</th><td>Family BASIC keyboard</td><td class="state" id="port-4">…</td></tr>
+                </tbody>
+            </table>
+            <p>The core is FCEUmm built from
+                <a href="https://github.com/DChristianson/libretro-fceumm/tree/enkidu">a fork</a> that keeps
+                the keyboard off $4017 while the ROM has it disabled, so Vaus 2 and the keyboard can be
+                read in the same frame, as on hardware.</p>
+            <h2>Send keys</h2>
+            <p>Types text as synthetic key events, the way the macro tank will. Letters, digits, space and
+                Enter (as a line break) are sent.</p>
+            <div class="type-box">
+                <input id="type-text" value="abc 123" autocomplete="off" spellcheck="false" aria-label="Text to send">
+                <button class="btn px" id="type-send">Send</button>
+            </div>
+            <p id="last-keys"></p>
+        </aside>
+    </main>
+
+    <footer class="site-footer">
+        <span>Runs in <a href="https://github.com/EmulatorJS/EmulatorJS">EmulatorJS</a> with the FCEUmm core.</span>
+        <a href="roms/inputtest.nes">Download inputtest.nes</a>
+    </footer>
+
+    <script src="js/enkidu.js"></script>
+</body>
+</html>
