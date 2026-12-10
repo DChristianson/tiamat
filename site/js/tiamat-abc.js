@@ -258,7 +258,20 @@
                 tunes.push(cur);
             }
             if (cur) {
-                if (cur.lines.length && /^\s*$/.test(line)) { cur = null; continue; }
+                if (cur.lines.length && /^\s*$/.test(line)) {
+                    // A blank line ends the tune, but a stray one is common in hand-written or
+                    // generated ABC: keep going when what follows is more of this tune (a field
+                    // other than X:, or a music line with a bar line) and say so.
+                    var j = i + 1;
+                    while (j < lines.length && /^\s*$/.test(lines[j])) j++;
+                    var next = j < lines.length ? lines[j] : '';
+                    if (next && !/^X:/.test(next) && (/^[A-WYZa-wyz+]:/.test(next) || /\|/.test(next))) {
+                        (cur.blankLines = cur.blankLines || []).push(i + 1);
+                        cur.lines.push('');
+                        continue;
+                    }
+                    cur = null; continue;
+                }
                 cur.lines.push(line);
                 var t = /^T:\s*(.*)$/.exec(line);
                 if (t && !cur.title) cur.title = t[1].trim();
@@ -486,6 +499,9 @@
         var voiceById = {};
         var cur = null; // current voice state
         var pendingComments = [];
+        (tune.blankLines || []).forEach(function (ln) {
+            warnings.add('info', 'blank line inside the tune ignored (a blank line ends a tune in ABC)', { line: ln, col: 1 }, 'blankline');
+        });
 
         function newVoice(id, params) {
             var v = {
