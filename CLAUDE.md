@@ -184,9 +184,12 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   compiled program buffers as a cache), which crt0 doesn't clear. `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
   (`nmi.s`) copies them to the nametable; cursors are sprites. Typing is on the Family
-  BASIC keyboard: `kbd_scan.s` scans the matrix (and tells whether a keyboard answers) and
-  `keyboard.c` maps it to editor keys (JIS shift legends, CTR+2 = `@` and CTR+- = `_`, F1 compile,
-  F2/STOP play, F3 load, INS insert/overwrite, auto-repeat). The paddles `p0`/`p1` (0-31) come from an
+  BASIC or Subor keyboard: `kbd_scan.s` scans the matrix (9 or 13 rows, and tells whether a
+  keyboard answers) and `keyboard.c` maps it to editor keys (Family BASIC: JIS shift legends,
+  CTR+2 = `@` and CTR+- = `_`; Subor: US legends; F1 compile, F2/STOP/PAUSE play, F3 load, INS
+  insert/overwrite, auto-repeat). The keyboards look alike until a key is pressed, so the editor
+  asks for RETURN (row 0 on one, row 4 on the other) and keeps the answer, `kbd_layout`, in the
+  battery RAM; RETURN held at power-on forgets it. The key tables live in bank 0 (`bank_peek`). The paddles `p0`/`p1` (0-31) come from an
   Arkanoid Vaus on NES port 1/2 (`read_controllers`/`read_vaus` in `nmi.s`; the fire button is
   ignored); a port without one leaves its paddle to the joypad's d-pad (left/right `p0`, up/down
   `p1`). The joypad's A = Esc U, B = Esc P, Select = next example. The controllers are read until
@@ -235,11 +238,13 @@ Family BASIC and Subor keyboard fixes plus `.github/workflows/emulatorjs.yml`, w
 EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
 `make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
 `build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.
-`site/js/enkidu.js` sets the ports (Vaus 514 on 0 and 1, keyboard 1283 on 4; a setting swaps port 0 for
-joypad 1). FCEUmm maps PC keys
-to Family BASIC keys by position (no browser key presses `@`, `_` or GRPH; Backspace is STOP), so the page
-catches typing on the player and taps, for each character (`event.key`), the Family BASIC keys that type it
-(`FBK`/`CHARS`); the Send box types through the same taps. Its sliders drive the Vaus
+`site/js/enkidu.js` sets the ports (Vaus 514 on 0 and 1, keyboard on 4: Family BASIC 1283 or Subor 1539;
+settings swap port 0 for joypad 1 and pick the keyboard, whose layout the page writes into the editor's
+battery RAM at `kbd_layout` from `roms/enkidu.nes.json`). FCEUmm maps PC keys
+to the keyboard's keys by position (for Family BASIC, no browser key presses `@`, `_` or GRPH; Backspace
+is STOP), so the page catches typing on the player and taps, for each character (`event.key`), the keys
+that type it on the chosen keyboard (`FBK`/`CHARS`, `SBK`/`SB_CHARS`); the Send box types through the
+same taps. `?rom=inputtest` boots `inputtest.nes` and `?keyboard=subor` starts with the Subor. Its sliders drive the Vaus
 controllers and its buttons the joypad, through `simulateInput`, and it sends synthetic keys.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
 buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets

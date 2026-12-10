@@ -234,12 +234,20 @@ static void live_status(void) {
     row[col++] = HEX[global_inputs[1] >> 4];
     row[col++] = HEX[global_inputs[1] & 0x0f];
 
-    // keyboard attached
-    row[23] = keyboard_present ? 'K' : '.';
-
     // region (NTSC, PAL, Dendy) and run rate ('!' = last pass took more than one frame)
     row[SCREEN_COLS - 3] = REGION_NAME[region];
     row[SCREEN_COLS - 1] = loop_frames > 1 ? '!' : '=';
+
+    // keyboard: F (Family BASIC) or S (Subor), ? while it isn't known, . if none answers
+    if (!keyboard_present) {
+        row[23] = '.';
+    } else if (kbd_layout == KBD_LAYOUT_FAMILY || kbd_layout == KBD_LAYOUT_SUBOR) {
+        row[23] = kbd_layout;
+    } else {
+        row[23] = '?';
+        status_text(1, "Keyboard? Press RETURN");
+        return;
+    }
 
     status_text(1, "");
     row = status_rows[1];
