@@ -2,31 +2,39 @@
 //
 // - Ports (libretro numbering): 0 and 1 are the NES controller ports, 4 the Famicom expansion port.
 //   Port 4 has the Family BASIC keyboard (RETRO_DEVICE_FC_FKB = 1283), the editor's keyboard
-//   (src/nes/keyboard.c). Port 0 has a joypad (RETRO_DEVICE_JOYPAD = 1), driven by the page's
-//   buttons through simulateInput (retropad indices: 0 = B, 2 = Select, 4-7 = Up Down Left Right,
-//   8 = A). Port 1 has an Arkanoid Vaus (RETRO_DEVICE_ARKANOID = 514), which the editor doesn't
-//   read yet. The core takes devices by number: its port menu lists neither the keyboard nor a
+//   (src/nes/keyboard.c). Ports 0 and 1 have Arkanoid Vaus controllers (RETRO_DEVICE_ARKANOID =
+//   514), the paddles p0 and p1. The NES port 1 setting swaps port 0 for a joypad
+//   (RETRO_DEVICE_JOYPAD = 1), driven by the page's buttons through simulateInput (retropad
+//   indices: 0 = B, 2 = Select, 4-7 = Up Down Left Right, 8 = A); the editor then steers p0 with
+//   the d-pad. The core takes devices by number: its port menu lists neither the keyboard nor a
 //   Vaus on port 0.
 // - Paddles: in FCEUmm's "stelladaptor" Arkanoid mode each Vaus reads the analog X of its own
-//   port (simulateInput index 16 = X+, 17 = X-, each 0..0x7fff). The sliders are hidden until the
-//   editor reads the Vaus; slider p1 drives port 1, and p0 will need port 0 back as a Vaus.
+//   port (simulateInput index 16 = X+, 17 = X-, each 0..0x7fff), so each slider drives its own.
 // - Keyboard: with "Direct Keyboard Input" on, EmulatorJS passes key events on its player element
 //   to the core as a libretro keyboard instead of mapping them to joypad buttons. Synthetic
 //   events dispatched on that element take the same path. FCEUmm maps PC keys to the Family BASIC
 //   keys by position, which doesn't fit a PC keyboard (Backspace is STOP, and no browser key
 //   presses @ or _), so the page catches typing on the player and sends, for each character, the
 //   Family BASIC keys that type it (see FBK and CHARS below).
+// - Query options, for testing: ?rom=inputtest boots the input test ROM (inputtest.nes) instead
+//   of the editor; ?keyboard=subor plugs in the Subor keyboard (RETRO_DEVICE_FC_SUBORKB = 1539)
+//   instead of the Family BASIC one. FCEUmm maps PC keys to the Subor's PC-style keys by position,
+//   so its key events go to the core as they are, with no remapping.
 (function () {
     'use strict';
 
-    var ROM_URL = 'roms/enkidu.nes';
+    var params = new URLSearchParams(location.search);
+    var ROM_URL = params.get('rom') === 'inputtest' ? 'roms/inputtest.nes' : 'roms/enkidu.nes';
+    var SUBOR = params.get('keyboard') === 'subor';
     var DEVICE_JOYPAD = 1;
     var DEVICE_ARKANOID = 514;
     var DEVICE_FC_FKB = 1283;
+    var DEVICE_FC_SUBORKB = 1539;
     var PORTS = [
-        { port: 0, device: DEVICE_JOYPAD, name: 'joypad' },
+        { port: 0, device: DEVICE_ARKANOID, name: 'Vaus' },
         { port: 1, device: DEVICE_ARKANOID, name: 'Vaus' },
-        { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
+        SUBOR ? { port: 4, device: DEVICE_FC_SUBORKB, name: 'Subor keyboard' }
+              : { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
     ];
     var KEY_HOLD_MS = 50;   // 3 frames: the ROM scans the keyboard once a frame
     var KEY_GAP_MS = 34;    // 2 frames up, so a repeated key reads as a new press
@@ -67,6 +75,7 @@
                 gm.setControllerPortDevice(p.port, p.device);
                 $('port-' + p.port).textContent = p.name + ' (' + p.device + ')';
             });
+            showPort0();
             sendPaddles();
             showStatus('Running');
         } catch (e) {
@@ -176,6 +185,31 @@
         });
     }
 
+    // ------------------------------------------------------------------ NES port 1
+
+    // Port 0 holds a Vaus (slider p0) or a joypad (the buttons); the page shows the one plugged in.
+    function showPort0() {
+        var vaus = PORTS[0].device === DEVICE_ARKANOID;
+        $('paddle0-wheel').hidden = !vaus;
+        $('joypad').hidden = vaus;
+        $('port0-device').value = String(PORTS[0].device);
+    }
+
+    function initPort0() {
+        $('port0-device').addEventListener('change', function (e) {
+            var device = Number(e.target.value);
+            PORTS[0].device = device;
+            PORTS[0].name = device === DEVICE_ARKANOID ? 'Vaus' : 'joypad';
+            options['controller-port-device-p1'] = String(device);
+            showPort0();
+            if (!emulator) return;
+            emulator.gameManager.setControllerPortDevice(0, device);
+            $('port-0').textContent = PORTS[0].name + ' (' + device + ')';
+            sendPaddle(0);
+        });
+        showPort0();
+    }
+
     // ------------------------------------------------------------------ joypad
 
     // Each button holds its retropad button down while pressed, so the d-pad auto-repeats as on a pad.
@@ -280,7 +314,7 @@
         return emulator && emulator.elements.parent.contains(e.target);
     }
     window.addEventListener('keydown', function (e) {
-        if (!e.isTrusted || !onPlayer(e)) return;
+        if (SUBOR || !e.isTrusted || !onPlayer(e)) return;
         e.stopImmediatePropagation();
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         var keys = combo(e.key);
@@ -289,7 +323,7 @@
         tap(keys);
     }, true);
     window.addEventListener('keyup', function (e) {
-        if (e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
+        if (!SUBOR && e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
     }, true);
 
     // the Send box, and later the macro tank, type through the same taps
@@ -312,7 +346,15 @@
         if (e.key === 'Enter') { e.preventDefault(); typeText($('type-text').value); }
     });
 
+    // the Subor keyboard (?keyboard=subor) takes key events as they are; Send knows only Family BASIC keys
+    if (SUBOR) {
+        $('port4-desc').textContent = 'Subor keyboard (test)';
+        $('type-send').disabled = true;
+        $('last-keys').textContent = 'Send types Family BASIC keys, so it is off with the Subor keyboard.';
+    }
+
     initPaddles();
+    initPort0();
     initJoypad();
     loadEmulator();
 })();

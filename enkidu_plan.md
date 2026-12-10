@@ -1,6 +1,6 @@
 # Enkidu: a TIAMAT port for NES-compatible hardware (plan)
 
-Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio driver, are done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
+Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio driver, are done, and phase 4 has the Family BASIC keyboard and the paddles; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
 
 ## Summary
 
@@ -36,7 +36,9 @@ controllers on the two controller ports (libretro users 1 and 2) and the keyboar
 - `global_inputs[0]` comes from the port-1 Vaus ($4016 D4) and `[1]` from the port-2 Vaus ($4017 D4).
 - Without a Vaus, the d-pad sets them: left/right moves input 0 and up/down moves input 1.
   *Decided (Dec 2026): the d-pad no longer moves the cursor (the keyboard has arrow keys); it
-  steers the paddles. Done ahead of the Vaus driver, so for now it always does.*
+  steers the paddles.* *Done (Dec 2026): each paddle comes from its port's Vaus when one answers
+  (an empty port or a joypad reads $FF), and the d-pad steers the others. The Vaus fire button is
+  ignored. The page defaults to two Vauses and can swap port 1 for a joypad.*
 - The port-2 Vaus shares `$4017` D3/D4 with the keyboard. On hardware a disabled keyboard ($4016 bit 2
   = 0) reads as 0, so the ROM reads both Vauses with the keyboard disabled, then scans the keyboard.
   Stock FCEUmm doesn't model that: `FKB_Read` overwrites D1-D4 on every $4017 read (see section 6).
@@ -151,9 +153,10 @@ can't read the `$6000` RAM.
     `FKB_Read` (`src/input/fkb.c`) also clears $4017 D1-D4 on every read, enabled or not, which hides
     the port-2 Vaus. The fork is upstream plus EmulatorJS's Makefile change (threads flag, -O3) and an
     `FKB_Read` fix: $4016 bit 2 is kept in its own latch (FCEUmm's strobe clears `ksmode`, enable bit
-    included, before the ROM reads column 0) and D1-D4 are only driven while it is set. Its CI builds
+    included, before the ROM reads column 0) and D1-D4 are only driven while it is set; `enkidu-v2`
+    gives `SuborKB_Read` the same latch. Its CI builds
     the cores with EmulatorJS/build and RetroArch at the commits that built 4.3.0-pre and Emscripten
-    3.1.74, so Emscripten stays out of this repo. An upstream PR for the fix is still to do.
+    3.1.74, so Emscripten stays out of this repo. An upstream PR for the fixes is still to do.
   - **Key remapping (done, Dec 2026):** `enkidu.js` catches typing on the player and taps the Family
     BASIC keys for each character; `@` and `_`, which no browser key reaches, are CTR+2 and CTR+- in
     the ROM. Earlier note: FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
@@ -202,7 +205,26 @@ can't read the `$6000` RAM.
    *Family BASIC keyboard done (Dec 2026):* `kbd_scan.s` and `keyboard.c`; the page remaps typing (section
    6). Under FCEUmm, Lode Runner's keyless-row detection made the next scan miss row 0's D1/D2 (RETURN,
    F8), so the ROM instead treats "every key held" as no keyboard. The joypad is read until two reads
-   agree (DMC fetches). The Vaus, joypad paddles and the Subor keyboard are still to do.
+   agree (DMC fetches). *Vaus and joypad paddles done (Dec 2026):* `read_controllers` reads the
+   joypad and both Vauses in one pass, and `read_vaus` scales the position ($62..$F2) to 0-31 by
+   x/4 - x/32, ignoring moves under 3 so a jittery knob doesn't flicker. The Subor keyboard is still
+   to do.
+   *Subor test (Dec 2026)*, with `inputtest.nes` (13 rows) on `enkidu.html?rom=inputtest&keyboard=subor`
+   (device 1539, `RETRO_DEVICE_FC_SUBORKB`), against the Family BASIC keyboard:
+   - Both answer with every row reading $1E (nothing held) when idle, so in FCEUmm an idle keyboard
+     can't tell which kind it is. FCEUmm's Family BASIC keyboard wraps after row 8 (rows 9-12 repeat
+     rows 0-3); its Subor has real keys there (F9-F12, the keypad, Alt, Pause).
+   - The Subor matrix matches `suborkb.c`: Enter r4c0d2, Esc r5c1d1, F1 r1c1d1, A r5c1d2, Backspace
+     r2c0d2, Up r4c0d3, Shift r7c1d4, Ctrl r5c1d4. Every Enkidu key is there without CTR tricks. The
+     backquote key isn't reachable (FCEUmm maps no PC key to it).
+   - FCEUmm's Subor drives $4017 D1-D4 on every read (`SuborKB_Read` has no enable check), so Vaus 2
+     reads $00 with the fire bit set. Enkidu treats $00 as no Vaus, so `p1` falls back to the d-pad.
+     *Fixed in the fork (`enkidu-v2`):* `suborkb.c` got the same enable latch as `fkb.c`, and Vaus 2
+     now reads right with the Subor attached.
+   - The editor today reads a Subor as a Family BASIC keyboard: typing `abc123` gave `c]5-`.
+   - Because the idle matrix doesn't identify the keyboard (in the emulator at least), the driver
+     will have to tell them apart from a key press, for example by where Enter lands (Family BASIC
+     r0c0d2, Subor r4c0d2), and could keep the answer in the battery RAM.
 5. **RAM samples.** The IRQ player and slot replacement.
 6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps
    settings to channels).
