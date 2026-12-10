@@ -6,5 +6,5 @@
 #
 # To update: push a new enkidu-v* tag in the fork, then set the URL and the hash from the release's
 # .sha256 asset here.
-EMULATORJS_URL := https://github.com/DChristianson/libretro-fceumm/releases/download/enkidu-v1/enkidu-emulatorjs-enkidu-v1.zip
-EMULATORJS_SHA256 := ec24c677fef39246fca94da1481d9b1305543da0ac017e118a94081c0608d854
+EMULATORJS_URL := https://github.com/DChristianson/libretro-fceumm/releases/download/enkidu-v2/enkidu-emulatorjs-enkidu-v2.zip
+EMULATORJS_SHA256 := 7bb2b0c412f013e2cc06c7912853f7ed8092a742199cc20fdf9e28c0e3fb1519

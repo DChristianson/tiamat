@@ -231,7 +231,7 @@ second reader.
 `enkidu.html` (not linked from the nav yet) boots the Enkidu editor, `enkidu.nes`, in EmulatorJS 4.3.0-pre with the FCEUmm
 core. Those files are not in this repo: they are a release of the fork
 [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`: the
-Family BASIC keyboard fix plus `.github/workflows/emulatorjs.yml`, which builds the cores with pinned
+Family BASIC and Subor keyboard fixes plus `.github/workflows/emulatorjs.yml`, which builds the cores with pinned
 EmulatorJS build scripts, RetroArch and Emscripten). `emulatorjs.mk` pins the release by URL and SHA-256;
 `make site` downloads it once into `build/downloads/`, checks the hash, and unpacks it into
 `build/site/js/emulatorjs/`. To change the core, tag a new `enkidu-v*` release in the fork and bump the pin.

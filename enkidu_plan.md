@@ -153,9 +153,10 @@ can't read the `$6000` RAM.
     `FKB_Read` (`src/input/fkb.c`) also clears $4017 D1-D4 on every read, enabled or not, which hides
     the port-2 Vaus. The fork is upstream plus EmulatorJS's Makefile change (threads flag, -O3) and an
     `FKB_Read` fix: $4016 bit 2 is kept in its own latch (FCEUmm's strobe clears `ksmode`, enable bit
-    included, before the ROM reads column 0) and D1-D4 are only driven while it is set. Its CI builds
+    included, before the ROM reads column 0) and D1-D4 are only driven while it is set; `enkidu-v2`
+    gives `SuborKB_Read` the same latch. Its CI builds
     the cores with EmulatorJS/build and RetroArch at the commits that built 4.3.0-pre and Emscripten
-    3.1.74, so Emscripten stays out of this repo. An upstream PR for the fix is still to do.
+    3.1.74, so Emscripten stays out of this repo. An upstream PR for the fixes is still to do.
   - **Key remapping (done, Dec 2026):** `enkidu.js` catches typing on the player and taps the Family
     BASIC keys for each character; `@` and `_`, which no browser key reaches, are CTR+2 and CTR+- in
     the ROM. Earlier note: FCEUmm maps PC keys to the Family BASIC keyboard by position (`fkbmap` in
@@ -218,7 +219,8 @@ can't read the `$6000` RAM.
      backquote key isn't reachable (FCEUmm maps no PC key to it).
    - FCEUmm's Subor drives $4017 D1-D4 on every read (`SuborKB_Read` has no enable check), so Vaus 2
      reads $00 with the fire bit set. Enkidu treats $00 as no Vaus, so `p1` falls back to the d-pad.
-     The fork's enable latch would need porting to `suborkb.c` (a new core release).
+     *Fixed in the fork (`enkidu-v2`):* `suborkb.c` got the same enable latch as `fkb.c`, and Vaus 2
+     now reads right with the Subor attached.
    - The editor today reads a Subor as a Family BASIC keyboard: typing `abc123` gave `c]5-`.
    - Because the idle matrix doesn't identify the keyboard (in the emulator at least), the driver
      will have to tell them apart from a key press, for example by where Enter lands (Family BASIC
