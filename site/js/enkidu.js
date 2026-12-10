@@ -18,23 +18,29 @@
 //   Family BASIC keys that type it (see FBK and CHARS below).
 // - Query options, for testing: ?rom=inputtest boots the input test ROM (inputtest.nes) instead
 //   of the editor; ?keyboard=subor plugs in the Subor keyboard (RETRO_DEVICE_FC_SUBORKB = 1539)
-//   instead of the Family BASIC one. FCEUmm maps PC keys to the Subor's PC-style keys by position,
-//   so its key events go to the core as they are, with no remapping.
+//   instead of the Family BASIC one (the Keyboard setting does the same).
+// - Keyboards: the page plugs in the one chosen and writes its layout into the editor's battery
+//   RAM (kbd_layout, from roms/enkidu.nes.json), so the editor doesn't ask for RETURN. Typing on
+//   the player and the Send box tap that keyboard's keys for each character: FBK/CHARS for the
+//   Family BASIC keyboard, SBK/SB_CHARS for the Subor, whose keys FCEUmm takes from a US PC
+//   keyboard by position.
 (function () {
     'use strict';
 
     var params = new URLSearchParams(location.search);
     var ROM_URL = params.get('rom') === 'inputtest' ? 'roms/inputtest.nes' : 'roms/enkidu.nes';
-    var SUBOR = params.get('keyboard') === 'subor';
+    var KEYBOARDS = {
+        family: { device: 1283, name: 'Family BASIC keyboard', layout: 'F' },   // RETRO_DEVICE_FC_FKB
+        subor: { device: 1539, name: 'Subor keyboard', layout: 'S' }            // RETRO_DEVICE_FC_SUBORKB
+    };
+    var keyboard = params.get('keyboard') === 'subor' ? 'subor' : 'family';
+    var romInfo = {};       // roms/enkidu.nes.json
     var DEVICE_JOYPAD = 1;
     var DEVICE_ARKANOID = 514;
-    var DEVICE_FC_FKB = 1283;
-    var DEVICE_FC_SUBORKB = 1539;
     var PORTS = [
         { port: 0, device: DEVICE_ARKANOID, name: 'Vaus' },
         { port: 1, device: DEVICE_ARKANOID, name: 'Vaus' },
-        SUBOR ? { port: 4, device: DEVICE_FC_SUBORKB, name: 'Subor keyboard' }
-              : { port: 4, device: DEVICE_FC_FKB, name: 'keyboard' }
+        { port: 4, device: KEYBOARDS[keyboard].device, name: 'keyboard' }
     ];
     var KEY_HOLD_MS = 50;   // 3 frames: the ROM scans the keyboard once a frame
     var KEY_GAP_MS = 34;    // 2 frames up, so a repeated key reads as a new press
@@ -76,6 +82,7 @@
                 $('port-' + p.port).textContent = p.name + ' (' + p.device + ')';
             });
             showPort0();
+            setLayout();
             sendPaddles();
             showStatus('Running');
         } catch (e) {
@@ -91,6 +98,7 @@
             .then(function (r) { return r.ok ? r.json() : {}; })
             .catch(function () { return {}; })
             .then(function (info) {
+                romInfo = info;
                 window.EJS_gameUrl = ROM_URL + '?v=' + (info.version || Date.now());
                 startEmulator();
             });
@@ -259,6 +267,18 @@
     });
     '0123456789'.split('').forEach(function (c) { FBK[c] = k('Digit' + c, c, c.charCodeAt(0)); });
 
+    // The Subor's keys: a US PC keyboard's, which FCEUmm passes through by position
+    var SBK = {
+        SHIFT: FBK.SHIFT, RETURN: FBK.RETURN, SPACE: FBK.SPACE, ESC: FBK.ESC,
+        BKSP: k('Backspace', 'Backspace', 8), DEL: k('Delete', 'Delete', 46), INS: k('Insert', 'Insert', 45),
+        UP: FBK.UP, DOWN: FBK.DOWN, LEFT: FBK.LEFT, RIGHT: FBK.RIGHT, PAUSE: k('Pause', 'Pause', 19),
+        '-': FBK['-'], '=': k('Equal', '=', 187), '[': FBK['['], ']': FBK[']'], '\\': k('Backslash', '\\', 220),
+        ';': FBK[';'], "'": k('Quote', "'", 222), ',': FBK[','], '.': FBK['.'], '/': FBK['/'],
+        '`': k('Backquote', '`', 192)
+    };
+    for (var g = 1; g <= 8; g++) SBK['F' + g] = FBK['F' + g];
+    'abcdefghijklmnopqrstuvwxyz0123456789'.split('').forEach(function (c) { SBK[c] = FBK[c]; });
+
     // What to press for each character (or browser key name): the keyboard's JIS legends, and the
     // ROM's CTR+2 = @ and CTR+- = _ (src/nes/keyboard.c)
     var CHARS = {
@@ -274,11 +294,27 @@
     };
     for (f = 1; f <= 8; f++) CHARS['F' + f] = ['F' + f];
 
-    // the Family BASIC keys for a character or key name, or null
+    // What to press on the Subor: a US keyboard's symbols (src/nes/keyboard.c)
+    var SB_CHARS = {
+        '\n': ['RETURN'], Enter: ['RETURN'], ' ': ['SPACE'], Escape: ['ESC'],
+        Backspace: ['BKSP'], Delete: ['DEL'], Insert: ['INS'], Pause: ['PAUSE'],
+        ArrowUp: ['UP'], ArrowDown: ['DOWN'], ArrowLeft: ['LEFT'], ArrowRight: ['RIGHT'],
+        '!': ['SHIFT', '1'], '@': ['SHIFT', '2'], '#': ['SHIFT', '3'], '$': ['SHIFT', '4'], '%': ['SHIFT', '5'],
+        '^': ['SHIFT', '6'], '&': ['SHIFT', '7'], '*': ['SHIFT', '8'], '(': ['SHIFT', '9'], ')': ['SHIFT', '0'],
+        '_': ['SHIFT', '-'], '+': ['SHIFT', '='], '{': ['SHIFT', '['], '}': ['SHIFT', ']'], '|': ['SHIFT', '\\'],
+        ':': ['SHIFT', ';'], '"': ['SHIFT', "'"], '<': ['SHIFT', ','], '>': ['SHIFT', '.'], '?': ['SHIFT', '/'],
+        '~': ['SHIFT', '`']
+    };
+    '-=[]\\;\',./`'.split('').forEach(function (c) { SB_CHARS[c] = [c]; });
+    for (f = 1; f <= 8; f++) SB_CHARS['F' + f] = ['F' + f];
+
+    // the keys of the plugged-in keyboard for a character or key name, or null
     function combo(ch) {
-        if (CHARS[ch]) return CHARS[ch].map(function (name) { return FBK[name]; });
-        if (/^[a-z0-9]$/.test(ch)) return [FBK[ch]];
-        if (/^[A-Z]$/.test(ch)) return [FBK.SHIFT, FBK[ch.toLowerCase()]];
+        var keys = keyboard === 'subor' ? SBK : FBK;
+        var chars = keyboard === 'subor' ? SB_CHARS : CHARS;
+        if (chars[ch]) return chars[ch].map(function (name) { return keys[name]; });
+        if (/^[a-z0-9]$/.test(ch)) return [keys[ch]];
+        if (/^[A-Z]$/.test(ch)) return [keys.SHIFT, keys[ch.toLowerCase()]];
         return null;
     }
 
@@ -314,7 +350,7 @@
         return emulator && emulator.elements.parent.contains(e.target);
     }
     window.addEventListener('keydown', function (e) {
-        if (SUBOR || !e.isTrusted || !onPlayer(e)) return;
+        if (!e.isTrusted || !onPlayer(e)) return;
         e.stopImmediatePropagation();
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         var keys = combo(e.key);
@@ -323,7 +359,7 @@
         tap(keys);
     }, true);
     window.addEventListener('keyup', function (e) {
-        if (!SUBOR && e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
+        if (e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
     }, true);
 
     // the Send box, and later the macro tank, type through the same taps
@@ -346,15 +382,35 @@
         if (e.key === 'Enter') { e.preventDefault(); typeText($('type-text').value); }
     });
 
-    // the Subor keyboard (?keyboard=subor) takes key events as they are; Send knows only Family BASIC keys
-    if (SUBOR) {
-        $('port4-desc').textContent = 'Subor keyboard (test)';
-        $('type-send').disabled = true;
-        $('last-keys').textContent = 'Send types Family BASIC keys, so it is off with the Subor keyboard.';
+    // ------------------------------------------------------------------ keyboard choice
+
+    // The editor's battery RAM keeps which keyboard it has (src/nes/keyboard.c); the page sets it
+    // for the one it plugs in, so the editor doesn't ask for RETURN.
+    function setLayout() {
+        if (!emulator || !romInfo.kbd_layout) return;
+        var ram = emulator.Module.EmulatorJSGetMemoryData('RETRO_MEMORY_SAVE_RAM');
+        var offset = parseInt(romInfo.kbd_layout, 16) - 0x6000;
+        if (ram && offset >= 0 && offset < ram.length) ram[offset] = KEYBOARDS[keyboard].layout.charCodeAt(0);
+    }
+
+    function initKeyboard() {
+        var select = $('keyboard-device');
+        select.value = keyboard;
+        select.addEventListener('change', function () {
+            keyboard = select.value;
+            PORTS[2].device = KEYBOARDS[keyboard].device;
+            options['controller-port-device-p5'] = String(PORTS[2].device);
+            taps.length = 0;
+            if (!emulator) return;
+            emulator.gameManager.setControllerPortDevice(4, PORTS[2].device);
+            $('port-4').textContent = PORTS[2].name + ' (' + PORTS[2].device + ')';
+            setLayout();
+        });
     }
 
     initPaddles();
     initPort0();
+    initKeyboard();
     initJoypad();
     loadEmulator();
 })();

@@ -198,13 +198,14 @@
             <h2>Editor</h2>
             <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
                 and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
-                the page turns each character into the Family BASIC keys that type it. The sliders are
+                the page turns each character into the keys that type it on the keyboard chosen below
+                (Family BASIC or Subor). The sliders are
                 two Arkanoid Vaus controllers, the paddles p0 and p1 (0-31). Switch NES port 1 to a
                 joypad for buttons: its d-pad steers p0 (left/right), A compiles, B plays (the colored
                 blocks are each channel's playback position) and Select loads the next example.
                 The status bar shows the
-                buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, K when the
-                keyboard answers, and each channel's note.</p>
+                buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, the keyboard
+                (F Family BASIC, S Subor, ? until RETURN says which, . none), and each channel's note.</p>
             <table>
                 <tbody>
                     <tr><th scope="row">F1</th><td>Compile (Esc U)</td></tr>
@@ -222,7 +223,10 @@
                         <option value="1">Joypad</option>
                     </select></td><td class="state" id="port-0">…</td></tr>
                     <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
-                    <tr><th scope="row">Expansion</th><td id="port4-desc">Family BASIC keyboard</td><td class="state" id="port-4">…</td></tr>
+                    <tr><th scope="row">Expansion</th><td><select class="select" id="keyboard-device" aria-label="Keyboard">
+                        <option value="family">Family BASIC</option>
+                        <option value="subor">Subor</option>
+                    </select></td><td class="state" id="port-4">…</td></tr>
                 </tbody>
             </table>
             <p>The core is FCEUmm built from
