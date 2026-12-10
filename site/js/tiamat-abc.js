@@ -246,8 +246,9 @@
         return res;
     }
 
-    // Split a file into tunes: [{x, title, line, text}]
-    function splitTunes(text) {
+    // Split a file into tunes: [{x, title, line, text}]. With strict, every blank line ends a tune,
+    // as the standard says; otherwise one is skipped when more of the same tune follows it.
+    function splitTunes(text, strict) {
         var lines = text.replace(/\r\n?/g, '\n').split('\n');
         var tunes = [], cur = null, header = [];
         for (var i = 0; i < lines.length; i++) {
@@ -260,12 +261,12 @@
             if (cur) {
                 if (cur.lines.length && /^\s*$/.test(line)) {
                     // A blank line ends the tune, but a stray one is common in hand-written or
-                    // generated ABC: keep going when what follows is more of this tune (a field
-                    // other than X:, or a music line with a bar line) and say so.
+                    // generated ABC: unless strict, keep going when what follows is more of this
+                    // tune (a field other than X:, or a music line with a bar line) and say so.
                     var j = i + 1;
                     while (j < lines.length && /^\s*$/.test(lines[j])) j++;
                     var next = j < lines.length ? lines[j] : '';
-                    if (next && !/^X:/.test(next) && (/^[A-WYZa-wyz+]:/.test(next) || /\|/.test(next))) {
+                    if (!strict && next && !/^X:/.test(next) && (/^[A-WYZa-wyz+]:/.test(next) || /\|/.test(next))) {
                         (cur.blankLines = cur.blankLines || []).push(i + 1);
                         cur.lines.push('');
                         continue;
@@ -288,8 +289,8 @@
         return tunes;
     }
 
-    function listTunes(text) {
-        return splitTunes(text).map(function (t) { return { x: t.x, title: t.title, line: t.line }; });
+    function listTunes(text, opts) {
+        return splitTunes(text, !!(opts && opts.strict)).map(function (t) { return { x: t.x, title: t.title, line: t.line }; });
     }
 
     // ---------------------------------------------------------------- tokenizer for music lines
@@ -1551,12 +1552,13 @@
     var PROGRAM_LIMIT = 512; // MAX_PROGRAM_SIZE: the compiler can fill the whole buffer
 
     var DEFAULT_OPTS = { tune: 0, tempo: 'setting', chords: 'arp', chordSymbols: 'drop', ornaments: 'drop',
-        graces: 'drop', staccato: 'drop', repeats: 'compress', comments: 'keep', width: 40 };
+        graces: 'drop', staccato: 'drop', repeats: 'compress', comments: 'keep', width: 40,
+        strict: false }; // strict: a blank line always ends a tune, as the standard says
 
     function abcToTiamat(abcText, opts) {
         opts = Object.assign({}, DEFAULT_OPTS, opts || {});
         var warnings = new Warnings();
-        var tunes = splitTunes(abcText);
+        var tunes = splitTunes(abcText, opts.strict);
         var tune = tunes[Math.min(opts.tune || 0, tunes.length - 1)];
         var score = parseAbcTune(tune, opts, warnings);
         normalizeVoices(score, opts, warnings);
@@ -1569,7 +1571,7 @@
     function abcEvents(abcText, opts) {
         opts = Object.assign({}, DEFAULT_OPTS, opts || {});
         var warnings = new Warnings();
-        var tunes = splitTunes(abcText);
+        var tunes = splitTunes(abcText, opts.strict);
         var score = parseAbcTune(tunes[Math.min(opts.tune || 0, tunes.length - 1)], opts, warnings);
         normalizeVoices(score, opts, warnings);
         return { score: score, voices: score.voices.map(function (v) { return realizeUnits(voiceStructure(score, v, new Warnings(), opts.literal)); }), warnings: warnings.list };
