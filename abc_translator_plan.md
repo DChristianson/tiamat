@@ -185,12 +185,14 @@ Both directions run through the IR, and the tests compare IR event lists (§7.3)
 Public API:
 
 ```js
-TiamatAbc.listTunes(abcText)                 // → [{x, title, line}]: a file can hold many tunes
+TiamatAbc.listTunes(abcText, opts)           // → [{x, title, line}]: a file can hold many tunes
 TiamatAbc.abcToTiamat(abcText, opts)         // → {tiamat, warnings, stats: {bytes, chars, rows}}
 TiamatAbc.tiamatToAbc(tiamatText, opts)      // → {abc, warnings}
 // opts: {tune, tempo: 'setting'|'bar'|'match', chords: 'arp'|'top'|'split', chordSymbols: 'drop'|'bass',
 //        ornaments: 'drop'|'expand', graces: 'drop'|'steal', repeats: 'compress'|'unroll',
-//        comments: 'keep'|'ascii'|'strip', seed}
+//        comments: 'keep'|'ascii'|'strip', seed,
+//        strict: false|true}  // strict: every blank line ends a tune; otherwise one is skipped,
+//                             // with an info warning, when more of the same tune follows it
 ```
 
 Each warning is `{severity: 'info'|'approx'|'dropped'|'error', message, src: {line, col}, field}`.
