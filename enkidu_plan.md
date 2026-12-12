@@ -1,6 +1,6 @@
 # Enkidu: a TIAMAT port for NES-compatible hardware (plan)
 
-Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio driver, and phase 4, input (both keyboards and the paddles), are done; see section 7). Enkidu is the name of the port; the language and core stay TIAMAT.
+Status: in progress. Phases 1 to 4 (the core loops, the silent ROM, the audio driver, and input: both keyboards and the paddles) are done. Phase 5 (the macro tank and RAM samples) is planned and under review; phase 6 (the web page) is partly done. See section 7. Enkidu is the name of the port; the language and core stay TIAMAT.
 
 ## Summary
 
@@ -25,7 +25,7 @@ Status: in progress (phases 1 to 3, the core loops, the silent ROM and the audio
 | Console | Famicom-compatible (the 15-pin expansion port), NTSC and Dendy timing | Famiclones copy the Famicom expansion port, not the NES one. Dendy is the most common famiclone family |
 | Keyboard | Family BASIC keyboard protocol first, Subor protocol as a second driver | Both are documented. libretro FCEUmm implements both, Family BASIC as `RETRO_DEVICE_FC_FKB` and Subor as `RETRO_DEVICE_FC_SUBORKB` |
 | Paddle | Arkanoid Vaus controller, with the joypad as a fallback | Explained below |
-| Cartridge board | **Decided (Dec 2026): TNROM**, Nintendo's Famicom MMC3 board (mapper 4): 128 KB PRG-ROM (it allows up to 512 KB), 8 KB CHR-ROM font, 8 KB battery-backed PRG-RAM at `$6000`. TKROM, the NES equivalent, needs 128 KB of CHR-ROM | MMC3 is the most widely cloned mapper, and its scanline IRQ is useful for samples. The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
+| Cartridge board | **Decided (Dec 2026): TNROM**, Nintendo's Famicom MMC3 board (mapper 4): 128 KB PRG-ROM (it allows up to 512 KB), 8 KB CHR-ROM font, 8 KB battery-backed PRG-RAM at `$6000`. TKROM, the NES equivalent, needs 128 KB of CHR-ROM | MMC3 is the most widely cloned mapper, and its scanline IRQ can split the screen (RAM samples use a DMC timer instead, section 3). The NES has only 2 KB of internal RAM, against the 7800 build's roughly 3.6 KB, so the cart RAM is required |
 | Compiler | cc65's `nes` target with a custom `mmc3.cfg` | No new toolchain: the cc65 git build already used for the 7800 covers it |
 
 **Decided (Dec 2026): two NES-port Vaus controllers plus the keyboard.** The Famicom Vaus and the
@@ -53,7 +53,7 @@ reads both (phase 4).
 | `ch0`, `ch1` | Pulse 1 and 2 | 0–15 | Duty: 0 = 12.5%, 1 = 25%, 2 = 50%, 3 = 75% | 11-bit period, so bends are fine-grained |
 | `ch2` | Triangle | 0 mutes, anything else plays | ignored | Software envelope (ADSR) only gates it |
 | `ch3` | Noise | 0–15 | 0 = normal, 1 = short "metallic" mode | Notes map onto the 16 noise periods |
-| `ch4` | DMC sample channel | Scales RAM samples | Playback rate | Drum names play samples here |
+| `ch4` | DMC sample channel | 0 mutes; scales RAM samples | 0 = ROM samples on the DMC (default), 1 = RAM samples (phase 5) | Drum names play samples here; kit mode (phase 5): notes pick samples |
 
 - **Pitch tables:** new 11-bit period tables for NTSC (1.789773 MHz) and Dendy (1.773447 MHz),
   generated from `assets/tunings.json`. `check_pitch_tables.py` gets an entry for them.
@@ -65,25 +65,51 @@ reads both (phase 4).
   frames. The region is detected at boot, so there's no core change.
 - **Same drum names, new sound:** `kd bd sn sd hh cr rd` (codes 85–89) behave as they do now on
   `ch0`–`ch3`. On `ch4` they trigger samples.
+  *As built:* on `ch0`–`ch3` each drum is a short script in `drum_seq` (`audio_driver.s`), one
+  (value, level) step per frame: notes on pulse and triangle, noise periods on the noise channel.
+  Codes 90–95 have no script and are silent there.
 
 ## 3. Samples in RAM
 
 The constraint: the DMC channel can only fetch from `$C000–$FFFF`, which is ROM on normal boards. It
 can't read the `$6000` RAM.
 
-**Proposal: two kinds of sample, both mapped to the five drum slots.**
+**Plan (phase 5, under review): two kinds of sample, chosen by `tuning=` on `ch4`.**
 
-1. **ROM samples (the defaults):** built-in 1-bit samples in the fixed bank. The DMC plays them on its
-   own, at no CPU cost.
-2. **RAM samples:** 4-bit samples stored in PRG-RAM, about 3–4 KB left over, which is roughly 0.5 s at
-   8 kHz. The CPU plays them by writing to `$4011` from an IRQ.
-   - The timer is the MMC3 scanline IRQ (about 15.7 kHz, or every second line), or a dummy DMC sample
-     used as an IRQ timer, which works without a mapper.
-   - The cost is roughly 25–35% of the CPU while a sample plays.
-   - A RAM sample loaded into a slot replaces that slot's ROM default. So `sn` can mean "my sample" with
-     no lexer change. Slots 90–95 would need new token names in `tiamat.c`, so they're left out.
+1. **ROM samples (`tuning=0`, the default):** built-in 1-bit samples in the fixed area. The DMC plays
+   them on its own, at no CPU cost. `vol=0` mutes; `freq=`, `bend=` and `adsr=` are ignored. Existing
+   programs don't set `tuning=` on `ch4`, so they don't change.
+2. **RAM samples (`tuning=1`):** 4-bit samples in the battery-backed PRG-RAM, in a store shared with
+   the macro tank (section 4).
+   - *Decided (Dec 2026):* the timer is a dummy 1-byte DMC sample at rate $F, an IRQ every 432 cycles
+     (about 4.1 kHz on NTSC and PAL). The MMC3 scanline IRQ was turned down: it stops during vblank (a
+     buzz at the frame rate), needs rendering on, and the scrolling-buffer design wants it for a
+     raster split.
+   - The IRQ writes `$4011` levels 32–92 around 64 (the ROM drums' center), about 75 cycles a time:
+     roughly 17% of the CPU while a sample plays, nothing otherwise. The NMI must `cli` early.
+   - `vol=` scales the level (a 256-byte table), `freq=`/`bend=` (and so the paddles) bend the
+     playback step, and `adsr=1` holds the sample for the note and loops it from its loop point.
+   - A slot with no RAM sample falls back to its ROM sample.
    - Samples get in from the web page (drop a WAV; the page converts it to 4-bit and writes it into
-     emulated RAM). On hardware, battery-backed RAM keeps them.
+     the store). On hardware, battery-backed RAM keeps them, and the page can download and upload
+     the `.sav`.
+
+**Sample codes (decided Dec 2026).** The 11 codes 85–95 all get names. The six new ones are a
+general kit: `oh` open hi-hat (90), `cp` clap (91), `cb` cowbell (92), `rm` rim shot (93), `lt` low
+tom (94), `ht` high tom (95). That is a lexer change in `tiamat.c` (with goldens and the ABC
+translator). The 7800 and 2600 drivers play tabla strokes at 88–93 today (`cr` is dha there); their
+tables change to match the kit, and tabla becomes an alternate kit, to be designed later.
+
+**Kit mode (decided Dec 2026).** On `ch4` a note picks a sample slot: `c4` is slot 0 (`kd`) through
+`a#4`, slot 10 (`ht`); `b4` and up reach slots 11–47, which only RAM samples fill. Notes below `c4`
+are silent. The driver does the mapping, so there is no core change.
+
+**Which channel plays a drum (open).** The DMC can't follow bright noise (it moves 2 levels a
+sample), so its hats and cymbals are quiet and dull; the noise channel suits them. The direction under
+discussion: each drum plays where it sounds best. Body drums (`kd sn cp lt ht cb rm`) on `ch0`–`ch3`
+borrow `ch4` when it's free; bright drums (`hh cr rd oh`) on `ch4` borrow the noise channel when it's
+free; otherwise a drum plays from its `drum_seq` script on its own channel, so the six new drums need
+scripts too.
 
 **Alternatives worth knowing about:**
 
@@ -94,7 +120,7 @@ can't read the `$6000` RAM.
 **Risks to test:**
 
 - DMC fetches corrupt joypad and keyboard reads, so the driver needs the repeat-until-two-reads-match
-  technique.
+  technique. *Done:* `read_controllers` and the keyboard scan read until two reads agree.
 - The NMI can interrupt the sample IRQ, which causes audible jitter.
 - The DMC output level also changes how loud the triangle and noise channels sound.
 - Some famiclone CPUs are reported to swap the pulse duty bits. Not verified.
@@ -116,17 +142,34 @@ can't read the `$6000` RAM.
 | `$0100–$0187` | the NMI's row buffer (the CPU stack grows down from `$01FF`; measured 22 B) | 136 B | – |
 | `$0200` | sprite page | 256 B | – |
 | `$0300–$07FF` | DATA, BSS (playback stack 360 B, source index, editor and player state), parse stack and tree, C stack (128 B, measured 29 B) | 1,149 B | 131 B |
-| PRG-RAM `$6000–$7FFF` (battery) | editor buffer 769 B; 2 × `MAX_PROGRAM_SIZE`, a cache every compile rewrites (they don't fit in 2 KB) | 1,793 B | 6,399 B for a user library and RAM samples |
+| PRG-RAM `$6000–$7FFF` (battery) | editor buffer 769 B; 2 × `MAX_PROGRAM_SIZE`, a cache every compile rewrites (they don't fit in 2 KB); `kbd_layout` | 1,794 B | 6,398 B, for the store (phase 5) |
+
+- **The store (phase 5, planned).** A `STORE` segment fills the free PRG-RAM: an 8-byte header
+  (`"EK"`, version, `gen`, `busy`, bytes used) and packed records, each a 4-byte head (kind, key,
+  length) and a payload. Macros (`'M'`, slots `'0'`–`'9'`, slot 0 the clipboard) are ASCII rows;
+  samples (`'S'`, slots 0–47) are a rate byte, a loop start and 4-bit data. Records are packed with no
+  gaps, so a delete moves the rest down: in the worst case about 6.4 KB, about 61 ms, so the ROM does it
+  in 512 B steps. The ROM and the page both write it: `busy` is set while the ROM is in the middle of
+  an operation, and the page pauses the core and writes only when it's clear, then bumps `gen`. At boot
+  the ROM checks the structure and keeps the records up to the first bad one. *Decided (Dec 2026): no
+  checksum.*
 
 ## 5. Repo layout and build
 
-- `src/nes/`, mirroring `src/a78/`: `main.c`, `config.mk` (the `NES_DFLAGS` settings, including
-  `MAX_CHANNELS=5`), `mmc3.cfg`, `crt0.s` with the ROM header, `audio_driver.s`, `pcm_irq.s`,
-  `fkb.s`/`suborkb.s`/`vaus.s`, `nmi.s`, `font.s`, `example_library.c`. An `ENKIDU` signature string in
-  the ROM lets the emulator detect it, like the existing `KEYPORTARI` one.
+- `src/nes/`, mirroring `src/a78/` (as built): `main.c`, `config.mk` (the `NES_DFLAGS` settings,
+  including `MAX_CHANNELS=5`), `mmc3.cfg`, `crt0.s` with the ROM header, `audio_driver.s`,
+  `kbd_scan.s` and `keyboard.c` (both keyboards), `nmi.s` (NMI, controllers and Vaus, region detection,
+  `bank_peek`), `example_library.c`, and `inputtest.s` with `nrom.cfg`. The font comes from the 7800's,
+  converted at build time by `scripts/a78_font_to_chr.py`; the period table and DMC drums by
+  `scripts/nes_audio_tables.py`. `inputtest.nes` carries an `ENKIDU INPUT TEST` signature string, like
+  the 7800's `KEYPORTARI`; the editor ROM doesn't have one yet.
+- Phase 5 adds (planned): `sample_irq.s` (the RAM sample IRQ, in the fixed area), and in `src/c`,
+  behind a `REPL_TANK` define that only the NES build sets, `store.c`/`store.h`, the tank commands in
+  `repl.c` and a host test, `tank.test.c`. The 7800 build is unchanged.
 - `src/c/Makefile` gets a new `TARGET=nes_6502` branch. The top-level `Makefile` gets
   `build-nes-lib`, `build-nes` and site rules that write `roms/enkidu.nes.json` (the
-  `repl_storage` address from the map file).
+  `repl_storage` and `kbd_layout` addresses from the symbol file; phase 5 adds the store's address
+  and size).
 - **A 5-channel host test build:** a second host `TARGET` with `MAX_CHANNELS=5`, plus golden tests that
   use `ch2:`–`ch4:`. The existing 2-channel goldens must stay identical after the loop change.
 - CI: add the new targets to `build.yml`. No new tools.
@@ -135,7 +178,10 @@ can't read the `$6000` RAM.
 
 - It does what `tiamat78.html` does: an embedded emulator, the macro tank, synthetic keystrokes, and a
   capture button that reads the editor buffer from emulated RAM. On top of that, a sample drop zone for
-  the 5 drum slots.
+  the 11 named drum slots and the kit slots. The tank and the samples are planned as part of phase 5
+  (section 7), because they share the store: the browser keeps everything, and a "Cartridge" toggle on
+  each item says what is written to the store. The page reads the store back about once a second, so
+  what the machine stores shows up in the browser.
 - **Emulator (decided): EmulatorJS 4.3.0-pre with the FCEUmm core**, built from the fork
   [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`) and
   pinned in `emulatorjs.mk` (see CLAUDE.md). Started: `site/enkidu.html` first booted `src/nes/inputtest.s`, a ROM that shows both
@@ -192,7 +238,8 @@ can't read the `$6000` RAM.
    driver (phase 3) needed a larger PRG-ROM with bank switching. Now TNROM at 128 KB: the example
    library moved to bank 0, and banks 1-11 (88 KB) are free for data. C code stays in the linear
    32 KB (about 1.6 KB free below `$F000`, 0.9 KB in the fixed top); banking code would need
-   trampolines.
+   trampolines. *Since the audio driver:* 617 B free below `$F000` and 863 B in the fixed top. Phase
+   5 runs code from a bank (below).
 3. **Audio driver.** Pulse, triangle and noise, the period tables, the 50/60 Hz tick counter, and ROM
    DMC drums.
    *Done (Dec 2026):* `src/nes/audio_driver.s`. Drum names on ch0-ch3 play short note or noise
@@ -232,15 +279,37 @@ can't read the `$6000` RAM.
    - Because the idle matrix doesn't identify the keyboard (in the emulator at least), the driver
      will have to tell them apart from a key press, for example by where Enter lands (Family BASIC
      r0c0d2, Subor r4c0d2), and could keep the answer in the battery RAM.
-5. **RAM samples.** The IRQ player and slot replacement.
-6. **The web page** (EmulatorJS, started early: see section 6), with the custom FCEUmm core, then `make site` integration and docs (an `enkidu.md` that maps
-   settings to channels).
+5. **Macro tank and RAM samples** (planned, under review; sections 3 and 4). They share the store, so
+   they are one phase, with part of phase 6 (the page's tank and sample slots):
+   - *5.0 Code from a bank.* *Decided (Dec 2026): swap the `$8000` window.* A trampoline in the fixed
+     area maps the tank code's bank at `$8000–$9FFF`, as `bank_peek` does, and maps bank 12 back. The
+     compiler goes first in the linear space, filling `$8000–$9FFF`, and a link-time assert keeps
+     everything the tank code calls above `$A000`.
+   - *5a Store:* `store.c` (find, put, delete, compact, format), the `STORE` segment, host tests.
+   - *5b Machine tank:* in `repl.c`, mark and keep rows into a slot, insert a slot at the cursor, cut,
+     with a room check (`NO ROOM`, `TANK FULL`). Proposed keys: Esc M/K/T/X, F4/F5/F6 and SHIFT F5,
+     and CTR/Ctrl C/X/V for slot 0. Store operations run in a tank mode, `MF_TANK`, one step per pass
+     of the main loop like compiling, so playback isn't disturbed; keys wait meanwhile.
+   - *5c Page tank:* the Cartridge toggle, a shared RAM bar, the `gen`/`busy` sync, `.sav` download
+     and upload.
+   - *5d Sample player:* the six names, `sample_irq.s`, the `tuning=` switch, kit mode, drum routing,
+     ROM samples for the new names (about 1.8 KB at `$C000` or above). The driver changes are made
+     step by step with the project owner.
+   - *5e Page samples:* drop, convert to 4-bit, preview at the NES rate, loop point.
+   - *5f Docs.*
+   - Still open: the keys (and what Ctrl/Cmd+V does in the browser); whole-row or character marks;
+     slots 0–9 or A–Z; the edit buffer size against the store (32×64 leaves about 3.7 KB); whether the
+     machine's stores sync to the browser automatically; the drum routing (section 3).
+6. **The web page** (EmulatorJS, started early: see section 6). Done: the custom FCEUmm core, the ports,
+   the paddle sliders and the key remapping for both keyboards. Left: the Keys popover, the look, the
+   nav link, and docs (an `enkidu.md` that maps settings to channels); the tank and sample slots move
+   to phase 5. Also left: an upstream FCEUmm PR for the keyboard fixes.
 
 ## Open questions
 
 1. ~~**Keyboard protocol to target first**~~: both, chosen by where RETURN lands (phase 4).
-2. **Is the ~15-line loop change in `tiamat.c` acceptable?** Without it, Enkidu is limited to 2
-   channels.
+2. ~~**Is the ~15-line loop change in `tiamat.c` acceptable?**~~ Yes: done in phase 1, with the
+   2-channel goldens unchanged.
 3. ~~**Web emulator**~~: decided, EmulatorJS with a patched FCEUmm core (needs Emscripten).
 
 ## Sources
