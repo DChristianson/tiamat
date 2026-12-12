@@ -113,11 +113,12 @@ fetch-emulatorjs: $(EMULATORJS_DIR)/.unpacked
 
 site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-nes fetch-emulatorjs
 	rm -rf $(SITE_DIR)
-	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/roms $(SITE_DIR)/assets $(SITE_DIR)/examples
+	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/fonts $(SITE_DIR)/roms $(SITE_DIR)/assets $(SITE_DIR)/examples
 	cp site/*.html $(SITE_DIR)/
 	cp js/*.js js/*.LICENSE.txt site/js/*.js $(SITE_DIR)/js/
 	cp -R $(EMULATORJS_DIR)/emulatorjs $(SITE_DIR)/js/
 	cp site/css/*.css $(SITE_DIR)/css/
+	cp site/fonts/*.ttf $(SITE_DIR)/fonts/
 	cp $(SITE_ROMS) $(SITE_DIR)/roms/
 	cp $(SITE_EXAMPLES) $(SITE_DIR)/examples/
 	# where the 7800 editor buffer lives, for the page's capture button

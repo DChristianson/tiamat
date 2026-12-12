@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme-set="enkidu">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,9 +8,10 @@
     <link rel="icon" href="assets/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
     <link rel="stylesheet" href="css/site.css">
     <link rel="stylesheet" href="css/tank.css">
+    <link rel="stylesheet" href="css/enkidu.css">
     <script src="js/theme.js"></script>
     <script src="js/analytics.js"></script>
     <style>
@@ -31,7 +32,7 @@
         .screen-row { display: flex; flex-direction: column; gap: 14px; }
         .screen { width: 100%; }
         /* EmulatorJS fills its container, so the container sets the size: NES pixels are 8:7, about 4:3 overall */
-        #game { width: 100%; aspect-ratio: 4 / 3; background: #000; }
+        #game { width: 100%; aspect-ratio: 4 / 3; background: var(--screen); }
 
         .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
         .controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
@@ -106,13 +107,11 @@
         .notes h2 { margin: 0; font-size: 18px; }
         .notes p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
         .notes table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .notes tr { border-top: 1px solid var(--border); }
-        .notes th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--accent-text); vertical-align: top; }
+        .notes tr { border-top: 1px solid var(--line); }
+        .notes th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--code); vertical-align: top; }
         .notes td { padding: 8px 0; color: var(--muted); }
         .notes td.state { font-family: var(--font-code); white-space: nowrap; padding-left: 12px; color: var(--ink); }
         .notes td .select { width: 100%; }
-        .type-box { display: flex; gap: 8px; }
-        .type-box input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font-family: var(--font-code); font-size: 14px; }
 
         @media (max-width: 900px) {
             .workspace { padding: 16px; }
@@ -121,9 +120,14 @@
 </head>
 <body>
     <header class="site-header">
-        <div class="brand">
-            <a class="wordmark" href="index.html">TIAMAT</a>
-            <span class="badge px">ENKIDU</span>
+        <p class="ek-topbar" aria-hidden="true"><span>MODEL No. EK-100 · 8-BIT · PAL / NTSC</span><span lang="zh">仿冒必究 · 电脑学习卡</span></p>
+        <div class="brand ek-brand">
+            <span class="ek-caption" aria-hidden="true">MUSIC PROGRAMMING CARTRIDGE · OPERATING MANUAL</span>
+            <a class="ek-wordmark" href="enkidu.html" aria-label="Enkidu">ENKI<span class="ek-kern">DU</span><span class="ek-cursor" aria-hidden="true">_</span></a>
+            <span class="ek-stripe" aria-hidden="true"></span>
+            <span class="ek-badge" aria-hidden="true">8-BIT</span>
+            <span class="ek-cn" lang="zh" aria-hidden="true">恩奇都 <small>家用电视游戏机</small></span>
+            <span class="ek-burst" aria-hidden="true"><b>5</b><small>IN 1</small><span lang="zh">郑重推荐</span></span>
         </div>
         <nav class="site-nav" aria-label="Main">
             <a href="index.html">Home</a>
@@ -134,15 +138,15 @@
             <a href="https://github.com/DChristianson/tiamat">GitHub</a>
             <label>Theme <select class="select" data-theme-select></select></label>
         </nav>
+        <p class="ek-strap" aria-hidden="true">TV GAME MUSIC CARTRIDGE <b>●</b> 2 PULSE <b>●</b> TRIANGLE <b>●</b> NOISE <b>●</b> DRUMS <span class="ek-sticker">TYPE IT, PLAY IT!</span></p>
     </header>
-    <div class="tia-stripe" aria-hidden="true"></div>
 
     <main class="workspace">
         <section class="stage" aria-label="Emulator">
             <h1 class="sr">Enkidu</h1>
 
             <div class="screen-row">
-                <div class="screen">
+                <div class="screen bezel">
                     <div id="game"></div>
                 </div>
                 <!-- Arkanoid Vaus controllers = p0/p1. Each slider drives the analog X of its own port

@@ -31,7 +31,8 @@
         /* top bar: tune picker, examples, options */
         .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 14px; color: var(--muted); }
         .bar label { display: flex; align-items: center; gap: 8px; }
-        .bar .select { max-width: 340px; }
+        .bar label { max-width: 100%; }
+        .bar .select { min-width: 0; max-width: 340px; }
         .bar .intro { margin: 0 0 0 auto; font-size: 13px; }
 
         .options { border: 1px solid var(--border); background: var(--surface); }

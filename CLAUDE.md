@@ -222,7 +222,11 @@ one-off tools kept for reference; nothing depends on them.
 Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
 with the macro tank), `tools.html` (the Tools page; its one section is the ABC translator), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
 holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
-`site/js/theme.js` (themes, saved in localStorage); `site/js/analytics.js` adds Google Analytics on
+`site/js/theme.js` (six themes, saved in localStorage); the Enkidu page (`<html data-theme-set="enkidu">`) has its
+own three instead, Cartridge, Multicart and Manual from the Enkidu design canvas, saved apart: `theme.js` sets their
+variables and `data-ek` on `<html>`, on which `site/css/enkidu.css` keys the header (an ENKIDU wordmark per theme),
+buttons, bezel and footer, with the two original 8x8 fonts Enkidu Bold and Thin in `site/fonts/`; it has no TIA stripe,
+as there is no TIA chip on the NES. `TiamatTheme.enkidu(element)` styles any element that way; `site/js/analytics.js` adds Google Analytics on
 github.io only;
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
 script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,

@@ -1,0 +1,376 @@
+/* Enkidu's three themes (js/theme.js: Cartridge, Multicart, Manual), from the Enkidu design canvas.
+   Every rule is keyed on data-ek="<theme>", which theme.js sets on <html> on the Enkidu page and the
+   challenge gate (js/gate.js) sets on its dialog on any page, so this file changes nothing else.
+   Enkidu Bold and Enkidu Thin are the two original 8x8 fonts drawn for the Enkidu editor. */
+
+@font-face { font-family: "Enkidu Bold"; src: url(../fonts/enkidu-bold.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: "Enkidu Thin"; src: url(../fonts/enkidu-thin.ttf) format("truetype"); font-display: swap; }
+
+/* ---- what the TIA pages' base rules do differently here ---- */
+
+[data-ek] :is(p, td, li) a { color: var(--accent-text); }
+[data-ek] :is(h1, h2, h3) { color: var(--head); }
+[data-ek] .wide { font-family: var(--font-display); font-stretch: normal; font-variation-settings: normal; font-weight: 700; letter-spacing: -0.01em; }
+[data-ek] .px { clip-path: none; } /* the themes give buttons their own shapes */
+[data-ek] .site-header { position: relative; }
+[data-ek] .btn.link { box-shadow: none; border: 0; }
+[data-ek] .btn.primary .hint,
+[data-ek] .btn.alt .hint { color: inherit; opacity: .85; }
+[data-ek] kbd { color: var(--code); }
+/* Enkidu Bold is wider than Silkscreen: tighter tabs, and the snippet tags in the body face, as on the canvas */
+[data-ek] .tabs button { font-size: 13px; letter-spacing: 0.02em; }
+[data-ek] .snippet .tag { font-family: var(--font-body); font-size: 12px; letter-spacing: 0; }
+
+/* the emulator frame: the theme sets the bezel; the screen itself is not restyled */
+[data-ek] .bezel { --bezel-pad: 14px; --edge: 4px; --edge-color: #000; position: relative; padding: var(--bezel-pad); background: #000; }
+[data-ek] .bezel::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: calc(var(--bezel-pad) - var(--edge));
+    border: var(--edge) solid var(--edge-color);
+    pointer-events: none;
+}
+[data-ek] .scan::after { inset: var(--bezel-pad, 0); }
+@media (max-width: 900px) {
+    [data-ek] .bezel { --bezel-pad: 10px; }
+}
+
+/* ---- the Enkidu brand, as the canvas draws it in each theme ---- */
+
+.ek-topbar, .ek-caption, .ek-cursor, .ek-stripe, .ek-badge, .ek-cn, .ek-burst, .ek-strap { display: none; }
+[data-ek] .ek-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+[data-ek] .ek-wordmark { text-decoration: none; line-height: 1; white-space: nowrap; }
+
+/* Cartridge: a slanted gold wordmark, a label stripe, an 8-BIT badge */
+[data-ek="cartridge"] .ek-wordmark {
+    display: inline-block;
+    transform: skewX(-12deg);
+    font-family: "Dela Gothic One", sans-serif;
+    font-size: 40px;
+    letter-spacing: 0.02em;
+    color: #F2B33D;
+    text-shadow: 3px 3px 0 #3D0A0A;
+}
+[data-ek="cartridge"] .ek-stripe {
+    display: block;
+    width: 72px;
+    height: 28px;
+    transform: skewX(-12deg);
+    background: repeating-linear-gradient(90deg, #F2B33D 0 8px, #7A1E1E 8px 12px, #F3E6CC 12px 16px, #7A1E1E 16px 20px);
+}
+[data-ek="cartridge"] .ek-badge { display: inline-block; padding: 6px 8px; background: #F3E6CC; color: #7A1E1E; font-family: "Enkidu Bold", monospace; font-size: 16px; line-height: 16px; }
+
+/* Multicart: a famiclone box. Model line, outlined red wordmark over its Chinese name, a starburst,
+   and the strapline with a sticker under it */
+[data-ek="multicart"] .ek-topbar {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 24px;
+    margin: -8px 0 -4px;
+    font-size: 13px;
+    color: #FFF;
+}
+[data-ek="multicart"] .ek-topbar [lang="zh"] { font-family: "Noto Sans SC", sans-serif; font-weight: 700; }
+[data-ek="multicart"] .ek-brand { display: grid; grid-template-columns: auto auto; column-gap: 44px; row-gap: 6px; align-items: center; }
+[data-ek="multicart"] .ek-wordmark {
+    grid-column: 1;
+    font-family: "Enkidu Bold", monospace;
+    font-size: 60px;
+    line-height: 60px;
+    color: #E0141E;
+    -webkit-text-stroke: 2px #FFF;
+    text-shadow: 3px 3px 0 #FFF, 6px 5px 0 #F2B600;
+    transform: scaleX(1.12) skewX(-6deg);
+    transform-origin: left center;
+}
+[data-ek="multicart"] .ek-kern,
+[data-ek="manual"] .ek-kern { margin-left: -0.25em; }
+[data-ek="multicart"] .ek-cn {
+    display: block;
+    grid-column: 1;
+    font-family: "Noto Sans SC", sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    line-height: 26px;
+    letter-spacing: 0.3em;
+    color: #FFF;
+    transform: translateX(5px);
+    text-shadow: 2px 1px 0 rgba(0, 174, 239, .75), -1px 0 0 rgba(236, 0, 140, .55); /* misregistered print */
+}
+[data-ek="multicart"] .ek-cn small { font-size: 15px; letter-spacing: 0.08em; color: #FFE600; }
+[data-ek="multicart"] .ek-burst {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 104px;
+    height: 104px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #6A2C91;
+    color: #FFE600;
+    clip-path: polygon(50% 0, 61% 18%, 82% 10%, 79% 32%, 100% 40%, 84% 55%, 96% 75%, 74% 76%, 68% 98%, 50% 84%, 32% 98%, 26% 76%, 4% 75%, 16% 55%, 0 40%, 21% 32%, 18% 10%, 39% 18%);
+    transform: rotate(-11deg);
+}
+[data-ek="multicart"] .ek-burst b { font-family: "Enkidu Bold", monospace; font-weight: 400; font-size: 26px; line-height: 26px; }
+[data-ek="multicart"] .ek-burst small { font-family: "Enkidu Bold", monospace; font-size: 8px; line-height: 10px; }
+[data-ek="multicart"] .ek-burst [lang="zh"] { font-family: "Noto Sans SC", sans-serif; font-weight: 900; font-size: 11px; line-height: 13px; }
+[data-ek="multicart"] .ek-strap {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    margin-bottom: -6px;
+    font-size: 16px;
+    line-height: 22px;
+    letter-spacing: 0.04em;
+    color: #FFF;
+}
+[data-ek="multicart"] .ek-strap b { font-weight: 400; color: #2FD166; }
+[data-ek="multicart"] .ek-sticker {
+    padding: 3px 14px 4px;
+    border: 2px solid #FFE600;
+    background: #E0141E;
+    color: #FFE600;
+    font-family: "Enkidu Bold", monospace;
+    font-size: 16px;
+    line-height: 20px;
+    transform: rotate(-4deg) skewX(-10deg);
+}
+
+/* Manual: a caption over a thin wordmark with a red cursor */
+[data-ek="manual"] .ek-brand { flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 14px; }
+[data-ek="manual"] .ek-caption { display: block; font-size: 13px; letter-spacing: 0.2em; color: #5A5445; }
+[data-ek="manual"] .ek-wordmark { font-family: "Enkidu Thin", monospace; font-size: 48px; line-height: 48px; color: #1D1D1B; }
+[data-ek="manual"] .ek-cursor { display: inline; color: #D8352A; }
+
+@media (max-width: 640px) {
+    [data-ek="cartridge"] .ek-wordmark { font-size: 32px; }
+    [data-ek="multicart"] .ek-wordmark { font-size: 40px; line-height: 40px; }
+    [data-ek="multicart"] .ek-brand { column-gap: 24px; }
+    [data-ek="multicart"] .ek-burst { width: 76px; height: 76px; }
+    [data-ek="manual"] .ek-wordmark { font-size: 36px; line-height: 36px; }
+}
+
+/* ======================================================================
+   Cartridge: cream, maroon and gold
+   ====================================================================== */
+
+[data-ek="cartridge"] a:not([class]):hover { color: #4A0F0F; opacity: 1; }
+
+[data-ek="cartridge"] .site-header {
+    background: #7A1E1E;
+    border-bottom: 4px solid #F2B33D;
+    box-shadow: 0 4px 0 #7A1E1E, 0 8px 0 #F2B33D;
+    margin-bottom: 8px;
+    padding-top: 18px;
+    padding-bottom: 18px;
+}
+[data-ek="cartridge"] .tia-stripe { display: none; }
+[data-ek="cartridge"] .site-nav { font-family: var(--font-pixel); font-weight: 400; font-size: 14px; text-transform: uppercase; gap: 4px 18px; }
+[data-ek="cartridge"] .site-nav a { color: #F3E6CC; padding: 10px 0; }
+[data-ek="cartridge"] .site-nav a[aria-current="page"] { color: #F2B33D; box-shadow: inset 0 -2px 0 #F2B33D; }
+[data-ek="cartridge"] .site-nav label { color: #F3E6CC; font-weight: 400; }
+[data-ek="cartridge"] .site-nav .select { text-transform: none; font-family: var(--font-body); border-color: #F2B33D; }
+
+[data-ek="cartridge"] .site-footer { background: #7A1E1E; color: #F3E6CC; border-top: 4px solid #F2B33D; }
+[data-ek="cartridge"] .site-footer a { color: #F2B33D; }
+
+[data-ek="cartridge"] .btn,
+[data-ek="cartridge"] .btn-big { border-radius: 4px; box-shadow: inset 0 -3px 0 rgba(74, 15, 15, .25); }
+[data-ek="cartridge"] .btn.ghost { box-shadow: none; border-color: #7A1E1E; }
+/* round red buttons: the joypad's A and B, the 2600 fire button */
+[data-ek="cartridge"] .btn[data-pad="8"],
+[data-ek="cartridge"] .btn[data-pad="0"] { border-radius: 22px; background: #C8261E; color: #FFF; box-shadow: inset 0 -4px 0 #7A1E1E; }
+[data-ek="cartridge"] .dpad button { border-radius: 4px; }
+[data-ek="cartridge"] .badge { border-radius: 2px; }
+
+[data-ek="cartridge"] tr { border-top-style: dashed; }
+[data-ek="cartridge"] :is(.sidebar,
+aside.pad) { border: 3px double #7A1E1E; }
+
+[data-ek="cartridge"] .bezel {
+    --bezel-pad: 18px;
+    --edge-color: #2A0606;
+    background: #7A1E1E;
+    border-radius: 6px;
+    padding-bottom: 24px;
+    box-shadow: inset 0 -6px 0 #4A0F0F, 0 3px 0 #C9A97A;
+}
+[data-ek="cartridge"] .bezel::before { bottom: calc(24px - var(--edge)); }
+[data-ek="cartridge"] .scan::after { bottom: 24px; }
+
+/* ======================================================================
+   Multicart: famiclone box, a dark header on embossed light gray
+   ====================================================================== */
+
+[data-ek="multicart"] body {
+    background-color: #E3E7EA;
+    background-image:
+        linear-gradient(135deg, rgba(255, 255, 255, .95) 25%, transparent 25%),
+        linear-gradient(315deg, rgba(96, 108, 122, .38) 25%, transparent 25%),
+        linear-gradient(45deg, rgba(150, 160, 170, .22) 25%, transparent 25%);
+    background-size: 14px 14px;
+}
+
+[data-ek="multicart"] .site-header {
+    background:
+        radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.4px) 0 0 / 5px 5px,
+        linear-gradient(#04050E 0%, #0B1A5E 46%, #1F4FB5 100%);
+    border-bottom: 5px solid #E0141E;
+    padding-top: 18px;
+    padding-bottom: 18px;
+}
+[data-ek="multicart"] .tia-stripe { display: none; }
+[data-ek="multicart"] .site-nav { font-size: 16px; font-weight: 400; gap: 4px 20px; }
+[data-ek="multicart"] .site-nav a { color: #FFF; }
+[data-ek="multicart"] .site-nav a[aria-current="page"] { color: #FFE600; text-decoration: underline; text-underline-offset: 6px; }
+[data-ek="multicart"] .site-nav label { color: #FFF; font-weight: 400; }
+[data-ek="multicart"] .site-nav .select { border: 2px solid #000; border-radius: 0; }
+
+[data-ek="multicart"] .site-footer { background: #0B1A5E; color: #FFF; border-top: 5px solid #E0141E; }
+[data-ek="multicart"] .site-footer a { color: #FFE600; }
+
+[data-ek="multicart"] .btn:not(.link),
+[data-ek="multicart"] .btn-big {
+    border: 2px solid #000;
+    border-radius: 0;
+    box-shadow: 4px 4px 0 #000;
+    background: #FFF;
+    color: #14142B;
+}
+[data-ek="multicart"] .btn.primary,
+[data-ek="multicart"] .btn-big.primary { background: #E0141E; color: #FFF; }
+[data-ek="multicart"] .btn.alt { background: #F2B600; color: #14142B; }
+[data-ek="multicart"] .btn:not(.link):active,
+[data-ek="multicart"] .btn-big:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
+[data-ek="multicart"] .btn[aria-pressed="true"] { background: #E0141E; color: #FFF; }
+[data-ek="multicart"] .btn-big { margin-right: 4px; }
+[data-ek="multicart"] .dpad button { border: 2px solid #000; box-shadow: 3px 3px 0 #000; }
+[data-ek="multicart"] .select { border-radius: 0; }
+
+/* panels: white with a hard shadow; the emulator pages' sidebars wear the box's blue */
+[data-ek="multicart"] :is(.pane,
+.options,
+.notes,
+.staff) { border: 2px solid #14142B; box-shadow: 5px 6px 0 rgba(20, 20, 43, .35); }
+[data-ek="multicart"] :is(.sidebar,
+aside.pad,
+.keys-pop,
+.handoff) {
+    --surface: #0B1A5E;
+    --bg: #06103F;
+    --card: #06103F;
+    --raised: #2A3FA8;
+    --ink: #FFFFFF;
+    --muted: #D5DCF5;
+    --accent: #E0141E;
+    --accent-ink: #FFFFFF;
+    --accent-text: #FFE600;
+    --alt: #F2B600;
+    --alt-ink: #14142B;
+    --alt-text: #FFE600;
+    --border: #3D55C0;
+    --line: #3D55C0;
+    --code: #FFE600;
+    --head: #FFE600;
+    color-scheme: dark;
+    color: var(--ink);
+}
+[data-ek="multicart"] :is(.sidebar,
+aside.pad) { border: 4px solid #F2B600; box-shadow: 5px 6px 0 rgba(20, 20, 43, .35); }
+[data-ek="multicart"] aside.pad th { white-space: normal; } /* the pixel font is wide */
+
+[data-ek="multicart"] .bezel {
+    --bezel-pad: 18px;
+    --edge: 5px;
+    --edge-color: #55534C;
+    background: #D9D5C7;
+    border: 2px solid #8F8B7C;
+    padding-bottom: 27px;
+    box-shadow: inset 0 -9px 0 #B2AE9E, 5px 6px 0 rgba(20, 20, 43, .35);
+}
+[data-ek="multicart"] .bezel::before { bottom: calc(27px - var(--edge)); }
+[data-ek="multicart"] .scan::after { bottom: 27px; }
+
+/* ======================================================================
+   Manual: an operating manual on graph paper
+   ====================================================================== */
+
+[data-ek="manual"] body {
+    background-color: #F2EFE6;
+    background-image: linear-gradient(#DCE4F2 1px, transparent 1px), linear-gradient(90deg, #DCE4F2 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+[data-ek="manual"] a:not([class]):hover { color: #D8352A; opacity: 1; }
+
+[data-ek="manual"] .site-header {
+    align-items: flex-end;
+    border-top: 10px solid #1F4E9C;
+    border-bottom: 2px solid #1D1D1B;
+    background: #F2EFE6;
+    padding-top: 16px;
+    padding-bottom: 0;
+}
+[data-ek="manual"] .brand { padding-bottom: 14px; }
+[data-ek="manual"] .tia-stripe { height: 4px; }
+
+[data-ek="manual"] .site-nav { align-items: flex-end; gap: 6px; font-weight: 500; }
+[data-ek="manual"] .site-nav a {
+    padding: 10px 16px;
+    border: 2px solid #1D1D1B;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: #E9E1CC;
+    color: #1D1D1B;
+}
+[data-ek="manual"] .site-nav a:hover { text-decoration: none; background: #FBF9F3; }
+[data-ek="manual"] .site-nav a[aria-current="page"] { background: #D8352A; color: #FFF; font-weight: 700; min-height: 50px; }
+[data-ek="manual"] .site-nav label { align-self: center; margin: 0 0 6px 10px; color: #5A5445; }
+
+[data-ek="manual"] .site-footer { background: #E9E1CC; border-top: 2px solid #1D1D1B; color: #5A5445; }
+[data-ek="manual"] .site-footer a { color: #1F4E9C; }
+
+/* keycaps */
+[data-ek="manual"] .btn:not(.link),
+[data-ek="manual"] .btn-big {
+    border: 1px solid #8C826C;
+    border-radius: 6px;
+    background: #E9E1CC;
+    color: #1D1D1B;
+    box-shadow: inset 0 -5px 0 #CFC4A8, 0 2px 0 #8C826C;
+    padding-bottom: 3px;
+}
+[data-ek="manual"] .btn.primary,
+[data-ek="manual"] .btn-big.primary { background: #D8352A; border-color: #8E1F17; color: #FFF; box-shadow: inset 0 -5px 0 #A9261D, 0 2px 0 #8E1F17; }
+[data-ek="manual"] .btn.alt { background: #1F4E9C; border-color: #13305F; color: #FFF; box-shadow: inset 0 -5px 0 #173C78, 0 2px 0 #13305F; }
+[data-ek="manual"] .btn.ghost { background: #FBF9F3; }
+[data-ek="manual"] .btn[aria-pressed="true"] { background: #D8352A; color: #FFF; }
+[data-ek="manual"] .btn:not(.link):active,
+[data-ek="manual"] .btn-big:active { transform: translateY(2px); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 0 0 #8C826C; }
+[data-ek="manual"] .dpad button { border: 1px solid #8C826C; border-radius: 6px; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .14), 0 2px 0 #8C826C; }
+
+[data-ek="manual"] :is(.sidebar,
+aside.pad) { border: 2px solid #1D1D1B; box-shadow: 6px 6px 0 #1F4E9C; }
+[data-ek="manual"] :is(.pane,
+.options,
+.notes,
+.staff) { border: 2px solid #1D1D1B; }
+
+[data-ek="manual"] .bezel {
+    --bezel-pad: 22px;
+    --edge: 3px;
+    --edge-color: #1D1D1B;
+    background: #3A3A38;
+    border-radius: 22px;
+    box-shadow: 0 6px 0 #1D1D1B;
+}
+
+@media (max-width: 640px) {
+    [data-ek="manual"] .site-nav a { padding: 8px 10px; }
+    [data-ek="manual"] .bezel { --bezel-pad: 12px; border-radius: 14px; }
+}

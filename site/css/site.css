@@ -15,6 +15,11 @@
     --alt-ink: #1f1300;
     --alt-text: #fcd34d;
     --screen: #161616;
+    /* roles the Enkidu themes set on their own (css/enkidu.css); here they follow the TIA theme */
+    --card: var(--bg);          /* items inside a panel */
+    --line: var(--border);      /* table rules */
+    --code: var(--accent-text); /* code text */
+    --head: var(--ink);         /* headings */
 
     --font-body: Archivo, system-ui, sans-serif;
     --font-pixel: Silkscreen, monospace;

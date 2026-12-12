@@ -213,7 +213,8 @@ scripts too.
     remapping: what each PC key (and shifted key) sends, chosen so typing TIAMAT source works. That
     could be a remap in `enkidu.js` before events reach the core, or a better `fkbmap` in the fork. It
     also needs a Keys popover like the 7800 page's.
-- **Look (decided, Dec 2026):** three site-wide themes replace the six in `theme.js`, from the design
+- **Look (decided, Dec 2026):** the Enkidu page gets three themes of its own; the TIAMAT pages keep
+  their six, since Enkidu runs the language without a TIA chip. From the design
   canvas "Enkidu design proposals" (directions A, B and C, and its shared sidebar): *Cartridge*
   (maroon and gold on cream, a slanted wordmark with a label stripe and an "8-BIT" badge),
   *Multicart* (a famiclone box: night-blue gradient, red rules, yellow type, a starburst badge,
@@ -345,21 +346,21 @@ scripts too.
      - Checked in headless Chrome: capture, flash, typing, a translated reel handed to each page,
        the 7800 tank unchanged, and `make test-golden`. Still to try by hand: both keyboards while
        playing, and a real O'Neill's tune.
-   - *6b. Three themes* (`phase6-themes`). The look in section 6: Cartridge, Multicart and Manual
-     replace the six themes on every page. A saved id that no longer exists falls back to Manual.
-     - `theme.js` sets the color variables and a `data-theme` attribute on `<html>`. `site.css` uses
-       the attribute for what colors can't do: the header and wordmark treatment, the background
-       (embossed, cream, graph paper), button shapes, the emulator bezel, the footer.
-     - New variables for the canvas sidebar's roles: `--card`, `--line`, `--code`, `--head`, and
-       `--font-display`/`--font-body`. The tank (6a) and the translator use only variables, so they
-       follow the theme.
-     - Fonts: Google Fonts, as now (Dela Gothic One, Zen Kaku Gothic New, DotGothic16,
-       Noto Sans SC, Zen Maru Gothic); `theme.js` adds the link for the current theme only.
-       The canvas's pixel fonts (Enkidu Bold/Thin) are uploads to the canvas, not files in this repo,
-       so pixel labels stay Silkscreen for now. An Enkidu web font built from the editor's CHR font
-       is later work.
-     - The 7800 and 2600 pages get the same themes: only their wordmarks differ.
-     - Check every page in every theme at desktop and phone width, with text at 4.5:1 contrast.
+   - *6b. Three themes* (`phase6-themes`). The look in section 6: Cartridge, Multicart and Manual,
+     for the Enkidu page only (`<html data-theme-set="enkidu">`, saved as `enkidu-theme`). The
+     other pages keep the six TIA themes; a first draft that gave every page the three was undone.
+     - `theme.js` sets their variables and `data-ek` on `<html>`. `site/css/enkidu.css`, keyed on
+       `data-ek`, does what colors can't: the header, the background (cream, embossed, graph paper),
+       button shapes, the emulator bezel, the footer. Keyed on an attribute, not the page, so the
+       gate can wear an Enkidu theme on any page (`TiamatTheme.enkidu(element)`).
+     - The name in the corner is ENKIDU, as the canvas draws it: Cartridge, Dela Gothic One,
+       slanted gold with a label stripe and an 8-BIT badge; Multicart, Enkidu Bold outlined in red
+       over 恩奇都, a "5 IN 1" starburst, the model line and the strapline with a sticker;
+       Manual, Enkidu Thin with a red cursor under the manual's caption. No TIA stripe.
+     - Enkidu Bold and Enkidu Thin, the canvas's two original 8x8 fonts, are in `site/fonts/`;
+       Enkidu Bold is the pixel face. The rest are Google Fonts, loaded for the current theme only.
+     - Role variables `--card`, `--line`, `--code`, `--head`: the Enkidu themes set them, and on the
+       TIA pages `site.css` derives them from the six themes' colors, so the shared tank follows both.
    - *6c. Challenge gate* (`phase6-gate`). Until the visitor answers a challenge with the word
      "hanapai" (any case), every page shows only a popup asking for it, and nothing else loads: no
      emulator, no ROM. The answer is kept in `localStorage` (`tiamat-hanapai`), so it holds across
