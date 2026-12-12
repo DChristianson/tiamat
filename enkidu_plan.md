@@ -370,7 +370,9 @@ scripts too.
        deferred (not in `theme.js` itself, so the 6b and 6c branches don't collide). Without the answer it adds a
        `locked` class to `<html>` before the page paints; `site.css` hides everything under `body`
        but the gate. On `DOMContentLoaded` it adds the popup (a `<dialog>` with one field). A wrong
-       answer shakes the field and gives no hint.
+       answer shakes the field and gives no hint. The popup is Enkidu's on every page: an ENKIDU
+       band in the Enkidu theme last chosen (else Cartridge), with that theme's frame and ground,
+       through `TiamatTheme.enkidu` and `css/enkidu.css`, which it loads on the TIA pages.
      - It exposes `window.TiamatGate.ready`, a promise. `enkidu.js`, `tiamat78.js` and `demos.js`
        wait for it before they load an emulator or a ROM, and the translator's handoff waits for
        it too.

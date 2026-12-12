@@ -228,6 +228,10 @@ variables and `data-ek` on `<html>`, on which `site/css/enkidu.css` keys the hea
 buttons, bezel and footer, with the two original 8x8 fonts Enkidu Bold and Thin in `site/fonts/`; it has no TIA stripe,
 as there is no TIA chip on the NES. `TiamatTheme.enkidu(element)` styles any element that way; `site/js/analytics.js` adds Google Analytics on
 github.io only;
+`site/js/gate.js` (in every page's `<head>`, after `theme.js`) hides each page behind a challenge dialog (ENKIDU, in an Enkidu
+theme via `TiamatTheme.enkidu` and `css/enkidu.css`, on every page) until the visitor gives the word, kept in localStorage as `tiamat-hanapai` (`?lock` forgets it); it exposes
+`window.TiamatGate.ready`, which `enkidu.js`, `tiamat78.js` and `demos.js` wait on before they load an emulator
+(js7800 and Stellerator are loaded by those scripts, not by a `<script>` tag) or a ROM;
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
 script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,
 whose target (7800, 40 columns, or Enkidu, 32: the width ABC is wrapped to) picks where "Play on ..." hands the

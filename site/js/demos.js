@@ -20,7 +20,15 @@
 //   INPT4/5 always read the joysticks. The controller type only matters for
 //   keypads, so every ROM runs with joysticks and no restart is needed to
 //   switch between joystick and paddle screens.
-(function () {
+// Stellerator loads only once past the gate (js/gate.js).
+(window.TiamatGate ? TiamatGate.ready : Promise.resolve()).then(function () {
+    return new Promise(function (resolve) {
+        var script = document.createElement('script');
+        script.src = 'js/stellerator-embedded.js';
+        script.onload = script.onerror = resolve; // the check below reports a failure
+        document.body.appendChild(script);
+    });
+}).then(function () {
     'use strict';
 
     // The program list. `controls` decides which controls the page offers;
@@ -355,4 +363,4 @@
     $('start').addEventListener('click', run);
     $('start').hidden = false;
     showStatus('Press Start to play');
-})();
+});
