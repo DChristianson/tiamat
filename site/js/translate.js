@@ -1,15 +1,20 @@
 // The ABC translator on the Tools page (tools.html): ABC on the left, TIAMAT on the right, through tiamat-abc.js.
 //
 // The pane last edited is the source; the other is rewritten from it after a short pause.
-// Options and the source text are kept in localStorage. "Play on 7800" leaves the program
-// under HANDOFF_KEY for tiamat78.js, which plays it when that page opens and offers to add it to the macro tank.
+// Options and the source text are kept in localStorage. The target (7800 or Enkidu) sets the width ABC is
+// wrapped to and the meters; "Play on ..." leaves the program under the target's handoff key for its page
+// (tiamat78.js or enkidu.js, through tank.js), which plays it when it opens and offers to add it to the macro tank.
 (function () {
     'use strict';
 
     var STATE_KEY = 'tiamat-translate';
     var OPTIONS_KEY = 'tiamat-translate-options';
     var STAFF_KEY = 'tiamat-translate-staff';
-    var HANDOFF_KEY = 'tiamat7800-import';
+    var TARGET_KEY = 'tiamat-translate-target';
+    var TARGETS = {
+        '7800': { name: '7800', page: 'tiamat78.html', handoff: 'tiamat7800-import', cols: 40 },
+        enkidu: { name: 'Enkidu', page: 'enkidu.html', handoff: 'enkidu-import', cols: 32 }
+    };
     var DELAY_MS = 350;
     var LIMITS = { bytes: (typeof TiamatAbc !== 'undefined' && TiamatAbc.PROGRAM_LIMIT) || 512, rows: 24, cols: 40 };
 
@@ -35,6 +40,7 @@
 
     var state = { source: 'abc', tune: 0 };
     var options = loadOptions();
+    var target = loadTarget();
     var timer = null;
     var lastNotes = { side: 'abc', list: [] };
 
@@ -49,6 +55,12 @@
             }
         } catch (e) { /* defaults */ }
         return o;
+    }
+
+    function loadTarget() {
+        var t = null;
+        try { t = localStorage.getItem(TARGET_KEY); } catch (e) { /* default */ }
+        return TARGETS[t] ? t : '7800';
     }
 
     function saveOptions() {
@@ -117,7 +129,7 @@
                 tmtEl.value = '';
             } else {
                 try {
-                    var r = TiamatAbc.abcToTiamat(abcEl.value, Object.assign({ tune: state.tune }, options));
+                    var r = TiamatAbc.abcToTiamat(abcEl.value, Object.assign({ tune: state.tune, width: TARGETS[target].cols }, options));
                     tmtEl.value = r.tiamat;
                     notes = r.warnings;
                     stats = r.stats;
@@ -188,17 +200,23 @@
         return over;
     }
 
+    function setTarget(t) {
+        target = TARGETS[t] ? t : '7800';
+        LIMITS.cols = TARGETS[target].cols;
+        $('to-machine').textContent = 'Play on ' + TARGETS[target].name + ' ▸';
+    }
+
     function showMeters(s) {
         $('bytes-text').textContent = (s.bytes == null ? '?' : '≈' + s.bytes) + ' / ' + LIMITS.bytes + ' bytes';
         $('rows-text').textContent = s.rows + ' / ' + LIMITS.rows + ' rows';
-        $('cols-text').textContent = s.cols + ' / 40 cols';
+        $('cols-text').textContent = s.cols + ' / ' + LIMITS.cols + ' cols';
         var big = meter('meter-bytes', s.bytes, LIMITS.bytes);
         var tall = meter('meter-rows', s.rows, LIMITS.rows);
         var wide = meter('meter-cols', s.cols, LIMITS.cols);
         var hint = '';
         if (big) hint = options.repeats === 'unroll' ? 'Too big: try Repeats: Compress.' : 'Too big for the cartridge.';
         else if (tall || wide) hint = options.comments !== 'strip' && /^\s*;/m.test(tmtEl.value)
-            ? 'Too long for the 7800 editor: try Comments: Strip.' : 'Too long for the 7800 editor.';
+            ? 'Too long for the ' + TARGETS[target].name + ' editor: try Comments: Strip.' : 'Too long for the ' + TARGETS[target].name + ' editor.';
         $('over-hint').textContent = hint;
     }
 
@@ -410,14 +428,22 @@
         $('tmt-download').addEventListener('click', function () { download(tmtEl.value, fileName('.tmt')); });
         $('abc-copy').addEventListener('click', function () { copy(abcEl.value, 'ABC'); });
         $('tmt-copy').addEventListener('click', function () { copy(tmtEl.value, 'TIAMAT program'); });
-        $('to-7800').addEventListener('click', function () {
+        $('to-machine').addEventListener('click', function () {
             if (timer) convert();
+            var t = TARGETS[target];
             if (!tmtEl.value.trim()) { toast('There is no TIAMAT program to play yet.'); return; }
             try {
-                localStorage.setItem(HANDOFF_KEY, JSON.stringify({ title: title() || 'Translated tune', code: tmtEl.value.replace(/\n+$/, '') }));
-            } catch (e) { toast('This browser will not keep the program for the 7800 page.'); return; }
-            location.href = 'tiamat78.html';
+                localStorage.setItem(t.handoff, JSON.stringify({ title: title() || 'Translated tune', code: tmtEl.value.replace(/\n+$/, '') }));
+            } catch (e) { toast('This browser will not keep the program for the ' + t.name + ' page.'); return; }
+            location.href = t.page;
         });
+        $('target').value = target;
+        $('target').addEventListener('change', function (e) {
+            setTarget(e.target.value);
+            try { localStorage.setItem(TARGET_KEY, target); } catch (err) { /* private mode */ }
+            if (state.source === 'abc') convert(); else showMeters(measure(tmtEl.value));
+        });
+        setTarget(target);
 
         initOptions();
         var staff = $('staff');

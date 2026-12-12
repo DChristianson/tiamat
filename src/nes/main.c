@@ -366,19 +366,41 @@ static void init_audio(void) {
 
 /* ------------------------------------------------------------------ main loop */
 
+/* The editor buffer is in the battery RAM. It still holds a program if every cell is printable
+   and the 0 that ends the source is there: then power-on keeps it. A new cartridge's RAM (zeros
+   in the emulator, noise on hardware) fails, and gets example 0. */
+static uint8_t buffer_kept(void) {
+    uint16_t i;
+    uint8_t c;
+    if (repl_storage[REPL_BUFFER_SIZE] != 0) return 0;
+    for (i = 0; i < REPL_BUFFER_SIZE; ++i) {
+        c = repl_storage[i];
+        if (c < ' ' || c > '~') return 0;
+    }
+    return 1;
+}
+
 void main(void)
 {
     uint8_t key;
     uint8_t ticks;
+    uint8_t kept;
 
     init_audio(); // first: it times a frame, so nothing else may be going on
-    repl_init();
+    kept = buffer_kept();
+    if (kept) {
+        repl_reset();
+    } else {
+        repl_init();
+    }
     init_context(repl_storage, progRAM0, progRAM1, repl_index, MAX_PROGRAM_SIZE, REPL_BUFFER_COLS);
     reset_compiler_state();
     reset_playback_state();
 
-    repl_example_open(0);
-    repl_load_stream(repl_example_next);
+    if (!kept) {
+        repl_example_open(0);
+        repl_load_stream(repl_example_next);
+    }
     last_nmi = nmi_count;
 
     while (1) {
