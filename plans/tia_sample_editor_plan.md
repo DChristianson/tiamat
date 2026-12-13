@@ -1,0 +1,513 @@
+# TIA sample editor (plan)
+
+Status: research and planning only. Nothing is built yet. This is a browser-based sample editor and
+converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
+can play, play the conversion in Stellerator in the page, and compare the captured output with the
+original. The research report this was saved from had an interactive scope (a waveform against its
+TIA-quantized staircase, by write rate, channels and level table); its figures are in the tables below.
+
+## Summary
+
+Start with 4-bit PCM through AUDV at one write per scanline (15.7 kHz). The page plays conversions in
+Stellerator (6502.ts), which reproduces this rate faithfully and lets the page read its raw TIA samples,
+so the round trip from editor to emulator to captured waveform can be trusted. Build the converter as
+plain JS, testable in node like `tiamat-abc.js`. Store workspaces in IndexedDB, not localStorage. The ELF
+cart mainly makes the kernel flexible: the ARM streams, decodes and mixes, and the 6502 just stores.
+Writing AUDV more than twice a line (PWM) only helps if the console's DAC follows AUDV between audio
+ticks, which is unverified, and only desktop Stella or real hardware can show it.
+
+Decisions so far (section 10): speech comes from dropped files only; the converter is JS; the emulator
+is Stellerator; the carts are plain F8 (8K) and F6 (16K).
+
+## 1. The tool is a pipeline, with each workspace keeping every stage
+
+1. **Source**: file, URL or drop; decoded to Float32.
+2. **Edit list**: trim, gain envelope, pitch, normalize: non-destructive.
+3. **Converter**: resample to write instants, quantize to levels, pack.
+4. **Player ROM**: generic player plus the conversion's bytes.
+5. **Emulator**: Stellerator, in the page.
+6. **Capture**: raw TIA samples at 31,440 Hz.
+7. **Compare**: align, overlay, difference trace, SNR.
+
+### Workspace schema (IndexedDB `tiamat-samples`)
+
+| Store | Key | Holds |
+|---|---|---|
+| workspaces | `id` | name, dates, source (kind, name, url or text, rate), ordered edit list, conversion ids |
+| blobs | `<ws>/original` | original file bytes or Float32 PCM; rendered audio is a disposable cache |
+| conversions | `id` | method, params, converter version, data ArrayBuffer, optional capture (Float32, emulator, rate) |
+
+### Why IndexedDB, not localStorage
+
+localStorage is a small synchronous key-value store of strings, about 5 MB per site. Audio would have to
+be base64-encoded (a third larger), and every write blocks the page. IndexedDB is an asynchronous
+database in the browser: it stores ArrayBuffers and Blobs as they are, holds object stores with keys and
+indexes, does transactions, and its quota is a share of free disk, usually hundreds of MB or more. Both
+stay in one browser on one device. localStorage is still fine for small settings such as the last-open
+workspace.
+
+### Why each stage is kept
+
+The edit list makes undo a pop and re-rendering cheap. Recording the converter version with each
+conversion lets old conversions be regenerated or flagged when the converter changes. Export a workspace
+as one uncompressed zip (`workspace.json`, `original.wav`, `conv/*.bin`, captures), and each conversion
+as `.bin`, an assembler include, or a playable ROM.
+
+Browsers can evict storage, Safari after 7 days without a visit. Call `navigator.storage.persist()`,
+show usage from `estimate()`, and keep the export button always visible.
+
+## 2. Web stack: plain JS does it all; WebAssembly buys nothing yet
+
+### Loading audio
+
+`decodeAudioData` reads WAV, MP3 and FLAC in every browser; Vorbis fails in Safari. Try the decode and
+show the browser's error rather than trusting `canPlayType`. It resamples to its context's rate, so
+decode in an `OfflineAudioContext` at a known rate, or parse WAV yourself (about 60 lines, and it handles
+8-bit and u-law cleanly).
+
+URLs need CORS on the remote server. A refusal is a bare `TypeError: Failed to fetch`, indistinguishable
+from a network error, and `http:` is blocked on the https site. Say: "That site doesn't let other pages
+read its files. Download it and drop it here." GitHub raw files work.
+
+**Do:** decode to Float32 at the native rate, then do the anti-alias filter and decimation in your own JS
+windowed-sinc. Browsers resample differently and the spec only guarantees 8–96 kHz, so this keeps
+conversions bit-identical across browsers and testable against goldens.
+
+### Speech
+
+`speechSynthesis` cannot be captured to a buffer: no output stream exists, and the workarounds are
+fragile loopback hacks. Decided: no speech engine in the tool. Speech comes in as a dropped or loaded
+file, recorded from any TTS or a voice. The engines below are kept for reference.
+
+| Engine | Size | License | Fit |
+|---|---|---|---|
+| SAM (`sam-js`) | small, one file | none (abandonware) | Best: returns PCM, retro voice, matches 4-bit output |
+| meSpeak / espeak-ng | JS + data files | GPL-3.0 | Intelligible; GPL clashes with an MIT site |
+| Piper / VITS | MBs + 20–60 MB voices | MIT, espeak GPL | Overkill for 4 kHz–8 kHz, 4-bit audio |
+| Kokoro-js | ~90 MB (q8) | Apache-2.0 | Overkill; needs a bundler |
+
+### Microphone
+
+Use `getUserMedia` with echo cancellation, noise suppression and auto gain off, captured through an
+AudioWorklet. Avoid MediaRecorder, which is lossy.
+
+### Waveform view
+
+wavesurfer.js v7 (BSD-3, 30 kB UMD, regions and envelope plugins as separate files) vendors like abcjs,
+but it is built around one media element per view. The defining view here is several traces on one
+timeline (original, conversion, capture, difference) at sample-level zoom.
+
+**Do:** write a canvas renderer, about 300–500 lines: a min/max peak pyramid per power-of-two zoom, a
+polyline below one sample per pixel, and steps for TIA streams. Use wavesurfer plus regions only for a
+throwaway prototype. peaks.js is LGPL with a Konva dependency.
+
+### DSP for the edits
+
+A 5-second clip at 31.4 kHz is about 160k samples. Gain envelopes, normalize, trim, sinc resampling,
+biquads and error diffusion all take milliseconds in JS. Pitch shift is a varispeed resample (pitch and
+length move together, as on a sampler); a small WSOLA is enough if time-preserving shift is wanted.
+SoundTouch is LGPL and Rubber Band GPL.
+
+WebAssembly only helps if the converter must be shared with the C code. `clang --target=wasm32
+-nostdlib` plus `wasm-ld` avoids emscripten but adds Homebrew llvm and lld to `tools.mk` and CI; Apple's
+clang probably lacks the wasm32 target *(unverified)*.
+
+**Do:** a dependency-free `site/js/tia-sample.js` that runs in the browser and in node, with a
+`make test-*` target against goldens, like the ABC translator.
+
+### UX to borrow
+
+Selection first, then effects apply to it (Audacity, ocenaudio). Live preview while dragging a
+parameter. A/B buttons and an overlay with a level-matched toggle. A spectrogram toggle to show aliasing
+at low TIA rates. Conversions as cards: method, rate, bytes, a bar of ROM use against 4K/8K/32K, play
+and play-in-emulator. AudioMass shows a no-backend web editor works; its license is inconsistent, so
+borrow patterns, not code. The existing 2600 converters (wav2ataripl, WaveTari) are command-line tools
+with no preview: an emulator round trip is new.
+
+## 3. TIA hardware: a 31.4 kHz audio clock, two 4-bit volumes, and a compressive mix
+
+### Clocks
+
+| | Line rate | Audio tick | CPU |
+|---|--:|--:|--:|
+| NTSC | 15,699.76 Hz | 31,399.5 Hz | 1,193,182 Hz |
+| PAL | 15,556.55 Hz | 31,113 Hz | 1,182,298 Hz |
+| 6502.ts NTSC | 15,720 Hz | 31,440 Hz | idealized |
+
+There are two audio ticks per 76-cycle line, unevenly spaced (color clocks 9 and 81). The 7800 gives the
+TIA the same 228 color clocks per line, so its audio rates match *(believed, not verified)*; Maria DMA
+steals CPU time on visible lines.
+
+### The volume DAC
+
+AUDC = 0 forces the channel output high, so AUDV becomes a 4-bit DAC. Set AUDF = 0 with it so it settles
+in a few ticks. AUDC 11 is documented as the same, but js7800 treats only 0 as constant: use 0. Only the
+divider and the polynomial counters advance on the two ticks per line, so AUDF and AUDC changes are
+picked up at most twice a line. AUDV is different: in Stella's model, and reportedly on hardware, it
+drives the output DAC directly, so a change shows between ticks *(hardware unverified)*. 6502.ts reads it
+only at the two ticks.
+
+### The mix
+
+Stella and 6502.ts use the same table, from Chris Brenner's measurements as optimized by Thomas Jentzsch:
+
+```
+out(v) = 2v / (30 + v),   v = AUDV0 + AUDV1  (0..30)
+```
+
+So two channels give 31 distinct levels, about 4.95 bits, and one channel alone reaches only 0.667 of
+full scale. The bottom step (0.065) is about four times the top one (0.017). js7800 mixes linearly, so
+its levels are wrong for two-channel tests.
+
+### Waveforms: f = 31,399.5 / (D · (AUDF + 1))
+
+| AUDC | Waveform | D | NTSC range (Hz) |
+|---|---|--:|--:|
+| 0, B | constant high (DAC) | — | — |
+| 1 | 4-bit poly, buzzy | 15 | 2093–65.4 |
+| 2, 3 | poly4 gated by div-31 / poly5 | 465 | 67.5–2.1 |
+| 4, 5 | square | 2 | 15700–490.6 |
+| 6, A | div-31 pulse | 31 | 1013–31.7 |
+| 7, 9 | 5-bit poly | 31 | 1013–31.7 |
+| 8 | 9-bit poly, white noise | 511 | 61.4–1.9 |
+| C, D | square ÷3 | 6 | 5233–163.5 |
+| E | div-31 pulse ÷3 | 93 | 337.6–10.5 |
+| F | poly5 ÷3 | 93 | 337.6–10.5 |
+
+### Divider glitch
+
+An AUDF write only changes the compare value. If the new AUDF is below the running counter, the counter
+runs to 31 and wraps: one long period of (32 − counter) + (AUDF + 1) ticks. This is what
+`src/a26_demos/freqsync.s` tests, and why TIunA writes only on period boundaries.
+
+### Analog path
+
+The output is unipolar with a large DC level, then an RF modulator; no schematic values for the low-pass
+or AC coupling were found. A line-in capture of a real console would settle it; without one, the
+emulator capture is the reference.
+
+## 4. Three ways to play a sample, each suited to different material
+
+### A. 4-bit PCM through AUDV
+
+Write samples to AUDV at a fixed rate. AUDV ignores the high nibble, so the low nibble of a packed byte
+stores directly; the high one costs `lsr` ×4 or a 256-byte table. Prior art: SAM2600 synthesizes formant
+speech into AUDV1 at 7,860 Hz with the display on; Tjoppen's Sound Coder fits about 70 s in 32 K with a
+1-bit DPCM codec at about 3 kHz.
+
+| Writes | Rate | Free cycles | Display | B/s, 4-bit | 4 K lasts | 32 K lasts |
+|---|--:|--:|---|--:|--:|--:|
+| 1 per frame | 60 Hz (PAL 50) | whole frame | yes | 30 | 136 s | 18 min |
+| 1 per 8 lines (TIAMAT) | 1,962 Hz | ~590 | yes | 981 | 4.2 s | 33 s |
+| 1 per 4 lines | 3,925 Hz | ~290 | easy | 1,962 | 2.1 s | 16.7 s |
+| 1 per 2 lines | 7,850 Hz | ~140 | yes | 3,925 | 1.04 s | 8.3 s |
+| 1 per line | 15,700 Hz | ~60 | tight | 7,850 | 0.52 s | 4.2 s |
+| 2 per line | 31,400 Hz | ~25 | blank | 15,700 | 0.26 s | 2.1 s |
+| ELF, ARM-fed | same rates | most of the line | yes | ARM side | — | — |
+
+The two slow rates are what existing drivers already run at. At one write per frame, AUDV cannot carry a
+waveform (anything above 30 Hz aliases), so it is a volume envelope over a tone or noise source: that is
+Method C. At one write per 8 lines the band ends at about 980 Hz, so only bass, kicks and thuds survive,
+and the held steps add a strong whine at 1,962 Hz and its multiples that no filter on the console
+removes. That warble can be a sound of its own, and it costs nothing extra in TIAMAT's driver timing.
+
+Two channels at AUDC 0 reach the 31 sums: write AUDV0 = ⌈v/2⌉ and AUDV1 = ⌊v/2⌋, about 6 cycles more per
+sample and one byte per sample. Streaming beyond 4 K means F8/F6/F4 bank switching. DPC+ and CDFJ have a
+digital audio mode where the 6502 only does `lda AMPLITUDE / sta AUDV0`. The ELF cart's `vcsWrite3`
+(`src/a26_elf/vcsLib.h`) is a 3-cycle bus-stuffed store, so at the same 1–2 writes per line the 6502
+spends almost nothing on audio, and the ARM can decode ADPCM, mix voices and resample in real time, with
+data from the cart's much larger storage. Its 3-cycle writes could also reach about 25 per line, but that
+only matters for PWM (Method B).
+
+Quantization figures from the report's scope (a 220 Hz tone with two overtones, quantized without
+dither): one channel gives 16 levels, two channels 31; ROM use is half a byte per sample for one channel
+(nibbles), a byte per sample for two.
+
+### B. PWM and noise shaping
+
+This method rests on one assumption: that the console's output follows AUDV between the two audio ticks
+of a line. If it does, toggling AUDV between neighboring levels faster than the ticks averages to
+in-between levels. If the hardware only takes AUDV at the ticks, two writes per line is the ceiling and
+this method is out. A first-order error-feedback quantizer gains about 30·log10(OSR) − 5.2 dB in band,
+second order about 50·log10(OSR) − 12.9 dB. At ELF rates (390k writes/s, 8 kHz bandwidth, OSR ≈ 24)
+that is +36 or +56 dB in theory, limited in practice by the nonlinear mix and the analog filter.
+
+> **Limit:** out of scope for now. Only a line-in capture of a real console toggling AUDV mid-line can
+> test the assumption, and Stellerator samples twice a line. Even then it is worthwhile only at 8 or more
+> writes per line, so ELF or CDFJ, and neither browser emulator can show it. At 1–2 writes per line, use
+> mild noise shaping that pushes error to 5–7 kHz, not sigma-delta.
+
+### C. Frequency dithering (TIunA) and resynthesis
+
+TIunA (`tiuna/main.asm`) services each channel every second line. It holds AUDF value N for N+1
+services, exactly 4 divider periods, so every write lands on a period boundary, and an 8-bit fraction
+accumulator chooses N or N+1. The mean period becomes `freq + 1 + frac/256` ticks.
+
+Resynthesis treats a sample as frames of (AUDC, AUDF + frac, AUDV) per channel: track pitch (YIN),
+loudness (RMS) and noisiness (spectral flatness) per TV frame, then search the TIA modes for the closest
+spectrum. Channel 0 tracks pitch with a tonal mode, channel 1 adds shaped noise. About 3–4 bytes per
+channel per frame, 360–480 B/s.
+
+### Method by material
+
+| Material | Best method | Why |
+|---|---|---|
+| Drums, percussion | Resynthesis with noise modes, or short PCM at 4–8 kHz | Noise plus an envelope is the TIA's own idiom, and very cheap |
+| Tonal, monophonic | Resynthesis with TIunA pitch | In tune and tiny; timbre limited to TIA waveforms |
+| Speech | Recorded speech as 4-bit PCM at 7.8 kHz, with its loud and quiet parts evened out first (dynamic-range compression) and its quantization hiss pushed up into the highs (noise shaping). Or speech synthesized on the console, as SAM2600 does | Vowels are recognized by formants: resonant peaks at a few hundred to a few thousand Hz. TIA tones can't make them, so tone resynthesis sounds like a robotic buzz. PCM keeps them, at about 3.9 KB per second. SAM2600 stores phonemes instead (about 30 bytes per second) and has the 6502 sum three formant oscillators, restarted at each pitch pulse, into AUDV at 7.8 kHz |
+| Heavy distorted guitar | PCM at 7.8–15.7 kHz; or resynthesis with buzzy modes (1, 6/7, C) on the riff's root, a second channel a fifth up, TIunA to tune it | Distortion is already compressed and harmonic-rich, so it suits 4 bits well and masks quantization noise. The TIA's poly modes are distortion-like on their own. Palm-mute chugs are just a volume envelope |
+| Scratching | A short PCM loop played by a variable-rate pointer (fractional step per line), so rate and direction come from the paddle or the data | Pitch sweeps continuously and fast. Baking a scratch into PCM works but wastes ROM; a rate-stepped loop is a few cycles more per write and makes live scratching possible. Resynthesis loses the timbre |
+| Bitcrushing | Native: PCM at 3.9–7.8 kHz with the anti-alias filter turned off | The TIA is a bitcrusher already (4-bit, low rate, zero-order hold). Offer it in the editor as a preview effect that uses the real level table, and as a converter option to skip the low-pass for deliberate aliasing |
+| High-speed percussion | A kit of short one-shot PCM hits triggered by a sequence; or noise modes with AUDV updated every line or two | Frame-rate resynthesis (16.7 ms) smears attacks. Each hit stored once and retriggered is far cheaper than a rendered loop. The player can update volume at 7.8–15.7 kHz, so envelopes stay sharp. A PCM channel can't also play tones, so keep the other channel for pitch |
+
+## 5. The math: resample to the real write instants, quantize in the output domain, search the registers
+
+### Converter pipeline for PCM
+
+1. Mono, normalize, then compress or limit: the TIA has 4–5 bits of range.
+2. Anti-alias low-pass at about 0.45·fs (windowed-sinc or Kaiser, 60+ dB stopband).
+3. Resample to the player's actual write instants. Use 15,699.76 Hz lines for hardware and 15,720 Hz
+   when validating in 6502.ts. If writes are uneven (two per line at cycles 3 and 41), compute each
+   sample at its own instant: the error then disappears instead of becoming spurs at the line rate.
+4. Optionally pre-emphasize for zero-order-hold droop: `H(f) = sinc(f/fs)`, −3.9 dB at fs/2.
+5. Fit gain and offset so the signal sits mid-table, then quantize to the nearest reachable level (16 or
+   31 entries of 2v/(30+v)), with error diffusion `e = x − L[q]`.
+6. Pack nibbles or bytes for the player.
+
+### Error budgets
+
+```
+quantization  SNR ≈ 6.02·bits + 1.76 dB   (4 bits ≈ 25.8 dB)
+timing jitter SNR ≈ −20·log10(2π·f·σt)    (σt 2 µs at 3 kHz ≈ 28 dB)
+```
+
+Cycle-exact writes at a constant phase keep jitter below quantization noise.
+
+### Comparing a capture with the original
+
+1. Take the raw emulator samples (31,440 Hz) before Web Audio resampling, and resample them to the
+   original's rate with a polyphase sinc.
+2. Remove DC, then fit gain and offset (one channel) or invert 2v/(30+v) (two channels).
+3. Align by FFT cross-correlation (GCC-PHAT is robust), with a parabolic fit at the peak for sub-sample
+   accuracy. Correlate start and end windows: drift means a clock mismatch.
+4. Report SNR, segmental SNR over 20–30 ms frames, log-spectral distance, and envelope correlation; for
+   resynthesis, pitch error in cents. Optionally low-pass to 5–7 kHz first to approximate the console.
+
+### PWM and noise shaping: error feedback onto the level table
+
+Low-pass the source to the band B you want, then resample it to the write rate f_w, giving x[n]. Quantize
+each value to the reachable levels L (16 or 31 entries of 2v/(30+v)) and feed the error forward:
+
+```
+u[n] = x[n] − e[n−1]                (1st order)
+u[n] = x[n] − 2e[n−1] + e[n−2]      (2nd order)
+q[n] = argmin_k |L[k] − u[n]|      write AUDV = q[n]
+e[n] = L[q[n]] − u[n]
+y[n] = x[n] + (1 − z⁻¹)^N e[n]     error is high-passed
+```
+
+The error spectrum is pushed above B by the noise transfer function (1 − z⁻¹)^N. With OSR = f_w / 2B and
+step size Δ, the in-band noise power is about
+
+```
+σ² ≈ (Δ²/12) · π^(2N) / ((2N + 1) · OSR^(2N+1))
+```
+
+which gives the +30·log10(OSR) and +50·log10(OSR) dB figures above. Three practical details:
+
+- **Steps are uneven.** Δ is 0.065 at the bottom and 0.017 at the top, so noise is worst on quiet
+  passages. Keep x within L[1]..L[n−1], and clamp u, or a second-order loop can run away.
+- **Writes are not evenly spaced.** If write i holds its value for w_i cycles, what counts is the
+  time-weighted average. Carry the error in level × cycles: e_i = w_i·(L[q_i] − u_i), and divide by the
+  next write's w.
+- **Plain duty-cycle PWM** is the simplest version. Over M writes, k at level a+1 and M − k at level a
+  average to L[a] + (k/M)·(L[a+1] − L[a]). That adds log2(M+1) bits, but it puts a carrier at f_w/M,
+  which must sit above hearing (M ≤ 16 at 390k writes/s).
+
+### Resynthesis: analysis, then a search over register settings
+
+Cut the source into frames at the player's update rate (60 Hz, or every few lines), each with a Hann
+window two frames long. For each frame, measure:
+
+```
+pitch (YIN)   d(τ) = Σ_j (x[j] − x[j+τ])²
+              d′(τ) = d(τ) · τ / Σ_{k≤τ} d(k)
+              τ* = first dip under 0.1, refined by a parabola
+              f0 = fs / τ*      voiced if d′(τ*) < 0.1
+loudness      r = √(mean x²)
+noisiness     SF = exp(mean log P) / mean P    (P = power spectrum)
+```
+
+Turning a pitch into registers, for a mode with divisor D (table in section 3):
+
+```
+P     = 31,399.5 / (D · f0)        period in audio ticks
+AUDF  = round(P) − 1               plain
+n = ⌊P⌋,  frac = round(256·(P − n))  TIunA
+error = 1200·log2(P / (AUDF + 1))  cents
+```
+
+Choosing the mode and volume is analysis by synthesis. There are only 16 × 32 = 512 (AUDC, AUDF) pairs,
+so precompute each one's magnitude spectrum once from one period of the channel model; volume only
+scales it by L[v]. For each frame, pick the pair and volume that minimize the log-mel distance
+
+```
+D = Σ_b ( log M_target[b] − log(L[v] · M_c,f[b] + ε) )²
+```
+
+using tonal modes when SF is low and noise modes (8, 3, F) when it is high. For two channels, pick
+channel 0, subtract its power spectrum from the target, and pick channel 1 against what remains.
+
+Finally, smooth over time with dynamic programming (Viterbi): minimize Σ_t D_t + λ·(number of register
+changes). Each change costs data bytes and can glitch the divider, so λ trades fidelity against size.
+The player then needs only the changes, which TIunA's wait bytes already encode.
+
+## 6. Resynthesis prior art: tried twice on the TIA, done well only on richer chips
+
+Almost every chip scene plays recordings as PCM through the volume registers. Converting a recording to
+a chip's own tone settings is rare. Two TIA attempts exist, both reported as mediocre, and the useful
+methods come from AY, OPL and speech research. AtariAge items are from search snippets *(unverified)*.
+
+| Project | Chip | Method | Result | What to borrow |
+|---|---|---|---|---|
+| wav2tia, Eric Ball (AtariAge blog 13936) | TIA | Rendered every AUDC+AUDF pair for two frames; matched each 1/60 s of input by correlation or least squares | "Initial results say no" for speech; some inflection, a few letters *(unverified)* | The rendered library; but match spectra, not waveforms, because waveform matching is phase-sensitive |
+| wave2tia / sound2tia, RevEng (7800basic thread 301293) | TIA | Mode 1: detected fundamental. Mode 2: FFT of each chunk against FFTs of TIA sounds, at several phases | "Doomed to mediocrity"; used for sound effects, then hand-tweaked *(unverified)* | Rendering TIA sounds at several phases helped |
+| [8bitsound](https://github.com/riesvriend/8bitsound) | AY-3-8910 | STFT peaks to 3 voices with pitch continuity; noise gated by onset, flatness and centroid; optional stem separation | Melody and bass come through well; dense mixes and vocals approximate | Same 50/60 Hz frames and 4-bit volume as the TIA; its drum gating stops hiss leaking into tonal parts |
+| [WAV2VGM](https://github.com/caiannello/WAV2VGM) | OPL2/OPL3 | 4096-point STFT at 100 Hz. "Chains": dynamic programming pulls out one continuous pitch path at a time, subtracts it, repeats on the residual | Speech "glitchy but absolutely understandable"; a CNN did not beat the simple method | Chain extraction with subtraction; calibrating each voice by rendering it in an emulator |
+| [AY speech, Nick Bild](https://www.hackster.io/nickbild/ay-3-8910-speech-synthesis-fe5f43) | AY-3-8910 | Rendered every tone and noise setting; matched 30 ms speech segments to the nearest spectrogram | Roughly intelligible | The closest template: the TIA's 16 × 32 × 16 palette is small enough to search exhaustively |
+| [pcmenc](https://github.com/maxim-zhao/pcmenc), [wav_to_psg](https://github.com/maxim-zhao/wav_to_psg) | SN76489, AY | PCM: searches volume combinations of all channels per sample (described as Viterbi); a DC offset puts the signal where log levels are densest | Good sample playback | Searching a small state space with a path cost; fitting to the chip's level grid, as for 2v/(30+v) |
+| [SAM2600](https://github.com/rossumur/SAM2600) | TIA | Phonemes at 25–30 B/s; two sine formants (F1, F2) summed into AUDV at 7,860 Hz, reset each pitch period; hardware noise for unvoiced sounds | Intelligible speech, but it uses the whole kernel | The formant model, which a frame-rate converter can approximate |
+| [Sine-wave speech](https://www.haskinslaboratories.org/s/SWSOverview2005.pdf) (Haskins Labs) | theory | Three sinusoids following F1–F3 frequency and amplitude | Highly intelligible | Why two tone channels on F1 and F2 might carry rough speech |
+
+Nothing turned up for the SID, NES APU or Game Boy: their scenes play PCM through volume registers or
+synthesize speech on the CPU. Optimization research (white-box synth matching, DiffMoog, a
+differentiable TR-808) targets richer synths, and with the TIA's small per-frame state space, brute
+force or dynamic programming beats gradient methods. Sampled voice on the 2600 (Quadrun, Open, Sesame!)
+is consistently described as AUDV PCM; Quadrun's was compressed to about 700 bytes and played with the
+screen blank.
+
+### Methods worth borrowing
+
+1. **Exhaustive matching against a rendered library.** Render every (AUDC, AUDF) pair through the TIA
+   model. Score with a log-mel or coarse filterbank distance, never waveform correlation or raw FFT, and
+   fit AUDV in closed form.
+2. **Dynamic programming across frames**, with a cost for switching settings, so voices hold steady and
+   the data compresses. Fit channel 0, subtract its spectrum, fit channel 1 on the residual, then repeat
+   once or twice.
+3. **Pitch chains for music.** Track bass and lead lines and quantize each to the nearest reachable pitch
+   over all tonal mode families (÷2, ÷6, ÷31, ÷93), which widens the pitch grid far beyond 32 values.
+   Pick the mode by timbre and tuning error.
+4. **Formant mapping for speech.** Track F1 and F2 by LPC, put one pure-tone channel (AUDC 4 or C) on
+   each, and switch to noise modes (8, F) when spectral flatness is high: SAM2600's model at frame rate.
+5. **Drum gating** from 8bitsound: onset, flatness and centroid decide when noise plays, and the centroid
+   sets the noise AUDF.
+
+### What to expect
+
+Frame-rate resynthesis should carry melody, bass and drums well. Speech at 60 Hz with TIA tones will be
+barely intelligible: both TIA attempts stalled there, and the thread on TIA speech without samples called
+it a lost cause. The working 2600 speech (Quadrun, SAM2600) all goes through AUDV at audio rate.
+
+Two things the earlier attempts lacked are in reach here: a perceptual spectral distance instead of
+waveform matching, and dynamic programming over frames instead of frame-by-frame choice. Updating every
+few scanlines instead of once per frame, as TIunA's driver already does for pitch, is the other lever,
+at a cost in data.
+
+## 7. Emulator fidelity decides what the browser can judge
+
+The page uses Stellerator. It samples the TIA twice per scanline, so anything that writes AUDV more often
+cannot be measured in the page. js7800 and desktop Stella are listed for comparison only.
+
+| Emulator | How it samples | Mix | Faithful for | Capture tap |
+|---|---|---|---|---|
+| Stellerator (6502.ts) | Point-samples each channel at color clocks 37 and 149; no averaging | 2v/(30+v) | 1 write per line; 2 per line if one lands in each half (values held at about cycles 12 and 50) | A driver on `getPCMChannel().newFrame`, the way `site/js/demos.js` adds drivers; copy each frame at once. `_emulationService.setRateLimit(false)` renders faster than real time *(inferred, untested)* |
+| js7800 (ProSystem), not used | `Tia.Process(2)` once per line: only the last AUDV write of a line is heard | linear | 1 write per line, one channel; frame-rate resynthesis | Patch `createScriptProcessor` before init and tee its node into a recorder worklet; real time only |
+| Stella (desktop) | Averages volume per color clock between ticks, 2 samples per line | 2v/(30+v) | Best reference for PWM, though it averages before the mix | Native only; raw stream hook for logging |
+
+### Running a conversion in Stellerator
+
+1. Assemble the player once with dasm, with the sample data at a fixed address. The page builds each ROM
+   by copying the conversion's bytes into that region, so no assembler runs in the browser. One player
+   per method and cart size (4K, F8, F6).
+2. Start it the way `site/js/demos.js` does: `new $6502.Stellerator(canvas, 'js/stellerator.js', …)`,
+   then `run(romBytes, Stellerator.TvMode.ntsc, options)`. Stellerator detects the cart type from the
+   ROM; check that detection picks the player's bank-switching scheme.
+3. Before it starts, register a capture driver with `_driverManager.addDriver` that copies every frame
+   from `getPCMChannel().newFrame`: 1,048 samples per NTSC frame at 31,440 Hz.
+4. Have the player mark its first sample, for example with a short full-scale pulse, so the capture can
+   be trimmed before alignment.
+5. For instant results, switch off the rate limit while capturing, with no audio output, then switch it
+   back on for listening.
+
+### Risks
+
+The capture driver, `_driverManager` and `_emulationService.setRateLimit` are private parts of 6502.ts:
+pin the vendored build and keep the hooks in one small module. The faster-than-real-time path is
+inferred from the source and untested, so test it first. Stellerator's idealized clock (15,720 lines per
+second, not 15,699.76) shifts pitch by about 0.13%: use its rate when validating and the hardware rate
+when exporting.
+
+**Do:** treat Stellerator's raw tap as the reference capture. Also port 6502.ts's MIT `PCMChannel.ts`
+(about 120 lines, keeping its notice) to render a conversion's register stream directly in JS, so the
+comparison draws instantly before any emulator runs.
+
+## 8. Order of work: calibrate first, then widen
+
+1. **Calibration ROM.** AUDC0 = AUDF0 = 0, blank screen, one AUDV write at cycle 3 after WSYNC from a
+   bank-switched nibble stream. Plays test tones, a 0–15 staircase and a 0–30 two-channel staircase.
+   Recording it in Stellerator (and once in desktop Stella, for reference) pins down level tables, the
+   capture tap, alignment and the metrics.
+2. **Editor shell.** IndexedDB workspaces, file/URL/drop loading, the canvas view with selection, the
+   edit list, A/B playback.
+3. **JS converter.** Write-instant resampling, configurable level tables, error diffusion, packing,
+   metrics. Baselines: 7.85 kHz with the display on, 15.7 kHz blank. Node tests with goldens.
+4. **Emulator round trip.** Player ROM plus data injected into Stellerator, raw capture, alignment,
+   overlay and difference trace.
+5. **Two-channel 31-level PCM**, writes placed on 6502.ts's sample points; validate against Stella's
+   table.
+6. **Compressed PCM:** 2-bit ADPCM or 1-bit DPCM decoded on the 6502, for four to eight times the audio
+   per byte.
+7. **Resynthesis** for drums and tonal samples, with a TIunA-style player reading about 4 bytes per
+   channel per frame. Fully measurable in both emulators.
+8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
+9. **Not planned: ELF, DPC+ and CDFJ players.** They would add storage and free the kernel, but they are
+   outside F8/F6, Stellerator may not run ELF, and PWM cannot be checked without real hardware.
+
+## 9. Open questions
+
+Hardware-only questions (the analog filter, the 7800 audio path, hardware mixing quirks) are set aside:
+with no real console, Stellerator is the reference.
+
+- Whether 6502.ts's sample points sit where its source suggests (about cycles 12 and 50): the
+  calibration ROM will show it.
+
+## 10. Decisions
+
+- **Speech: dropped files only.** No speech engine is vendored, so SAM's missing license doesn't matter.
+- **Converter: JS.** A dependency-free `site/js/` module that runs in the browser and in node, with
+  golden tests through `make`. No wasm, so no new tools in `tools.mk` or CI.
+- **Emulator: Stellerator.** The capture tap and the rate-limit switch are private APIs; pin the
+  vendored build.
+- **Carts: plain F8 (8K) and F6 (16K).** Each player is a bank-switched stream that runs in Stellerator;
+  with 4-bit packing that is about 2 s (F8) or 4 s (F6) at 7.85 kHz, and more with 2-bit ADPCM. No ELF,
+  DPC+ or CDFJ players for now.
+
+## Sources
+
+- Stella TIA audio: github.com/stella-emu/stella, src/emucore/tia/Audio.cxx, AudioChannel.cxx
+- 6502.ts: github.com/6502ts/6502.ts, src/machine/stella/tia/PCMAudio.ts, PCMChannel.ts; repo files
+  js/stellerator-embedded.js.map, js/js7800.min.js
+- Mixing lineage: Chris Brenner, "TIA Sounding Off In The Digital Domain", AtariAge topic 249865;
+  pkg.go.dev/github.com/jetsetilly/gopher2600/hardware/tia/audio/mix
+- Waveforms: 7800.8bitdev.org, Atari 2600 VCS Sound Frequency and Waveform Guide
+- TIunA: github.com/AYCEdemo/twin-tiuna (this repo's tiuna/); Furnace doc/7-systems/tia.md
+- SAM2600: rossumur.github.io/SAM2600, hackaday.io/project/174316-sam-2600
+- Sound Coder: demozoo.org/productions/34339; AtariAge topic 198229
+- TIAtune: github.com/utz82/tiatune; audio2fourbits: little-scale.blogspot.com/2009/06/audio2fourbits.html
+- AtariAge threads: 256280 (4-bit PCM), 298816 (when is AUDV read), 370460 (8-bit audio), 298498
+  (WaveTari), blog 138 entry 5907 (wav2ataripl)
+- Web: MDN audio codecs guide, Using AudioWorklet, storage quotas and eviction; web.dev
+  storage-for-the-web; WebKit bug 226922; Mozilla bugs 865553, 1377893
+- Libraries: github.com/katspaugh/wavesurfer.js, github.com/bbc/peaks.js, github.com/discordier/sam,
+  masswerk.at/mespeak, npm kokoro-js, github.com/diffusionstudio/vits-web,
+  github.com/jakearchibald/idb-keyval, github.com/pkalogiros/AudioMass, github.com/Daninet/rubberband-wasm
