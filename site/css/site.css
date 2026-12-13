@@ -232,6 +232,8 @@ pre.code {
 /* until the word is given, only the gate shows */
 html.locked body > :not(.gate) { display: none !important; }
 html.locked body { overflow: hidden; }
+/* other pages, until the word has been given on the Enkidu page: no way to Enkidu */
+html.enkidu-hidden a[href="enkidu.html"] { display: none; }
 
 /* the dialog wears an Enkidu theme (css/enkidu.css, on its data-ek): an ENKIDU band, then the form */
 .gate {
