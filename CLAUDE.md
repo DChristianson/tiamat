@@ -181,7 +181,8 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `bank_peek` live in `HICODE` above `$A000` (link-time asserts). Bank 0 holds the example library,
   read by `repl_example_open`/`repl_example_next` (`main.c`). Working state stays in the console's
   2 KB; the battery-backed PRG-RAM holds only the `CART` segment (editor buffer, and the two
-  compiled program buffers as a cache), which crt0 doesn't clear. `main.c` stages two
+  compiled program buffers as a cache), which crt0 doesn't clear; at power-on `main.c` keeps an editor
+  buffer that is still printable text ended by its 0 (`repl_reset`), else loads example 0. `main.c` stages two
   changed (or, in turn, unchanged) editor rows plus the 2-row status bar each frame, and the NMI
   (`nmi.s`) copies them to the nametable; cursors are sprites. Typing is on the Family
   BASIC or Subor keyboard: `kbd_scan.s` scans the matrix (9 or 13 rows, and tells whether a
@@ -225,9 +226,9 @@ holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every R
 github.io only;
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
 script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,
-whose "Play on 7800" hands the program to `tiamat78.js` under the localStorage key `tiamat7800-import`;
-that page writes it straight into the emulated editor buffer (`js7800.Memory.Write`), sends Esc U, and
-asks whether to add it to the macro tank.
+whose target (7800, 40 columns, or Enkidu, 32: the width ABC is wrapped to) picks where "Play on ..." hands the
+program, under the localStorage key `tiamat7800-import` or `enkidu-import`; that page writes it straight into the
+emulated editor buffer, sends Esc U, and asks whether to add it to the macro tank.
 `make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
@@ -243,12 +244,16 @@ settings swap port 0 for joypad 1 and pick the keyboard, whose layout the page w
 battery RAM at `kbd_layout` from `roms/enkidu.nes.json`). FCEUmm maps PC keys
 to the keyboard's keys by position (for Family BASIC, no browser key presses `@`, `_` or GRPH; Backspace
 is STOP), so the page catches typing on the player and taps, for each character (`event.key`), the keys
-that type it on the chosen keyboard (`FBK`/`CHARS`, `SBK`/`SB_CHARS`); the Send box types through the
-same taps. `?rom=inputtest` boots `inputtest.nes` and `?keyboard=subor` starts with the Subor. Its sliders drive the Vaus
+that type it on the chosen keyboard (`FBK`/`CHARS`, `SBK`/`SB_CHARS`); the macro tank types through the
+same taps, and flashes and captures through the core's SAVE_RAM view at `repl_storage`. EmulatorJS writes the
+battery RAM to IndexedDB only every 5 minutes, and its own `beforeunload` handler empties that copy, so
+`enkidu.js` saves every 5 seconds, when hidden and on unload, and keeps the event from reaching EmulatorJS. `?rom=inputtest` boots `inputtest.nes` and `?keyboard=subor` starts with the Subor. Its sliders drive the Vaus
 controllers and its buttons the joypad, through `simulateInput`, and it sends synthetic keys.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
-buffer out of emulated RAM; the macro tank's "Flash to memory" toggle (off by default) writes snippets
-straight into that buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in
+buffer out of emulated RAM. The macro tank is `site/js/tank.js` (styles in `site/css/tank.css`), shared by
+both pages: each gives it the buffer's read/write and a key presser, and keeps its own snippets
+(`tiamat7800-macro-tank`, `enkidu-macro-tank`); its "Flash to memory" toggle (off by default) writes snippets
+straight into the buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in
 `js/`, and the built ROMs (into `roms/`) to a self-contained `build/site/`, and writes
 `roms/tiamat.a78.json` (the `repl_storage` address from `tiamat.map` plus the buffer size from
 `src/a78/config.mk`) for the capture button. Pages reference ROMs as `./roms/...`, so preview by

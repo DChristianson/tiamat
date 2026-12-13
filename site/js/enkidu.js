@@ -21,9 +21,13 @@
 //   instead of the Family BASIC one (the Keyboard setting does the same).
 // - Keyboards: the page plugs in the one chosen and writes its layout into the editor's battery
 //   RAM (kbd_layout, from roms/enkidu.nes.json), so the editor doesn't ask for RETURN. Typing on
-//   the player and the Send box tap that keyboard's keys for each character: FBK/CHARS for the
+//   the player and the macro tank tap that keyboard's keys for each character: FBK/CHARS for the
 //   Family BASIC keyboard, SBK/SB_CHARS for the Subor, whose keys FCEUmm takes from a US PC
 //   keyboard by position.
+// - Macro tank (tank.js, shared with the 7800 page): snippets kept in localStorage, typed through
+//   those taps or written straight into the editor buffer in the battery RAM (repl_storage, from
+//   roms/enkidu.nes.json). A program from the translator on tools.html (handoff key enkidu-import)
+//   is written in once the ROM has booted, then Esc U compiles it.
 (function () {
     'use strict';
 
@@ -44,6 +48,17 @@
     ];
     var KEY_HOLD_MS = 50;   // 3 frames: the ROM scans the keyboard once a frame
     var KEY_GAP_MS = 34;    // 2 frames up, so a repeated key reads as a new press
+    var ENTER_SETTLE_MS = 100;    // Enter splits the line and marks the rows below it to redraw
+    var COMPILE_SETTLE_MS = 1500; // keys wait while the ROM compiles
+
+    // the macro tank's examples (all five channels: ch0-1 pulse, ch2 triangle, ch3 noise, ch4 DMC)
+    var SEED = [
+        { id: 's1', title: 'Simple beat', code: '[kd <hh sn>]*4', source: 'example' },
+        { id: 's2', title: 'Five channels', code: 'ch0:\n[e5 [b4 c5] d5 [c5 b4]]\nch1:\n[[e2 e3]*4]\nch2:\n[e3 b2]*4\nch3:\n[hh hh sn hh]*2\nch4:\n[kd ~ ~ kd sn ~ kd ~]', source: 'example' },
+        { id: 's3', title: 'Quick arpeggiation', code: '[d4 <fs3 gs3> b3 <fs3 gs3>]*2\n[g4 b3 e4 b3 e4 a3 cs4 a3]', source: 'example' },
+        { id: 's4', title: 'Amen break on the DMC', code: '; Amen break on the DMC\nch4:\n[\n <[bd bd]!3 [~ sd bd!2]>\n [sd@3 sd] <[~ sd bd!2]!2 [~ sd bd@2]!2>\n <[sd@3 sd] [sd@3 sd] [~ sd] [~ sd]>\n]\nch3:\n[rd!5 <rd@3 cr> rd!2]', source: 'example' },
+        { id: 's5', title: 'Triangle bass', code: 'ch2:\n[[e2 e3]*4]', source: 'example' }
+    ];
 
     var $ = function (id) { return document.getElementById(id); };
     var statusEl = $('status');
@@ -85,11 +100,29 @@
             setLayout();
             sendPaddles();
             showStatus('Running');
+            setInterval(saveRam, SAVE_RAM_MS);
+            tank.onReady();
         } catch (e) {
             console.error(e);
             showStatus('Started, but could not set up the inputs: ' + e.message);
         }
     };
+
+    // EmulatorJS writes the battery RAM (the save file in /data/saves, kept in IndexedDB) every
+    // five minutes and when it exits; the ROM keeps the editor buffer at power-on (src/nes/main.c).
+    // Save more often, so a reload or a closed tab keeps the editor.
+    var SAVE_RAM_MS = 5000;
+    function saveRam() {
+        try { if (emulator && emulator.started) emulator.gameManager.saveSaveFiles(); } catch (e) { /* not running */ }
+    }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) saveRam(); });
+    // EmulatorJS's own beforeunload handler ("exit") saves, restarts the core and unmounts the save
+    // folder, which leaves its IndexedDB copy empty: the battery RAM would be lost on every reload.
+    // This listener is added before the loader's, so it saves and keeps the event from reaching it.
+    window.addEventListener('beforeunload', function (e) {
+        saveRam();
+        e.stopImmediatePropagation();
+    });
 
     // EmulatorJS keeps a downloaded ROM in IndexedDB and reuses it without asking the server, so
     // the ROM's URL carries its version (roms/enkidu.nes.json, written by make site)
@@ -362,24 +395,60 @@
         if (e.isTrusted && onPlayer(e)) e.stopImmediatePropagation();
     }, true);
 
-    // the Send box, and later the macro tank, type through the same taps
-    async function typeText(text) {
-        if (!emulator) return;
-        var lastKeys = $('last-keys');
-        var chars = Array.from(text.replace(/\r\n?/g, '\n'));
-        var sent = 0;
-        chars.forEach(function (ch) {
-            var keys = combo(ch);
-            if (keys) { tap(keys); sent++; }
-        });
-        lastKeys.textContent = 'Sending ' + sent + ' of ' + chars.length + ' characters…';
-        while (tapping) await sleep(50);
-        lastKeys.textContent = 'Sent ' + sent + ' of ' + chars.length + ' characters.';
+    // The macro tank presses logical keys (characters, Enter, Escape) through the same taps, one at
+    // a time once any typing on the player has played out, so it can report progress and stop.
+    async function pressKeys(keys, onKey, job) {
+        while (tapping) await sleep(20);
+        for (var i = 0; i < keys.length; i++) {
+            if (job && job.canceled) return false;
+            if (!emulator) return false;
+            var combo_ = combo(keys[i]);
+            if (combo_) {
+                combo_.forEach(function (key) { dispatch('keydown', key); });
+                await sleep(KEY_HOLD_MS);
+                combo_.slice().reverse().forEach(function (key) { dispatch('keyup', key); });
+                await sleep(KEY_GAP_MS + (keys[i] === 'Enter' ? ENTER_SETTLE_MS : 0));
+            }
+            if (onKey) onKey(i + 1, keys[i]);
+        }
+        return true;
     }
 
-    $('type-send').addEventListener('click', function () { typeText($('type-text').value); });
-    $('type-text').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); typeText($('type-text').value); }
+    // ------------------------------------------------------------------ macro tank
+
+    // The editor buffer is in the battery PRG-RAM at $6000 (the CART segment, src/nes/mmc3.cfg),
+    // which the core exports as SAVE_RAM, a live view. main.c redraws two rows a frame in turn
+    // when no row is marked changed, so a direct write shows within about 12 frames.
+    function editorRam() {
+        if (!emulator || !romInfo.repl_storage) return null;
+        var ram = emulator.Module.EmulatorJSGetMemoryData('RETRO_MEMORY_SAVE_RAM');
+        var base = parseInt(romInfo.repl_storage, 16) - 0x6000;
+        return ram && base >= 0 ? { ram: ram, base: base } : null;
+    }
+
+    var tank = TiamatTank.create({
+        storageKey: 'enkidu-macro-tank',
+        handoffKey: 'enkidu-import', // a program left by the ABC translator (translate.js)
+        seed: SEED,
+        machine: 'Enkidu',
+        exportName: 'enkidu-macro-tank.json',
+        layout: function () { return { cols: romInfo.cols || 32, rows: romInfo.rows || 24 }; },
+        ready: function () { return !!editorRam(); },
+        read: function (offset, length) {
+            var e = editorRam();
+            var bytes = [];
+            for (var i = 0; i < length; i++) bytes.push(e ? e.ram[e.base + offset + i] : 32);
+            return bytes;
+        },
+        write: function (offset, bytes) {
+            var e = editorRam();
+            if (!e) return;
+            for (var i = 0; i < bytes.length; i++) e.ram[e.base + offset + i] = bytes[i];
+            saveRam();
+        },
+        press: pressKeys,
+        timing: { key: KEY_HOLD_MS + KEY_GAP_MS, enter: ENTER_SETTLE_MS, compileSettle: COMPILE_SETTLE_MS },
+        showStatus: showStatus
     });
 
     // ------------------------------------------------------------------ keyboard choice

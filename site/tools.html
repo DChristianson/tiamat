@@ -50,6 +50,7 @@
         .pane-head h3 .role { font-family: var(--font-code); font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
         .pane.output .role { color: var(--alt-text); }
         .pane-head .btn { min-height: 36px; padding: 0 12px; font-size: 14px; }
+        .pane-head .target { min-height: 36px; font-size: 14px; }
         .pane textarea {
             flex: 1;
             width: 100%;
@@ -236,14 +237,18 @@
                         <button class="btn" id="tmt-open">Open</button>
                         <button class="btn" id="tmt-download">Download</button>
                         <button class="btn" id="tmt-copy">Copy</button>
-                        <button class="btn primary px" id="to-7800" title="Open the Tiamat 7800 page and play this program there. It asks whether to add it to the macro tank.">Play on 7800 ▸</button>
+                        <select class="select target" id="target" aria-label="Machine to play on" title="The editor the program is written for: the 7800's is 40 columns wide, Enkidu's 32. ABC is wrapped to fit.">
+                            <option value="7800">7800</option>
+                            <option value="enkidu">Enkidu</option>
+                        </select>
+                        <button class="btn primary px" id="to-machine" title="Open the machine's page and play this program there. It asks whether to add it to the macro tank.">Play on 7800 ▸</button>
                     </div>
                     <textarea id="tmt" spellcheck="false" autocomplete="off" aria-label="TIAMAT program"
                         placeholder="ch0:&#10;[e5 [b4 c5] d5 [c5 b4]]"></textarea>
                     <div class="pane-foot">
                         <span class="meter" id="meter-bytes" title="Estimated compiled size against the cartridge's 512 byte program buffer"><span id="bytes-text"></span><span class="track"><span class="fill" id="bytes-fill"></span></span></span>
-                        <span class="meter" id="meter-rows" title="Lines against the 7800 editor's 24 rows"><span id="rows-text"></span><span class="track"><span class="fill" id="rows-fill"></span></span></span>
-                        <span class="meter" id="meter-cols" title="Longest line against the 7800 editor's 40 columns"><span id="cols-text"></span></span>
+                        <span class="meter" id="meter-rows" title="Lines against the editor's 24 rows"><span id="rows-text"></span><span class="track"><span class="fill" id="rows-fill"></span></span></span>
+                        <span class="meter" id="meter-cols" title="Longest line against the editor's columns"><span id="cols-text"></span></span>
                         <span class="hint-over" id="over-hint"></span>
                     </div>
                 </section>

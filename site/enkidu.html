@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
     <link rel="stylesheet" href="css/site.css">
+    <link rel="stylesheet" href="css/tank.css">
     <script src="js/theme.js"></script>
     <script src="js/analytics.js"></script>
     <style>
@@ -33,6 +34,7 @@
         #game { width: 100%; aspect-ratio: 4 / 3; background: #000; }
 
         .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+        .controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 
         /* paddles: as on the 7800 page, a row of sliders on narrow screens, wheels beside the screen on wide ones */
         .wheels { display: flex; flex-wrap: wrap; gap: 8px 24px; }
@@ -99,34 +101,21 @@
         .pad .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
         .pad .dpad { min-width: 44px; }
 
-        .keyline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--muted); }
-
-        /* right: notes */
-        .sidebar {
-            flex: 1 1 360px;
-            max-width: 480px;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            padding: 16px;
-            background: var(--surface);
-            border: 1px solid var(--border);
-        }
-        .sidebar h2 { margin: 0; font-size: 18px; }
-        .sidebar p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
-        .sidebar table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .sidebar tr { border-top: 1px solid var(--border); }
-        .sidebar th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--accent-text); vertical-align: top; }
-        .sidebar td { padding: 8px 0; color: var(--muted); }
-        .sidebar td.state { font-family: var(--font-code); white-space: nowrap; padding-left: 12px; color: var(--ink); }
-        .sidebar td .select { width: 100%; }
+        /* the KEYS panel */
+        .notes { padding: 16px; gap: 14px; }
+        .notes h2 { margin: 0; font-size: 18px; }
+        .notes p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+        .notes table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .notes tr { border-top: 1px solid var(--border); }
+        .notes th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--accent-text); vertical-align: top; }
+        .notes td { padding: 8px 0; color: var(--muted); }
+        .notes td.state { font-family: var(--font-code); white-space: nowrap; padding-left: 12px; color: var(--ink); }
+        .notes td .select { width: 100%; }
         .type-box { display: flex; gap: 8px; }
         .type-box input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font-family: var(--font-code); font-size: 14px; }
 
         @media (max-width: 900px) {
             .workspace { padding: 16px; }
-            .sidebar { max-width: none; }
         }
     </style>
 </head>
@@ -187,59 +176,114 @@
                 <button class="btn px" data-pad="2" aria-pressed="false">Select: next example</button>
             </div>
 
+            <div class="controls">
+                <button class="btn alt px" id="flash-clear">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1 3 9h4l-1 6 6-8H8z" fill="currentColor"/></svg>Flash clear</button>
+                <button class="btn px" id="compile">Update <span class="hint">F1</span></button>
+                <button class="btn px" id="play-pause">Play / pause <span class="hint">F2</span></button>
+                <label>Library
+                    <select class="select" id="library">
+                        <option value="">Load example…</option>
+                        <option value="0">0 · Korobeiniki</option>
+                        <option value="1">1 · Four on the floor</option>
+                        <option value="2">2 · Simple beat</option>
+                        <option value="3">3 · Paddle input</option>
+                        <option value="4">4 · The Entertainer</option>
+                        <option value="5">5 · Ring tone</option>
+                        <option value="6">6 · Ring tone revisited</option>
+                        <option value="7">7 · Quick arpeggiation</option>
+                        <option value="8">8 · Amen break</option>
+                        <option value="9">9 · Chromatic scale</option>
+                    </select>
+                </label>
+            </div>
+
             <div class="keyline">
-                <span>Click the screen and type.</span>
+                <span>Click the screen and type. F1 updates.</span>
                 <span>·</span>
                 <span id="status">Preparing emulator…</span>
+                <span>· Last keys sent</span>
+                <span id="last-keys"></span>
+                <span class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button class="btn ghost" id="toast-undo" hidden>Undo</button></span>
             </div>
         </section>
 
-        <aside class="sidebar" aria-label="Input setup">
-            <h2>Editor</h2>
-            <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
-                and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
-                the page turns each character into the keys that type it on the keyboard chosen below
-                (Family BASIC or Subor). The sliders are
-                two Arkanoid Vaus controllers, the paddles p0 and p1 (0-31). Switch NES port 1 to a
-                joypad for buttons: its d-pad steers p0 (left/right), A compiles, B plays (the colored
-                blocks are each channel's playback position) and Select loads the next example.
-                The status bar shows the
-                buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, the keyboard
-                (F Family BASIC, S Subor, ? until RETURN says which, . none), and each channel's note.</p>
-            <table>
-                <tbody>
-                    <tr><th scope="row">F1</th><td>Compile (Esc U)</td></tr>
-                    <tr><th scope="row">F2</th><td>Play/pause (Esc P)</td></tr>
-                    <tr><th scope="row">F3</th><td>Load an example (Esc L, then 0-9)</td></tr>
-                    <tr><th scope="row">Esc</th><td>Then a command: U, P, I(nsert/overwrite), D(elete line), C(lear), L(oad)</td></tr>
-                    <tr><th scope="row">Insert</th><td>Insert/overwrite</td></tr>
-                    <tr><th scope="row">Backspace, Delete</th><td>Delete back, forward</td></tr>
-                </tbody>
-            </table>
-            <table>
-                <tbody>
-                    <tr><th scope="row">NES port 1</th><td><select class="select" id="port0-device" aria-label="NES port 1 device">
-                        <option value="514">Vaus, p0</option>
-                        <option value="1">Joypad</option>
-                    </select></td><td class="state" id="port-0">…</td></tr>
-                    <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
-                    <tr><th scope="row">Expansion</th><td><select class="select" id="keyboard-device" aria-label="Keyboard">
-                        <option value="family">Family BASIC</option>
-                        <option value="subor">Subor</option>
-                    </select></td><td class="state" id="port-4">…</td></tr>
-                </tbody>
-            </table>
-            <p>The core is FCEUmm built from
-                <a href="https://github.com/DChristianson/libretro-fceumm/tree/enkidu">a fork</a> that keeps
-                the keyboard off $4017 while the ROM has it disabled, so Vaus 2 and the keyboard can be
-                read in the same frame, as on hardware.</p>
-            <h2>Send keys</h2>
-            <p>Types text the way the macro tank will, through the same keys as typing on the screen.</p>
-            <div class="type-box">
-                <input id="type-text" value="ch2: [c3 g3]@2 ~" autocomplete="off" spellcheck="false" aria-label="Text to send">
-                <button class="btn px" id="type-send">Send</button>
+        <aside class="sidebar" aria-label="Macro tank and keys">
+            <div class="tabs" role="tablist" aria-label="Sidebar panels">
+                <button role="tab" id="tab-tank" aria-controls="panel-tank" aria-selected="true" title="Save and load your patterns here. Capture editor copies what is on the Enkidu screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates; Flash to memory writes it into the battery RAM at once instead. Snippets are kept in this browser; use Export to back them up.">MACRO TANK <span class="count" id="tank-count"></span></button>
+                <button role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1">KEYS</button>
             </div>
-            <p id="last-keys"></p>
+
+            <div class="panel" role="tabpanel" id="panel-tank" aria-labelledby="tab-tank">
+                <div class="panel-top">
+                    <p class="tank-intro" title="Save and load your patterns here. Capture editor copies what is on the Enkidu screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates; Flash to memory writes it into the battery RAM at once instead. Snippets are kept in this browser; use Export to back them up.">Save and load your patterns here.</p>
+                    <div class="pair">
+                        <button class="btn primary px" id="capture">
+                            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5" y="5" width="6" height="6" fill="currentColor"/></svg>Capture editor</button>
+                        <button class="btn px" id="new-snippet">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2"/></svg>New snippet</button>
+                    </div>
+                    <div class="opts">
+                        <div class="segmented" role="group" aria-label="When typing a snippet">
+                            <button id="mode-replace" aria-pressed="true">Replace editor</button>
+                            <button id="mode-cursor" aria-pressed="false">At cursor</button>
+                        </div>
+                        <label class="check"><input type="checkbox" id="compile-after" checked>Update after</label>
+                        <label class="check" id="flash-label" title="Write a snippet straight into the editor's battery RAM instead of typing it key by key. Instant, but nothing like typing on a real keyboard. Replaces the whole editor, so it is off for At cursor."><input type="checkbox" id="flash-load" autocomplete="off">Flash to memory</label>
+                    </div>
+                </div>
+                <div class="scroll" id="tank-list"></div>
+                <div class="panel-foot">
+                    <span>Saved in this browser</span>
+                    <span>
+                        <button class="btn link" id="export">Export</button>
+                        <button class="btn link" id="import">Import</button>
+                        <input type="file" id="import-file" accept="application/json,.json" hidden>
+                        <button class="btn link muted" id="reset">Reset examples</button>
+                    </span>
+                </div>
+            </div>
+
+            <div class="panel scroll notes" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys" hidden>
+                <h2>Editor</h2>
+                <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
+                    and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
+                    the page turns each character into the keys that type it on the keyboard chosen below
+                    (Family BASIC or Subor). The sliders are
+                    two Arkanoid Vaus controllers, the paddles p0 and p1 (0-31). Switch NES port 1 to a
+                    joypad for buttons: its d-pad steers p0 (left/right), A compiles, B plays (the colored
+                    blocks are each channel's playback position) and Select loads the next example.
+                    The status bar shows the
+                    buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, the keyboard
+                    (F Family BASIC, S Subor, ? until RETURN says which, . none), and each channel's note.</p>
+                <table>
+                    <tbody>
+                        <tr><th scope="row">F1</th><td>Compile (Esc U)</td></tr>
+                        <tr><th scope="row">F2</th><td>Play/pause (Esc P)</td></tr>
+                        <tr><th scope="row">F3</th><td>Load an example (Esc L, then 0-9)</td></tr>
+                        <tr><th scope="row">Esc</th><td>Then a command: U, P, I(nsert/overwrite), D(elete line), C(lear), L(oad)</td></tr>
+                        <tr><th scope="row">Insert</th><td>Insert/overwrite</td></tr>
+                        <tr><th scope="row">Backspace, Delete</th><td>Delete back, forward</td></tr>
+                    </tbody>
+                </table>
+                <table>
+                    <tbody>
+                        <tr><th scope="row">NES port 1</th><td><select class="select" id="port0-device" aria-label="NES port 1 device">
+                            <option value="514">Vaus, p0</option>
+                            <option value="1">Joypad</option>
+                        </select></td><td class="state" id="port-0">…</td></tr>
+                        <tr><th scope="row">NES port 2</th><td>Arkanoid Vaus, slider p1</td><td class="state" id="port-1">…</td></tr>
+                        <tr><th scope="row">Expansion</th><td><select class="select" id="keyboard-device" aria-label="Keyboard">
+                            <option value="family">Family BASIC</option>
+                            <option value="subor">Subor</option>
+                        </select></td><td class="state" id="port-4">…</td></tr>
+                    </tbody>
+                </table>
+                <p>The core is FCEUmm built from
+                    <a href="https://github.com/DChristianson/libretro-fceumm/tree/enkidu">a fork</a> that keeps
+                    the keyboard off $4017 while the ROM has it disabled, so Vaus 2 and the keyboard can be
+                    read in the same frame, as on hardware.</p>
+            </div>
         </aside>
     </main>
 
@@ -248,6 +292,19 @@
         <a href="roms/enkidu.nes">Download enkidu.nes</a>
     </footer>
 
+    <dialog class="handoff" id="handoff" aria-labelledby="handoff-heading">
+        <form method="dialog">
+            <h2 id="handoff-heading">Add this tune to the macro tank?</h2>
+            <p>It plays either way. In the tank you can play it again later.</p>
+            <label>Name <input id="handoff-name" autocomplete="off" spellcheck="false"></label>
+            <div class="actions">
+                <button class="btn ghost" value="play">No, just play</button>
+                <button class="btn primary" value="add" id="handoff-add">Yes, add it</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="js/tank.js"></script>
     <script src="js/enkidu.js"></script>
 </body>
 </html>

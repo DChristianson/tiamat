@@ -80,6 +80,7 @@ extern uint8_t row_status[REPL_BUFFER_ROWS];
 
 /* Initialize editor (clears buffer, resets cursor and mode) */
 void repl_init(void);
+void repl_reset(void);
 
 /* Get / set character at row/col (no bounds check) */
 uint8_t repl_get_char(int8_t r, int8_t c);

@@ -213,10 +213,12 @@ scripts too.
     remapping: what each PC key (and shifted key) sends, chosen so typing TIAMAT source works. That
     could be a remap in `enkidu.js` before events reach the core, or a better `fkbmap` in the fork. It
     also needs a Keys popover like the 7800 page's.
-- **Look:** an original famiclone-style design. Maroon-and-gold case colors on cream, a chunky 8×8
-  pixel font, and a bold slanted wordmark "ENKIDU" with a cartridge-label stripe and a little "8-BIT"
-  badge. It won't use Nintendo, Famicom, Dendy or Subor logos or marks. It can become a fourth theme for
-  `theme.js`, or a fixed theme on that one page.
+- **Look (decided, Dec 2026):** three site-wide themes replace the six in `theme.js`, from the design
+  canvas "Enkidu design proposals" (directions A, B and C, and its shared sidebar): *Cartridge*
+  (maroon and gold on cream, a slanted wordmark with a label stripe and an "8-BIT" badge),
+  *Multicart* (a famiclone box: night-blue gradient, red rules, yellow type, a starburst badge,
+  gray embossed ground) and *Manual* (the neutral one: an operating manual on graph paper, blue
+  rule, tabbed nav). None uses Nintendo, Famicom, Dendy or Subor logos or marks. See phase 6b.
 
 ## 7. Phases
 
@@ -301,9 +303,80 @@ scripts too.
      slots 0–9 or A–Z; the edit buffer size against the store (32×64 leaves about 3.7 KB); whether the
      machine's stores sync to the browser automatically; the drum routing (section 3).
 6. **The web page** (EmulatorJS, started early: see section 6). Done: the custom FCEUmm core, the ports,
-   the paddle sliders and the key remapping for both keyboards. Left: the Keys popover, the look, the
-   nav link, and docs (an `enkidu.md` that maps settings to channels); the tank and sample slots move
-   to phase 5. Also left: an upstream FCEUmm PR for the keyboard fixes.
+   the paddle sliders and the key remapping for both keyboards. The page's tank, the look and the
+   nav are a mini phase (below), so the site can be shown to a small group before phase 5. Still
+   left after it: docs (an `enkidu.md` that maps settings to channels), the lessons panel from the
+   canvas, and an upstream FCEUmm PR for the keyboard fixes. The machine tank, the Cartridge toggle
+   and the sample slots stay in phase 5.
+
+   **Mini phase 6: three stacked PRs**, each branched from the one before it (`phase6-tank` from
+   `main`, `phase6-themes` from `phase6-tank`, `phase6-gate` from `phase6-themes`), merged in that
+   order. The gate comes last because it and the themes both change `theme.js`.
+
+   - *6a. Page macro tank* (`phase6-tank`). A tank on `enkidu.html` that works like the 7800 page's:
+     snippets kept in the browser, put into the editor by typing or by writing the editor buffer
+     directly, and a capture button. No store and no ROM change: the editor buffer is already in
+     the battery PRG-RAM (`CART`), and the page already writes `kbd_layout` there.
+     - Move the tank out of `tiamat78.js` into a shared `site/js/tank.js` (list, edit, capture,
+       type or flash, replace/append, compile after, toast, the translator handoff dialog). Each
+       page gives it an adapter: `cols`, `rows`, `read()`, `write(text)`, `type(text)`,
+       `compile()`. The 7800 page must behave as before.
+     - Enkidu's adapter: `read`/`write` go through `RETRO_MEMORY_SAVE_RAM` at `repl_storage - $6000`
+       (`roms/enkidu.nes.json` already has `repl_storage`, `cols` and `rows`); `type` is the
+       existing key taps (`typeText`); `compile` taps F1. A write shows within about 12 frames,
+       because `stage_screen` redraws two rows a frame in turn when no row is marked changed.
+       Rows past 24 and columns past 32 are left out, and the toast says so, as on the 7800.
+     - Separate tanks: the key `enkidu-macro-tank` and NES seeds that use `ch2:`-`ch4:`. "Flash to
+       memory" is off by default, as on the 7800.
+     - The sidebar becomes two tabs, TANK and KEYS (the canvas's sidebar, which also covers the Keys
+       popover). The setup table moves under KEYS.
+     - ABC translator: a "Play on Enkidu" button next to "Play on 7800". It translates at
+       `width: 32`, shows the column meter against 32, and hands the program over under
+       `enkidu-import`. `enkidu.html` plays it once the emulator is up and asks whether to keep it.
+     - The translator's target is a choice (7800 or Enkidu) that sets the width, the meters and the
+       "Play on ..." button, rather than a second button.
+     - *Found while building it (Dec 2026):* the buffer did not survive a reload, for two reasons.
+       The ROM loaded example 0 at every power-on; `main.c` now keeps a buffer that is still
+       printable text ended by its 0 (`repl_reset` in `repl.c` is `repl_init` without the clear),
+       about 110 bytes. And EmulatorJS writes the battery RAM to IndexedDB only every 5 minutes,
+       while its own `beforeunload` handler ("exit": save, restart, unmount) leaves that copy empty;
+       `enkidu.js` saves every 5 seconds, when hidden and on unload, and stops the event before
+       EmulatorJS's handler. An edit half a second before a reload is kept. `repl_storage` is ASCII.
+     - Checked in headless Chrome: capture, flash, typing, a translated reel handed to each page,
+       the 7800 tank unchanged, and `make test-golden`. Still to try by hand: both keyboards while
+       playing, and a real O'Neill's tune.
+   - *6b. Three themes* (`phase6-themes`). The look in section 6: Cartridge, Multicart and Manual
+     replace the six themes on every page. A saved id that no longer exists falls back to Manual.
+     - `theme.js` sets the color variables and a `data-theme` attribute on `<html>`. `site.css` uses
+       the attribute for what colors can't do: the header and wordmark treatment, the background
+       (embossed, cream, graph paper), button shapes, the emulator bezel, the footer.
+     - New variables for the canvas sidebar's roles: `--card`, `--line`, `--code`, `--head`, and
+       `--font-display`/`--font-body`. The tank (6a) and the translator use only variables, so they
+       follow the theme.
+     - Fonts: Google Fonts, as now (Dela Gothic One, Zen Kaku Gothic New, DotGothic16,
+       Noto Sans SC, Zen Maru Gothic); `theme.js` adds the link for the current theme only.
+       The canvas's pixel fonts (Enkidu Bold/Thin) are uploads to the canvas, not files in this repo,
+       so pixel labels stay Silkscreen for now. An Enkidu web font built from the editor's CHR font
+       is later work.
+     - The 7800 and 2600 pages get the same themes: only their wordmarks differ.
+     - Check every page in every theme at desktop and phone width, with text at 4.5:1 contrast.
+   - *6c. Challenge gate* (`phase6-gate`). Until the visitor answers a challenge with the word
+     "hanapai" (any case), every page shows only a popup asking for it, and nothing else loads: no
+     emulator, no ROM. The answer is kept in `localStorage` (`tiamat-hanapai`), so it holds across
+     the whole site and across visits in that browser. A new browser, a private window or cleared
+     storage asks again. It isn't a secret: the word is in `theme.js` for anyone who reads it.
+     - In its own `site/js/gate.js`, loaded in every page's `<head>` right after `theme.js` and not
+       deferred (not in `theme.js` itself, so the 6b and 6c branches don't collide). Without the answer it adds a
+       `locked` class to `<html>` before the page paints; `site.css` hides everything under `body`
+       but the gate. On `DOMContentLoaded` it adds the popup (a `<dialog>` with one field). A wrong
+       answer shakes the field and gives no hint.
+     - It exposes `window.TiamatGate.ready`, a promise. `enkidu.js`, `tiamat78.js` and `demos.js`
+       wait for it before they load an emulator or a ROM, and the translator's handoff waits for
+       it too.
+     - Once past the gate, the nav shows on every page, now with an Enkidu link. `?lock` forgets the
+       answer, for testing.
+     - The `localStorage` key is shared with every page on the same origin (on github.io, the whole
+       `dchristianson.github.io` domain), hence the `tiamat-` prefix.
 
 ## Open questions
 
