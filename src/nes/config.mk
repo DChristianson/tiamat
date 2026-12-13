@@ -8,7 +8,7 @@
 # 32 columns is the whole nametable width; 24 buffer rows all fit on screen with the 2-row
 # status bar below them, so the viewport never scrolls.
 #
-# MAX_CHANNELS=5: ch0-ch4, for the two pulse channels, triangle, noise and DMC (see enkidu_plan.md).
+# MAX_CHANNELS=5: ch0-ch4, for the two pulse channels, triangle, noise and DMC (see plans/enkidu_plan.md).
 #
 # REPL_EXAMPLE_LOADER: the example library is in a ROM bank, so Esc L reads it through
 # repl_example_open/next (main.c) rather than example_library[].

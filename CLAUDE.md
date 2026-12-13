@@ -12,6 +12,9 @@ Strudel/Tidal-inspired syntax that is not implemented listed at the end), `note_
 `settings.md` and `ring_tuning.md`, with a summary in `README.md`. These describe implemented behavior;
 when they and the compiler source (`src/c/tiamat.c`) disagree, the compiler and the golden tests win.
 
+Plans live in `plans/`: `TODO.lst` (the high-level goals), and one `<name>_plan.md` per larger piece of
+work (`abc_translator_plan.md`, `enkidu_plan.md`, `tia_sample_editor_plan.md`, ...). Put new plans there.
+
 ## Build
 
 Top-level `Makefile` orchestrates everything:
@@ -172,7 +175,7 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
   ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
-- `src/nes/` — Enkidu, the NES/Famicom port (`enkidu_plan.md`). `enkidu.nes` is the editor, with 5
+- `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
   channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,
   8 KB CHR, 8 KB battery-backed PRG-RAM at `$6000`) built with cc65's `nes` target against
   `libtiamat.a` from `TARGET=nes_6502` (`config.mk`: a 32 x 24 buffer, `__TRACK_ROW_STATUS__`,
@@ -233,7 +236,7 @@ theme via `TiamatTheme.enkidu` and `css/enkidu.css`) until the visitor gives the
 hide their links to `enkidu.html` (`html.enkidu-hidden`) and the translator its Enkidu target. The word is kept in localStorage as `tiamat-hanapai` (`?lock` forgets it); it exposes
 `window.TiamatGate.ready`, which `enkidu.js`, `tiamat78.js` and `demos.js` wait on before they load an emulator
 (js7800 and Stellerator are loaded by those scripts, not by a `<script>` tag) or a ROM;
-`site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`abc_translator_plan.md`), one dependency-free
+`site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`plans/abc_translator_plan.md`), one dependency-free
 script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,
 whose target (7800, 40 columns, or Enkidu, 32: the width ABC is wrapped to) picks where "Play on ..." hands the
 program, under the localStorage key `tiamat7800-import` or `enkidu-import`; that page writes it straight into the

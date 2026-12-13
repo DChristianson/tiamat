@@ -151,6 +151,14 @@ DONE
      - make sure no int 
      - use a Hungarian notation to split up addresses, indexes, bytes, etc?
        - answer: made one pass at this
+   - c code: get rid of warnings
+   - cc65: nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
+   - cc65 code: review assembly generated
+   - c code: look for space improvement use compile time macros
+   - make of ELF app not using lib correctly
+   - c code: linking of ELF missing some stdlib functions
+   - within ELF split compile / repl / audio responsibilities
+   - ci/cd system that can autobuild website
  - intermediate language operators
     - : second channel
     - = settings
@@ -221,15 +229,6 @@ MVP
    - waveform tweaking
    - sample management
     - download sound banks from internet
- - code
-   - c code: get rid of warnings
-   - cc65: nonstandard typing on e.g. a = (x * y) << 8 not the same as  a = (x * y), a = a << 8
-   - cc65 code: review assembly generated
-   - c code: look for space improvement use compile time macros
-   - make of ELF app not using lib correctly
-   - c code: linking of ELF missing some stdlib functions
-   - within ELF split compile / repl / audio responsibilities
-   - ci/cd system that can autobuild website
  - intermediate language operators
     - volume per note
     - special way to access sample db (bank switching?)
@@ -244,18 +243,13 @@ MVP
       - Delay
       - Reverb
  - ecosystem tools
+   - tool to take an ABC file and create a tiamat cycle
    - tool to take a strudel or tidal loop and create a tiamat cycle
    - tool to take a furnace file and create a tiamat cycle
    - tool to take a music xml file and create a tiamat cycle
    - tool to take a tiamat pattern and suggest a tiuning
    - tool to take an arbitrary sample sound and create a tia replica sample
    - tool to take a register dump and create a tiamat cycle
- - debugging
-   - need way to see encoded program
-   - autoplay mode export
-   - dump script
-   - compare script
-   - need to sort out compiler opts
 STRETCH
  - experiments
    - tiamat x-4 bytebeat function experiment

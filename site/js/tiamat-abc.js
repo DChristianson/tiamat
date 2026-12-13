@@ -1,7 +1,7 @@
 // tiamat-abc.js: ABC notation <-> TIAMAT translator.
 //
 // One plain script with no dependencies: in a browser it defines window.TiamatAbc, in node it is
-// a CommonJS module. See abc_translator_plan.md for the design.
+// a CommonJS module. See plans/abc_translator_plan.md for the design.
 //
 //   ABC text --parseAbc--> Score IR --emitTiamat--> TIAMAT text
 //   TIAMAT text --parseTiamat/evaluate--> channel events --emitAbc--> ABC text

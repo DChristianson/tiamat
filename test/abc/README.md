@@ -1,6 +1,6 @@
 # ABC translator tests
 
-Tests for the ABC <-> TIAMAT translator in `site/js/tiamat-abc.js`. See `abc_translator_plan.md` for the
+Tests for the ABC <-> TIAMAT translator in `site/js/tiamat-abc.js`. See `plans/abc_translator_plan.md` for the
 design. Run them with `make test-abc`, or directly:
 
     node scripts/run_abc_tests.mjs --binary build/<host>/tiamat_test [--only GLOB] [--update]
