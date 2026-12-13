@@ -362,8 +362,10 @@ scripts too.
      - Role variables `--card`, `--line`, `--code`, `--head`: the Enkidu themes set them, and on the
        TIA pages `site.css` derives them from the six themes' colors, so the shared tank follows both.
    - *6c. Challenge gate* (`phase6-gate`). Until the visitor answers a challenge with the word
-     "hanapai" (any case), every page shows only a popup asking for it, and nothing else loads: no
-     emulator, no ROM. The answer is kept in `localStorage` (`tiamat-hanapai`), so it holds across
+     "hanapai" (any case), the Enkidu page shows only a popup asking for it, and nothing else loads:
+     no emulator, no ROM. *Changed after merging (Dec 2026):* the first version gated every page; now
+     only the Enkidu page has the gate, and the other pages open as usual but hide their links to
+     Enkidu (and the translator's Enkidu target) until the word has been given. The answer is kept in `localStorage` (`tiamat-hanapai`), so it holds across
      the whole site and across visits in that browser. A new browser, a private window or cleared
      storage asks again. It isn't a secret: the word is in `theme.js` for anyone who reads it.
      - In its own `site/js/gate.js`, loaded in every page's `<head>` right after `theme.js` and not

@@ -1,13 +1,16 @@
-// Challenge gate shared by every page. Load this in <head> (not deferred),
-// right after js/theme.js. Until the visitor gives the word, <html> has the
-// `locked` class (site.css hides everything under <body> but the gate) and a
-// modal <dialog> asks for it. The answer is kept in localStorage, so it holds
-// across the site and across visits. It is not a secret: it only keeps the
-// site quiet until it opens.
+// Challenge gate. Load this in <head> (not deferred), right after js/theme.js, on every page.
+// - The Enkidu page (<html data-theme-set="enkidu">): until the visitor gives the word, <html> has
+//   the `locked` class (site.css hides everything under <body> but the gate) and a modal <dialog>
+//   asks for it.
+// - Every other page opens at once, but until the word has been given on the Enkidu page <html>
+//   has the `enkidu-hidden` class: site.css hides the links to enkidu.html, and the translator
+//   leaves out its Enkidu target.
+// The answer is kept in localStorage, so it holds across the site and across visits. It is not a
+// secret: it only keeps Enkidu quiet until it opens.
 //
-// window.TiamatGate = { ready: Promise, passed: bool }. Page scripts wait on
-// `ready` before they load an emulator or a ROM. `?lock` in the URL forgets
-// the answer, for testing.
+// window.TiamatGate = { ready: Promise, passed: bool }. Page scripts wait on `ready` before they
+// load an emulator or a ROM; it resolves at once on the pages without a gate. `?lock` in the URL
+// forgets the answer, for testing.
 (function () {
     'use strict';
 
@@ -37,6 +40,11 @@
 
     if (known) {
         pass();
+        return;
+    }
+    if (root.getAttribute('data-theme-set') !== 'enkidu') {
+        root.classList.add('enkidu-hidden');
+        resolveReady(); // no gate here: load as usual
         return;
     }
     root.classList.add('locked');
