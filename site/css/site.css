@@ -15,6 +15,11 @@
     --alt-ink: #1f1300;
     --alt-text: #fcd34d;
     --screen: #161616;
+    /* roles the Enkidu themes set on their own (css/enkidu.css); here they follow the TIA theme */
+    --card: var(--bg);          /* items inside a panel */
+    --line: var(--border);      /* table rules */
+    --code: var(--accent-text); /* code text */
+    --head: var(--ink);         /* headings */
 
     --font-body: Archivo, system-ui, sans-serif;
     --font-pixel: Silkscreen, monospace;
@@ -220,4 +225,50 @@ pre.code {
 @media (max-width: 640px) {
     .site-header, .site-footer { padding-left: 16px; padding-right: 16px; }
     .bezel { padding: 10px; }
+}
+
+/* ---- challenge gate (js/gate.js) ---- */
+
+/* until the word is given, only the gate shows */
+html.locked body > :not(.gate) { display: none !important; }
+html.locked body { overflow: hidden; }
+
+/* the dialog wears an Enkidu theme (css/enkidu.css, on its data-ek): an ENKIDU band, then the form */
+.gate {
+    width: min(520px, calc(100vw - 32px));
+    padding: 0;
+    border: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-body);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+.gate::backdrop { background: var(--bg); }
+.gate .gate-band { margin: 0; padding: 18px 24px; justify-content: flex-start; }
+.gate .gate-band h2 { margin: 0; font-size: inherit; font-weight: inherit; }
+.gate-form { padding: 20px 24px 16px; }
+.gate p { margin: 0 0 18px; }
+.gate label { display: block; margin-bottom: 6px; font-weight: 600; }
+.gate-row { display: flex; gap: 10px; }
+.gate input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--ink);
+}
+.gate input:focus-visible, .gate .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gate input.wrong { border-color: var(--alt); }
+.gate .gate-status { min-height: 1.5em; margin: 10px 0 0; font-size: 14px; color: var(--alt-text); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .gate input.wrong { animation: gate-shake .4s ease-in-out; }
+}
+@keyframes gate-shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
 }

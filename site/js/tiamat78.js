@@ -48,6 +48,7 @@
     // ------------------------------------------------------------------ emulator
 
     var emulatorReady = false;
+    var gateReady = window.TiamatGate ? TiamatGate.ready : Promise.resolve(); // js/gate.js
 
     function showStatus(message) { statusEl.textContent = message; }
 
@@ -123,6 +124,16 @@
         });
     }
 
+    // js7800 loads only once past the gate (js/gate.js)
+    function loadEmulatorScript() {
+        return new Promise(function (resolve) {
+            var script = document.createElement('script');
+            script.src = 'js/js7800.min.js';
+            script.onload = script.onerror = resolve; // initEmulator reports a failure
+            document.body.appendChild(script);
+        });
+    }
+
     function initEmulator() {
         if (typeof js7800 === 'undefined') {
             showStatus('Unable to load the JS7800 emulator.');
@@ -135,7 +146,7 @@
         loadRom();
     }
 
-    fetch(LAYOUT_URL).then(function (r) { return r.ok ? r.json() : null; }).then(function (l) {
+    gateReady.then(function () { return fetch(LAYOUT_URL); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (l) {
         if (l && l.repl_storage) {
             layout = { repl_storage: parseInt(l.repl_storage, 16), cols: l.cols, rows: l.rows };
         }
@@ -221,5 +232,6 @@
 
     initKeysPopup();
     initGuide();
-    initEmulator();
+    // the translator handoff waits for the gate in tank.js
+    gateReady.then(loadEmulatorScript).then(initEmulator);
 }());

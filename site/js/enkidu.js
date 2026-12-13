@@ -481,5 +481,5 @@
     initPort0();
     initKeyboard();
     initJoypad();
-    loadEmulator();
+    (window.TiamatGate ? TiamatGate.ready : Promise.resolve()).then(loadEmulator); // js/gate.js
 })();
