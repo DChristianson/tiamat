@@ -1,6 +1,7 @@
 # TIA sample editor (plan)
 
-Status: research and planning only. Nothing is built yet. This is a browser-based sample editor and
+Status: step 1 of section 8 (calibration) is built: the calibration ROM, the capture hook, its model and
+a headless test (section 8). The editor itself is not started. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -420,7 +421,7 @@ cannot be measured in the page. js7800 and desktop Stella are listed for compari
 
 | Emulator | How it samples | Mix | Faithful for | Capture tap |
 |---|---|---|---|---|
-| Stellerator (6502.ts) | Point-samples each channel at color clocks 37 and 149; no averaging | 2v/(30+v) | 1 write per line; 2 per line if one lands in each half (values held at about cycles 12 and 50) | A driver on `getPCMChannel().newFrame`, the way `site/js/demos.js` adds drivers; copy each frame at once. `_emulationService.setRateLimit(false)` renders faster than real time *(inferred, untested)* |
+| Stellerator (6502.ts) | Point-samples each channel at color clocks 37 and 149; no averaging | 2v/(30+v) | 1 write per line; 2 per line if one lands in each half: a write on cycle 11 or earlier after WSYNC is heard by the line's first sample, one on cycle 48 or earlier by its second (measured; see below) | A driver on `getPCMChannel().newFrame` (`site/js/tia-capture.js`); copy each frame at once. `_emulationService.setRateLimit(false)` renders faster than real time (tested) |
 | js7800 (ProSystem), not used | `Tia.Process(2)` once per line: only the last AUDV write of a line is heard | linear | 1 write per line, one channel; frame-rate resynthesis | Patch `createScriptProcessor` before init and tee its node into a recorder worklet; real time only |
 | Stella (desktop) | Averages volume per color clock between ticks, 2 samples per line | 2v/(30+v) | Best reference for PWM, though it averages before the mix | Native only; raw stream hook for logging |
 
@@ -439,11 +440,21 @@ cannot be measured in the page. js7800 and desktop Stella are listed for compari
 5. For instant results, switch off the rate limit while capturing, with no audio output, then switch it
    back on for listening.
 
+### RSYNC moves Stellerator's sample points
+
+6502.ts runs the audio clock on its own counter, which starts with the line counter at power-on but is not
+moved by RSYNC; RSYNC sets the line counter to 225. On the console the audio clock is decoded from the line
+counter, so it follows. The usual clear loop at reset stores 0 to every address from $FF down, which writes
+RSYNC ($03 and $43); after it, Stellerator's samples sit at cycles 22 and 61 of a line instead of 11 and 48.
+Players for the editor must not write RSYNC, so the emulator samples where the console would (as
+`calibrate.s` does).
+
 ### Risks
 
 The capture driver, `_driverManager` and `_emulationService.setRateLimit` are private parts of 6502.ts:
-pin the vendored build and keep the hooks in one small module. The faster-than-real-time path is
-inferred from the source and untested, so test it first. Stellerator's idealized clock (15,720 lines per
+pin the vendored build and keep the hooks in one small module (`site/js/tia-capture.js`). The
+faster-than-real-time path works: headless in node (`scripts/stellerator_node.mjs`), 2 s of audio takes
+about 0.3 s. Stellerator's idealized clock (15,720 lines per
 second, not 15,699.76) shifts pitch by about 0.13%: use its rate when validating and the hardware rate
 when exporting.
 
@@ -453,10 +464,16 @@ comparison draws instantly before any emulator runs.
 
 ## 8. Order of work: calibrate first, then widen
 
-1. **Calibration ROM.** AUDC0 = AUDF0 = 0, blank screen, one AUDV write at cycle 3 after WSYNC from a
-   bank-switched nibble stream. Plays test tones, a 0–15 staircase and a 0–30 two-channel staircase.
-   Recording it in Stellerator (and once in desktop Stella, for reference) pins down level tables, the
-   capture tap, alignment and the metrics.
+1. **Calibration ROM.** Done: `src/a26_demos/calibrate.s`, with `site/js/tia-capture.js` (the capture
+   hook), `site/js/tia-calibrate.js` (model and analysis), Record and Measure on the Demos page, and
+   `make test-tia`, which runs it in Stellerator's worker headless in node. AUDC = AUDF = 0; a stream of
+   (AUDV0, AUDV1) pairs in steps of 2 lines (7.85 kHz), written on cycles 2 and 5 after WSYNC; staircases
+   0–15 on each channel and 0–30 on both, a 981 Hz square, one- and two-channel 491 Hz sines, markers, and a
+   clockslide probe of the sample points. The capture matches the model exactly: the levels are
+   2v/(30+v) in single precision, there is no drift, and the sample points are as in section 7. It differs
+   from the first sketch: a 4K run-length stream rather than a bank-switched nibble stream (the player for
+   conversions is step 4), and 2-line steps, which leave room per step for VSYNC and the stream. Not done: a
+   reference recording in desktop Stella.
 2. **Editor shell.** IndexedDB workspaces, file/URL/drop loading, the canvas view with selection, the
    edit list, A/B playback.
 3. **JS converter.** Write-instant resampling, configurable level tables, error diffusion, packing,
@@ -478,8 +495,8 @@ comparison draws instantly before any emulator runs.
 Hardware-only questions (the analog filter, the 7800 audio path, hardware mixing quirks) are set aside:
 with no real console, Stellerator is the reference.
 
-- Whether 6502.ts's sample points sit where its source suggests (about cycles 12 and 50): the
-  calibration ROM will show it.
+- Settled: 6502.ts's sample points sit where its source suggests, for a ROM that never writes RSYNC
+  (section 7).
 
 ## 10. Decisions
 

@@ -1,7 +1,7 @@
 include tools.mk
 include emulatorjs.mk
 
-.PHONY: all build check-tools test-golden test-scripts test-abc \
+.PHONY: all build check-tools test-golden test-scripts test-abc test-tia \
 	build-host build-host-5ch build-a26-lib build-a78-lib build-nes-lib \
 	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs \
 	clean
@@ -69,9 +69,15 @@ test-abc: build-tests
 	$(call require_tool,$(NODE))
 	$(NODE) scripts/run_abc_tests.mjs --binary build/$(HOST_TARGET)/tiamat_test
 
+# the TIA calibration ROM in Stellerator's worker (run headless in node), checked against the model in
+# site/js/tia-calibrate.js
+test-tia: build-a26-demos
+	$(call require_tool,$(NODE))
+	$(NODE) scripts/run_tia_calibrate_tests.mjs --rom build/a26_demos/calibrate_NTSC.a26
+
 # golden-file regression suite against the host tiamat_test binary (2 channels), then the
 # 5-channel programs against the MAX_CHANNELS=5 build
-test-golden: build-tests build-host-5ch test-scripts test-abc
+test-golden: build-tests build-host-5ch test-scripts test-abc test-tia
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output
@@ -86,7 +92,7 @@ SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.ab
 	$(foreach T,1262_green_linnet_to 0625_angels_whisper_jw 1160_up_and_down_again_sf,test/abc/corpus/oneills/$(T).abc) \
 	$(foreach T,00_korobeiniki 07_korobeiniki_2ch 02_entertainer 06_amen_break,test/tmt/example_$(T).tmt)
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
-	$(foreach ROM,tiamat portamento keytest notetest freqsync,build/a26_demos/$(ROM)_NTSC.a26) \
+	$(foreach ROM,tiamat portamento keytest notetest freqsync calibrate,build/a26_demos/$(ROM)_NTSC.a26) \
 	build/nes/enkidu.nes build/nes/inputtest.nes
 
 # EmulatorJS and its FCEUmm cores for the Enkidu page: a release of DChristianson/libretro-fceumm,

@@ -49,6 +49,10 @@
         .press.down { background: var(--accent); color: var(--accent-ink); }
 
         .now-what { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+        #record[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+        .report { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; font-family: var(--font-code); font-size: 12px; line-height: 1.5; background: var(--surface); border: 1px solid var(--border); }
+        .report[hidden], #save-capture[hidden], #measure[hidden], #record[hidden] { display: none; }
+        #save-capture { align-self: flex-start; }
 
         /* program picker */
         .programs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -175,11 +179,15 @@
                 <div class="controls">
                     <button class="btn px press" id="console-reset">Reset</button>
                     <button class="btn px press" id="console-select">Game Select</button>
+                    <button class="btn px" id="record" aria-pressed="false" title="Record the raw TIA audio and save it as a WAV file">Record</button>
+                    <button class="btn px" id="measure" hidden title="Run the calibration at full speed and check its audio">Measure</button>
                     <span id="status" role="status">Preparing emulator…</span>
                     <a class="btn link" id="download" href="roms/tiamat_NTSC.a26" download>Download ROM</a>
                 </div>
 
                 <p class="now-what" id="now-what"></p>
+                <pre class="report" id="report" hidden></pre>
+                <button class="btn link" id="save-capture" hidden>Save the measured audio (WAV)</button>
             </section>
 
             <aside class="pad" id="pad" aria-labelledby="pad-h">
@@ -225,6 +233,8 @@
 
     </main>
 
+    <script src="js/tia-calibrate.js"></script>
+    <script src="js/tia-capture.js"></script>
     <script src="js/demos.js"></script>
 </body>
 </html>

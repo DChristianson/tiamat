@@ -6,6 +6,8 @@ Standalone tools: Python 3.10+, and node for the ABC translator tests. Run every
 | --- | --- | --- | --- |
 | [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
 | [run_abc_tests.mjs](#run_abc_testsmjs) | ABC translator tests | `make test-abc`, CI | Is a test |
+| [run_tia_calibrate_tests.mjs](#run_tia_calibrate_testsmjs) | TIA calibration ROM against its model | `make test-tia`, CI | Is a test |
+| [stellerator_node.mjs](#stellerator_nodemjs) | Runs a 2600 ROM headless in Stellerator, captures its audio | The TIA tests | Through them |
 | [abc_corpus_coverage.mjs](#abc_corpus_coveragemjs) | Chooses ABC test tunes for feature coverage | By hand | None |
 | [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
 | [tiamat_compile_pitch_table.py](#tiamat_compile_pitch_tablepy) | Generate pitch tables | Hand | Yes |
@@ -61,6 +63,26 @@ the translator's TIAMAT evaluator against the playback log in each `test/golden/
 `--only GLOB` matches test names such as `spec/4.09a_endings`, `tmt2abc/example_00_korobeiniki` or
 `evaluator/test_01_alternator__000_multiply_with_alternator_in_subcycle` (`*` is the only wildcard).
 `--update` rewrites the text goldens of failing cases; the other checks still have to pass.
+
+## run_tia_calibrate_tests.mjs
+
+Tests the calibration ROM for the TIA sample editor (`src/a26_demos/calibrate.s`) and its model and
+analysis, `site/js/tia-calibrate.js`. It reads the stream out of the ROM, checks the analysis on synthetic
+captures (other sample points, a linear mix, one bad sample, a short capture), then runs the ROM in
+Stellerator with `stellerator_node.mjs` on both CPU models and requires the capture to match the model
+exactly, with Stellerator's sample points (writes on cycles 11 and 48 or earlier are heard). `--wav` saves
+the capture as a 32-bit float WAV.
+
+    make test-tia
+    node scripts/run_tia_calibrate_tests.mjs --rom build/a26_demos/calibrate_NTSC.a26 --wav /tmp/calibrate.wav
+
+## stellerator_node.mjs
+
+A module, not a command: `captureAudio({ rom, samples, tvMode, cpu })` loads `js/stellerator.js`, the
+vendored 6502.ts emulation worker, into a node `vm` context that stands in for a web worker, drives it with
+the worker's RPC messages (worker-rpc's protocol; names from 6502.ts's `worker/messages.ts`), turns the rate
+limit off and collects the raw PCM frames, as the page gets them from `getPCMChannel()`. The config is the
+one `Stellerator.run()` builds. About 0.3 s for 2 s of audio.
 
 ## check_pitch_tables.py
 

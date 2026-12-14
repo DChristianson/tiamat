@@ -29,7 +29,8 @@ make build-a26-demos  # 2600 demo/test .a26 ROMs (dasm and ca65) for NTSC/PAL60
 make build-tests      # builds and runs the C unit tests
 make test-scripts     # Python script tests + pitch table check
 make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
-make test-golden      # host build + unit tests + test-scripts + test-abc + golden-file regression suites (2 and 5 channels)
+make test-tia         # TIA calibration ROM in Stellerator's worker (node, headless) against its model
+make test-golden      # host build + unit tests + test-scripts + test-abc + test-tia + golden-file regression suites (2 and 5 channels)
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -66,7 +67,7 @@ the CI workflow.
   the `atari7800` and `nes` runtime libraries built (`make check-tools` checks for both).
 - `dasm` (`DASM`), 2.20.x.
 - `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
-- `node` (`NODE`), 20 or newer, for `make test-abc`. The translator and its tests use no npm packages.
+- `node` (`NODE`), 20 or newer, for `make test-abc` and `make test-tia`. The translator and its tests use no npm packages.
 - `curl`, `unzip`, `shasum` (`CURL`/`UNZIP`/`SHASUM`), for `make site`'s download of the pinned EmulatorJS
   bundle (`emulatorjs.mk`). Emscripten is not needed here: the fork's CI builds the cores.
 
@@ -138,6 +139,15 @@ translated to ABC (`test/abc/tmt2abc/`); and the JS evaluator against the playba
 in `test/golden/` (exceptions with reasons in `test/abc/evaluator_skip.txt`). It takes `--only GLOB`
 and `--update` like the golden runner; review the diff of regenerated goldens the same way.
 
+### TIA calibration tests
+
+`make test-tia` runs `scripts/run_tia_calibrate_tests.mjs`: the calibration ROM (`src/a26_demos/calibrate.s`)
+in Stellerator's own emulation worker, `js/stellerator.js`, loaded headless into a node `vm` by
+`scripts/stellerator_node.mjs` (it speaks the worker's RPC messages and turns the rate limit off). The raw TIA
+capture must match the model in `site/js/tia-calibrate.js` sample for sample, on both CPU models, and the
+analysis is also checked on synthetic captures. A mismatch means the ROM, the model or the vendored emulator
+changed.
+
 ## Architecture
 
 ### Compiler/runtime core (`src/c/`)
@@ -172,9 +182,12 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
   `tiamat.cfg`. Links against `libtiamat.a` built with `TARGET=a78_6502`.
 - `src/a26_demos/` — standalone 2600 demos/test ROMs independent of the C library: `tiamat.asm`
   (the original 2600 player) and `keytest.asm` (controller tester) are assembled with `dasm`;
-  `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker) and `freqsync.s`
-  (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) are
-  ca65/ld65 builds linked with this directory's copies of the 7800 audio driver/interrupt.
+  `notetest.s`, `portamento.s` (AUDF sweep with a hex scale and pitch marker), `freqsync.s`
+  (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) and
+  `calibrate.s` (the sample editor's calibration ROM: a stream of AUDV pairs in 2-line steps, with a
+  `TIACAL` header the page and tests read, and a clockslide probe of the audio sample points; it must
+  not write RSYNC, which in 6502.ts shifts the sample points) are ca65/ld65 builds, some linked with
+  this directory's copies of the 7800 audio driver/interrupt.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
   channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,
   8 KB CHR, 8 KB battery-backed PRG-RAM at `$6000`) built with cc65's `nes` target against
@@ -213,7 +226,8 @@ and `--update` like the golden runner; review the diff of regenerated goldens th
 
 ### Supporting scripts (`scripts/`)
 
-`scripts/README.md` describes each script. `run_tmt_golden_tests.py`, `run_abc_tests.mjs` (node) and
+`scripts/README.md` describes each script. `run_tmt_golden_tests.py`, `run_abc_tests.mjs` (node),
+`run_tia_calibrate_tests.mjs` (node, with `stellerator_node.mjs`) and
 `check_pitch_tables.py` (checks
 the pitch tables pasted into the audio drivers against `assets/tunings.json`) run as part of the test
 targets; `tiamat_compile_pitch_table.py`, `parse_furnace.py` and `spritify.py` are run by hand.
@@ -224,7 +238,9 @@ one-off tools kept for reference; nothing depends on them.
 
 Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
 with the macro tank), `tools.html` (the Tools page; its one section is the ABC translator), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
-holds the program list, `?rom=<name>` deep-links), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
+holds the program list, `?rom=<name>` deep-links; its Record button saves any ROM's raw TIA audio as a WAV, and
+Measure runs the calibration ROM fast and checks it, through `site/js/tia-capture.js`, which keeps the private
+6502.ts hooks for that in one place, and `site/js/tia-calibrate.js`, the node-testable model), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
 `site/js/theme.js` (six themes, saved in localStorage); the Enkidu page (`<html data-theme-set="enkidu">`) has its
 own three instead, Cartridge, Multicart and Manual from the Enkidu design canvas, saved apart: `theme.js` sets their
 variables and `data-ek` on `<html>`, on which `site/css/enkidu.css` keys the header (an ENKIDU wordmark per theme),

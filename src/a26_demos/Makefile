@@ -13,7 +13,7 @@ include ../../tools.mk
 # ca65 ROMs, linked with the 2600 copies of the a78 audio driver and interrupt handler.
 # These copies diverge from src/a78 on purpose (demo/test variants); don't sync them.
 OBJDIR = $(ROMDIR)/obj
-CA65_ASMS = notetest portamento freqsync
+CA65_ASMS = notetest portamento freqsync calibrate
 CA65_ROMS = $(foreach ASM,$(CA65_ASMS),$(foreach SYSTEM,$(SYSTEMS),$(ASM)_$(SYSTEM).a26))
 notetest_OBJS = $(OBJDIR)/audio_driver.o $(OBJDIR)/audio_interrupt.o
 portamento_OBJS = $(OBJDIR)/audio_interrupt.o
