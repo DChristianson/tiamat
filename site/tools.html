@@ -297,6 +297,7 @@
                     <div class="se-legend">
                         <label><input type="checkbox" id="se-show-a" checked> <span class="swatch a"></span>Source (A)</label>
                         <label><input type="checkbox" id="se-show-b" checked> <span class="swatch b"></span>TIA (B)</label>
+                        <label id="se-show-c-label" hidden><input type="checkbox" id="se-show-c" checked> <span class="swatch c"></span>Stellerator (C)</label>
                         <label><input type="checkbox" id="se-show-d"> <span class="swatch d"></span>Difference</label>
                     </div>
                     <div class="se-zoom">
@@ -400,6 +401,34 @@
                 </section>
             </div>
 
+            <section class="se-panel" aria-labelledby="se-emu-h">
+                <h3 id="se-emu-h">STELLERATOR <span class="count" id="se-emu-status"></span></h3>
+                <div class="se-emu">
+                    <canvas id="se-emu-canvas" aria-label="Stellerator's screen: the player draws nothing"></canvas>
+                    <div class="se-emu-side">
+                        <div class="se-tools">
+                            <label class="se-field">Cart
+                                <select class="select" id="se-cart">
+                                    <option value="auto">Smallest that fits</option>
+                                    <option value="4K">4K</option>
+                                    <option value="F8">F8, 8K</option>
+                                    <option value="F6">F6, 16K</option>
+                                </select>
+                            </label>
+                            <span class="se-cart-fit" id="se-cart-fit"></span>
+                        </div>
+                        <div class="se-tools">
+                            <button class="btn primary px" id="se-check" title="Run the conversion in the player ROM in Stellerator, faster than real time, and compare what it plays with B">Check in Stellerator</button>
+                            <button class="btn" id="se-listen" title="Play the player ROM in Stellerator, looping, with sound">Listen</button>
+                            <button class="btn ghost" id="se-emu-stop">Stop</button>
+                            <button class="btn link" id="se-dl-rom" title="The player ROM with this conversion, to run in any 2600 emulator or on a cart">ROM .a26</button>
+                            <button class="btn link" id="se-dl-capture" title="Stellerator's raw capture: two samples a line, 32-bit float">Capture .wav</button>
+                        </div>
+                        <pre class="se-report" id="se-report"></pre>
+                    </div>
+                </div>
+            </section>
+
             <section class="se-panel" aria-labelledby="se-kept-h">
                 <h3 id="se-kept-h">KEPT CONVERSIONS <span class="count" id="se-kept-count"></span></h3>
                 <div class="se-cards" id="se-cards"></div>
@@ -421,6 +450,7 @@
     <script src="js/tiamat-abc.js"></script>
     <script src="js/translate.js"></script>
     <script src="js/tia-sample.js"></script>
+    <script src="js/tia-capture.js"></script>
     <script src="js/sample-editor.js"></script>
 </body>
 </html>

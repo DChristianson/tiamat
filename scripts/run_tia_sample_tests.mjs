@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tests for the TIA sample converter (site/js/tia-sample.js).
 //
-//   node scripts/run_tia_sample_tests.mjs [--only GLOB] [--update]
+//   node scripts/run_tia_sample_tests.mjs [--player build/a26_demos/samplay_NTSC.a26] [--only GLOB] [--update]
 //
 // 1. Properties: WAV reading and writing, the resampler's passband, stopband and DC, packing, the
 //    level tables (against the calibration model, site/js/tia-calibrate.js), quantization, the
@@ -11,6 +11,12 @@
 //    compared with test/tia_sample/<case>.json. --update rewrites the goldens of failing cases:
 //    check that the change in the metrics explains itself, and bump TiaSample.VERSION when the
 //    bytes change.
+// 3. The round trip: conversions built into the player ROM (src/a26_demos/samplay.s, --player) and run in
+//    Stellerator's worker headless (stellerator_node.mjs): every kernel and cart must play exactly what
+//    render() predicts. The stress runs use frames of 1 to 3 pairs of lines (with 1, every A line takes
+//    the frame's slow path), so it meets every other slow path of the player (page and bank changes, a
+//    partial match of the end): a line that runs past 76 cycles shifts the rest of the capture by a line. Skipped, with a warning,
+//    when the player ROM is not built.
 //
 // Exit status is nonzero on any failure.
 
@@ -19,6 +25,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { captureAudio } from './stellerator_node.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,9 +33,10 @@ const S = require(path.join(ROOT, 'site/js/tia-sample.js'));
 const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
-const args = { only: null, update: false };
+const args = { only: null, update: false, player: path.join(ROOT, 'build/a26_demos/samplay_NTSC.a26') };
 for (let i = 2; i < process.argv.length; i++) {
     if (process.argv[i] === '--only') args.only = process.argv[++i];
+    else if (process.argv[i] === '--player') args.player = process.argv[++i];
     else if (process.argv[i] === '--update') args.update = true;
     else { console.error('unknown argument ' + process.argv[i]); process.exit(2); }
 }
@@ -259,6 +267,102 @@ function wavBytes(format, channels, bits, frames, rate, extra) {
     let threw = false;
     try { S.convert(src, { lines: 3 }); } catch (e) { threw = true; }
     check('convert: rejects bad params', threw);
+}
+
+// ------------------------------------------------------------------ comparing with the source
+
+{
+    const src = sine(22050, 0.5, 1000, 0.8);
+    for (const params of [{ lines: 2 }, { lines: 1, channels: 2 }]) {
+        const conv = S.convert(src, params);
+        const r = S.compareToSource(S.preview(conv), src, conv);
+        check('compare: tracks the band SNR, ' + JSON.stringify(params), Math.abs(r.snr - conv.metrics.bandSnr) < 2 &&
+            Math.abs(r.gain - 1) < 0.03, r.snr.toFixed(2) + ' vs ' + conv.metrics.bandSnr.toFixed(2) + ' dB, gain ' + r.gain.toFixed(3));
+    }
+}
+
+// ------------------------------------------------------------------ the player ROM
+
+const player = fs.existsSync(args.player) ? new Uint8Array(fs.readFileSync(args.player)) : null;
+if (!player) console.log('WARN ' + path.relative(ROOT, args.player) + ' is missing (make build-a26-demos): skipping the player tests');
+
+if (player) {
+    const info = S.parsePlayer(player);
+    check('player: header', info.dataStart === 0 && info.perBank === 3328 && info.lead === 60 && info.marker === 4 &&
+        info.gap === 60, JSON.stringify(info));
+    const conv = S.convert(sine(22050, 0.3, 440, 0.8), { lines: 2 });
+    const b = S.buildRom(conv, player);
+    const f = info.fields;
+    check('player: build 4K', b.cart === '4K' && b.rom.length === 4096 && b.kernel === 'KNN' && b.data === conv.bytes.length &&
+        b.rom[f.kernel] === 3 && b.rom[f.units] === 1 && b.rom[f.frameUnits] === 131 && b.rom[f.flags] === 1 &&
+        b.rom[f.endBank] === 0 && b.rom[f.endHi] === 0xf0 + (b.data >> 8) && b.rom[f.endLo] === (b.data & 255) &&
+        b.rom.subarray(0, b.data).every((v, i) => v === conv.bytes[i]));
+    const two = S.convert(noise(15720, 0.4, 0.5), { lines: 1, channels: 2 });
+    const b8 = S.buildRom(two, player, { loop: true, marker: false });
+    check('player: build F8, padded even, every bank the same player', b8.cart === 'F8' && b8.rom.length === 8192 &&
+        b8.data === two.bytes.length + (two.bytes.length % 2) && b8.data % 2 === 0 && b8.rom[4096 + f.hotspot] === 0xf8 &&
+        b8.rom[f.flags] === 2 && b8.rom[4096 + f.endBank] === 1 &&
+        b8.rom.subarray(info.dataEnd, 4096).every((v, i) => v === b8.rom[4096 + info.dataEnd + i]) &&
+        b8.rom[4096] === two.bytes[3328], 'data ' + b8.data);
+    let threw = '';
+    try { S.buildRom(S.convert(noise(31440, 1, 0.5), { lines: 1, channels: 2 }), player); } catch (e) { threw = e.message; }
+    check('player: too big for F6', /more than an F6/.test(threw), threw);
+    threw = '';
+    try { S.buildRom(S.convert(sine(22050, 0.05, 440, 0.8), { lines: 0.5 }), player); } catch (e) { threw = e.message; }
+    check('player: no kernel for two writes a line', /no kernel/.test(threw), threw);
+    threw = '';
+    try { S.buildRom(conv, player, { cart: '4K' }); S.buildRom(two, player, { cart: '4K' }); } catch (e) { threw = e.message; }
+    check('player: a cart too small', /4K cart holds/.test(threw), threw);
+}
+
+async function roundTrip(name, source, params, options) {
+    if (!player || !selected('stellerator: ' + name)) return;
+    const conv = S.convert(source, params);
+    const built = S.buildRom(conv, player, options);
+    const cap = await captureAudio({ rom: built.rom, samples: S.captureLength(conv, built), cartridgeType: built.cartridgeType,
+        tvMode: params.tv || 'ntsc', cpu: (options && options.cpu) || 'cycle' });
+    const r = S.analyzeCapture(cap.samples, conv, built);
+    check('stellerator: ' + name, r.ok, built.cart + ' ' + built.kernel + '\n     ' + r.report.join('\n     '));
+    return { conv, built, cap, r };
+}
+
+if (player) {
+    const sweep = (sec) => chirp(44100, sec, 100, 5000, 0.8);
+    await roundTrip('K1N, 1 line, nibbles, 4K', sweep(0.3), { lines: 1 });
+    await roundTrip('K1B, 1 line, two channels, F8', sweep(0.3), { lines: 1, channels: 2 });
+    await roundTrip('KNN, 2 lines, nibbles, F6 across all banks', chirp(44100, 3.3, 100, 3000, 0.8), { lines: 2 });
+    await roundTrip('KNB, 4 lines, bytes', sweep(0.5), { lines: 4, packing: 'byte' });
+    await roundTrip('KNB, 8 lines, two channels', sweep(0.5), { lines: 8, channels: 2 });
+    await roundTrip('PAL, 2 lines, odd length', sine(22050, 0.2501, 440, 0.8), { lines: 2, tv: 'pal' });
+    await roundTrip('instruction CPU', sweep(0.3), { lines: 1, channels: 2 }, { cpu: 'instruction' });
+    // short frames: the frame's slow path meets the others
+    for (const params of [{ lines: 1 }, { lines: 1, channels: 2 }, { lines: 2 }, { lines: 2, packing: 'byte' }, { lines: 8, channels: 2 }]) {
+        const bytes = params.channels === 2 || params.packing === 'byte';
+        // 1-pair frames take the frame's slow path on every A line, so it meets all the others
+        for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 256]]) {
+            const writes = (3328 + 512 + extra) * (bytes ? 1 : 2) + (extra % 2);
+            await roundTrip('stress ' + JSON.stringify(params) + ', ' + fu + '-pair frames, +' + extra,
+                { rate: 15720 / params.lines, data: noise(15720 / params.lines, writes / (15720 / params.lines), 0.9).data },
+                Object.assign({ filter: false }, params), { cart: 'F6', frameUnits: fu });
+        }
+    }
+    // looping: the sample comes round again, after its silence
+    const looped = S.convert(sine(22050, 0.1, 440, 0.8), { lines: 2 });
+    const lb = S.buildRom(looped, player, { loop: true });
+    if (selected('stellerator: loop')) {
+        const once = S.render(looped).data;
+        const cap = await captureAudio({ rom: lb.rom, samples: S.captureLength(looped, lb) * 2, cartridgeType: lb.cartridgeType });
+        const first = S.analyzeCapture(cap.samples, looped, lb, { after: 0 });
+        let again = -1;
+        for (let at = first.start + once.length; at < cap.samples.length - once.length && again < 0; at++) {
+            let k = 0;
+            while (k < once.length && cap.samples[at + k] === once[k]) k++;
+            if (k === once.length) again = at;
+        }
+        const gapSamples = again - first.start - once.length;
+        check('stellerator: loop', first.mismatches === 0 && again > 0 && gapSamples >= 4 * 60 && gapSamples < 4 * 64,
+            'again at ' + again + ', ' + gapSamples + ' samples after the end');
+    }
 }
 
 // ------------------------------------------------------------------ goldens

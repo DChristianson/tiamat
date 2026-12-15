@@ -22,7 +22,7 @@ export const DEFAULT_WORKER = path.join(ROOT, 'js/stellerator.js');
 const TV_MODE = { ntsc: 0, pal: 1, secam: 2 };
 const CPU_TYPE = { cycle: 0, instruction: 1 }; // stateMachine, batchedAccess
 
-export async function captureAudio({ rom, samples, tvMode = 'ntsc', cpu = 'cycle', worker = DEFAULT_WORKER,
+export async function captureAudio({ rom, samples, tvMode = 'ntsc', cpu = 'cycle', cartridgeType, worker = DEFAULT_WORKER,
     timeoutMs = 60000 }) {
     const pending = new Map();
     const signals = {};
@@ -80,7 +80,9 @@ export async function captureAudio({ rom, samples, tvMode = 'ntsc', cpu = 'cycle
         tvMode: TV_MODE[tvMode], enableAudio: true, randomSeed: -1, emulatePaddles: true, frameStart: -1,
         pcmAudio: true, cpuType: CPU_TYPE[cpu], controllerPort0: 0, controllerPort1: 0
     };
-    const started = await rpc('emulation/start', { buffer: Array.from(rom), config });
+    // cartridgeType is one of 6502.ts's CartridgeType names ('vanilla_4k', 'bankswitch_8k_F8', ...); left
+    // out, the emulator detects it from the ROM
+    const started = await rpc('emulation/start', { buffer: Array.from(rom), config, cartridgeType });
     if (started !== 'paused') throw new Error('the emulator did not start (state ' + started + ')');
     const { sampleRate } = await rpc('audio/pcm/getParameters/0');
     await rpc('emulation/setRateLimit', false);

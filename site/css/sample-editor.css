@@ -31,6 +31,7 @@
 .swatch { display: inline-block; width: 14px; height: 4px; }
 .swatch.a { background: var(--accent); }
 .swatch.b { background: var(--alt); }
+.swatch.c { background: var(--ink); }
 .swatch.d { background: var(--muted); }
 .se-zoom { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .se-zoom .iconbtn { font-size: 18px; }
@@ -74,6 +75,17 @@
 .se-bar .fill { display: block; height: 8px; background: var(--accent); }
 .se-bar.over { color: var(--alt-text); }
 .se-bar.over .fill { background: var(--alt); }
+
+/* Stellerator */
+.se-emu { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 14px; }
+#se-emu-canvas { width: 240px; height: 180px; background: #000; flex: none; }
+.se-emu-side { flex: 1 1 360px; min-width: 0; }
+.se-emu-side .se-tools { padding: 0; }
+.se-cart-fit { font-family: var(--font-code); font-size: 12px; color: var(--muted); }
+.se-cart-fit.over { color: var(--alt-text); }
+.se-report { margin: 4px 0 0; min-height: 3.2em; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); font-family: var(--font-code); font-size: 12px; line-height: 1.5; white-space: pre-wrap; color: var(--ink); }
+.se-report.ok { border-color: var(--accent); }
+.se-report.bad { border-color: var(--alt); }
 
 /* kept conversions */
 .se-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 0 14px; }
