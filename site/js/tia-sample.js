@@ -66,7 +66,11 @@
         headroom: 0,            // dB below full table when gain is fit
         // none | diffuse (1st-order error feedback) | shape2 (2nd order). Feedback moves the error up
         // toward half the write rate, which helps only at 1 line a write or faster
-        dither: 'none'
+        dither: 'none',
+        // raise the highs before quantizing by what holding each value takes off them (sinc(f / fs), -3.2 dB
+        // at 0.45 of the write rate): flat after an ideal hold, as in Stellerator. Off by default: the console's
+        // own output stage filters the highs too, by an amount not measured. Ignored with filter off.
+        boost: false
     };
 
     // ------------------------------------------------------------------ levels
@@ -411,6 +415,70 @@
         return { times: t, rate: perSecond, lineRate: lineRate };
     }
 
+    // ------------------------------------------------------------------ the boost for the hold
+
+    var BOOST_TAPS = 6;             // a side: 13 taps in all
+    var BOOST_GRID = 200;
+
+    // A symmetric FIR, h[0] and h[1..M] (h[-k] = h[k]), whose response h[0] + 2 sum h[k] cos(k w) fits
+    // 1 / sinc(f) from f = 0 to `edge` (in cycles a write, at most 0.5) by least squares.
+    function boostFilter(edge) {
+        var m = BOOST_TAPS + 1, i, j, k;
+        var a = [], b = new Float64Array(m);
+        for (i = 0; i < m; i++) a.push(new Float64Array(m));
+        for (var g = 0; g <= BOOST_GRID; g++) {
+            var f = edge * g / BOOST_GRID;
+            var target = f === 0 ? 1 : Math.PI * f / Math.sin(Math.PI * f);
+            var basis = new Float64Array(m);
+            basis[0] = 1;
+            for (k = 1; k < m; k++) basis[k] = 2 * Math.cos(2 * Math.PI * f * k);
+            for (i = 0; i < m; i++) {
+                b[i] += basis[i] * target;
+                for (j = 0; j < m; j++) a[i][j] += basis[i] * basis[j];
+            }
+        }
+        // Gaussian elimination with partial pivoting
+        for (i = 0; i < m; i++) {
+            var pivot = i;
+            for (j = i + 1; j < m; j++) if (Math.abs(a[j][i]) > Math.abs(a[pivot][i])) pivot = j;
+            var row = a[i]; a[i] = a[pivot]; a[pivot] = row;
+            var t = b[i]; b[i] = b[pivot]; b[pivot] = t;
+            for (j = i + 1; j < m; j++) {
+                var factor = a[j][i] / a[i][i];
+                for (k = i; k < m; k++) a[j][k] -= factor * a[i][k];
+                b[j] -= factor * b[i];
+            }
+        }
+        var h = new Float64Array(m);
+        for (i = m - 1; i >= 0; i--) {
+            var sum = b[i];
+            for (k = i + 1; k < m; k++) sum -= a[i][k] * h[k];
+            h[i] = sum / a[i][i];
+        }
+        return h;
+    }
+
+    // its gain at f (cycles a write)
+    function boostResponse(h, f) {
+        var r = h[0];
+        for (var k = 1; k < h.length; k++) r += 2 * h[k] * Math.cos(2 * Math.PI * f * k);
+        return r;
+    }
+
+    // x filtered by h; outside x counts as silence
+    function applyBoost(x, h) {
+        var n = x.length, out = new Float32Array(n), m = h.length - 1;
+        for (var i = 0; i < n; i++) {
+            var acc = h[0] * x[i];
+            for (var k = 1; k <= m; k++) {
+                if (i - k >= 0) acc += h[k] * x[i - k];
+                if (i + k < n) acc += h[k] * x[i + k];
+            }
+            out[i] = acc;
+        }
+        return out;
+    }
+
     function nearest(table, u) {
         var lo = 0, hi = table.length - 1;
         while (hi - lo > 1) {
@@ -466,6 +534,7 @@
         var seconds = data.length / source.rate;
         var w = writeTimes(p, seconds);
         var x = resampleAt(data, source.rate, w.times, { filter: p.filter, cutoff: p.cutoff * w.rate });
+        if (p.boost && p.filter) x = applyBoost(x, boostFilter(Math.min(0.5, p.cutoff)));
 
         var table = levels(p.channels, p.table);
         var lo = table[0], hi = table[table.length - 1];
@@ -778,11 +847,12 @@
 
     // How close a playback (trace: { rate, data } from the conversion's first write, at the source's scale,
     // as preview() or a mapped capture) is to the source, as heard: both low-passed to options.band (default
-    // 4 kHz, or 0.45 of the write rate if lower), the source delayed as the hold delays it, and
+    // 4 kHz, or 0.4 of the write rate if lower, below the converter's anti-alias roll-off, which would
+    // otherwise filter the playback twice and the source once), the source delayed as the hold delays it, and
     // the gain fitted by least squares. Returns { snr, band, gain }.
     function compareToSource(trace, source, conv, options) {
         options = options || {};
-        var band = options.band || Math.min(4000, conv.rate * 0.45);
+        var band = options.band || Math.min(4000, conv.rate * 0.4);
         // a write's value is held for the trace's samples from i to i + P - 1: their mean is (P - 1) / 2 on
         var delay = 0.5 / conv.rate - 0.5 / trace.rate;
         var n = trace.data.length;
@@ -827,6 +897,8 @@
         pack: pack,
         unpack: unpack,
         asmInclude: asmInclude,
+        boostFilter: boostFilter,
+        boostResponse: boostResponse,
         CARTS: CARTS,
         parsePlayer: parsePlayer,
         playerMode: playerMode,

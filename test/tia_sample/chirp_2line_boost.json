@@ -1,0 +1,31 @@
+{
+  "version": "1",
+  "params": {
+    "tv": "ntsc",
+    "clock": "stellerator",
+    "lines": 2,
+    "channels": 1,
+    "packing": "nibble",
+    "table": "mix",
+    "filter": true,
+    "cutoff": 0.45,
+    "drive": 0,
+    "gain": "fit",
+    "headroom": 0,
+    "dither": "none",
+    "boost": true
+  },
+  "writes": 1965,
+  "rate": 7860,
+  "bytes": 983,
+  "seconds": 0.25,
+  "clipped": 0,
+  "levels": [
+    0,
+    15
+  ],
+  "snr": 22.847,
+  "bandSnr": 23.394,
+  "sha256": "64b1c87a2e6e1b3a2229e8d1cf8af1e28f4f5505c7fd9df630632646a92e9c12",
+  "head": "667788a9bacbccdcddccbcab897756442322111122325476"
+}

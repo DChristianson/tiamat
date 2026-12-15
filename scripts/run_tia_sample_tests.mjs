@@ -269,6 +269,37 @@ function wavBytes(format, channels, bits, frames, rate, extra) {
     check('convert: rejects bad params', threw);
 }
 
+// ------------------------------------------------------------------ the boost for the hold
+
+{
+    const h = S.boostFilter(0.45);
+    let worst = 0;
+    for (let f = 0; f <= 0.45; f += 0.005) {
+        const target = f ? Math.PI * f / Math.sin(Math.PI * f) : 1;
+        worst = Math.max(worst, Math.abs(db(S.boostResponse(h, f) / target)));
+    }
+    check('boost: the filter is 1/sinc to the cutoff', h.length === 7 && worst < 0.1, 'worst ' + worst.toFixed(3) + ' dB');
+    // a tone's level after the hold, from preview(), with a fixed gain
+    const level = (f, boost) => {
+        const conv = S.convert(sine(44100, 0.5, f, 0.5), { lines: 2, gain: 0, boost });
+        const pv = S.preview(conv);
+        return db(amplitude(pv.data, pv.rate, f, 2000, pv.data.length - 2000) / 0.5);
+    };
+    const hi = 0.38 * 7860;
+    check('boost: a tone at 0.38 of the write rate keeps its level', Math.abs(level(hi, true)) < 0.3 && level(hi, false) < -1.5,
+        level(hi, true).toFixed(2) + ' dB with, ' + level(hi, false).toFixed(2) + ' dB without');
+    check('boost: low tones unchanged', Math.abs(level(200, true)) < 0.1 && Math.abs(level(200, false)) < 0.1);
+    const src = chirp(44100, 0.5, 100, 5000, 0.8);
+    const plain = S.convert(src, { lines: 2 }), boosted = S.convert(src, { lines: 2, boost: true });
+    const a = S.compareToSource(S.preview(plain), src, plain), b = S.compareToSource(S.preview(boosted), src, boosted);
+    check('boost: a sweep is closer to its source', b.snr > a.snr + 2 && Math.abs(b.gain - 1) < 0.02,
+        b.snr.toFixed(2) + ' vs ' + a.snr.toFixed(2) + ' dB, gain ' + b.gain.toFixed(3) + ' vs ' + a.gain.toFixed(3));
+    const raw = S.convert(src, { lines: 2, boost: true, filter: false, dither: 'none' });
+    const raw0 = S.convert(src, { lines: 2, filter: false, dither: 'none' });
+    check('boost: ignored when the filter is off', Buffer.from(raw.bytes).equals(Buffer.from(raw0.bytes)));
+    check('boost: off by default', S.convert(src, { lines: 2 }).params.boost === false);
+}
+
 // ------------------------------------------------------------------ comparing with the source
 
 {
@@ -335,6 +366,7 @@ if (player) {
     await roundTrip('KNB, 8 lines, two channels', sweep(0.5), { lines: 8, channels: 2 });
     await roundTrip('PAL, 2 lines, odd length', sine(22050, 0.2501, 440, 0.8), { lines: 2, tv: 'pal' });
     await roundTrip('instruction CPU', sweep(0.3), { lines: 1, channels: 2 }, { cpu: 'instruction' });
+    await roundTrip('boost, 2 lines', sweep(0.3), { lines: 2, boost: true });
     // short frames: the frame's slow path meets the others
     for (const params of [{ lines: 1 }, { lines: 1, channels: 2 }, { lines: 2 }, { lines: 2, packing: 'byte' }, { lines: 8, channels: 2 }]) {
         const bytes = params.channels === 2 || params.packing === 'byte';
@@ -371,6 +403,7 @@ const CASES = [
     { name: 'sine440_2line', source: () => sine(22050, 0.25, 440, 0.8), params: { lines: 2 } },
     { name: 'sine440_1line_2ch', source: () => sine(22050, 0.25, 440, 0.8), params: { lines: 1, channels: 2 } },
     { name: 'chirp_1line_shape2', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 1, dither: 'shape2' } },
+    { name: 'chirp_2line_boost', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 2, boost: true } },
     { name: 'chirp_2line_bitcrush', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 2, filter: false, dither: 'none' } },
     { name: 'noise_4line_2ch_linear_drive', source: () => noise(16000, 0.1, 0.5), params: { lines: 4, channels: 2, table: 'linear', drive: 6 } },
     { name: 'sine1k_halfline_2ch_pal_hw', source: () => sine(48000, 0.1, 1000, 0.5), params: { lines: 0.5, channels: 2, tv: 'pal', clock: 'hardware' } },

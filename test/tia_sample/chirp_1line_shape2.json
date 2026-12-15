@@ -12,7 +12,8 @@
     "drive": 0,
     "gain": "fit",
     "headroom": 0,
-    "dither": "shape2"
+    "dither": "shape2",
+    "boost": false
   },
   "writes": 3930,
   "rate": 15720,

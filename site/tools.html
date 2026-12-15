@@ -389,6 +389,7 @@
                         <label><span id="se-gain-label">Headroom, dB</span> <input class="se-input" data-param="gainDb" type="number" step="0.5" value="0"></label>
                         <label>Drive (soft clip), dB <input class="se-input" data-param="drive" type="number" min="0" max="30" step="1" value="0"></label>
                         <label class="se-check"><input type="checkbox" data-param="filter" checked> Anti-alias filter</label>
+                        <label class="se-check" title="Holding each value until the next write softens the highs: by 0.9 dB at a quarter of the write rate and 3.2 dB at the filter's cutoff. This raises them first, so what Stellerator plays comes out flat. Off by default: a console's own output stage filters the highs as well, by an amount not yet measured."><input type="checkbox" data-param="boost"> Boost highs for the hold</label>
                     </div>
                     <dl class="se-metrics" id="se-metrics"></dl>
                     <div class="se-rom" id="se-rom"></div>

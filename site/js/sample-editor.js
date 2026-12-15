@@ -31,7 +31,7 @@
 
     var UI_DEFAULTS = {
         lines: 2, channels: 1, tv: 'ntsc', clock: 'stellerator', table: 'mix', packing: 'nibble',
-        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true
+        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false
     };
 
     var canvas = $('se-canvas');
@@ -462,12 +462,15 @@
         packing.disabled = ui.channels === 2;
         packing.closest('label').classList.toggle('disabled', ui.channels === 2);
         $('se-gain-label').textContent = ui.gainMode === 'fit' ? 'Headroom, dB' : 'Gain, dB';
+        var boost = document.querySelector('#se-params [data-param="boost"]');
+        boost.disabled = !ui.filter;
+        boost.closest('label').classList.toggle('disabled', !ui.filter);
     }
 
     function converterParams(ui) {
         return {
             tv: ui.tv, clock: ui.clock, lines: ui.lines, channels: ui.channels, packing: ui.packing,
-            table: ui.table, filter: ui.filter, drive: Math.max(0, ui.drive), dither: ui.dither,
+            table: ui.table, filter: ui.filter, boost: !!ui.boost, drive: Math.max(0, ui.drive), dither: ui.dither,
             gain: ui.gainMode === 'fit' ? 'fit' : ui.gainDb,
             headroom: ui.gainMode === 'fit' ? Math.max(0, ui.gainDb) : 0
         };
@@ -709,7 +712,7 @@
         var p = c.params;
         return hz(c.rate) + ', ' + (p.channels === 2 ? 'two channels' : 'one channel') +
             (p.dither !== 'none' ? ', ' + (p.dither === 'shape2' ? '2nd-order' : '1st-order') + ' feedback' : '') +
-            (p.filter ? '' : ', unfiltered');
+            (p.filter ? (p.boost ? ', highs boosted' : '') : ', unfiltered');
     }
 
     function sameAsCurrent(c) {

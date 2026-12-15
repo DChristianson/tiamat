@@ -505,7 +505,11 @@ comparison draws instantly before any emulator runs.
    - **Error feedback:** first or second order.
    - **Metrics:** SNR over the whole band and below 4 kHz, clipping, levels used, and ROM use.
    - **Version:** every conversion records the converter version.
-   - **Not done:** the zero-order-hold droop pre-emphasis.
+   - **Boost for the hold:** `boost`, off by default, is a 13-tap filter fitted to 1/sinc(f/fs), within
+     0.1 dB up to the cutoff. It raises the highs before quantizing by what the hold takes off them, so
+     what Stellerator plays is flat. A tone at 0.38 of the write rate loses 2.0 dB without it and is
+     within 0.2 dB with it. It is off by default because a console's own output stage filters the highs
+     too, by an amount not yet measured.
 
    Error feedback only pays when the write rate is well above the band you listen to. On a 440 Hz sine,
    first-order feedback raises the SNR below 4 kHz:
@@ -543,9 +547,11 @@ comparison draws instantly before any emulator runs.
    - **Comparing with the source needs the hold's delay.** A sample-by-sample comparison penalizes
      the band limit and the hold. So `compareToSource` low-passes both to the band, delays the source
      by the hold's mean delay (half a write less half an emulator sample), and fits the gain. It then
-     tracks the converter's own figure below 4 kHz within about a dB. The exception is a sweep at
-     7.86 kHz (16.7 dB against 24.8), where the hold's droop near the band edge shows: that is the
-     pre-emphasis still to do.
+     tracks the converter's own figure below 4 kHz within about a dB.
+   - **The band sits below the anti-alias roll-off.** It is 0.4 of the write rate, not 0.45; at the
+     roll-off, the playback would be filtered twice and the source once. For a 100 Hz to 5 kHz sweep
+     at 7.86 kHz, the boost raises the result from 20.7 to 23.2 dB, against the converter's own
+     23.4.
 
    Not done yet:
    - two writes a line (step 5);
