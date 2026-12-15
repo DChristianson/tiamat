@@ -552,6 +552,11 @@ comparison draws instantly before any emulator runs.
      roll-off, the playback would be filtered twice and the source once. For a 100 Hz to 5 kHz sweep
      at 7.86 kHz, the boost raises the result from 20.7 to 23.2 dB, against the converter's own
      23.4.
+   - **The metrics panel shows the comparison too.** It shows "Against the source" and "Level", worked
+     out from B with no emulator run, on a grid of 2.5 times the band: about 9 ms per second of audio.
+     The converter's own figures are renamed "Rounding SNR", because they measure only the rounding,
+     against what the converter aimed for. So the boost lowers them on purpose, and only the comparison
+     with the source shows what it gains.
 
    Not done yet:
    - two writes a line (step 5);

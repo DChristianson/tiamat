@@ -849,17 +849,22 @@
     // as preview() or a mapped capture) is to the source, as heard: both low-passed to options.band (default
     // 4 kHz, or 0.4 of the write rate if lower, below the converter's anti-alias roll-off, which would
     // otherwise filter the playback twice and the source once), the source delayed as the hold delays it, and
-    // the gain fitted by least squares. Returns { snr, band, gain }.
+    // the gain fitted by least squares. Both are compared on a grid of 2.5 times the band (options.gridRate),
+    // which is all a band-limited comparison needs. Returns { snr, band, gain }.
     function compareToSource(trace, source, conv, options) {
         options = options || {};
         var band = options.band || Math.min(4000, conv.rate * 0.4);
+        var grid = Math.min(trace.rate, options.gridRate || band * 2.5);
         // a write's value is held for the trace's samples from i to i + P - 1: their mean is (P - 1) / 2 on
         var delay = 0.5 / conv.rate - 0.5 / trace.rate;
-        var n = trace.data.length;
-        var times = new Float64Array(n);
-        for (var i = 0; i < n; i++) times[i] = i / trace.rate - delay;
-        var ref = resampleAt(source.data, source.rate, times, { cutoff: band });
-        var got = lowpass(trace.data, trace.rate, band);
+        var n = Math.floor(trace.data.length / trace.rate * grid);
+        var at = new Float64Array(n), shifted = new Float64Array(n);
+        for (var i = 0; i < n; i++) {
+            at[i] = i / grid;
+            shifted[i] = at[i] - delay;
+        }
+        var ref = resampleAt(source.data, source.rate, shifted, { cutoff: band });
+        var got = resampleAt(trace.data, trace.rate, at, { cutoff: band });
         var num = 0, den = 0, k;
         for (k = 0; k < n; k++) { num += got[k] * ref[k]; den += ref[k] * ref[k]; }
         var g = den ? num / den : 0;

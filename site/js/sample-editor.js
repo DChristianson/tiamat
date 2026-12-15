@@ -677,8 +677,18 @@
         metricRow(dl, 'Length', sec(m.seconds) + ' s');
         metricRow(dl, 'Data', bytesText(m.bytes));
         metricRow(dl, 'Per second', bytesText(Math.round(m.bytesPerSecond)));
-        metricRow(dl, 'SNR', dbText(m.snr), false, 'Signal to quantization error, over the whole band');
-        metricRow(dl, 'SNR < ' + (m.band / 1000).toFixed(1) + ' kHz', dbText(m.bandSnr), false,
+        var cmp = S.compareToSource(tia, edited, conv);
+        metricRow(dl, 'Against the source', dbText(cmp.snr), false,
+            'What plays (B) against the edited source (A), both below ' + (cmp.band / 1000).toFixed(1) +
+            ' kHz, with the hold\'s delay allowed for and the volume matched: everything you hear, from the filter to ' +
+            'the hold. Higher is closer.');
+        metricRow(dl, 'Level', (cmp.gain > 0 ? (20 * Math.log10(cmp.gain)).toFixed(1) : '—') + ' dB',
+            Math.abs(20 * Math.log10(cmp.gain || 1e-9)) > 1,
+            'How much the source had to be scaled to match what plays: 0 dB is the volume coming through right');
+        metricRow(dl, 'Rounding SNR', dbText(m.snr), false,
+            'The rounding to the TIA\'s levels alone, against what the converter aimed for, over the whole band. ' +
+            'The boost lowers it on purpose: it aims for a louder top end, so there is less room for the rest.');
+        metricRow(dl, 'Rounding < ' + (m.band / 1000).toFixed(1) + ' kHz', dbText(m.bandSnr), false,
             'The same, low-passed: what error feedback improves');
         metricRow(dl, 'Clipped', m.clipped ? m.clipped + ' writes' : 'none', m.clipped > 0,
             'Writes the gain pushed past the lowest or highest level');
