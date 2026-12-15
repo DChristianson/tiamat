@@ -1,7 +1,7 @@
 include tools.mk
 include emulatorjs.mk
 
-.PHONY: all build check-tools test-golden test-scripts test-abc test-tia \
+.PHONY: all build check-tools test-golden test-scripts test-abc test-tia test-tia-sample \
 	build-host build-host-5ch build-a26-lib build-a78-lib build-nes-lib \
 	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs \
 	clean
@@ -75,9 +75,14 @@ test-tia: build-a26-demos
 	$(call require_tool,$(NODE))
 	$(NODE) scripts/run_tia_calibrate_tests.mjs --rom build/a26_demos/calibrate_NTSC.a26
 
+# the TIA sample converter (site/js/tia-sample.js): properties, and goldens in test/tia_sample/
+test-tia-sample:
+	$(call require_tool,$(NODE))
+	$(NODE) scripts/run_tia_sample_tests.mjs
+
 # golden-file regression suite against the host tiamat_test binary (2 channels), then the
 # 5-channel programs against the MAX_CHANNELS=5 build
-test-golden: build-tests build-host-5ch test-scripts test-abc test-tia
+test-golden: build-tests build-host-5ch test-scripts test-abc test-tia test-tia-sample
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output

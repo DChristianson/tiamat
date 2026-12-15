@@ -1,0 +1,30 @@
+{
+  "version": "1",
+  "params": {
+    "tv": "pal",
+    "clock": "hardware",
+    "lines": 0.5,
+    "channels": 2,
+    "packing": "byte",
+    "table": "mix",
+    "filter": true,
+    "cutoff": 0.45,
+    "drive": 0,
+    "gain": "fit",
+    "headroom": 0,
+    "dither": "none"
+  },
+  "writes": 3112,
+  "rate": 31113.114,
+  "bytes": 3112,
+  "seconds": 0.1,
+  "clipped": 0,
+  "levels": [
+    0,
+    30
+  ],
+  "snr": 29.534,
+  "bandSnr": 36.07,
+  "sha256": "b7891fc52ae634c88436ccdd96dfa83b7968256d099e166d03cb50840eeda420",
+  "head": "5567889abcddeeffffefdeccab9978664534231211010000"
+}

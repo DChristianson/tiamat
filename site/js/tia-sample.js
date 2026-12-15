@@ -1,0 +1,626 @@
+// tia-sample.js: converts audio to 4-bit PCM for the TIA's volume registers, and back again.
+//
+// One plain script with no dependencies: in a browser it defines window.TiaSample, in node it is a
+// CommonJS module. See plans/tia_sample_editor_plan.md, sections 4 and 5.
+//
+// A player holds AUDC = AUDF = 0, so AUDV drives the DAC, and writes one value every `lines`
+// scanlines. One channel reaches 16 levels; two channels, written ceil(v/2) and floor(v/2), reach the
+// 31 sums v = AUDV0 + AUDV1. The console and the emulators mix them as 2v / (30 + v), full scale 1.
+//
+//   parseWav(bytes)               { sampleRate, channels: [Float32Array] } from a WAV file
+//   wav(samples, rate, bits)      a WAV file (16-bit PCM or 32-bit float) as a Uint8Array
+//   mono(channels)                the channels averaged
+//   applyEdits(source, edits)     the edit list applied to { rate, data }
+//   resampleAt(data, rate, times, options)   windowed-sinc values at arbitrary instants (seconds)
+//   levels(channels, table)       the reachable output levels, lowest first
+//   convert(source, params)       the conversion: values, packed bytes, metrics
+//   render(conversion, options)   what Stellerator plays from it: two samples a scanline
+//   preview(conversion, options)  the same, mapped back to the source's scale for listening
+//   pack / unpack                 the data bytes a player reads
+//   asmInclude(conversion)        the bytes as .byte lines for dasm or ca65
+//
+// MIT licensed, like the rest of TIAMAT.
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.TiaSample = factory();
+    }
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    // Recorded with every conversion. Bump it whenever the same source and params give other bytes.
+    var VERSION = '1';
+
+    // Scanlines per second: the console's, and Stellerator's idealized ones (262 or 312 lines a frame
+    // at exactly 60 or 50 Hz)
+    var LINE_RATE = {
+        ntsc: { hardware: 3579545 / 228, stellerator: 15720 },
+        pal: { hardware: 3546895 / 228, stellerator: 15600 }
+    };
+    // Stellerator's two samples per line are taken at color clocks 37 and 149 of 228
+    var SAMPLE_PHASES = [37 / 228, 149 / 228];
+
+    // Data bytes a cartridge can give the stream, before the player's own code
+    var ROM_SIZES = [
+        { name: '4K', bytes: 4096 },
+        { name: 'F8 8K', bytes: 8192 },
+        { name: 'F6 16K', bytes: 16384 }
+    ];
+
+    var DEFAULTS = {
+        tv: 'ntsc',             // ntsc | pal
+        clock: 'stellerator',   // stellerator (to check in the page) | hardware (to export)
+        lines: 2,               // scanlines per write: 0.5 (two a line), 1, 2, 4 or 8
+        channels: 1,            // 1: 16 levels, 2: 31 levels
+        packing: 'nibble',      // one channel: nibble (two samples a byte) | byte
+        table: 'mix',           // mix: 2v/(30+v), as Stella and Stellerator | linear: v/30, as js7800
+        filter: true,           // anti-alias low-pass; false samples the source as is (bitcrush)
+        cutoff: 0.45,           // the low-pass, as a fraction of the write rate
+        drive: 0,               // dB into a tanh soft clipper before the filter; 0 is off
+        gain: 'fit',            // fit: the peak fills the table | a number: gain in dB
+        headroom: 0,            // dB below full table when gain is fit
+        // none | diffuse (1st-order error feedback) | shape2 (2nd order). Feedback moves the error up
+        // toward half the write rate, which helps only at 1 line a write or faster
+        dither: 'none'
+    };
+
+    // ------------------------------------------------------------------ levels
+
+    function levelOf(table, v) { return table === 'linear' ? v / 30 : 2 * v / (30 + v); }
+
+    // The output of sum v (0..30), as Stellerator computes it, in single precision
+    var STELLERATOR_LEVELS = (function () {
+        var t = new Float32Array(31);
+        for (var v = 0; v <= 30; v++) t[v] = v / 30 * (30 + 30) / (30 + v);
+        return t;
+    }());
+
+    // The levels a conversion can reach: index = value written (one channel: AUDV, two: the sum)
+    function levels(channels, table) {
+        var n = channels === 2 ? 31 : 16;
+        var out = new Float64Array(n);
+        for (var v = 0; v < n; v++) out[v] = levelOf(table || 'mix', v);
+        return out;
+    }
+
+    // ------------------------------------------------------------------ WAV files
+
+    function readStr(b, at, n) {
+        var s = '';
+        for (var i = 0; i < n; i++) s += String.fromCharCode(b[at + i]);
+        return s;
+    }
+
+    function ulawSample(u) {
+        u = ~u & 0xff;
+        var t = ((u & 0x0f) << 3) + 0x84;
+        t <<= (u & 0x70) >> 4;
+        return ((u & 0x80) ? 0x84 - t : t - 0x84) / 32768;
+    }
+
+    function alawSample(a) {
+        a ^= 0x55;
+        var t = (a & 0x0f) << 4;
+        var seg = (a & 0x70) >> 4;
+        if (seg === 0) t += 8;
+        else if (seg === 1) t += 0x108;
+        else t = (t + 0x108) << (seg - 1);
+        return ((a & 0x80) ? t : -t) / 32768;
+    }
+
+    // Reads PCM (8, 16, 24, 32-bit), float (32, 64), u-law and A-law WAV files.
+    function parseWav(input) {
+        var b = input instanceof Uint8Array ? input : new Uint8Array(input);
+        var dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+        if (b.length < 12 || readStr(b, 0, 4) !== 'RIFF' || readStr(b, 8, 4) !== 'WAVE') {
+            throw new Error('not a WAV file');
+        }
+        var fmt = null, data = null;
+        for (var p = 12; p + 8 <= b.length;) {
+            var id = readStr(b, p, 4), size = dv.getUint32(p + 4, true);
+            var body = p + 8;
+            if (id === 'fmt ') {
+                fmt = {
+                    format: dv.getUint16(body, true),
+                    channels: dv.getUint16(body + 2, true),
+                    rate: dv.getUint32(body + 4, true),
+                    align: dv.getUint16(body + 12, true),
+                    bits: dv.getUint16(body + 14, true)
+                };
+                if (fmt.format === 0xfffe && size >= 26) fmt.format = dv.getUint16(body + 24, true);
+            } else if (id === 'data') {
+                data = { at: body, size: Math.min(size, b.length - body) };
+            }
+            p = body + size + (size & 1);
+        }
+        if (!fmt) throw new Error('WAV file has no fmt chunk');
+        if (!data) throw new Error('WAV file has no data chunk');
+        var nch = fmt.channels, bytes = fmt.bits >> 3;
+        if (!nch || !bytes || fmt.align !== nch * bytes) throw new Error('WAV format not understood');
+        var read;
+        if (fmt.format === 1) {
+            if (bytes === 1) read = function (at) { return (b[at] - 128) / 128; };
+            else if (bytes === 2) read = function (at) { return dv.getInt16(at, true) / 32768; };
+            else if (bytes === 3) {
+                read = function (at) { return ((b[at] | b[at + 1] << 8 | b[at + 2] << 16) << 8 >> 8) / 8388608; };
+            } else if (bytes === 4) read = function (at) { return dv.getInt32(at, true) / 2147483648; };
+        } else if (fmt.format === 3) {
+            if (bytes === 4) read = function (at) { return dv.getFloat32(at, true); };
+            else if (bytes === 8) read = function (at) { return dv.getFloat64(at, true); };
+        } else if (fmt.format === 6 && bytes === 1) {
+            read = function (at) { return alawSample(b[at]); };
+        } else if (fmt.format === 7 && bytes === 1) {
+            read = function (at) { return ulawSample(b[at]); };
+        }
+        if (!read) throw new Error('WAV encoding ' + fmt.format + ' with ' + fmt.bits + ' bits is not supported');
+        var frames = Math.floor(data.size / fmt.align);
+        var channels = [];
+        for (var c = 0; c < nch; c++) {
+            var ch = new Float32Array(frames);
+            for (var i = 0, at = data.at + c * bytes; i < frames; i++, at += fmt.align) ch[i] = read(at);
+            channels.push(ch);
+        }
+        return { sampleRate: fmt.rate, channels: channels, bits: fmt.bits, format: fmt.format };
+    }
+
+    // A mono WAV file: bits 16 (PCM, clipped to +-1) or 32 (float)
+    function wav(samples, rate, bits) {
+        bits = bits === 32 ? 32 : 16;
+        var bytes = bits >> 3, n = samples.length;
+        var out = new Uint8Array(44 + n * bytes);
+        var dv = new DataView(out.buffer);
+        function str(at, s) { for (var i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i); }
+        str(0, 'RIFF'); dv.setUint32(4, 36 + n * bytes, true); str(8, 'WAVE');
+        str(12, 'fmt '); dv.setUint32(16, 16, true);
+        dv.setUint16(20, bits === 32 ? 3 : 1, true); dv.setUint16(22, 1, true);
+        dv.setUint32(24, Math.round(rate), true); dv.setUint32(28, Math.round(rate) * bytes, true);
+        dv.setUint16(32, bytes, true); dv.setUint16(34, bits, true);
+        str(36, 'data'); dv.setUint32(40, n * bytes, true);
+        for (var i = 0; i < n; i++) {
+            if (bits === 32) dv.setFloat32(44 + 4 * i, samples[i], true);
+            else {
+                var s = Math.max(-1, Math.min(1, samples[i]));
+                dv.setInt16(44 + 2 * i, Math.round(s * 32767), true);
+            }
+        }
+        return out;
+    }
+
+    function mono(channels) {
+        if (channels.length === 1) return Float32Array.from(channels[0]);
+        var n = channels[0].length, out = new Float32Array(n);
+        for (var i = 0; i < n; i++) {
+            var s = 0;
+            for (var c = 0; c < channels.length; c++) s += channels[c][i];
+            out[i] = s / channels.length;
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ resampling
+
+    var KERNEL_ZEROS = 16;        // zero crossings of the sinc on each side
+    var KERNEL_STEPS = 512;       // table entries per zero crossing
+    var KAISER_BETA = 9;
+
+    function besselI0(x) {
+        var sum = 1, term = 1, q = x * x / 4;
+        for (var k = 1; k < 60; k++) {
+            term *= q / (k * k);
+            sum += term;
+            if (term < sum * 1e-17) break;
+        }
+        return sum;
+    }
+
+    // sinc(u) times a Kaiser window, for u = 0 .. KERNEL_ZEROS in KERNEL_STEPS steps
+    var KERNEL = (function () {
+        var n = KERNEL_ZEROS * KERNEL_STEPS;
+        var t = new Float64Array(n + 2);
+        var i0 = besselI0(KAISER_BETA);
+        for (var i = 0; i <= n; i++) {
+            var u = i / KERNEL_STEPS;
+            var r = u / KERNEL_ZEROS;
+            var w = besselI0(KAISER_BETA * Math.sqrt(Math.max(0, 1 - r * r))) / i0;
+            t[i] = (i === 0 ? 1 : Math.sin(Math.PI * u) / (Math.PI * u)) * w;
+        }
+        return t;
+    }());
+
+    function kernel(u) {
+        u = Math.abs(u) * KERNEL_STEPS;
+        var i = Math.floor(u);
+        if (i >= KERNEL_ZEROS * KERNEL_STEPS) return 0;
+        var f = u - i;
+        return KERNEL[i] + f * (KERNEL[i + 1] - KERNEL[i]);
+    }
+
+    // The source's value at each instant in `times` (seconds from its first sample), low-passed at
+    // options.cutoff Hz (default: just under the source's Nyquist). With options.filter false, the
+    // nearest sample, unfiltered. Outside the source counts as silence. The taps are normalized, so
+    // DC passes exactly.
+    function resampleAt(data, rate, times, options) {
+        options = options || {};
+        var out = new Float32Array(times.length);
+        var n = data.length;
+        if (options.filter === false) {
+            for (var j = 0; j < times.length; j++) {
+                var k = Math.round(times[j] * rate);
+                out[j] = k >= 0 && k < n ? data[k] : 0;
+            }
+            return out;
+        }
+        var fc = Math.min(options.cutoff || rate * 0.475, rate * 0.475) / rate;   // cycles per sample
+        var scale = 2 * fc;                     // kernel argument per input sample
+        var half = KERNEL_ZEROS / scale;        // reach, in input samples
+        for (var m = 0; m < times.length; m++) {
+            var t = times[m] * rate;
+            var lo = Math.max(0, Math.ceil(t - half)), hi = Math.min(n - 1, Math.floor(t + half));
+            var acc = 0, wsum = 0;
+            // the weights over the whole reach, so a value near the edges fades instead of growing
+            var flo = Math.ceil(t - half), fhi = Math.floor(t + half);
+            for (var i = flo; i <= fhi; i++) {
+                var w = kernel((t - i) * scale);
+                wsum += w;
+                if (i >= lo && i <= hi) acc += w * data[i];
+            }
+            out[m] = wsum ? acc / wsum : 0;
+        }
+        return out;
+    }
+
+    function uniformTimes(count, rate) {
+        var t = new Float64Array(count);
+        for (var i = 0; i < count; i++) t[i] = i / rate;
+        return t;
+    }
+
+    function lowpass(data, rate, cutoff) {
+        return resampleAt(data, rate, uniformTimes(data.length, rate), { cutoff: cutoff });
+    }
+
+    // ------------------------------------------------------------------ edits
+
+    function range(e, n) {
+        var s = e.start == null ? 0 : Math.max(0, Math.min(n, Math.round(e.start)));
+        var t = e.end == null ? n : Math.max(s, Math.min(n, Math.round(e.end)));
+        return [s, t];
+    }
+
+    function peakOf(d, s, t) {
+        var p = 0;
+        for (var i = s; i < t; i++) { var a = Math.abs(d[i]); if (a > p) p = a; }
+        return p;
+    }
+
+    var EDITS = {
+        // keep only start..end
+        crop: function (src, e) {
+            var r = range(e, src.data.length);
+            return { rate: src.rate, data: src.data.slice(r[0], r[1]) };
+        },
+        // remove start..end
+        'delete': function (src, e) {
+            var r = range(e, src.data.length), d = src.data;
+            var out = new Float32Array(d.length - (r[1] - r[0]));
+            out.set(d.subarray(0, r[0]), 0);
+            out.set(d.subarray(r[1]), r[0]);
+            return { rate: src.rate, data: out };
+        },
+        silence: function (src, e) {
+            var r = range(e, src.data.length), d = Float32Array.from(src.data);
+            d.fill(0, r[0], r[1]);
+            return { rate: src.rate, data: d };
+        },
+        // e.db over start..end
+        gain: function (src, e) {
+            var r = range(e, src.data.length), d = Float32Array.from(src.data);
+            var g = Math.pow(10, (e.db || 0) / 20);
+            for (var i = r[0]; i < r[1]; i++) d[i] *= g;
+            return { rate: src.rate, data: d };
+        },
+        // a linear ramp from 0 (in) or to 0 (out) over start..end
+        fade: function (src, e) {
+            var r = range(e, src.data.length), d = Float32Array.from(src.data);
+            var len = r[1] - r[0];
+            for (var i = 0; i < len; i++) {
+                var g = len > 1 ? i / (len - 1) : 1;
+                d[r[0] + i] *= e.dir === 'out' ? 1 - g : g;
+            }
+            return { rate: src.rate, data: d };
+        },
+        // start..end scaled so its peak is e.db (default 0 dB)
+        normalize: function (src, e) {
+            var r = range(e, src.data.length), d = Float32Array.from(src.data);
+            var p = peakOf(d, r[0], r[1]);
+            if (p > 0) {
+                var g = Math.pow(10, (e.db || 0) / 20) / p;
+                for (var i = r[0]; i < r[1]; i++) d[i] *= g;
+            }
+            return { rate: src.rate, data: d };
+        },
+        reverse: function (src, e) {
+            var r = range(e, src.data.length), d = Float32Array.from(src.data);
+            d.subarray(r[0], r[1]).reverse();
+            return { rate: src.rate, data: d };
+        },
+        // subtract the mean of start..end from it
+        dc: function (src, e) {
+            var r = range(e, src.data.length), d = Float32Array.from(src.data);
+            var s = 0;
+            for (var i = r[0]; i < r[1]; i++) s += d[i];
+            var mean = r[1] > r[0] ? s / (r[1] - r[0]) : 0;
+            for (var j = r[0]; j < r[1]; j++) d[j] -= mean;
+            return { rate: src.rate, data: d };
+        },
+        // varispeed, as on a sampler: e.factor 2 plays twice as fast, an octave up, in half the time
+        speed: function (src, e) {
+            var f = e.factor > 0 ? e.factor : 1;
+            var n = Math.floor(src.data.length / f);
+            var times = new Float64Array(n);
+            for (var i = 0; i < n; i++) times[i] = i * f / src.rate;
+            var cutoff = src.rate * 0.475 / Math.max(1, f);
+            return { rate: src.rate, data: resampleAt(src.data, src.rate, times, { cutoff: cutoff }) };
+        }
+    };
+
+    function applyEdit(src, e) {
+        var fn = EDITS[e.op];
+        if (!fn) throw new Error('unknown edit "' + e.op + '"');
+        return fn(src, e);
+    }
+
+    function applyEdits(src, edits) {
+        var cur = { rate: src.rate, data: src.data };
+        for (var i = 0; i < (edits || []).length; i++) cur = applyEdit(cur, edits[i]);
+        return cur;
+    }
+
+    // ------------------------------------------------------------------ conversion
+
+    function normalizeParams(p) {
+        var out = {};
+        for (var k in DEFAULTS) out[k] = p && p[k] !== undefined ? p[k] : DEFAULTS[k];
+        if (!LINE_RATE[out.tv]) throw new Error('tv must be ntsc or pal');
+        if (!LINE_RATE[out.tv][out.clock]) throw new Error('clock must be stellerator or hardware');
+        if ([0.5, 1, 2, 4, 8].indexOf(out.lines) < 0) throw new Error('lines must be 0.5, 1, 2, 4 or 8');
+        if (out.channels !== 1 && out.channels !== 2) throw new Error('channels must be 1 or 2');
+        if (out.channels === 2) out.packing = 'byte';
+        return out;
+    }
+
+    // The instants (seconds) the player's writes are heard
+    function writeTimes(p, seconds) {
+        var lineRate = LINE_RATE[p.tv][p.clock];
+        var perSecond = lineRate / p.lines;
+        var count = Math.max(0, Math.ceil(seconds * perSecond - 1e-9));
+        var t = new Float64Array(count);
+        for (var i = 0; i < count; i++) {
+            if (p.lines === 0.5) {
+                var line = i >> 1;
+                t[i] = (line + SAMPLE_PHASES[i & 1] - SAMPLE_PHASES[0]) / lineRate;
+            } else {
+                t[i] = i * p.lines / lineRate;
+            }
+        }
+        return { times: t, rate: perSecond, lineRate: lineRate };
+    }
+
+    function nearest(table, u) {
+        var lo = 0, hi = table.length - 1;
+        while (hi - lo > 1) {
+            var mid = (lo + hi) >> 1;
+            if (table[mid] <= u) lo = mid; else hi = mid;
+        }
+        return u - table[lo] <= table[hi] - u ? lo : hi;
+    }
+
+    // Quantizes y (in level units) onto table, feeding the error forward (order 0, 1 or 2).
+    function quantize(y, table, order) {
+        var n = y.length, values = new Uint8Array(n);
+        var lo = table[0], hi = table[table.length - 1];
+        var e1 = 0, e2 = 0;
+        for (var i = 0; i < n; i++) {
+            var u = y[i];
+            if (order === 1) u -= e1;
+            else if (order === 2) u -= 2 * e1 - e2;
+            if (u < lo) u = lo; else if (u > hi) u = hi;
+            var q = nearest(table, u);
+            values[i] = q;
+            e2 = e1;
+            e1 = table[q] - u;
+        }
+        return values;
+    }
+
+    function snr(signal, error) {
+        var mean = 0, i;
+        for (i = 0; i < signal.length; i++) mean += signal[i];
+        mean /= signal.length || 1;
+        var ps = 0, pe = 0;
+        for (i = 0; i < signal.length; i++) {
+            ps += (signal[i] - mean) * (signal[i] - mean);
+            pe += error[i] * error[i];
+        }
+        if (!pe) return Infinity;
+        if (!ps) return -Infinity;
+        return 10 * Math.log10(ps / pe);
+    }
+
+    // source: { rate, data } (mono). Returns the conversion: { version, params, rate, lineRate,
+    // values (Uint8Array, the level written at each step), bytes (packed), map, metrics }.
+    function convert(source, params) {
+        var p = normalizeParams(params);
+        var data = source.data;
+        if (p.drive > 0) {
+            var g = Math.pow(10, p.drive / 20), norm = Math.tanh(g);
+            var driven = new Float32Array(data.length);
+            for (var i = 0; i < data.length; i++) driven[i] = Math.tanh(g * data[i]) / norm;
+            data = driven;
+        }
+        var seconds = data.length / source.rate;
+        var w = writeTimes(p, seconds);
+        var x = resampleAt(data, source.rate, w.times, { filter: p.filter, cutoff: p.cutoff * w.rate });
+
+        var table = levels(p.channels, p.table);
+        var lo = table[0], hi = table[table.length - 1];
+        var center = (lo + hi) / 2, half = (hi - lo) / 2;
+        var scale;
+        if (p.gain === 'fit') {
+            var peak = peakOf(x, 0, x.length);
+            scale = (peak > 0 ? 1 / peak : 1) * Math.pow(10, -p.headroom / 20);
+        } else {
+            scale = Math.pow(10, Number(p.gain) / 20);
+        }
+        var y = new Float64Array(x.length), clipped = 0;
+        for (var k = 0; k < x.length; k++) {
+            y[k] = center + half * scale * x[k];
+            if (y[k] < lo - 1e-12 || y[k] > hi + 1e-12) clipped++;
+        }
+        var order = p.dither === 'shape2' ? 2 : p.dither === 'diffuse' ? 1 : 0;
+        var values = quantize(y, table, order);
+
+        var conv = {
+            version: VERSION,
+            params: p,
+            rate: w.rate,
+            lineRate: w.lineRate,
+            values: values,
+            bytes: pack(values, p),
+            map: { center: center, half: half, scale: scale }
+        };
+        conv.metrics = metrics(conv, y, clipped, table);
+        return conv;
+    }
+
+    function metrics(conv, y, clipped, table) {
+        var n = conv.values.length, err = new Float64Array(n), used = new Uint32Array(table.length);
+        for (var i = 0; i < n; i++) {
+            err[i] = table[conv.values[i]] - y[i];
+            used[conv.values[i]]++;
+        }
+        // the error heard below 4 kHz (or the band, if lower), where noise shaping should help
+        var band = Math.min(4000, conv.rate * 0.45);
+        var bandSnr = n > 1 ? snr(lowpass(y, conv.rate, band), lowpass(err, conv.rate, band)) : NaN;
+        var lowest = -1, highest = -1;
+        for (var v = 0; v < used.length; v++) if (used[v]) { if (lowest < 0) lowest = v; highest = v; }
+        var bytes = conv.bytes.length;
+        return {
+            writes: n,
+            seconds: n / conv.rate,
+            rate: conv.rate,
+            bytes: bytes,
+            bytesPerSecond: bytes / (n / conv.rate || 1),
+            clipped: clipped,
+            lowest: lowest,
+            highest: highest,
+            snr: snr(y, err),
+            bandSnr: bandSnr,
+            band: band,
+            rom: ROM_SIZES.map(function (r) { return { name: r.name, bytes: r.bytes, use: bytes / r.bytes }; })
+        };
+    }
+
+    // ------------------------------------------------------------------ packing
+
+    // One channel, nibble: two values a byte, the first in the low nibble (AUDV ignores the high one).
+    // One channel, byte: one value a byte. Two channels: AUDV0 = ceil(v/2) in the low nibble and
+    // AUDV1 = floor(v/2) in the high one.
+    function pack(values, p) {
+        var out, i;
+        if (p.channels === 2) {
+            out = new Uint8Array(values.length);
+            for (i = 0; i < values.length; i++) out[i] = ((values[i] + 1) >> 1) | ((values[i] >> 1) << 4);
+        } else if (p.packing === 'byte') {
+            out = Uint8Array.from(values);
+        } else {
+            out = new Uint8Array((values.length + 1) >> 1);
+            for (i = 0; i < values.length; i++) out[i >> 1] |= (values[i] & 15) << ((i & 1) * 4);
+        }
+        return out;
+    }
+
+    function unpack(bytes, p, count) {
+        var out, i;
+        if (p.channels === 2) {
+            out = new Uint8Array(bytes.length);
+            for (i = 0; i < bytes.length; i++) out[i] = (bytes[i] & 15) + (bytes[i] >> 4);
+        } else if (p.packing === 'byte') {
+            out = Uint8Array.from(bytes, function (b) { return b & 15; });
+        } else {
+            var n = count == null ? bytes.length * 2 : count;
+            out = new Uint8Array(n);
+            for (i = 0; i < n; i++) out[i] = (bytes[i >> 1] >> ((i & 1) * 4)) & 15;
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ playback models
+
+    // The emulator's output for the conversion: two samples a scanline at its own rate (31,440 Hz NTSC,
+    // 31,200 PAL), each write held until the next. options.table 'linear' gives js7800's mix instead.
+    function render(conv, options) {
+        options = options || {};
+        var p = conv.params;
+        var perWrite = p.lines * 2;
+        var lv = options.table === 'linear' ? levels(2, 'linear') : STELLERATOR_LEVELS;
+        var out = new Float32Array(conv.values.length * perWrite);
+        for (var i = 0, o = 0; i < conv.values.length; i++) {
+            var level = lv[conv.values[i]];
+            for (var j = 0; j < perWrite; j++) out[o++] = level;
+        }
+        return { rate: LINE_RATE[p.tv].stellerator * 2, data: out };
+    }
+
+    // render(), mapped back through the conversion's gain and offset, so it plays at the source's level
+    function preview(conv, options) {
+        var r = render(conv, options), m = conv.map;
+        var d = r.data, k = 1 / (m.half * m.scale);
+        for (var i = 0; i < d.length; i++) d[i] = (d[i] - m.center) * k;
+        return r;
+    }
+
+    function asmInclude(conv, options) {
+        options = options || {};
+        var p = conv.params, b = conv.bytes;
+        var lines = [
+            '; TIA sample: ' + conv.values.length + ' writes at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes',
+            '; converter ' + VERSION + ': ' + JSON.stringify(p)
+        ];
+        if (options.label) lines.push(options.label + ':');
+        for (var i = 0; i < b.length; i += 16) {
+            var row = [];
+            for (var j = i; j < Math.min(b.length, i + 16); j++) row.push('$' + (b[j] < 16 ? '0' : '') + b[j].toString(16).toUpperCase());
+            lines.push('    .byte ' + row.join(','));
+        }
+        return lines.join('\n') + '\n';
+    }
+
+    return {
+        VERSION: VERSION,
+        DEFAULTS: DEFAULTS,
+        LINE_RATE: LINE_RATE,
+        SAMPLE_PHASES: SAMPLE_PHASES,
+        ROM_SIZES: ROM_SIZES,
+        STELLERATOR_LEVELS: STELLERATOR_LEVELS,
+        levels: levels,
+        parseWav: parseWav,
+        wav: wav,
+        mono: mono,
+        resampleAt: resampleAt,
+        lowpass: lowpass,
+        applyEdit: applyEdit,
+        applyEdits: applyEdits,
+        EDIT_OPS: Object.keys(EDITS),
+        normalizeParams: normalizeParams,
+        writeTimes: writeTimes,
+        quantize: quantize,
+        convert: convert,
+        render: render,
+        preview: preview,
+        pack: pack,
+        unpack: unpack,
+        asmInclude: asmInclude
+    };
+}));

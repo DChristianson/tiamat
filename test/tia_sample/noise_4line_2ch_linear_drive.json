@@ -1,0 +1,30 @@
+{
+  "version": "1",
+  "params": {
+    "tv": "ntsc",
+    "clock": "stellerator",
+    "lines": 4,
+    "channels": 2,
+    "packing": "byte",
+    "table": "linear",
+    "filter": true,
+    "cutoff": 0.45,
+    "drive": 6,
+    "gain": "fit",
+    "headroom": 0,
+    "dither": "none"
+  },
+  "writes": 393,
+  "rate": 3930,
+  "bytes": 393,
+  "seconds": 0.1,
+  "clipped": 0,
+  "levels": [
+    4,
+    30
+  ],
+  "snr": 23.426,
+  "bandSnr": 24.078,
+  "sha256": "e20807643a13f5d4e324acdabdf0d61f5339d4201cc83ea1f327e2b12a17a1b0",
+  "head": "9999775699889a66558889cd78887756443378aa9a454488"
+}

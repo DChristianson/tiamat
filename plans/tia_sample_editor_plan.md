@@ -1,7 +1,8 @@
 # TIA sample editor (plan)
 
-Status: step 1 of section 8 (calibration) is built: the calibration ROM, the capture hook, its model and
-a headless test (section 8). The editor itself is not started. This is a browser-based sample editor and
+Status: steps 1 to 3 of section 8 are built: calibration (the ROM, the capture hook, its model and a
+headless test), the editor shell (the sample editor on the Tools page) and the JS converter with its
+tests. Next is step 4, the emulator round trip. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -474,10 +475,41 @@ comparison draws instantly before any emulator runs.
    from the first sketch: a 4K run-length stream rather than a bank-switched nibble stream (the player for
    conversions is step 4), and 2-line steps, which leave room per step for VSYNC and the stream. Not done: a
    reference recording in desktop Stella.
-2. **Editor shell.** IndexedDB workspaces, file/URL/drop loading, the canvas view with selection, the
-   edit list, A/B playback.
-3. **JS converter.** Write-instant resampling, configurable level tables, error diffusion, packing,
-   metrics. Baselines: 7.85 kHz with the display on, 15.7 kHz blank. Node tests with goldens.
+2. **Editor shell.** Done: the sample editor section of the Tools page, `site/js/sample-editor.js`.
+   - **Workspaces:** kept in IndexedDB as in section 1, and exported and imported as a zip.
+   - **Loading:** by file, URL or drop. WAV is parsed in JS at its own rate; other formats are decoded
+     by the browser at 48 kHz.
+   - **View:** one canvas with three traces: source (A), TIA (B, level matched) and their difference.
+     It has selection, zoom and scroll, and a min/max block cache, not a full pyramid.
+   - **Edits:** crop, delete, silence, fades, reverse, remove DC, normalize, gain and varispeed, with
+     undo.
+   - **Playback:** A/B, which swaps at the same place, with a loop option.
+   - **Conversions:** kept as cards, each recording the converter version and the edits it was made
+     with.
+
+   Not done yet:
+   - a spectrogram;
+   - a live preview while dragging a setting (it converts on each change instead);
+   - microphone input;
+   - conversion in a worker (sources over 30 s convert on request).
+3. **JS converter.** Done: `site/js/tia-sample.js`, tested by `make test-tia-sample` against goldens in
+   `test/tia_sample/`.
+   - **Resampling:** a Kaiser-windowed sinc evaluated at each write instant. The two-a-line rate uses
+     Stellerator's sample points.
+   - **Settings:** the mix or linear level table, 1 or 2 channels, nibble or byte packing, a tanh drive,
+     fit or fixed gain, and the filter can be turned off for bitcrushing.
+   - **Error feedback:** first or second order.
+   - **Metrics:** SNR over the whole band and below 4 kHz, clipping, levels used, and ROM use.
+   - **Version:** every conversion records the converter version.
+   - **Not done:** the zero-order-hold droop pre-emphasis.
+
+   Error feedback only pays when the write rate is well above the band you listen to. On a 440 Hz sine,
+   first-order feedback raises the SNR below 4 kHz:
+   - by 3.7 dB at two writes a line;
+   - by 1.6 dB at one a line;
+   - but costs 2.9 dB at one write every 2 lines (7.86 kHz).
+
+   Second order does worse than first at these rates. So the default is plain rounding.
 4. **Emulator round trip.** Player ROM plus data injected into Stellerator, raw capture, alignment,
    overlay and difference trace.
 5. **Two-channel 31-level PCM**, writes placed on 6502.ts's sample points; validate against Stella's
