@@ -65,6 +65,13 @@
             what: 'Switches a tone between F1 and F2 every PERIOD scanlines, to see how the TIA\'s divider reacts to timed writes. Up and down pick a setting, left and right change it, fire re-syncs and Game Select restores the defaults. The strip shows which frequency is on each line.',
             controls: ['joystick'],
             select: true
+        },
+        {
+            name: 'calibrate',
+            title: 'Calibration',
+            what: 'Plays a staircase of every TIA volume level, test tones and a probe of where in the scanline the emulator samples the audio, for the sample editor. Press Measure to run it at full speed, record its raw audio and check it against a model of the ROM (js/tia-calibrate.js).',
+            controls: [],
+            measure: true
         }
     ];
     var DEFAULT_PROGRAM = 'tiamat';
@@ -259,8 +266,108 @@
             function () { panel.select().toggle(false); });
     }
 
+    // ------------------------------------------------------------------ audio capture
+
+    // Records the emulator's raw TIA samples (js/tia-capture.js): Record saves what plays as a
+    // WAV, and Measure runs the calibration ROM fast and checks its capture (js/tia-calibrate.js).
+    var capture = null;
+    try {
+        capture = TiaCapture.attach(stellerator);
+    } catch (e) {
+        console.warn(e);
+    }
+    var lastCapture = null; // { samples, sampleRate, name }
+
+    function saveWav(samples, rate, filename) {
+        var blob = new Blob([TiaCalibrate.wavFloat32(samples, rate)], { type: 'audio/wav' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    }
+
+    function toggleRecord() {
+        var button = $('record');
+        if (!capture.isRecording()) {
+            capture.start();
+            button.setAttribute('aria-pressed', 'true');
+            button.textContent = 'Stop';
+            return;
+        }
+        var samples = capture.stop();
+        button.setAttribute('aria-pressed', 'false');
+        button.textContent = 'Record';
+        var rate = capture.sampleRate();
+        if (!samples.length || !rate) {
+            showStatus('Nothing recorded: start a program first.');
+            return;
+        }
+        showStatus('Recorded ' + (samples.length / rate).toFixed(1) + ' s of raw TIA audio at ' + rate + ' Hz.');
+        saveWav(samples, rate, current.name + '_capture.wav');
+    }
+
+    var measuring = false;
+    function measure() {
+        if (measuring || !capture) return;
+        if (capture.isRecording()) toggleRecord();
+        var program = current;
+        measuring = true;
+        started = true;
+        $('start').hidden = true;
+        $('measure').disabled = $('record').disabled = true;
+        var token = ++loadToken;
+        showStatus('Measuring ' + program.name + '…');
+        fetch(romUrl(program)).then(function (response) {
+            if (!response.ok) throw new Error(response.status + ' ' + response.statusText);
+            return response.arrayBuffer();
+        }).then(function (buffer) {
+            var rom = new Uint8Array(buffer);
+            var parsed = TiaCalibrate.parseRom(rom);
+            // the whole stream, and half a second for the reset code before it
+            var samples = TiaCalibrate.expand(parsed).length * TiaCalibrate.SAMPLES_PER_STEP + 15720;
+            return TiaCapture.captureRom(stellerator, capture, rom, { samples: samples, config: RUN_CONFIG }).then(function (result) {
+                var report = TiaCalibrate.analyze(result.samples, parsed, { sampleRate: result.sampleRate });
+                lastCapture = { samples: result.samples, sampleRate: result.sampleRate, name: program.name };
+                if (token !== loadToken) return;
+                $('report').textContent = TiaCalibrate.formatReport(report).join('\n');
+                $('report').hidden = false;
+                $('save-capture').hidden = false;
+                showStatus(report.ok ? 'Measured: the capture matches the model. Press Start to listen.' : 'Measured: the capture does not match the model (see below).');
+            });
+        }).catch(function (e) {
+            console.error(e);
+            if (token === loadToken) showStatus('Could not measure: ' + (e && e.message || e));
+        }).then(function () {
+            measuring = false;
+            $('measure').disabled = $('record').disabled = false;
+            if (token === loadToken) $('start').hidden = false;
+        });
+    }
+
+    function bindCaptureButtons() {
+        if (!capture) {
+            $('record').hidden = true;
+            return;
+        }
+        $('record').addEventListener('click', toggleRecord);
+        $('measure').addEventListener('click', measure);
+        $('save-capture').addEventListener('click', function () {
+            if (lastCapture) saveWav(lastCapture.samples, lastCapture.sampleRate, lastCapture.name + '_measured.wav');
+        });
+    }
+
     // ------------------------------------------------------------------ programs
 
+    // Paddles are read on both ports anyway (emulatePaddles), so joysticks on both
+    // ports serve every ROM here.
+    var RUN_CONFIG = {
+        controllerPort0: Stellerator.ControllerType.joystick,
+        controllerPort1: Stellerator.ControllerType.joystick,
+        emulatePaddles: true
+    };
     var current = null;
     var started = false; // nothing runs until the visitor starts a program
     var loadToken = 0;
@@ -282,6 +389,8 @@
         download.href = romUrl(current);
         download.setAttribute('download', current.name + '_NTSC.a26');
         $('pad').classList.toggle('paddles', current.controls.indexOf('paddles') >= 0); // instead of the joystick
+        $('measure').hidden = !(current.measure && capture);
+        if (!current.measure) $('report').hidden = $('save-capture').hidden = true;
         Array.prototype.forEach.call($('programs').children, function (button) {
             button.setAttribute('aria-pressed', button.getAttribute('data-name') === current.name ? 'true' : 'false');
         });
@@ -312,13 +421,7 @@
             return response.arrayBuffer();
         }).then(function (buffer) {
             if (token !== loadToken) return null;
-            return stellerator.run(new Uint8Array(buffer), Stellerator.TvMode.ntsc, {
-                // Paddles are read on both ports anyway (emulatePaddles), so
-                // joysticks on both ports serve every ROM here.
-                controllerPort0: Stellerator.ControllerType.joystick,
-                controllerPort1: Stellerator.ControllerType.joystick,
-                emulatePaddles: true
-            }).then(function (state) {
+            return stellerator.run(new Uint8Array(buffer), Stellerator.TvMode.ntsc, RUN_CONFIG).then(function (state) {
                 if (token !== loadToken) return;
                 if (state === Stellerator.State.error) {
                     var err = stellerator.lastError();
@@ -355,6 +458,7 @@
 
     buildWheels();
     bindActionButtons();
+    bindCaptureButtons();
     buildProgramPicker();
 
     var requested = new URLSearchParams(window.location.search).get('rom');
