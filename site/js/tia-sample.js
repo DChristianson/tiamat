@@ -681,7 +681,7 @@
         F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
         F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
     };
-    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3 };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4 };
     var FLAG_MARKER = 1, FLAG_LOOP = 2;
 
     // Finds the header in a 4K template. Returns { at, dataStart, dataEnd, perBank, lead, marker, gap } as
@@ -718,6 +718,14 @@
     // from the kernel's first line to the first value's.
     function playerMode(p) {
         var bytes = p.channels === 2 || p.packing === 'byte';
+        if (p.lines === 0.5) {
+            if (p.channels === 2) {
+                throw new Error('the player has no kernel for two channels at two writes a line: four AUDV writes and ' +
+                    'two reads don\'t fit in a line (and an F6 would hold 0.4 s)');
+            }
+            // one channel: nibbles, whatever the conversion's packing (repack says so)
+            return { kernel: 'K2N', units: 1, delay: 1, even: true, repack: p.packing === 'byte' };
+        }
         if (p.lines === 1) return { kernel: bytes ? 'K1B' : 'K1N', units: 1, delay: 1, even: bytes };
         if (p.lines >= 2) return { kernel: bytes ? 'KNB' : 'KNN', units: p.lines / 2, delay: 2, even: bytes };
         throw new Error('the player has no kernel yet for ' + p.lines + ' lines a write');
@@ -732,7 +740,7 @@
         options = options || {};
         var info = parsePlayer(template);
         var p = conv.params, mode = playerMode(p);
-        var data = conv.bytes;
+        var data = mode.repack ? pack(conv.values, { channels: 1, packing: 'nibble' }) : conv.bytes;
         if (mode.even && data.length % 2) {
             var padded = new Uint8Array(data.length + 1);
             padded.set(data);

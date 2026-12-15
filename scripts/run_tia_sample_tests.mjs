@@ -339,8 +339,12 @@ if (player) {
     try { S.buildRom(S.convert(noise(31440, 1, 0.5), { lines: 1, channels: 2 }), player); } catch (e) { threw = e.message; }
     check('player: too big for F6', /more than an F6/.test(threw), threw);
     threw = '';
-    try { S.buildRom(S.convert(sine(22050, 0.05, 440, 0.8), { lines: 0.5 }), player); } catch (e) { threw = e.message; }
-    check('player: no kernel for two writes a line', /no kernel/.test(threw), threw);
+    try { S.buildRom(S.convert(sine(22050, 0.05, 440, 0.8), { lines: 0.5, channels: 2 }), player); } catch (e) { threw = e.message; }
+    check('player: no kernel for two channels at two writes a line', /no kernel for two channels/.test(threw), threw);
+    const half = S.convert(sine(22050, 0.05, 440, 0.8), { lines: 0.5, packing: 'byte' });
+    const hb = S.buildRom(half, player);
+    check('player: two a line, one channel bytes repacked as nibbles', hb.kernel === 'K2N' && hb.rom[f.kernel] === 4 &&
+        hb.data % 2 === 0 && hb.data >= half.values.length / 2 && hb.rom[0] === (half.values[0] | half.values[1] << 4));
     threw = '';
     try { S.buildRom(conv, player, { cart: '4K' }); S.buildRom(two, player, { cart: '4K' }); } catch (e) { threw = e.message; }
     check('player: a cart too small', /4K cart holds/.test(threw), threw);
@@ -367,8 +371,11 @@ if (player) {
     await roundTrip('PAL, 2 lines, odd length', sine(22050, 0.2501, 440, 0.8), { lines: 2, tv: 'pal' });
     await roundTrip('instruction CPU', sweep(0.3), { lines: 1, channels: 2 }, { cpu: 'instruction' });
     await roundTrip('boost, 2 lines', sweep(0.3), { lines: 2, boost: true });
+    await roundTrip('K2N, two writes a line, F8', chirp(44100, 0.3, 100, 12000, 0.8), { lines: 0.5 });
+    await roundTrip('K2N, F6 across all banks, bytes repacked', chirp(44100, 0.84, 100, 12000, 0.8), { lines: 0.5, packing: 'byte' });
     // short frames: the frame's slow path meets the others
-    for (const params of [{ lines: 1 }, { lines: 1, channels: 2 }, { lines: 2 }, { lines: 2, packing: 'byte' }, { lines: 8, channels: 2 }]) {
+    for (const params of [{ lines: 0.5 }, { lines: 1 }, { lines: 1, channels: 2 }, { lines: 2 }, { lines: 2, packing: 'byte' },
+        { lines: 8, channels: 2 }]) {
         const bytes = params.channels === 2 || params.packing === 'byte';
         // 1-pair frames take the frame's slow path on every A line, so it meets all the others
         for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 256]]) {

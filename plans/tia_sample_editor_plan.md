@@ -4,9 +4,10 @@ Status: steps 1 to 4 of section 8 are built:
 - calibration: the ROM, the capture hook, its model and a headless test;
 - the editor shell: the sample editor on the Tools page;
 - the JS converter, with its tests;
-- the emulator round trip: a player ROM that plays every conversion exactly as modeled in Stellerator.
+- the emulator round trip: a player ROM that plays every conversion exactly as modeled in Stellerator;
+- two writes a line on the sample points, for one channel.
 
-Next is step 5, two writes a line on the sample points. This is a browser-based sample editor and
+Next is step 6, compressed PCM. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -559,11 +560,31 @@ comparison draws instantly before any emulator runs.
      with the source shows what it gains.
 
    Not done yet:
-   - two writes a line (step 5);
    - looking for the start without a marker (cross-correlation);
    - a spectrogram of the difference.
 5. **Two-channel 31-level PCM**, writes placed on 6502.ts's sample points; validate against Stella's
-   table.
+   table. Done, except two channels at two writes a line:
+   - **Two channels at one write a line** were done in step 4 (K1B). Their levels are Stella's table,
+     checked by the calibration ROM.
+   - **One channel at two writes a line** (31,440 Hz, the screen blank) is the player's K2N kernel.
+     Each line writes the byte read on the line before: its low nibble on cycle 2, its high nibble on
+     cycle 15. Stellerator takes its first sample after cycle 11 and its second after cycle 48, so it
+     hears one nibble with each. Cycle 15 is also before cycle 27, where the console's second audio
+     tick is believed to be.
+   - **K2N has no cycle to spare.** Its worst line comes to exactly 73 cycles, the limit. Adding one
+     cycle fails the stress tests, so the count is confirmed.
+   - **The converter takes its values at Stellerator's sample points**, color clocks 37 and 149. For
+     the console, the instants may be the ticks at 9 and 81 instead, which is not verified.
+   - **One-channel byte packing is repacked as nibbles** for this kernel.
+   - **Two channels at two writes a line won't fit:** four AUDV writes and two reads come to about 95
+     cycles a line, before any frame or page upkeep. An F6 would hold only 0.4 s of it anyway.
+     `buildRom` says so.
+
+   Measured on the 100 Hz to 5 kHz test sweep, against its source, below 4 kHz:
+   - one channel at two writes a line: 30.2 dB, or 36.0 dB with first-order error feedback;
+   - two channels at one write a line, for the same 15,720 bytes a second: 28.7 dB.
+
+   So for the same data, writing twice as often with error feedback beats the second channel.
 6. **Compressed PCM:** 2-bit ADPCM or 1-bit DPCM decoded on the 6502, for four to eight times the audio
    per byte.
 7. **Resynthesis** for drums and tonal samples, with a TIunA-style player reading about 4 bytes per
