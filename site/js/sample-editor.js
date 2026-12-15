@@ -1,0 +1,1267 @@
+// The sample editor on the Tools page (tools.html): load audio, edit it, convert it to 4-bit PCM for the TIA
+// through tia-sample.js, and compare the two by eye and by ear. See plans/tia_sample_editor_plan.md.
+//
+// Each workspace is kept in IndexedDB (`tiamat-samples`): the record in `workspaces` holds the source's
+// description, the edit list and the converter settings; `blobs` holds the original file (`<id>/original`) and
+// its decoded mono samples (`<id>/pcm`); `conversions` holds the conversions kept from it, each with its data
+// bytes and the converter version and edits it was made with. The edited audio, the conversion on screen and its
+// preview are recomputed from these, never stored. The last workspace open is in localStorage.
+//
+// The view draws the edited source (A), what Stellerator would play from the conversion (B, mapped back to
+// the source's scale) and their difference, on one timeline in seconds. Drag selects; edits apply to the
+// selection, or to everything when nothing is selected. Space plays, A and B switch at the same place.
+(function () {
+    'use strict';
+
+    var S = window.TiaSample;
+    var $ = function (id) { return document.getElementById(id); };
+    if (!S || !$('sample-editor')) return;
+
+    var DB_NAME = 'tiamat-samples';
+    var LAST_KEY = 'tiamat-samples-last';
+    var DECODE_RATE = 48000;          // the rate the browser decodes compressed files to
+    var AUTO_CONVERT_SECONDS = 30;    // longer sources convert on request
+    var PEAK_BLOCK = 64;
+    var RULER = 18;
+
+    var UI_DEFAULTS = {
+        lines: 2, channels: 1, tv: 'ntsc', clock: 'stellerator', table: 'mix', packing: 'nibble',
+        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true
+    };
+
+    var canvas = $('se-canvas');
+    var store = null;
+    var ws = null;          // the open workspace's record
+    var pcm = null;         // its decoded source, { rate, data }
+    var edited = null;      // pcm with the edit list applied
+    var conv = null;        // the current conversion
+    var tia = null;         // its preview: what Stellerator plays, at the source's scale
+    var diff = null;        // tia minus the source, at tia's rate
+    var kept = [];          // the workspace's kept conversions
+    var view = { t0: 0, spp: 0.001 };   // seconds at the left edge, seconds per CSS pixel
+    var sel = null;         // { a, b } in seconds; a === b is a cursor
+    var drag = null;
+    var player = { ctx: null, node: null, which: 'a', from: 0, to: 0, startedAt: 0, loop: false, raf: 0 };
+    var bufferCache = new WeakMap();
+    var peakCache = new WeakMap();
+
+    // ------------------------------------------------------------------ storage
+
+    function req(r) {
+        return new Promise(function (resolve, reject) {
+            r.onsuccess = function () { resolve(r.result); };
+            r.onerror = function () { reject(r.error); };
+        });
+    }
+
+    function openIdb() {
+        return new Promise(function (resolve, reject) {
+            if (!window.indexedDB) { reject(new Error('no IndexedDB')); return; }
+            var open = indexedDB.open(DB_NAME, 1);
+            open.onupgradeneeded = function () {
+                var db = open.result;
+                db.createObjectStore('workspaces', { keyPath: 'id' });
+                db.createObjectStore('blobs');
+                db.createObjectStore('conversions', { keyPath: 'id' }).createIndex('ws', 'ws');
+            };
+            open.onsuccess = function () { resolve(open.result); };
+            open.onerror = function () { reject(open.error); };
+        });
+    }
+
+    function idbStore(db) {
+        function tx(name, mode) { return db.transaction(name, mode).objectStore(name); }
+        return {
+            kept: true,
+            get: function (name, key) { return req(tx(name, 'readonly').get(key)); },
+            put: function (name, value, key) { return req(key === undefined ? tx(name, 'readwrite').put(value) : tx(name, 'readwrite').put(value, key)); },
+            del: function (name, key) { return req(tx(name, 'readwrite').delete(key)); },
+            all: function (name) { return req(tx(name, 'readonly').getAll()); },
+            byWs: function (id) { return req(tx('conversions', 'readonly').index('ws').getAll(id)); }
+        };
+    }
+
+    // when IndexedDB is unavailable (some private windows): the same calls, kept until the page closes
+    function memoryStore() {
+        var maps = { workspaces: new Map(), blobs: new Map(), conversions: new Map() };
+        var keyOf = function (name, value, key) { return key !== undefined ? key : value.id; };
+        return {
+            kept: false,
+            get: function (name, key) { return Promise.resolve(maps[name].get(key)); },
+            put: function (name, value, key) { maps[name].set(keyOf(name, value, key), value); return Promise.resolve(); },
+            del: function (name, key) { maps[name].delete(key); return Promise.resolve(); },
+            all: function (name) { return Promise.resolve(Array.from(maps[name].values())); },
+            byWs: function (id) { return Promise.resolve(Array.from(maps.conversions.values()).filter(function (c) { return c.ws === id; })); }
+        };
+    }
+
+    function newId() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function showStorage() {
+        var el = $('se-storage');
+        if (!store.kept) { el.textContent = 'Not saved: this browser has no IndexedDB here'; return; }
+        if (!navigator.storage || !navigator.storage.estimate) { el.textContent = ''; return; }
+        Promise.all([navigator.storage.estimate(), navigator.storage.persisted ? navigator.storage.persisted() : false])
+            .then(function (r) {
+                el.textContent = 'Storage: ' + bytesText(r[0].usage || 0) + ' of ' + bytesText(r[0].quota || 0) +
+                    (r[1] ? ', kept' : ', may be cleared: export to keep');
+                el.title = r[1] ? 'The browser has agreed not to clear this site\'s storage.'
+                    : 'The browser may clear this site\'s storage when space runs low, or (Safari) after 7 days without a visit.';
+            }).catch(function () { el.textContent = ''; });
+    }
+
+    function askPersist() {
+        if (store.kept && navigator.storage && navigator.storage.persist) {
+            navigator.storage.persist().then(showStorage, showStorage);
+        }
+    }
+
+    // ------------------------------------------------------------------ formatting
+
+    function bytesText(n) {
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+        return (n / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+    }
+
+    function sec(t) { return t.toFixed(t < 10 ? 3 : 2); }
+    function hz(f) { return Math.round(f).toLocaleString('en-US') + ' Hz'; }
+    function dbText(x) { return Number.isFinite(x) ? x.toFixed(1) + ' dB' : (x > 0 ? 'exact' : '—'); }
+
+    var toastTimer = null;
+    function toast(message) {
+        var t = $('toast');
+        if (!t) return;
+        t.textContent = message;
+        t.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.hidden = true; }, 4500);
+    }
+
+    function download(bytes, name, type) {
+        var url = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' }));
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    function stem() {
+        return (ws ? ws.name : 'sample').replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_') || 'sample';
+    }
+
+    // ------------------------------------------------------------------ decoding
+
+    function isWav(b) {
+        return b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+            b[8] === 0x57 && b[9] === 0x41 && b[10] === 0x56 && b[11] === 0x45;
+    }
+
+    // WAV is read here at its own rate, so conversions are the same in every browser. Anything else goes
+    // through the browser's decoder at DECODE_RATE.
+    function decodeAudio(bytes) {
+        if (isWav(bytes)) {
+            try {
+                var w = S.parseWav(bytes);
+                return Promise.resolve({ rate: w.sampleRate, data: S.mono(w.channels), how: 'WAV, ' + w.bits + '-bit' });
+            } catch (e) { /* an encoding the browser may know */ }
+        }
+        var Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!Ctx) return Promise.reject(new Error('this browser cannot decode audio'));
+        var ctx = new Ctx(1, 1, DECODE_RATE);
+        return new Promise(function (resolve, reject) {
+            ctx.decodeAudioData(bytes.slice().buffer, resolve, reject);
+        }).then(function (buf) {
+            var chans = [];
+            for (var c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+            return { rate: buf.sampleRate, data: S.mono(chans), how: 'decoded by the browser' };
+        }, function (e) {
+            throw new Error('this browser could not decode it' + (e && e.message ? ' (' + e.message + ')' : ''));
+        });
+    }
+
+    // ------------------------------------------------------------------ workspaces
+
+    function refreshList() {
+        return store.all('workspaces').then(function (list) {
+            list.sort(function (a, b) { return b.modified - a.modified; });
+            var select = $('se-ws');
+            select.textContent = '';
+            if (!list.length) {
+                select.appendChild(new Option('None yet: open some audio', ''));
+            }
+            list.forEach(function (w) { select.appendChild(new Option(w.name, w.id)); });
+            select.value = ws ? ws.id : '';
+            return list;
+        });
+    }
+
+    function saveWs() {
+        if (!ws) return Promise.resolve();
+        ws.modified = Date.now();
+        return store.put('workspaces', ws).catch(function (e) { toast('Could not save the workspace: ' + e.message); });
+    }
+
+    function createWorkspace(bytes, name, source, decoded) {
+        var id = newId();
+        var now = Date.now();
+        var rec = {
+            id: id, name: name, created: now, modified: now,
+            source: { kind: source.kind, name: name, url: source.url || null, rate: decoded.rate,
+                length: decoded.data.length, bytes: bytes.length, how: decoded.how },
+            edits: source.edits || [],
+            params: source.params || readUi()
+        };
+        return Promise.all([
+            store.put('blobs', bytes.slice().buffer, id + '/original'),
+            store.put('blobs', decoded.data.slice().buffer, id + '/pcm')
+        ]).then(function () { return store.put('workspaces', rec); })
+            .then(function () { askPersist(); return rec; });
+    }
+
+    function loadAudio(bytes, name, source) {
+        stop();
+        return decodeAudio(bytes).then(function (decoded) {
+            if (!decoded.data.length) throw new Error('it holds no audio');
+            return createWorkspace(bytes, name, source, decoded);
+        }).then(function (rec) {
+            return openWorkspace(rec.id);
+        }).then(function () {
+            toast('Loaded ' + name + ': ' + sec(pcm.data.length / pcm.rate) + ' s at ' + hz(pcm.rate) + '.');
+        }).catch(function (e) {
+            toast('Could not load ' + name + ': ' + e.message + '.');
+        });
+    }
+
+    function openWorkspace(id) {
+        stop();
+        return Promise.all([store.get('workspaces', id), store.get('blobs', id + '/pcm'), store.byWs(id)])
+            .then(function (r) {
+                if (!r[0] || !r[1]) throw new Error('the workspace is gone');
+                ws = r[0];
+                pcm = { rate: ws.source.rate, data: new Float32Array(r[1]) };
+                kept = r[2].sort(function (a, b) { return a.created - b.created; });
+                writeUi(Object.assign({}, UI_DEFAULTS, ws.params));
+                sel = null;
+                try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* not kept */ }
+                recompute(true);
+                fit();
+                return refreshList();
+            }).then(function () { showStorage(); });
+    }
+
+    function closeWorkspace() {
+        stop();
+        ws = pcm = edited = conv = tia = diff = null;
+        kept = [];
+        sel = null;
+        renderEdits();
+        renderMetrics();
+        renderCards();
+        draw();
+    }
+
+    function renameWorkspace() {
+        if (!ws) return;
+        var name = prompt('Name this workspace', ws.name);
+        if (!name || !name.trim()) return;
+        ws.name = name.trim();
+        saveWs().then(refreshList);
+    }
+
+    function deleteWorkspace() {
+        if (!ws) return;
+        if (!confirm('Delete the workspace "' + ws.name + '", its audio and its ' + kept.length + ' kept conversions?')) return;
+        var id = ws.id;
+        Promise.all([
+            store.del('workspaces', id), store.del('blobs', id + '/original'), store.del('blobs', id + '/pcm')
+        ].concat(kept.map(function (c) { return store.del('conversions', c.id); }))).then(function () {
+            closeWorkspace();
+            return refreshList();
+        }).then(function (list) {
+            if (list.length) openWorkspace(list[0].id);
+            showStorage();
+        });
+    }
+
+    // ------------------------------------------------------------------ zip (store only; deflate read when the browser can)
+
+    var CRC_TABLE = (function () {
+        var t = new Uint32Array(256);
+        for (var n = 0; n < 256; n++) {
+            var c = n;
+            for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            t[n] = c >>> 0;
+        }
+        return t;
+    }());
+
+    function crc32(b) {
+        var c = 0xffffffff;
+        for (var i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 255] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function zip(files) {
+        var enc = new TextEncoder();
+        var parts = [], central = [], offset = 0;
+        files.forEach(function (f) {
+            var name = enc.encode(f.name), data = f.data, crc = crc32(data);
+            var local = new DataView(new ArrayBuffer(30));
+            local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+            local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+            local.setUint16(26, name.length, true);
+            var cen = new DataView(new ArrayBuffer(46));
+            cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+            cen.setUint16(8, 0x0800, true); cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true);
+            cen.setUint32(24, data.length, true); cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+            parts.push(new Uint8Array(local.buffer), name, data);
+            central.push(new Uint8Array(cen.buffer), name);
+            offset += 30 + name.length + data.length;
+        });
+        var size = central.reduce(function (s, p) { return s + p.length; }, 0);
+        var end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+        end.setUint32(12, size, true); end.setUint32(16, offset, true);
+        return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+    }
+
+    function inflateRaw(data) {
+        if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('this browser cannot unpack compressed zips'));
+        var stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    }
+
+    function unzip(bytes) {
+        var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        var end = -1;
+        for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+            if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+        }
+        if (end < 0) return Promise.reject(new Error('not a zip file'));
+        var count = dv.getUint16(end + 10, true), p = dv.getUint32(end + 16, true);
+        var dec = new TextDecoder(), out = {}, jobs = [];
+        for (var n = 0; n < count; n++) {
+            if (dv.getUint32(p, true) !== 0x02014b50) return Promise.reject(new Error('damaged zip file'));
+            var method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+            var nameLen = dv.getUint16(p + 28, true), extra = dv.getUint16(p + 30, true), note = dv.getUint16(p + 32, true);
+            var local = dv.getUint32(p + 42, true);
+            var name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+            var at = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+            var data = bytes.subarray(at, at + size);
+            if (method === 0) out[name] = data;
+            else if (method === 8) {
+                jobs.push(inflateRaw(data).then(function (key, d) { out[key] = d; }.bind(null, name)));
+            }
+            p += 46 + nameLen + extra + note;
+        }
+        return Promise.all(jobs).then(function () { return out; });
+    }
+
+    function exportWorkspace() {
+        if (!ws) { toast('Open some audio first.'); return; }
+        store.get('blobs', ws.id + '/original').then(function (orig) {
+            var enc = new TextEncoder();
+            var meta = {
+                format: 'tiamat-sample-workspace', formatVersion: 1, converter: S.VERSION,
+                workspace: ws,
+                conversions: kept.map(function (c) {
+                    var copy = Object.assign({}, c);
+                    delete copy.data;
+                    return copy;
+                })
+            };
+            var files = [
+                { name: 'workspace.json', data: enc.encode(JSON.stringify(meta, null, 2) + '\n') },
+                { name: 'original/' + ws.source.name, data: new Uint8Array(orig) }
+            ];
+            kept.forEach(function (c) { files.push({ name: 'conv/' + c.id + '.bin', data: new Uint8Array(c.data) }); });
+            download(zip(files), stem() + '.zip', 'application/zip');
+        });
+    }
+
+    function importWorkspace(bytes) {
+        var files;
+        unzip(bytes).then(function (f) {
+            files = f;
+            if (!files['workspace.json']) throw new Error('it has no workspace.json');
+            var meta = JSON.parse(new TextDecoder().decode(files['workspace.json']));
+            if (meta.format !== 'tiamat-sample-workspace') throw new Error('it is not a sample editor workspace');
+            var w = meta.workspace;
+            var orig = files['original/' + w.source.name];
+            if (!orig) throw new Error('it has no original audio');
+            stop();
+            return decodeAudio(orig).then(function (decoded) {
+                return createWorkspace(orig, w.name, { kind: w.source.kind, url: w.source.url, edits: w.edits, params: w.params }, decoded);
+            }).then(function (rec) {
+                var adds = (meta.conversions || []).map(function (c) {
+                    var data = files['conv/' + c.id + '.bin'];
+                    if (!data) return null;
+                    var copy = Object.assign({}, c, { id: newId(), ws: rec.id, data: data.slice().buffer });
+                    return store.put('conversions', copy);
+                });
+                return Promise.all(adds).then(function () { return openWorkspace(rec.id); });
+            });
+        }).then(function () { toast('Imported ' + ws.name + '.'); })
+            .catch(function (e) { toast('Could not import it: ' + e.message + '.'); });
+    }
+
+    // ------------------------------------------------------------------ converter settings
+
+    function rateOptions(ui) {
+        var lineRate = S.LINE_RATE[ui.tv][ui.clock];
+        var select = document.querySelector('#se-params [data-param="lines"]');
+        var labels = { 0.5: 'Two a line', 1: 'Every line', 2: 'Every 2 lines', 4: 'Every 4 lines', 8: 'Every 8 lines' };
+        var notes = { 0.5: ', screen blank', 1: ', screen blank' };
+        select.textContent = '';
+        [0.5, 1, 2, 4, 8].forEach(function (l) {
+            select.appendChild(new Option(labels[l] + ': ' + hz(lineRate / l) + (notes[l] || ''), String(l)));
+        });
+        select.value = String(ui.lines);
+    }
+
+    function readUi() {
+        var ui = {};
+        document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
+            var k = el.getAttribute('data-param');
+            if (el.type === 'checkbox') ui[k] = el.checked;
+            else if (k === 'lines' || k === 'channels' || k === 'gainDb' || k === 'drive') ui[k] = Number(el.value) || 0;
+            else ui[k] = el.value;
+        });
+        if (!ui.lines) ui.lines = UI_DEFAULTS.lines;
+        if (!ui.channels) ui.channels = UI_DEFAULTS.channels;
+        return ui;
+    }
+
+    function writeUi(ui) {
+        rateOptions(ui);
+        document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
+            var k = el.getAttribute('data-param');
+            if (el.type === 'checkbox') el.checked = !!ui[k];
+            else el.value = String(ui[k]);
+        });
+        syncUi(ui);
+    }
+
+    function syncUi(ui) {
+        var packing = document.querySelector('#se-params [data-param="packing"]');
+        packing.disabled = ui.channels === 2;
+        packing.closest('label').classList.toggle('disabled', ui.channels === 2);
+        $('se-gain-label').textContent = ui.gainMode === 'fit' ? 'Headroom, dB' : 'Gain, dB';
+    }
+
+    function converterParams(ui) {
+        return {
+            tv: ui.tv, clock: ui.clock, lines: ui.lines, channels: ui.channels, packing: ui.packing,
+            table: ui.table, filter: ui.filter, drive: Math.max(0, ui.drive), dither: ui.dither,
+            gain: ui.gainMode === 'fit' ? 'fit' : ui.gainDb,
+            headroom: ui.gainMode === 'fit' ? Math.max(0, ui.gainDb) : 0
+        };
+    }
+
+    function onParamChange(e) {
+        var ui = readUi();
+        if (e && e.target && (e.target.getAttribute('data-param') === 'tv' || e.target.getAttribute('data-param') === 'clock')) {
+            rateOptions(ui);
+        }
+        syncUi(ui);
+        if (!ws) return;
+        ws.params = ui;
+        saveWs();
+        convertNow(false);
+        renderCards();
+        draw();
+    }
+
+    // ------------------------------------------------------------------ edits
+
+    function selection() {
+        if (!sel || !edited) return null;
+        var a = Math.min(sel.a, sel.b), b = Math.max(sel.a, sel.b);
+        var s = Math.max(0, Math.round(a * edited.rate)), e = Math.min(edited.data.length, Math.round(b * edited.rate));
+        return e > s ? { start: s, end: e } : null;
+    }
+
+    function editText(e, rate) {
+        var where = e.start == null && e.end == null ? 'all'
+            : sec((e.start || 0) / rate) + '–' + (e.end == null ? 'end' : sec(e.end / rate)) + ' s';
+        switch (e.op) {
+            case 'gain': return 'Gain ' + (e.db > 0 ? '+' : '') + e.db + ' dB, ' + where;
+            case 'normalize': return 'Normalize to ' + (e.db || 0) + ' dB, ' + where;
+            case 'fade': return 'Fade ' + e.dir + ', ' + where;
+            case 'speed': return 'Speed ×' + e.factor;
+            case 'dc': return 'Remove DC, ' + where;
+            default: return e.op.charAt(0).toUpperCase() + e.op.slice(1) + ', ' + where;
+        }
+    }
+
+    function doEdit(kind) {
+        if (!ws) { toast('Open some audio first.'); return; }
+        var r = selection();
+        var e;
+        if (kind === 'crop' || kind === 'delete') {
+            if (!r) { toast('Select part of the audio to ' + kind + '.'); return; }
+            e = { op: kind, start: r.start, end: r.end };
+        } else if (kind === 'speed') {
+            var f = Number($('se-speed').value);
+            if (!(f >= 0.1 && f <= 8)) { toast('Speed is a factor from 0.1 to 8.'); return; }
+            e = { op: 'speed', factor: f };
+        } else {
+            e = kind === 'fade-in' ? { op: 'fade', dir: 'in' } : kind === 'fade-out' ? { op: 'fade', dir: 'out' } : { op: kind };
+            if (kind === 'gain') e.db = Number($('se-gain-db').value) || 0;
+            if (r) { e.start = r.start; e.end = r.end; }
+        }
+        ws.edits.push(e);
+        if (kind === 'crop') sel = null;
+        else if (kind === 'delete') sel = { a: r.start / edited.rate, b: r.start / edited.rate };
+        else if (kind === 'speed' && sel) sel = { a: sel.a / e.factor, b: sel.b / e.factor };
+        stop();
+        saveWs();
+        recompute(true);
+        if (kind === 'crop' || kind === 'speed') fit();
+        draw();
+    }
+
+    function undo() {
+        if (!ws || !ws.edits.length) return;
+        ws.edits.pop();
+        stop();
+        saveWs();
+        recompute(true);
+        clampView();
+        draw();
+    }
+
+    function clearEdits() {
+        if (!ws || !ws.edits.length) return;
+        if (!confirm('Clear all ' + ws.edits.length + ' edits?')) return;
+        ws.edits = [];
+        sel = null;
+        stop();
+        saveWs();
+        recompute(true);
+        fit();
+    }
+
+    function renderEdits() {
+        var list = $('se-edits');
+        list.textContent = '';
+        if (!ws || !ws.edits.length) {
+            var li = document.createElement('li');
+            li.className = 'empty';
+            li.textContent = ws ? 'No edits: the source as loaded.' : 'Open some audio to edit it.';
+            list.appendChild(li);
+        } else {
+            // positions in each edit count samples of the audio as it was then; the rate never changes
+            ws.edits.forEach(function (e) {
+                var item = document.createElement('li');
+                item.textContent = editText(e, pcm.rate);
+                list.appendChild(item);
+            });
+            list.scrollTop = list.scrollHeight;
+        }
+        $('se-undo').disabled = !ws || !ws.edits.length;
+        $('se-clear-edits').disabled = !ws || !ws.edits.length;
+        updateScope();
+    }
+
+    function updateScope() {
+        var r = selection();
+        $('se-edit-scope').textContent = !ws ? '' : r ? 'on ' + sec(r.start / edited.rate) + '–' + sec(r.end / edited.rate) + ' s' : 'on everything';
+    }
+
+    // ------------------------------------------------------------------ conversion
+
+    function recompute(edits) {
+        if (edits) {
+            edited = ws ? S.applyEdits(pcm, ws.edits) : null;
+            renderEdits();
+        }
+        convertNow(false);
+        renderCards();
+    }
+
+    function convertNow(force) {
+        conv = tia = diff = null;
+        if (!edited || !edited.data.length) { renderMetrics(); return; }
+        var seconds = edited.data.length / edited.rate;
+        if (seconds > AUTO_CONVERT_SECONDS && !force) { renderMetrics('long'); return; }
+        try {
+            conv = S.convert(edited, converterParams(readUi()));
+        } catch (e) {
+            renderMetrics();
+            toast('Could not convert: ' + e.message);
+            return;
+        }
+        tia = S.preview(conv);
+        diff = { rate: tia.rate, data: new Float32Array(tia.data.length) };
+        for (var i = 0; i < tia.data.length; i++) {
+            var k = Math.round(i / tia.rate * edited.rate);
+            diff.data[i] = tia.data[i] - (k < edited.data.length ? edited.data[k] : 0);
+        }
+        renderMetrics();
+    }
+
+    function metricRow(dl, label, value, warn, title) {
+        var div = document.createElement('div');
+        if (warn) div.className = 'warn';
+        if (title) div.title = title;
+        var dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = label;
+        dd.textContent = value;
+        div.appendChild(dt);
+        div.appendChild(dd);
+        dl.appendChild(div);
+    }
+
+    function romBars(el, bytes) {
+        el.textContent = '';
+        S.ROM_SIZES.forEach(function (r) {
+            var use = bytes / r.bytes;
+            var span = document.createElement('span');
+            span.className = 'se-bar' + (use > 1 ? ' over' : '');
+            span.title = 'Data bytes against a ' + r.name + ' cartridge, before the player\'s own code';
+            span.innerHTML = '<span></span><span class="track"><span class="fill"></span></span>';
+            span.firstChild.textContent = r.name + ' ' + Math.round(use * 100) + '%';
+            span.querySelector('.fill').style.width = Math.min(100, use * 100) + '%';
+            el.appendChild(span);
+        });
+    }
+
+    function renderMetrics(why) {
+        var dl = $('se-metrics'), rom = $('se-rom');
+        dl.textContent = '';
+        rom.textContent = '';
+        $('se-conv-version').textContent = 'converter ' + S.VERSION;
+        ['se-keep', 'se-dl-bin', 'se-dl-inc', 'se-dl-tia'].forEach(function (id) { $(id).disabled = !conv; });
+        if (!conv) {
+            var p = document.createElement('p');
+            p.className = 'muted';
+            p.style.margin = '0';
+            p.style.gridColumn = '1 / -1';
+            if (why === 'long') {
+                p.textContent = 'This is over ' + AUTO_CONVERT_SECONDS + ' s, so it converts on request (crop it to keep it quick). ';
+                var b = document.createElement('button');
+                b.className = 'btn';
+                b.textContent = 'Convert';
+                b.addEventListener('click', function () { convertNow(true); renderCards(); draw(); });
+                p.appendChild(b);
+            } else {
+                p.textContent = ws ? 'Nothing to convert.' : 'Open some audio to convert it.';
+            }
+            dl.appendChild(p);
+            return;
+        }
+        var m = conv.metrics;
+        metricRow(dl, 'Write rate', hz(m.rate));
+        metricRow(dl, 'Length', sec(m.seconds) + ' s');
+        metricRow(dl, 'Data', bytesText(m.bytes));
+        metricRow(dl, 'Per second', bytesText(Math.round(m.bytesPerSecond)));
+        metricRow(dl, 'SNR', dbText(m.snr), false, 'Signal to quantization error, over the whole band');
+        metricRow(dl, 'SNR < ' + (m.band / 1000).toFixed(1) + ' kHz', dbText(m.bandSnr), false,
+            'The same, low-passed: what error feedback improves');
+        metricRow(dl, 'Clipped', m.clipped ? m.clipped + ' writes' : 'none', m.clipped > 0,
+            'Writes the gain pushed past the lowest or highest level');
+        metricRow(dl, 'Levels used', m.lowest + '–' + m.highest + ' of 0–' + (conv.params.channels === 2 ? 30 : 15));
+        romBars(rom, m.bytes);
+    }
+
+    function editsKey(edits) { return JSON.stringify(edits || []); }
+
+    function keep() {
+        if (!conv || !ws) return;
+        var ui = readUi();
+        var rec = {
+            id: newId(), ws: ws.id, created: Date.now(), version: conv.version,
+            params: conv.params, ui: ui, edits: JSON.parse(editsKey(ws.edits)),
+            writes: conv.values.length, rate: conv.rate,
+            metrics: { seconds: conv.metrics.seconds, bytes: conv.metrics.bytes, snr: conv.metrics.snr,
+                bandSnr: conv.metrics.bandSnr, clipped: conv.metrics.clipped },
+            data: conv.bytes.slice().buffer
+        };
+        store.put('conversions', rec).then(function () {
+            kept.push(rec);
+            renderCards();
+            saveWs();
+            showStorage();
+            toast('Kept: ' + cardTitle(rec) + '.');
+        }, function (e) { toast('Could not keep it: ' + e.message); });
+    }
+
+    function cardTitle(c) {
+        var p = c.params;
+        return hz(c.rate) + ', ' + (p.channels === 2 ? 'two channels' : 'one channel') +
+            (p.dither !== 'none' ? ', ' + (p.dither === 'shape2' ? '2nd-order' : '1st-order') + ' feedback' : '') +
+            (p.filter ? '' : ', unfiltered');
+    }
+
+    function sameAsCurrent(c) {
+        return conv && c.version === S.VERSION && editsKey(c.edits) === editsKey(ws.edits) &&
+            JSON.stringify(c.params) === JSON.stringify(conv.params);
+    }
+
+    function asConversion(c) {
+        return { params: c.params, rate: c.rate, bytes: new Uint8Array(c.data), values: { length: c.writes } };
+    }
+
+    function renderCards() {
+        var box = $('se-cards');
+        box.textContent = '';
+        $('se-kept-count').textContent = kept.length ? String(kept.length) : '';
+        if (!kept.length) {
+            var p = document.createElement('p');
+            p.className = 'empty';
+            p.textContent = ws ? 'Press Keep to save a conversion with the workspace, to compare settings or download it later.'
+                : 'Conversions you keep show here.';
+            box.appendChild(p);
+            return;
+        }
+        kept.forEach(function (c) {
+            var card = document.createElement('div');
+            card.className = 'se-card' + (sameAsCurrent(c) ? ' current' : '');
+            var title = document.createElement('div');
+            title.className = 'title';
+            title.textContent = cardTitle(c);
+            var meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.textContent = sec(c.metrics.seconds) + ' s, ' + bytesText(c.metrics.bytes) + ', SNR ' + dbText(c.metrics.snr) +
+                (c.metrics.clipped ? ', ' + c.metrics.clipped + ' clipped' : '') + ', ' + new Date(c.created).toLocaleString();
+            card.appendChild(title);
+            card.appendChild(meta);
+            var bars = document.createElement('div');
+            bars.className = 'se-rom';
+            bars.style.padding = '0';
+            romBars(bars, c.metrics.bytes);
+            card.appendChild(bars);
+            var stale = c.version !== S.VERSION ? 'Made by converter ' + c.version + '; this is ' + S.VERSION + '.'
+                : editsKey(c.edits) !== editsKey(ws.edits) ? 'Made before the latest edits.' : '';
+            if (stale) {
+                var s = document.createElement('div');
+                s.className = 'stale';
+                s.textContent = stale;
+                card.appendChild(s);
+            }
+            var actions = document.createElement('div');
+            actions.className = 'actions';
+            var add = function (label, fn, title2) {
+                var b = document.createElement('button');
+                b.className = 'btn ghost';
+                b.textContent = label;
+                if (title2) b.title = title2;
+                b.addEventListener('click', fn);
+                actions.appendChild(b);
+            };
+            add('Use settings', function () {
+                writeUi(Object.assign({}, UI_DEFAULTS, c.ui));
+                onParamChange();
+            }, 'Convert the current audio with these settings');
+            add('.bin', function () { download(new Uint8Array(c.data), stem() + '_' + c.id + '.bin'); });
+            add('.inc', function () { download(S.asmInclude(asConversion(c), { label: 'Sample' }), stem() + '_' + c.id + '.inc', 'text/plain'); });
+            add('Delete', function () {
+                store.del('conversions', c.id).then(function () {
+                    kept = kept.filter(function (k) { return k !== c; });
+                    renderCards();
+                    showStorage();
+                });
+            });
+            card.appendChild(actions);
+            box.appendChild(card);
+        });
+    }
+
+    // ------------------------------------------------------------------ the view
+
+    function total() {
+        var t = edited ? edited.data.length / edited.rate : 0;
+        if (tia) t = Math.max(t, tia.data.length / tia.rate);
+        return t;
+    }
+
+    function width() { return canvas.clientWidth || 800; }
+
+    function clampView() {
+        var w = width(), T = total();
+        var maxSpp = T > 0 ? T / w : 0.001;
+        var minSpp = 1 / (Math.max(edited ? edited.rate : 8000, tia ? tia.rate : 0) * 24);
+        view.spp = Math.max(minSpp, Math.min(maxSpp, view.spp));
+        view.t0 = Math.max(0, Math.min(view.t0, T - w * view.spp));
+    }
+
+    function fit() {
+        view.t0 = 0;
+        view.spp = total() > 0 ? total() / width() : 0.001;
+        clampView();
+        draw();
+    }
+
+    function zoomAt(factor, x) {
+        var t = view.t0 + x * view.spp;
+        view.spp *= factor;
+        clampView();
+        view.t0 = t - x * view.spp;
+        clampView();
+        draw();
+    }
+
+    function zoomToSelection() {
+        if (!sel || sel.a === sel.b) { toast('Select part of the audio to zoom to it.'); return; }
+        var a = Math.min(sel.a, sel.b), b = Math.max(sel.a, sel.b);
+        view.spp = (b - a) / width();
+        view.t0 = a;
+        clampView();
+        draw();
+    }
+
+    function css(name, fallback) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    }
+
+    function peaks(data) {
+        var p = peakCache.get(data);
+        if (p) return p;
+        var n = Math.ceil(data.length / PEAK_BLOCK);
+        var mn = new Float32Array(n), mx = new Float32Array(n);
+        for (var b = 0; b < n; b++) {
+            var lo = Infinity, hi = -Infinity;
+            for (var i = b * PEAK_BLOCK, e = Math.min(data.length, i + PEAK_BLOCK); i < e; i++) {
+                var v = data[i];
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+            }
+            mn[b] = lo;
+            mx[b] = hi;
+        }
+        p = { min: mn, max: mx };
+        peakCache.set(data, p);
+        return p;
+    }
+
+    function drawTrace(ctx, trace, color, top, height, steps, scale) {
+        var w = width(), rate = trace.rate, data = trace.data;
+        var mid = top + height / 2, k = height / 2 * 0.92 * (scale || 1);
+        var y = function (v) { return Math.max(top, Math.min(top + height, mid - v * k)); };
+        var perPx = view.spp * rate;
+        ctx.fillStyle = color;
+        ctx.strokeStyle = color;
+        if (perPx > 1.5) {
+            var pk = perPx >= PEAK_BLOCK * 4 ? peaks(data) : null;
+            for (var x = 0; x < w; x++) {
+                var s0 = Math.floor((view.t0 + x * view.spp) * rate);
+                var s1 = Math.floor((view.t0 + (x + 1) * view.spp) * rate);
+                if (s0 >= data.length) break;
+                if (s1 <= 0) continue;
+                s0 = Math.max(0, s0);
+                s1 = Math.min(data.length, Math.max(s1, s0 + 1));
+                var lo = Infinity, hi = -Infinity, i;
+                if (pk) {
+                    for (i = Math.floor(s0 / PEAK_BLOCK); i <= Math.floor((s1 - 1) / PEAK_BLOCK); i++) {
+                        if (pk.min[i] < lo) lo = pk.min[i];
+                        if (pk.max[i] > hi) hi = pk.max[i];
+                    }
+                } else {
+                    for (i = s0; i < s1; i++) {
+                        if (data[i] < lo) lo = data[i];
+                        if (data[i] > hi) hi = data[i];
+                    }
+                }
+                var y0 = y(hi), y1 = y(lo);
+                ctx.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+            }
+            return;
+        }
+        var first = Math.max(0, Math.floor(view.t0 * rate) - 1);
+        var last = Math.min(data.length - 1, Math.ceil((view.t0 + w * view.spp) * rate) + 1);
+        var px = function (i) { return (i / rate - view.t0) / view.spp; };
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (var j = first; j <= last; j++) {
+            var yy = y(data[j]);
+            if (j === first) ctx.moveTo(px(j), yy); else ctx.lineTo(px(j), yy);
+            if (steps) ctx.lineTo(px(j + 1), yy);
+        }
+        ctx.stroke();
+        if (!steps && perPx < 0.2) {
+            for (var m = first; m <= last; m++) ctx.fillRect(px(m) - 1.5, y(data[m]) - 1.5, 3, 3);
+        }
+    }
+
+    function niceStep(spp) {
+        var steps = [1, 2, 5];
+        for (var e = -5; e < 4; e++) {
+            for (var s = 0; s < 3; s++) {
+                var v = steps[s] * Math.pow(10, e);
+                if (v / spp >= 80) return v;
+            }
+        }
+        return 1000;
+    }
+
+    function draw() {
+        var dpr = window.devicePixelRatio || 1;
+        var w = width(), h = canvas.clientHeight || 300;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+        }
+        var ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        var ink = css('--ink', '#e8ecff'), muted = css('--muted', '#aab4d6'), border = css('--border', '#3a4668');
+        var accent = css('--accent', '#22d3ee'), alt = css('--alt', '#fbbf24');
+        ctx.font = '11px ' + css('--font-code', 'monospace');
+
+        if (!edited) {
+            ctx.fillStyle = muted;
+            ctx.textAlign = 'center';
+            ctx.fillText('Open or drop a WAV, MP3 or FLAC here.', w / 2, h / 2);
+            ctx.textAlign = 'start';
+            $('se-status').textContent = '';
+            return;
+        }
+        var showA = $('se-show-a').checked, showB = $('se-show-b').checked && tia, showD = $('se-show-d').checked && diff;
+        var mainTop = RULER + 2, mainH = (showD ? (h - RULER) * 0.68 : h - RULER - 4);
+        var diffTop = mainTop + mainH + 4, diffH = h - diffTop - 2;
+        var xOf = function (t) { return (t - view.t0) / view.spp; };
+
+        // selection
+        if (sel) {
+            var a = xOf(Math.min(sel.a, sel.b)), b = xOf(Math.max(sel.a, sel.b));
+            ctx.fillStyle = accent;
+            ctx.globalAlpha = 0.16;
+            ctx.fillRect(a, RULER, Math.max(1, b - a), h - RULER);
+            ctx.globalAlpha = 1;
+            ctx.fillRect(Math.round(a), RULER, 1, h - RULER);
+            if (b - a >= 1) ctx.fillRect(Math.round(b), RULER, 1, h - RULER);
+        }
+
+        // ruler and center lines
+        ctx.fillStyle = border;
+        ctx.fillRect(0, RULER, w, 1);
+        ctx.fillRect(0, Math.round(mainTop + mainH / 2), w, 1);
+        if (showD) {
+            ctx.fillRect(0, diffTop - 2, w, 1);
+            ctx.fillRect(0, Math.round(diffTop + diffH / 2), w, 1);
+        }
+        var step = niceStep(view.spp);
+        var decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+        ctx.fillStyle = muted;
+        for (var t = Math.ceil(view.t0 / step) * step; t < view.t0 + w * view.spp; t += step) {
+            var x = Math.round(xOf(t));
+            ctx.fillRect(x, RULER - 5, 1, 5);
+            ctx.fillText(t.toFixed(decimals) + ' s', x + 3, RULER - 6);
+        }
+
+        if (showA) drawTrace(ctx, edited, accent, mainTop, mainH, false);
+        if (showB) {
+            ctx.globalAlpha = 0.85;
+            drawTrace(ctx, tia, alt, mainTop, mainH, true);
+            ctx.globalAlpha = 1;
+        }
+        if (showD) {
+            ctx.fillStyle = muted;
+            ctx.fillText('difference ×4', 6, diffTop + 12);
+            drawTrace(ctx, diff, muted, diffTop, diffH, true, 4);
+        }
+
+        if (player.node) {
+            var px = xOf(position());
+            ctx.fillStyle = ink;
+            ctx.fillRect(Math.round(px), RULER, 2, h - RULER);
+        }
+
+        var T = total();
+        var status = 'View ' + sec(view.t0) + '–' + sec(Math.min(T, view.t0 + w * view.spp)) + ' s of ' + sec(T) + ' s';
+        if (sel) {
+            var sa = Math.min(sel.a, sel.b), sb = Math.max(sel.a, sel.b);
+            status = (sb > sa ? 'Selection ' + sec(sa) + '–' + sec(sb) + ' s (' + sec(sb - sa) + ' s)' : 'Cursor ' + sec(sa) + ' s') + ' · ' + status;
+        }
+        status += ' · ' + hz(edited.rate) + ' source';
+        $('se-status').textContent = status;
+    }
+
+    function timeAt(clientX) {
+        var r = canvas.getBoundingClientRect();
+        return Math.max(0, Math.min(total(), view.t0 + (clientX - r.left) * view.spp));
+    }
+
+    function bindView() {
+        canvas.addEventListener('pointerdown', function (e) {
+            if (!edited || e.button !== 0) return;
+            canvas.focus();
+            canvas.setPointerCapture(e.pointerId);
+            var t = timeAt(e.clientX);
+            drag = { x: e.clientX };
+            sel = e.shiftKey && sel ? { a: sel.a, b: t } : { a: t, b: t };
+            updateScope();
+            draw();
+        });
+        canvas.addEventListener('pointermove', function (e) {
+            if (!drag) return;
+            sel.b = timeAt(e.clientX);
+            var r = canvas.getBoundingClientRect();
+            if (e.clientX > r.right - 8) { view.t0 += 12 * view.spp; clampView(); }
+            if (e.clientX < r.left + 8) { view.t0 -= 12 * view.spp; clampView(); }
+            updateScope();
+            draw();
+        });
+        var end = function (e) {
+            if (!drag) return;
+            if (Math.abs(e.clientX - drag.x) < 3 && !e.shiftKey) sel = { a: sel.a, b: sel.a };
+            drag = null;
+            updateScope();
+            draw();
+        };
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+        canvas.addEventListener('wheel', function (e) {
+            if (!edited) return;
+            e.preventDefault();
+            var r = canvas.getBoundingClientRect();
+            if (e.ctrlKey || e.metaKey) {
+                zoomAt(Math.exp(e.deltaY * 0.01), e.clientX - r.left);
+            } else {
+                var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+                view.t0 += d * view.spp;
+                clampView();
+                draw();
+            }
+        }, { passive: false });
+        canvas.addEventListener('keydown', function (e) {
+            if (!edited) return;
+            var key = e.key.toLowerCase();
+            if (key === ' ') { e.preventDefault(); if (player.node) stop(); else play(player.which); }
+            else if (key === 'a' || key === 'b') { e.preventDefault(); play(key); }
+            else if (key === 'escape') { sel = null; updateScope(); draw(); }
+            else if (key === '+' || key === '=') zoomAt(0.5, width() / 2);
+            else if (key === '-') zoomAt(2, width() / 2);
+        });
+        window.addEventListener('resize', function () { clampView(); draw(); });
+
+        var view_ = $('se-view');
+        view_.addEventListener('dragover', function (e) { e.preventDefault(); view_.classList.add('dragging'); });
+        view_.addEventListener('dragleave', function () { view_.classList.remove('dragging'); });
+        view_.addEventListener('drop', function (e) {
+            e.preventDefault();
+            view_.classList.remove('dragging');
+            var f = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (f) readFile(f);
+        });
+    }
+
+    // ------------------------------------------------------------------ playback
+
+    function audioBuffer(trace) {
+        var b = bufferCache.get(trace.data);
+        if (b) return b;
+        b = player.ctx.createBuffer(1, Math.max(1, trace.data.length), trace.rate);
+        b.copyToChannel(trace.data, 0);
+        bufferCache.set(trace.data, b);
+        return b;
+    }
+
+    function position() {
+        if (!player.node) return player.from;
+        var p = player.ctx.currentTime - player.startedAt;
+        var len = player.to - player.from;
+        if (player.loop && len > 0) p %= len;
+        return Math.min(player.to, player.from + p);
+    }
+
+    function play(which, at) {
+        if (!edited) return;
+        var trace = which === 'b' ? tia : edited;
+        if (!trace) { toast(which === 'b' ? 'There is no conversion to play yet.' : 'Open some audio first.'); return; }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { toast('This browser cannot play audio from the page.'); return; }
+        if (!player.ctx) player.ctx = new AC();
+        if (player.ctx.state === 'suspended') player.ctx.resume();
+        var from = 0, to = total();
+        if (sel) {
+            var a = Math.min(sel.a, sel.b), b = Math.max(sel.a, sel.b);
+            if (b > a) { from = a; to = b; } else from = a;
+        }
+        var start = at !== undefined ? at : from;
+        if (start >= to) start = from;
+        halt();
+        var node = player.ctx.createBufferSource();
+        node.buffer = audioBuffer(trace);
+        node.connect(player.ctx.destination);
+        player.loop = $('se-loop').checked;
+        if (player.loop) {
+            node.loop = true;
+            node.loopStart = from;
+            node.loopEnd = to;
+            node.start(0, start);
+        } else {
+            node.start(0, start, Math.max(0, to - start));
+        }
+        player.node = node;
+        player.which = which;
+        player.from = from;
+        player.to = to;
+        player.startedAt = player.ctx.currentTime - (start - from);
+        node.onended = function () { if (player.node === node) stop(); };
+        $('se-play-a').classList.toggle('playing', which === 'a');
+        $('se-play-b').classList.toggle('playing', which === 'b');
+        tick();
+    }
+
+    // A and B swap at the same place
+    function toggleTo(which) {
+        if (player.node) play(which, position()); else play(which);
+    }
+
+    function halt() {
+        if (player.node) {
+            var n = player.node;
+            player.node = null;
+            try { n.stop(); } catch (e) { /* already stopped */ }
+            n.disconnect();
+        }
+        cancelAnimationFrame(player.raf);
+    }
+
+    function stop() {
+        halt();
+        $('se-play-a').classList.remove('playing');
+        $('se-play-b').classList.remove('playing');
+        draw();
+    }
+
+    function tick() {
+        cancelAnimationFrame(player.raf);
+        if (!player.node) return;
+        var p = position(), w = width();
+        if (p < view.t0 || p > view.t0 + w * view.spp) { view.t0 = p - w * view.spp * 0.1; clampView(); }
+        draw();
+        player.raf = requestAnimationFrame(tick);
+    }
+
+    // ------------------------------------------------------------------ loading
+
+    function readFile(file) {
+        if (/\.zip$/i.test(file.name)) {
+            file.arrayBuffer().then(function (b) { importWorkspace(new Uint8Array(b)); });
+            return;
+        }
+        file.arrayBuffer().then(function (b) {
+            return loadAudio(new Uint8Array(b), file.name, { kind: 'file' });
+        }, function () { toast('Could not read ' + file.name + '.'); });
+    }
+
+    function loadUrl(url) {
+        url = url.trim();
+        if (!url) return;
+        if (/^http:/i.test(url) && location.protocol === 'https:') {
+            toast('This page can\'t load http: links, only https:. Download the file and drop it here.');
+            return;
+        }
+        var name = decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() || 'audio');
+        fetch(url).then(function (r) {
+            if (!r.ok) throw new Error('the server answered ' + r.status);
+            return r.arrayBuffer();
+        }).then(function (b) {
+            return loadAudio(new Uint8Array(b), name, { kind: 'url', url: url });
+        }).catch(function (e) {
+            if (e instanceof TypeError) {
+                toast('That site doesn\'t let other pages read its files. Download it and drop it here.');
+            } else {
+                toast('Could not load it: ' + e.message + '.');
+            }
+        });
+    }
+
+    function sweep() {
+        var rate = 44100, n = rate, d = new Float32Array(n);
+        var f0 = 100, f1 = 5000, k = (f1 - f0) / 1;
+        for (var i = 0; i < n; i++) {
+            var t = i / rate;
+            d[i] = 0.8 * Math.sin(2 * Math.PI * (f0 * t + k * t * t / 2));
+        }
+        loadAudio(S.wav(d, rate, 16), 'Test sweep.wav', { kind: 'generated' });
+    }
+
+    // ------------------------------------------------------------------ wiring
+
+    function bind() {
+        $('se-open').addEventListener('click', function () { $('se-file').click(); });
+        $('se-file').addEventListener('change', function () {
+            var f = this.files[0];
+            this.value = '';
+            if (f) readFile(f);
+        });
+        $('se-url-form').addEventListener('submit', function (e) { e.preventDefault(); loadUrl($('se-url').value); });
+        $('se-sweep').addEventListener('click', sweep);
+        $('se-ws').addEventListener('change', function () { if (this.value) openWorkspace(this.value); });
+        $('se-rename').addEventListener('click', renameWorkspace);
+        $('se-delete').addEventListener('click', deleteWorkspace);
+        $('se-export').addEventListener('click', exportWorkspace);
+        $('se-import').addEventListener('click', function () { $('se-zip').click(); });
+        $('se-zip').addEventListener('change', function () {
+            var f = this.files[0];
+            this.value = '';
+            if (f) f.arrayBuffer().then(function (b) { importWorkspace(new Uint8Array(b)); });
+        });
+
+        document.querySelectorAll('#sample-editor [data-edit]').forEach(function (b) {
+            b.addEventListener('click', function () { doEdit(b.getAttribute('data-edit')); });
+        });
+        $('se-undo').addEventListener('click', undo);
+        $('se-clear-edits').addEventListener('click', clearEdits);
+        $('se-dl-source').addEventListener('click', function () {
+            if (!edited) { toast('Open some audio first.'); return; }
+            download(S.wav(edited.data, edited.rate, 16), stem() + '_edited.wav', 'audio/wav');
+        });
+
+        document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
+            el.addEventListener('change', onParamChange);
+        });
+        $('se-keep').addEventListener('click', keep);
+        $('se-dl-bin').addEventListener('click', function () { if (conv) download(conv.bytes, stem() + '.bin'); });
+        $('se-dl-inc').addEventListener('click', function () {
+            if (conv) download(S.asmInclude(conv, { label: 'Sample' }), stem() + '.inc', 'text/plain');
+        });
+        $('se-dl-tia').addEventListener('click', function () {
+            if (!conv) return;
+            var r = S.render(conv);
+            download(S.wav(r.data, r.rate, 32), stem() + '_tia.wav', 'audio/wav');
+        });
+
+        $('se-play-a').addEventListener('click', function () { toggleTo('a'); });
+        $('se-play-b').addEventListener('click', function () { toggleTo('b'); });
+        $('se-stop').addEventListener('click', stop);
+        ['se-show-a', 'se-show-b', 'se-show-d'].forEach(function (id) { $(id).addEventListener('change', draw); });
+        $('se-zoom-in').addEventListener('click', function () { zoomAt(0.5, width() / 2); });
+        $('se-zoom-out').addEventListener('click', function () { zoomAt(2, width() / 2); });
+        $('se-zoom-fit').addEventListener('click', fit);
+        $('se-zoom-sel').addEventListener('click', zoomToSelection);
+        bindView();
+    }
+
+    function start() {
+        bind();
+        writeUi(UI_DEFAULTS);
+        renderEdits();
+        renderMetrics();
+        renderCards();
+        draw();
+        openIdb().then(idbStore, function () { return memoryStore(); }).then(function (s) {
+            store = s;
+            showStorage();
+            return refreshList();
+        }).then(function (list) {
+            var last = null;
+            try { last = localStorage.getItem(LAST_KEY); } catch (e) { /* none */ }
+            var pick = list.filter(function (w) { return w.id === last; })[0] || list[0];
+            if (pick) return openWorkspace(pick.id);
+        }).catch(function (e) { toast('The sample editor could not start: ' + e.message); });
+    }
+
+    start();
+}());

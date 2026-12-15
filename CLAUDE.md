@@ -30,7 +30,8 @@ make build-tests      # builds and runs the C unit tests
 make test-scripts     # Python script tests + pitch table check
 make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
 make test-tia         # TIA calibration ROM in Stellerator's worker (node, headless) against its model
-make test-golden      # host build + unit tests + test-scripts + test-abc + test-tia + golden-file regression suites (2 and 5 channels)
+make test-tia-sample  # the sample editor's converter (site/js/tia-sample.js) against goldens in test/tia_sample/
+make test-golden      # host build + unit tests + test-scripts + test-abc + test-tia + test-tia-sample + golden-file regression suites (2 and 5 channels)
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -67,7 +68,7 @@ the CI workflow.
   the `atari7800` and `nes` runtime libraries built (`make check-tools` checks for both).
 - `dasm` (`DASM`), 2.20.x.
 - `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
-- `node` (`NODE`), 20 or newer, for `make test-abc` and `make test-tia`. The translator and its tests use no npm packages.
+- `node` (`NODE`), 20 or newer, for `make test-abc`, `make test-tia` and `make test-tia-sample`. The translator and its tests use no npm packages.
 - `curl`, `unzip`, `shasum` (`CURL`/`UNZIP`/`SHASUM`), for `make site`'s download of the pinned EmulatorJS
   bundle (`emulatorjs.mk`). Emscripten is not needed here: the fork's CI builds the cores.
 
@@ -148,6 +149,11 @@ capture must match the model in `site/js/tia-calibrate.js` sample for sample, on
 analysis is also checked on synthetic captures. A mismatch means the ROM, the model or the vendored emulator
 changed.
 
+
+`make test-tia-sample` runs `scripts/run_tia_sample_tests.mjs` on the sample editor's converter, `site/js/tia-sample.js`:
+property checks, then synthetic sources converted with several settings against `test/tia_sample/<case>.json` (metrics
+and a hash of the bytes). It takes `--only GLOB` and `--update`. Bump `TiaSample.VERSION` whenever the same source and
+settings give other bytes: kept conversions record it, and the page marks those made by another version.
 ## Architecture
 
 ### Compiler/runtime core (`src/c/`)
@@ -237,7 +243,7 @@ one-off tools kept for reference; nothing depends on them.
 ### Web site / emulator front end
 
 Page sources live in `site/`: `index.html` (landing page), `tiamat78.html` (7800 build in js7800,
-with the macro tank), `tools.html` (the Tools page; its one section is the ABC translator), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
+with the macro tank), `tools.html` (the Tools page: the ABC translator, then the sample editor), `demos.html` (the 2600 demo ROMs in an embedded Stellerator; `site/js/demos.js`
 holds the program list, `?rom=<name>` deep-links; its Record button saves any ROM's raw TIA audio as a WAV, and
 Measure runs the calibration ROM fast and checks it, through `site/js/tia-capture.js`, which keeps the private
 6502.ts hooks for that in one place, and `site/js/tia-calibrate.js`, the node-testable model), and `downloads.html` (every ROM). The shared look is `site/css/site.css` and
@@ -260,6 +266,14 @@ emulated editor buffer, sends Esc U, and asks whether to add it to the macro tan
 `make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
+The sample editor section of `tools.html` (`site/js/sample-editor.js`, `site/css/sample-editor.css`;
+`plans/tia_sample_editor_plan.md`) loads audio (file, URL or drop; WAV is parsed by `tia-sample.js` at its own rate,
+anything else decoded by the browser at 48 kHz), applies a non-destructive edit list, and converts it with
+`site/js/tia-sample.js`, the dependency-free converter for the browser and node. It draws the edited source (A), the
+conversion as Stellerator would play it (B, level matched) and their difference on one canvas, and plays A or B.
+Workspaces live in IndexedDB `tiamat-samples` (`workspaces`, `blobs`: `<id>/original` and `<id>/pcm`, `conversions`:
+the kept ones with their bytes), the last one open in localStorage `tiamat-samples-last`; a workspace exports to and
+imports from a zip.
 `enkidu.html` (not linked from the nav yet) boots the Enkidu editor, `enkidu.nes`, in EmulatorJS 4.3.0-pre with the FCEUmm
 core. Those files are not in this repo: they are a release of the fork
 [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`: the

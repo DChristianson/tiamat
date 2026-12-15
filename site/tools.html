@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>TIAMAT tools</title>
-    <meta name="description" content="Tools for TIAMAT. The ABC translator turns ABC notation to TIAMAT patterns for the Atari 2600 and 7800, and TIAMAT back to ABC.">
+    <meta name="description" content="Tools for TIAMAT. The ABC translator turns ABC notation to TIAMAT patterns for the Atari 2600 and 7800, and TIAMAT back to ABC. The sample editor turns audio into 4-bit PCM for the TIA.">
     <link rel="icon" href="assets/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
     <link rel="stylesheet" href="css/site.css">
+    <link rel="stylesheet" href="css/sample-editor.css">
     <script src="js/theme.js"></script>
     <script src="js/gate.js"></script>
     <script src="js/analytics.js"></script>
@@ -269,16 +270,157 @@
 
         </section>
 
+        <section class="tool" id="sample-editor" aria-labelledby="se-tool-h">
+            <div class="tool-head"><span class="badge px">TIA</span><h2 id="se-tool-h" class="wide">Sample editor</h2></div>
+
+            <div class="bar">
+                <label>Workspace <select class="select" id="se-ws" aria-label="Workspace"></select></label>
+                <button class="btn ghost" id="se-rename">Rename</button>
+                <button class="btn ghost" id="se-delete">Delete</button>
+                <button class="btn ghost" id="se-export" title="The workspace as one .zip: workspace.json, the original file and every kept conversion">Export .zip</button>
+                <button class="btn ghost" id="se-import">Import .zip</button>
+                <span class="se-storage" id="se-storage"></span>
+            </div>
+
+            <div class="bar">
+                <button class="btn" id="se-open">Open audio</button>
+                <form class="se-url" id="se-url-form">
+                    <input class="se-input" id="se-url" type="url" placeholder="https://.../sample.wav" aria-label="Audio URL">
+                    <button class="btn" type="submit">Load URL</button>
+                </form>
+                <button class="btn ghost" id="se-sweep" title="A one-second sweep from 100 Hz to 5 kHz, to try the converter">Test sweep</button>
+                <p class="intro">Open or drop a WAV, MP3 or FLAC. It stays in this browser.</p>
+            </div>
+
+            <div class="se-view" id="se-view">
+                <div class="se-view-head">
+                    <div class="se-legend">
+                        <label><input type="checkbox" id="se-show-a" checked> <span class="swatch a"></span>Source (A)</label>
+                        <label><input type="checkbox" id="se-show-b" checked> <span class="swatch b"></span>TIA (B)</label>
+                        <label><input type="checkbox" id="se-show-d"> <span class="swatch d"></span>Difference</label>
+                    </div>
+                    <div class="se-zoom">
+                        <button class="iconbtn" id="se-zoom-in" title="Zoom in (Ctrl + wheel)" aria-label="Zoom in">+</button>
+                        <button class="iconbtn" id="se-zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button class="btn link" id="se-zoom-sel">Selection</button>
+                        <button class="btn link" id="se-zoom-fit">Fit</button>
+                    </div>
+                </div>
+                <canvas id="se-canvas" tabindex="0" aria-label="Waveform. Drag to select, Ctrl and the wheel to zoom, the wheel to scroll, Space to play, A and B to switch."></canvas>
+                <div class="se-view-foot">
+                    <span id="se-status"></span>
+                    <span class="se-transport">
+                        <button class="btn" id="se-play-a" title="Play the edited source (A)">&#9654; A</button>
+                        <button class="btn alt" id="se-play-b" title="Play the conversion as Stellerator would, level matched (B)">&#9654; B</button>
+                        <button class="btn ghost" id="se-stop">Stop</button>
+                        <label class="se-check"><input type="checkbox" id="se-loop"> Loop</label>
+                    </span>
+                </div>
+            </div>
+
+            <div class="se-panels">
+                <section class="se-panel" aria-labelledby="se-edits-h">
+                    <h3 id="se-edits-h">EDITS <span class="count" id="se-edit-scope"></span></h3>
+                    <div class="se-tools">
+                        <button class="btn ghost" data-edit="crop">Crop</button>
+                        <button class="btn ghost" data-edit="delete">Delete</button>
+                        <button class="btn ghost" data-edit="silence">Silence</button>
+                        <button class="btn ghost" data-edit="fade-in">Fade in</button>
+                        <button class="btn ghost" data-edit="fade-out">Fade out</button>
+                        <button class="btn ghost" data-edit="reverse">Reverse</button>
+                        <button class="btn ghost" data-edit="dc">Remove DC</button>
+                        <span class="se-field"><button class="btn ghost" data-edit="normalize">Normalize</button></span>
+                        <span class="se-field"><button class="btn ghost" data-edit="gain">Gain</button><input class="se-input num" id="se-gain-db" type="number" value="3" step="0.5" aria-label="Gain in dB"> dB</span>
+                        <span class="se-field"><button class="btn ghost" data-edit="speed">Speed</button>&times;<input class="se-input num" id="se-speed" type="number" value="1.5" min="0.1" max="8" step="0.05" aria-label="Speed factor"></span>
+                    </div>
+                    <ol class="se-edits" id="se-edits"></ol>
+                    <div class="se-tools">
+                        <button class="btn" id="se-undo">Undo</button>
+                        <button class="btn ghost" id="se-clear-edits">Clear edits</button>
+                        <button class="btn link" id="se-dl-source">Edited source .wav</button>
+                    </div>
+                </section>
+
+                <section class="se-panel" aria-labelledby="se-conv-h">
+                    <h3 id="se-conv-h">CONVERSION <span class="count" id="se-conv-version"></span></h3>
+                    <div class="se-params" id="se-params">
+                        <label>Rate <select class="select" data-param="lines"></select></label>
+                        <label>Channels
+                            <select class="select" data-param="channels">
+                                <option value="1">One: 16 levels</option>
+                                <option value="2">Two: 31 levels</option>
+                            </select>
+                        </label>
+                        <label>TV
+                            <select class="select" data-param="tv"><option value="ntsc">NTSC</option><option value="pal">PAL</option></select>
+                        </label>
+                        <label>Clock
+                            <select class="select" data-param="clock">
+                                <option value="stellerator">Stellerator (to check here)</option>
+                                <option value="hardware">Console (to export)</option>
+                            </select>
+                        </label>
+                        <label>Levels
+                            <select class="select" data-param="table">
+                                <option value="mix">2v/(30+v): Stella, Stellerator</option>
+                                <option value="linear">Linear: js7800</option>
+                            </select>
+                        </label>
+                        <label>Packing
+                            <select class="select" data-param="packing">
+                                <option value="nibble">Two samples a byte</option>
+                                <option value="byte">One sample a byte</option>
+                            </select>
+                        </label>
+                        <label>Error feedback
+                            <select class="select" data-param="dither">
+                                <option value="none">None: round</option>
+                                <option value="diffuse">1st order (1 line or faster)</option>
+                                <option value="shape2">2nd order (two a line)</option>
+                            </select>
+                        </label>
+                        <label>Gain
+                            <select class="select" data-param="gainMode">
+                                <option value="fit">Fit the peak</option>
+                                <option value="fixed">Fixed</option>
+                            </select>
+                        </label>
+                        <label><span id="se-gain-label">Headroom, dB</span> <input class="se-input" data-param="gainDb" type="number" step="0.5" value="0"></label>
+                        <label>Drive (soft clip), dB <input class="se-input" data-param="drive" type="number" min="0" max="30" step="1" value="0"></label>
+                        <label class="se-check"><input type="checkbox" data-param="filter" checked> Anti-alias filter</label>
+                    </div>
+                    <dl class="se-metrics" id="se-metrics"></dl>
+                    <div class="se-rom" id="se-rom"></div>
+                    <div class="se-tools">
+                        <button class="btn primary px" id="se-keep">Keep</button>
+                        <button class="btn link" id="se-dl-bin">.bin</button>
+                        <button class="btn link" id="se-dl-inc">.inc</button>
+                        <button class="btn link" id="se-dl-tia" title="What Stellerator plays: two samples a line, 32-bit float">TIA .wav</button>
+                    </div>
+                </section>
+            </div>
+
+            <section class="se-panel" aria-labelledby="se-kept-h">
+                <h3 id="se-kept-h">KEPT CONVERSIONS <span class="count" id="se-kept-count"></span></h3>
+                <div class="se-cards" id="se-cards"></div>
+            </section>
+        </section>
+
+        <input type="file" id="se-file" accept="audio/*,.wav,.mp3,.flac,.ogg,.aiff" hidden>
+        <input type="file" id="se-zip" accept=".zip,application/zip" hidden>
+
         <input type="file" id="file" accept=".abc,.tmt,.txt,text/plain" hidden>
         <div class="toast" id="toast" role="status" hidden></div>
     </main>
 
     <footer class="site-footer">
-        <p>The translator follows the <a href="https://abcnotation.com/wiki/abc:standard:v2.1">ABC 2.1 standard</a>. It runs in your browser: nothing you type is sent anywhere. Staff notation by <a href="https://www.abcjs.net/">abcjs</a>. How each part of ABC maps to TIAMAT, and what is lost, is in the <a href="https://github.com/DChristianson/tiamat/blob/main/plans/abc_translator_plan.md">translator plan</a>. The O'Neill's examples are transcriptions by the contributors to the <a href="https://trillian.mit.edu/~jc/music/book/ONeills/_1850/">O'Neill's Project</a> (GPL 2 or later), each credited in its <code>Z:</code> line.</p>
+        <p>The translator follows the <a href="https://abcnotation.com/wiki/abc:standard:v2.1">ABC 2.1 standard</a>. It runs in your browser: nothing you type is sent anywhere. Staff notation by <a href="https://www.abcjs.net/">abcjs</a>. The sample editor keeps its workspaces in this browser's storage; how it converts, and what each setting does, is in the <a href="https://github.com/DChristianson/tiamat/blob/main/plans/tia_sample_editor_plan.md">sample editor plan</a>. How each part of ABC maps to TIAMAT, and what is lost, is in the <a href="https://github.com/DChristianson/tiamat/blob/main/plans/abc_translator_plan.md">translator plan</a>. The O'Neill's examples are transcriptions by the contributors to the <a href="https://trillian.mit.edu/~jc/music/book/ONeills/_1850/">O'Neill's Project</a> (GPL 2 or later), each credited in its <code>Z:</code> line.</p>
     </footer>
 
     <script src="js/abcjs-basic-min.js" defer></script>
     <script src="js/tiamat-abc.js"></script>
     <script src="js/translate.js"></script>
+    <script src="js/tia-sample.js"></script>
+    <script src="js/sample-editor.js"></script>
 </body>
 </html>

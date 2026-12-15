@@ -7,6 +7,7 @@ Standalone tools: Python 3.10+, and node for the ABC translator tests. Run every
 | [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
 | [run_abc_tests.mjs](#run_abc_testsmjs) | ABC translator tests | `make test-abc`, CI | Is a test |
 | [run_tia_calibrate_tests.mjs](#run_tia_calibrate_testsmjs) | TIA calibration ROM against its model | `make test-tia`, CI | Is a test |
+| [run_tia_sample_tests.mjs](#run_tia_sample_testsmjs) | TIA sample converter against goldens | `make test-tia-sample`, CI | Is a test |
 | [stellerator_node.mjs](#stellerator_nodemjs) | Runs a 2600 ROM headless in Stellerator, captures its audio | The TIA tests | Through them |
 | [abc_corpus_coverage.mjs](#abc_corpus_coveragemjs) | Chooses ABC test tunes for feature coverage | By hand | None |
 | [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
@@ -75,6 +76,25 @@ the capture as a 32-bit float WAV.
 
     make test-tia
     node scripts/run_tia_calibrate_tests.mjs --rom build/a26_demos/calibrate_NTSC.a26 --wav /tmp/calibrate.wav
+
+## run_tia_sample_tests.mjs
+
+Tests the sample editor's converter, `site/js/tia-sample.js`. Property checks cover:
+
+- WAV reading (8, 16, 24-bit, float, u-law, A-law, an extra chunk) and writing;
+- the resampler's DC, passband and stopband, and the aliasing it gives when the filter is off;
+- packing, and the level tables against the calibration model's;
+- quantization and error feedback;
+- every edit;
+- the render model.
+
+Then synthetic sources (sine, chirp, seeded noise, made in the script, so no audio files are kept) are
+converted with different params and compared with `test/tia_sample/<case>.json`: the metrics, and a hash
+and the first bytes of the data. `--only GLOB` and `--update` work as in the other runners. Check that a
+regenerated golden's metrics explain the change, and bump `TiaSample.VERSION` when the bytes change.
+
+    make test-tia-sample
+    node scripts/run_tia_sample_tests.mjs --only 'golden: sine*' --update
 
 ## stellerator_node.mjs
 
