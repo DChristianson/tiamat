@@ -12,7 +12,8 @@
     "drive": 0,
     "gain": "fit",
     "headroom": 0,
-    "dither": "diffuse"
+    "dither": "diffuse",
+    "boost": false
   },
   "writes": 2614,
   "rate": 15720,

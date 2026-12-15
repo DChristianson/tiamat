@@ -13,12 +13,13 @@ include ../../tools.mk
 # ca65 ROMs, linked with the 2600 copies of the a78 audio driver and interrupt handler.
 # These copies diverge from src/a78 on purpose (demo/test variants); don't sync them.
 OBJDIR = $(ROMDIR)/obj
-CA65_ASMS = notetest portamento freqsync calibrate
+CA65_ASMS = notetest portamento freqsync calibrate samplay
 CA65_ROMS = $(foreach ASM,$(CA65_ASMS),$(foreach SYSTEM,$(SYSTEMS),$(ASM)_$(SYSTEM).a26))
 notetest_OBJS = $(OBJDIR)/audio_driver.o $(OBJDIR)/audio_interrupt.o
 portamento_OBJS = $(OBJDIR)/audio_interrupt.o
 # a ROM can set <name>_SRC to build from another ROM's source and <name>_DEFINES for
-# extra ca65 defines; the default source is <name>.s
+# extra ca65 defines; the default source is <name>.s. <name>_CFG picks another linker config.
+samplay_CFG = a26_samplay.cfg
 CA65_SRCS = $(sort $(foreach ASM,$(CA65_ASMS),$(or $($(ASM)_SRC),$(ASM).s)))
 AUDIO_OBJS = $(sort $(foreach ASM,$(CA65_ASMS),$($(ASM)_OBJS)))
 
@@ -40,14 +41,14 @@ $(OBJDIR)/%.o: %.s
 	@mkdir -p $(dir $@)
 	$(CA65) -t atari2600 -o $@ $<
 
-$(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg $(AUDIO_OBJS)
+$(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg a26_samplay.cfg $(AUDIO_OBJS)
 	$(eval ASM := $(word 1,$(subst _, ,$(@:.a26=))))
 	$(eval SYSTEM := $(word 2,$(subst _, ,$(@:.a26=))))
 	$(call require_tool,$(CA65))
 	$(call require_tool,$(LD65))
 	@mkdir -p $(OBJDIR) $(ROMDIR)
 	$(CA65) -t atari2600 -D SYSTEM_$(SYSTEM) -l $(ROMDIR)/$(@:.a26=.lst) $($(ASM)_DEFINES) -o $(OBJDIR)/$(@:.a26=.o) $(or $($(ASM)_SRC),$(ASM).s)
-	$(LD65) -C a26_ca65.cfg -m $(ROMDIR)/$(@:.a26=.map) -Ln $(ROMDIR)/$(@:.a26=.sym) -o $(ROMDIR)/$@ $(OBJDIR)/$(@:.a26=.o) $($(ASM)_OBJS)
+	$(LD65) -C $(or $($(ASM)_CFG),a26_ca65.cfg) -m $(ROMDIR)/$(@:.a26=.map) -Ln $(ROMDIR)/$(@:.a26=.sym) -o $(ROMDIR)/$@ $(OBJDIR)/$(@:.a26=.o) $($(ASM)_OBJS)
 	cat $(SYSTEM).script > $(ROMDIR)/$(@:.a26=.script)
 
 .PHONY: clean

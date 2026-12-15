@@ -10,6 +10,11 @@
 // The view draws the edited source (A), what Stellerator would play from the conversion (B, mapped back to
 // the source's scale) and their difference, on one timeline in seconds. Drag selects; edits apply to the
 // selection, or to everything when nothing is selected. Space plays, A and B switch at the same place.
+//
+// The Stellerator panel puts the conversion into the player ROM (src/a26_demos/samplay.s, served as
+// roms/samplay_NTSC.a26) with TiaSample.buildRom, runs it in Stellerator (loaded on first use) faster than
+// real time through tia-capture.js, and checks the capture against B sample for sample; the capture is
+// drawn as trace C. Listen plays the ROM looping, with sound.
 (function () {
     'use strict';
 
@@ -26,7 +31,7 @@
 
     var UI_DEFAULTS = {
         lines: 2, channels: 1, tv: 'ntsc', clock: 'stellerator', table: 'mix', packing: 'nibble',
-        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true
+        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false
     };
 
     var canvas = $('se-canvas');
@@ -42,6 +47,9 @@
     var sel = null;         // { a, b } in seconds; a === b is a cursor
     var drag = null;
     var player = { ctx: null, node: null, which: 'a', from: 0, to: 0, startedAt: 0, loop: false, raf: 0 };
+    var cap = null;         // Stellerator's capture of the current conversion, at the source's scale
+    var capRaw = null;      // the same, as captured: { rate, data }
+    var emu = { loading: null, stellerator: null, capture: null, template: null, busy: false, listening: false };
     var bufferCache = new WeakMap();
     var peakCache = new WeakMap();
 
@@ -454,12 +462,15 @@
         packing.disabled = ui.channels === 2;
         packing.closest('label').classList.toggle('disabled', ui.channels === 2);
         $('se-gain-label').textContent = ui.gainMode === 'fit' ? 'Headroom, dB' : 'Gain, dB';
+        var boost = document.querySelector('#se-params [data-param="boost"]');
+        boost.disabled = !ui.filter;
+        boost.closest('label').classList.toggle('disabled', !ui.filter);
     }
 
     function converterParams(ui) {
         return {
             tv: ui.tv, clock: ui.clock, lines: ui.lines, channels: ui.channels, packing: ui.packing,
-            table: ui.table, filter: ui.filter, drive: Math.max(0, ui.drive), dither: ui.dither,
+            table: ui.table, filter: ui.filter, boost: !!ui.boost, drive: Math.max(0, ui.drive), dither: ui.dither,
             gain: ui.gainMode === 'fit' ? 'fit' : ui.gainDb,
             headroom: ui.gainMode === 'fit' ? Math.max(0, ui.gainDb) : 0
         };
@@ -588,7 +599,9 @@
     }
 
     function convertNow(force) {
-        conv = tia = diff = null;
+        conv = tia = diff = cap = capRaw = null;
+        $('se-show-c-label').hidden = true;
+        emuReport('');
         if (!edited || !edited.data.length) { renderMetrics(); return; }
         var seconds = edited.data.length / edited.rate;
         if (seconds > AUTO_CONVERT_SECONDS && !force) { renderMetrics('long'); return; }
@@ -635,6 +648,7 @@
     }
 
     function renderMetrics(why) {
+        updateCartFit();
         var dl = $('se-metrics'), rom = $('se-rom');
         dl.textContent = '';
         rom.textContent = '';
@@ -698,7 +712,7 @@
         var p = c.params;
         return hz(c.rate) + ', ' + (p.channels === 2 ? 'two channels' : 'one channel') +
             (p.dither !== 'none' ? ', ' + (p.dither === 'shape2' ? '2nd-order' : '1st-order') + ' feedback' : '') +
-            (p.filter ? '' : ', unfiltered');
+            (p.filter ? (p.boost ? ', highs boosted' : '') : ', unfiltered');
     }
 
     function sameAsCurrent(c) {
@@ -963,6 +977,11 @@
             drawTrace(ctx, tia, alt, mainTop, mainH, true);
             ctx.globalAlpha = 1;
         }
+        if (cap && $('se-show-c').checked) {
+            ctx.globalAlpha = 0.7;
+            drawTrace(ctx, cap, ink, mainTop, mainH, true);
+            ctx.globalAlpha = 1;
+        }
         if (showD) {
             ctx.fillStyle = muted;
             ctx.fillText('difference ×4', 6, diffTop + 12);
@@ -1088,6 +1107,7 @@
         }
         var start = at !== undefined ? at : from;
         if (start >= to) start = from;
+        if (emu.listening) stopEmulator();
         halt();
         var node = player.ctx.createBufferSource();
         node.buffer = audioBuffer(trace);
@@ -1141,6 +1161,194 @@
         if (p < view.t0 || p > view.t0 + w * view.spp) { view.t0 = p - w * view.spp * 0.1; clampView(); }
         draw();
         player.raf = requestAnimationFrame(tick);
+    }
+
+    // ------------------------------------------------------------------ Stellerator
+
+    function emuReport(text, ok) {
+        var el = $('se-report');
+        el.textContent = text;
+        el.classList.toggle('ok', ok === true);
+        el.classList.toggle('bad', ok === false);
+    }
+
+    function emuStatus(text) { $('se-emu-status').textContent = text || ''; }
+
+    function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = function () { reject(new Error('could not load ' + src)); };
+            document.body.appendChild(script);
+        });
+    }
+
+    // Stellerator, and the player template, on first use
+    function loadEmulator() {
+        if (emu.loading) return emu.loading;
+        emuStatus('loading…');
+        emu.loading = (window.TiamatGate ? TiamatGate.ready : Promise.resolve()).then(function () {
+            return Promise.all([
+                typeof $6502 !== 'undefined' && $6502.Stellerator ? null : loadScript('js/stellerator-embedded.js'),
+                loadTemplate()
+            ]);
+        }).then(function () {
+            if (typeof $6502 === 'undefined' || !$6502.Stellerator) throw new Error('Stellerator did not load');
+            if (!window.TiaCapture) throw new Error('tia-capture.js did not load');
+            var St = $6502.Stellerator;
+            var canvas = $('se-emu-canvas');
+            emu.stellerator = new St(canvas, 'js/stellerator.js', {
+                gamma: 1,
+                scalingMode: St.ScalingMode.qis,
+                tvEmulation: St.TvEmulation.none,
+                phosphorLevel: 0.5,
+                scanlineLevel: 0,
+                keyboardTarget: canvas,
+                paddleViaMouse: false,
+                enableTouch: false,
+                fullscreenViaKeyboard: false,
+                pauseViaKeyboard: false
+            });
+            emu.capture = TiaCapture.attach(emu.stellerator);
+            emuStatus('');
+        }).catch(function (e) {
+            emu.loading = null;
+            emuStatus('');
+            throw e;
+        });
+        return emu.loading;
+    }
+
+    function loadTemplate() {
+        if (emu.template) return Promise.resolve(emu.template);
+        if (emu.templateLoading) return emu.templateLoading;
+        emu.templateLoading = Promise.resolve().then(function () {
+            return fetch('roms/samplay_NTSC.a26');
+        }).then(function (r) {
+            if (!r.ok) throw new Error('the player ROM is missing (' + r.status + ')');
+            return r.arrayBuffer();
+        }).then(function (b) {
+            var t = new Uint8Array(b);
+            S.parsePlayer(t);
+            emu.template = t;
+            return t;
+        }).catch(function (e) {
+            emu.templateLoading = null;
+            throw e;
+        });
+        return emu.templateLoading;
+    }
+
+    // the conversion in the player, or null with the reason in the cart line
+    function build(options) {
+        if (!conv || !emu.template) return null;
+        return S.buildRom(conv, emu.template, Object.assign({ cart: $('se-cart').value }, options || {}));
+    }
+
+    function updateCartFit() {
+        var el = $('se-cart-fit');
+        el.classList.remove('over');
+        if (!conv) { el.textContent = ''; return; }
+        if (!emu.template) {
+            loadTemplate().then(updateCartFit, function () { el.textContent = 'The player ROM is not on this site.'; });
+            return;
+        }
+        try {
+            var b = build();
+            el.textContent = b.cart + ': ' + b.data.toLocaleString('en-US') + ' of ' + b.capacity.toLocaleString('en-US') +
+                ' data bytes, ' + Math.round(b.use * 100) + '%; kernel ' + b.kernel;
+        } catch (e) {
+            el.textContent = e.message.charAt(0).toUpperCase() + e.message.slice(1) + '.';
+            el.classList.add('over');
+        }
+    }
+
+    function tvMode(St) { return conv.params.tv === 'pal' ? St.TvMode.pal : St.TvMode.ntsc; }
+
+    function runConfig(built) {
+        var St = $6502.Stellerator;
+        return {
+            controllerPort0: St.ControllerType.joystick,
+            controllerPort1: St.ControllerType.joystick,
+            cartridgeType: built.cartridgeType
+        };
+    }
+
+    function check() {
+        if (!conv) { toast('Convert something first.'); return; }
+        if (emu.busy) return;
+        stop();
+        emu.busy = true;
+        var c = conv;
+        emuReport('Running the player in Stellerator…');
+        loadEmulator().then(function () {
+            if (c !== conv) throw new Error('the conversion changed');
+            var built = build({ marker: true });
+            var St = $6502.Stellerator;
+            emu.listening = false;
+            return TiaCapture.captureRom(emu.stellerator, emu.capture, built.rom, {
+                samples: S.captureLength(c, built), tvMode: tvMode(St), config: runConfig(built)
+            }).then(function (result) {
+                if (c !== conv) return;
+                var r = S.analyzeCapture(result.samples, c, built);
+                capRaw = { rate: result.sampleRate, data: result.samples };
+                if (r.start >= 0 && r.start + r.length <= result.samples.length) {
+                    var seg = result.samples.slice(r.start, r.start + r.length);
+                    var m = c.map, k = 1 / (m.half * m.scale);
+                    for (var i = 0; i < seg.length; i++) seg[i] = (seg[i] - m.center) * k;
+                    cap = { rate: result.sampleRate, data: seg };
+                    $('se-show-c-label').hidden = false;
+                }
+                var lines = r.report.slice();
+                lines.unshift(built.cart + ' cart, kernel ' + built.kernel + ', ' + built.data + ' data bytes. Captured ' +
+                    result.samples.length + ' samples at ' + hz(result.sampleRate) + '.');
+                if (cap) {
+                    var cmp = S.compareToSource(cap, edited, c);
+                    lines.push('Against the edited source (A), both below ' + (cmp.band / 1000).toFixed(1) + ' kHz: ' +
+                        dbText(cmp.snr) + ' SNR, level ' + (20 * Math.log10(cmp.gain || 1e-9)).toFixed(1) + ' dB.');
+                }
+                emuReport(lines.join('\n'), r.ok);
+                draw();
+            });
+        }).catch(function (e) {
+            emuReport('Could not run it: ' + (e && e.message || e) + '.', false);
+        }).then(function () { emu.busy = false; });
+    }
+
+    function listen() {
+        if (!conv) { toast('Convert something first.'); return; }
+        if (emu.busy) return;
+        stop();
+        emu.busy = true;
+        loadEmulator().then(function () {
+            var built = build({ marker: false, loop: true });
+            var St = $6502.Stellerator;
+            return emu.stellerator.stop().then(function () {
+                return emu.stellerator.run(built.rom, tvMode(St), runConfig(built));
+            }).then(function (state) {
+                if (state === St.State.error) throw emu.stellerator.lastError() || new Error('the emulator stopped');
+                emu.listening = true;
+                emuStatus('playing, looped');
+            });
+        }).catch(function (e) {
+            emuReport('Could not run it: ' + (e && e.message || e) + '.', false);
+        }).then(function () { emu.busy = false; });
+    }
+
+    function stopEmulator() {
+        if (!emu.stellerator) return;
+        emu.listening = false;
+        emuStatus('');
+        emu.stellerator.stop();
+    }
+
+    function downloadRom() {
+        if (!conv) { toast('Convert something first.'); return; }
+        loadTemplate().then(function () {
+            var built = build({ marker: false, loop: true });
+            download(built.rom, stem() + '_' + built.cart + '.a26');
+        }).catch(function (e) { toast('Could not build the ROM: ' + e.message + '.'); });
     }
 
     // ------------------------------------------------------------------ loading
@@ -1233,6 +1441,16 @@
             download(S.wav(r.data, r.rate, 32), stem() + '_tia.wav', 'audio/wav');
         });
 
+        $('se-check').addEventListener('click', check);
+        $('se-listen').addEventListener('click', listen);
+        $('se-emu-stop').addEventListener('click', stopEmulator);
+        $('se-dl-rom').addEventListener('click', downloadRom);
+        $('se-dl-capture').addEventListener('click', function () {
+            if (!capRaw) { toast('Check it in Stellerator first.'); return; }
+            download(S.wav(capRaw.data, capRaw.rate, 32), stem() + '_stellerator.wav', 'audio/wav');
+        });
+        $('se-cart').addEventListener('change', function () { updateCartFit(); cap = capRaw = null; $('se-show-c-label').hidden = true; emuReport(''); draw(); });
+        $('se-show-c').addEventListener('change', draw);
         $('se-play-a').addEventListener('click', function () { toggleTo('a'); });
         $('se-play-b').addEventListener('click', function () { toggleTo('b'); });
         $('se-stop').addEventListener('click', stop);

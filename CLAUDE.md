@@ -30,7 +30,7 @@ make build-tests      # builds and runs the C unit tests
 make test-scripts     # Python script tests + pitch table check
 make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
 make test-tia         # TIA calibration ROM in Stellerator's worker (node, headless) against its model
-make test-tia-sample  # the sample editor's converter (site/js/tia-sample.js) against goldens in test/tia_sample/
+make test-tia-sample  # the sample editor's converter against goldens, and its player ROM in Stellerator (node, headless)
 make test-golden      # host build + unit tests + test-scripts + test-abc + test-tia + test-tia-sample + golden-file regression suites (2 and 5 channels)
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
@@ -153,7 +153,11 @@ changed.
 `make test-tia-sample` runs `scripts/run_tia_sample_tests.mjs` on the sample editor's converter, `site/js/tia-sample.js`:
 property checks, then synthetic sources converted with several settings against `test/tia_sample/<case>.json` (metrics
 and a hash of the bytes). It takes `--only GLOB` and `--update`. Bump `TiaSample.VERSION` whenever the same source and
-settings give other bytes: kept conversions record it, and the page marks those made by another version.
+settings give other bytes: kept conversions record it, and the page marks those made by another version. Then it
+builds conversions into the player ROM (`src/a26_demos/samplay.s`) and runs them in Stellerator headless: every kernel
+and cart must play exactly what `TiaSample.render` predicts. Its stress runs set the frame to 1-3 pairs of lines, so
+the player's slow paths meet on one line; the worst line ends at cycle 71 of the 73 allowed, so a change that adds
+3 cycles to it fails them.
 ## Architecture
 
 ### Compiler/runtime core (`src/c/`)
@@ -192,8 +196,11 @@ settings give other bytes: kept conversions record it, and the page marks those 
   (alternates two AUDF values every N scanlines, editable on screen, to test divider sync) and
   `calibrate.s` (the sample editor's calibration ROM: a stream of AUDV pairs in 2-line steps, with a
   `TIACAL` header the page and tests read, and a clockslide probe of the audio sample points; it must
-  not write RSYNC, which in 6502.ts shifts the sample points) are ca65/ld65 builds, some linked with
-  this directory's copies of the 7800 audio driver/interrupt.
+  not write RSYNC, which in 6502.ts shifts the sample points) and `samplay.s` (the sample editor's
+  player: a 4K template, linked by `a26_samplay.cfg` with its data area at `$F000-$FCFF` and a `TIAPLY`
+  header, which `TiaSample.buildRom` fills and repeats for F8/F6; four kernels for 1, 2, 4 and 8 lines a
+  write, every line timed to the cycle) are ca65/ld65 builds, some linked with this directory's copies
+  of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
   channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,
   8 KB CHR, 8 KB battery-backed PRG-RAM at `$6000`) built with cc65's `nes` target against
@@ -273,7 +280,11 @@ anything else decoded by the browser at 48 kHz), applies a non-destructive edit 
 conversion as Stellerator would play it (B, level matched) and their difference on one canvas, and plays A or B.
 Workspaces live in IndexedDB `tiamat-samples` (`workspaces`, `blobs`: `<id>/original` and `<id>/pcm`, `conversions`:
 the kept ones with their bytes), the last one open in localStorage `tiamat-samples-last`; a workspace exports to and
-imports from a zip.
+imports from a zip. Its Stellerator panel builds the conversion into the player ROM (`roms/samplay_NTSC.a26`,
+copied by `make site`), runs it in Stellerator (loaded on first use, after `TiamatGate.ready`) faster than real time
+through `tia-capture.js` with the cart type named (`cartridgeType`), checks the capture against B sample for
+sample, draws it as trace C, and compares it with the source (`TiaSample.compareToSource`); Listen plays the ROM
+looping, and the ROM downloads.
 `enkidu.html` (not linked from the nav yet) boots the Enkidu editor, `enkidu.nes`, in EmulatorJS 4.3.0-pre with the FCEUmm
 core. Those files are not in this repo: they are a release of the fork
 [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`: the

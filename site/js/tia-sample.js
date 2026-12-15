@@ -18,6 +18,10 @@
 //   preview(conversion, options)  the same, mapped back to the source's scale for listening
 //   pack / unpack                 the data bytes a player reads
 //   asmInclude(conversion)        the bytes as .byte lines for dasm or ca65
+//   parsePlayer(template)         the header of the player ROM template (src/a26_demos/samplay.s)
+//   buildRom(conversion, template, options)   a playable ROM: the template filled with the conversion
+//   analyzeCapture(capture, conversion, built)   an emulator's capture of that ROM against render()
+//   compareToSource(trace, source, conversion)    what's heard against the source, below the band
 //
 // MIT licensed, like the rest of TIAMAT.
 (function (root, factory) {
@@ -62,7 +66,11 @@
         headroom: 0,            // dB below full table when gain is fit
         // none | diffuse (1st-order error feedback) | shape2 (2nd order). Feedback moves the error up
         // toward half the write rate, which helps only at 1 line a write or faster
-        dither: 'none'
+        dither: 'none',
+        // raise the highs before quantizing by what holding each value takes off them (sinc(f / fs), -3.2 dB
+        // at 0.45 of the write rate): flat after an ideal hold, as in Stellerator. Off by default: the console's
+        // own output stage filters the highs too, by an amount not measured. Ignored with filter off.
+        boost: false
     };
 
     // ------------------------------------------------------------------ levels
@@ -407,6 +415,70 @@
         return { times: t, rate: perSecond, lineRate: lineRate };
     }
 
+    // ------------------------------------------------------------------ the boost for the hold
+
+    var BOOST_TAPS = 6;             // a side: 13 taps in all
+    var BOOST_GRID = 200;
+
+    // A symmetric FIR, h[0] and h[1..M] (h[-k] = h[k]), whose response h[0] + 2 sum h[k] cos(k w) fits
+    // 1 / sinc(f) from f = 0 to `edge` (in cycles a write, at most 0.5) by least squares.
+    function boostFilter(edge) {
+        var m = BOOST_TAPS + 1, i, j, k;
+        var a = [], b = new Float64Array(m);
+        for (i = 0; i < m; i++) a.push(new Float64Array(m));
+        for (var g = 0; g <= BOOST_GRID; g++) {
+            var f = edge * g / BOOST_GRID;
+            var target = f === 0 ? 1 : Math.PI * f / Math.sin(Math.PI * f);
+            var basis = new Float64Array(m);
+            basis[0] = 1;
+            for (k = 1; k < m; k++) basis[k] = 2 * Math.cos(2 * Math.PI * f * k);
+            for (i = 0; i < m; i++) {
+                b[i] += basis[i] * target;
+                for (j = 0; j < m; j++) a[i][j] += basis[i] * basis[j];
+            }
+        }
+        // Gaussian elimination with partial pivoting
+        for (i = 0; i < m; i++) {
+            var pivot = i;
+            for (j = i + 1; j < m; j++) if (Math.abs(a[j][i]) > Math.abs(a[pivot][i])) pivot = j;
+            var row = a[i]; a[i] = a[pivot]; a[pivot] = row;
+            var t = b[i]; b[i] = b[pivot]; b[pivot] = t;
+            for (j = i + 1; j < m; j++) {
+                var factor = a[j][i] / a[i][i];
+                for (k = i; k < m; k++) a[j][k] -= factor * a[i][k];
+                b[j] -= factor * b[i];
+            }
+        }
+        var h = new Float64Array(m);
+        for (i = m - 1; i >= 0; i--) {
+            var sum = b[i];
+            for (k = i + 1; k < m; k++) sum -= a[i][k] * h[k];
+            h[i] = sum / a[i][i];
+        }
+        return h;
+    }
+
+    // its gain at f (cycles a write)
+    function boostResponse(h, f) {
+        var r = h[0];
+        for (var k = 1; k < h.length; k++) r += 2 * h[k] * Math.cos(2 * Math.PI * f * k);
+        return r;
+    }
+
+    // x filtered by h; outside x counts as silence
+    function applyBoost(x, h) {
+        var n = x.length, out = new Float32Array(n), m = h.length - 1;
+        for (var i = 0; i < n; i++) {
+            var acc = h[0] * x[i];
+            for (var k = 1; k <= m; k++) {
+                if (i - k >= 0) acc += h[k] * x[i - k];
+                if (i + k < n) acc += h[k] * x[i + k];
+            }
+            out[i] = acc;
+        }
+        return out;
+    }
+
     function nearest(table, u) {
         var lo = 0, hi = table.length - 1;
         while (hi - lo > 1) {
@@ -462,6 +534,7 @@
         var seconds = data.length / source.rate;
         var w = writeTimes(p, seconds);
         var x = resampleAt(data, source.rate, w.times, { filter: p.filter, cutoff: p.cutoff * w.rate });
+        if (p.boost && p.filter) x = applyBoost(x, boostFilter(Math.min(0.5, p.cutoff)));
 
         var table = levels(p.channels, p.table);
         var lo = table[0], hi = table[table.length - 1];
@@ -597,6 +670,208 @@
         return lines.join('\n') + '\n';
     }
 
+    // ------------------------------------------------------------------ the player ROM
+
+    var PLAYER_SIGNATURE = 'TIAPLY';
+    var PLAYER_VERSION = 1;
+    var BANK = 4096;
+    // Cartridges the player runs on: the bank is repeated, and the header names the first hotspot
+    var CARTS = {
+        '4K': { banks: 1, hotspot: 0, type: 'vanilla_4k' },
+        F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
+        F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
+    };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3 };
+    var FLAG_MARKER = 1, FLAG_LOOP = 2;
+
+    // Finds the header in a 4K template. Returns { at, dataStart, dataEnd, perBank, lead, marker, gap } as
+    // offsets in the bank, or throws.
+    function parsePlayer(template) {
+        var t = template instanceof Uint8Array ? template : new Uint8Array(template);
+        if (t.length !== BANK) throw new Error('the player template should be 4K, not ' + t.length + ' bytes');
+        var at = -1;
+        for (var i = 0; i + PLAYER_SIGNATURE.length < t.length && at < 0; i++) {
+            var k = 0;
+            while (k < PLAYER_SIGNATURE.length && t[i + k] === PLAYER_SIGNATURE.charCodeAt(k)) k++;
+            if (k === PLAYER_SIGNATURE.length) at = i;
+        }
+        if (at < 0) throw new Error('not the sample player: no "' + PLAYER_SIGNATURE + '" header');
+        var h = at + PLAYER_SIGNATURE.length;
+        if (t[h] !== PLAYER_VERSION) throw new Error('player version ' + t[h] + ', expected ' + PLAYER_VERSION);
+        var dataStart = (t[h + 1] - 0xf0) << 8, dataEnd = (t[h + 2] - 0xf0) << 8;
+        return {
+            at: at,
+            fields: {
+                hotspot: h + 3, kernel: h + 4, units: h + 5, frameUnits: h + 6,
+                endBank: h + 7, endHi: h + 8, endLo: h + 9, flags: h + 10
+            },
+            dataStart: dataStart,
+            dataEnd: dataEnd,
+            perBank: dataEnd - dataStart,
+            lead: t[h + 11],
+            marker: t[h + 12],
+            gap: t[h + 13]
+        };
+    }
+
+    // How the player plays a conversion: its kernel, the pairs of lines a write (KNB, KNN), and the lines
+    // from the kernel's first line to the first value's.
+    function playerMode(p) {
+        var bytes = p.channels === 2 || p.packing === 'byte';
+        if (p.lines === 1) return { kernel: bytes ? 'K1B' : 'K1N', units: 1, delay: 1, even: bytes };
+        if (p.lines >= 2) return { kernel: bytes ? 'KNB' : 'KNN', units: p.lines / 2, delay: 2, even: bytes };
+        throw new Error('the player has no kernel yet for ' + p.lines + ' lines a write');
+    }
+
+    // The conversion in the player. options: cart ('auto', '4K', 'F8', 'F6'), marker (default true: a
+    // full-scale pulse before the sample, to align a capture), loop (default false). Returns { rom, cart,
+    // cartridgeType (Stellerator's name), banks, kernel, data (bytes in the ROM, after padding),
+    // capacity, use (data / capacity), startLine, ... } where startLine counts lines from the marker's
+    // first line to the sample's.
+    function buildRom(conv, template, options) {
+        options = options || {};
+        var info = parsePlayer(template);
+        var p = conv.params, mode = playerMode(p);
+        var data = conv.bytes;
+        if (mode.even && data.length % 2) {
+            var padded = new Uint8Array(data.length + 1);
+            padded.set(data);
+            data = padded;
+        }
+        var cartName = options.cart || 'auto';
+        if (cartName === 'auto') {
+            cartName = ['4K', 'F8', 'F6'].filter(function (c) { return data.length <= CARTS[c].banks * info.perBank; })[0];
+            if (!cartName) {
+                throw new Error('the data, ' + data.length + ' bytes, is more than an F6 cart holds (' +
+                    CARTS.F6.banks * info.perBank + ')');
+            }
+        }
+        var cart = CARTS[cartName];
+        if (!cart) throw new Error('cart must be auto, 4K, F8 or F6');
+        var capacity = cart.banks * info.perBank;
+        if (data.length > capacity) {
+            throw new Error('the data, ' + data.length + ' bytes, is more than a ' + cartName + ' cart holds (' + capacity + ')');
+        }
+        var rom = new Uint8Array(cart.banks * BANK);
+        var end = data.length;
+        var endBank = Math.floor(end / info.perBank), within = end % info.perBank;
+        var f = info.fields;
+        for (var b = 0; b < cart.banks; b++) {
+            var o = b * BANK;
+            rom.set(template instanceof Uint8Array ? template : new Uint8Array(template), o);
+            var chunk = data.subarray(b * info.perBank, Math.min(data.length, (b + 1) * info.perBank));
+            rom.set(chunk, o + info.dataStart);
+            rom[o + f.hotspot] = cart.hotspot;
+            rom[o + f.kernel] = KERNELS[mode.kernel];
+            rom[o + f.units] = mode.units;
+            // options.frameUnits is for tests: a short frame meets every slow path of the player often
+            rom[o + f.frameUnits] = options.frameUnits || (p.tv === 'pal' ? 156 : 131);
+            rom[o + f.endBank] = endBank;
+            rom[o + f.endHi] = 0xf0 + ((info.dataStart + within) >> 8);
+            rom[o + f.endLo] = within & 255;
+            rom[o + f.flags] = (options.marker === false ? 0 : FLAG_MARKER) | (options.loop ? FLAG_LOOP : 0);
+        }
+        return {
+            rom: rom,
+            cart: cartName,
+            cartridgeType: cart.type,
+            banks: cart.banks,
+            kernel: mode.kernel,
+            data: data.length,
+            capacity: capacity,
+            use: data.length / capacity,
+            marker: options.marker !== false,
+            loop: !!options.loop,
+            leadLines: 2 * info.lead,
+            markerLines: 2 * info.marker,
+            startLine: 2 * (info.marker + info.gap) + mode.delay
+        };
+    }
+
+    // Samples to capture to hear the whole sample once: the boot, lead, marker, gap and the sample, and
+    // `after` (default 2000) samples of what follows
+    function captureLength(conv, built, after) {
+        return 2 * (built.leadLines + built.startLine + 40) + render(conv).data.length + (after == null ? 2000 : after);
+    }
+
+    // Lines up an emulator's capture of buildRom's ROM (with its marker) with render(conv), and compares
+    // them sample for sample. Returns { ok, marker (the marker's first sample), start (the sample's
+    // first), length, mismatches, firstMismatch, worst, after (nonzero samples in the silence after,
+    // up to `after`), report: lines of text }.
+    function analyzeCapture(capture, conv, built, options) {
+        options = options || {};
+        var expect = render(conv).data;
+        var full = STELLERATOR_LEVELS[30];
+        var r = { ok: false, marker: -1, start: -1, length: expect.length, mismatches: 0, firstMismatch: -1, worst: 0, after: 0 };
+        for (var i = 0; i < capture.length; i++) {
+            if (capture[i] > full * 0.99) { r.marker = i; break; }
+        }
+        if (r.marker < 0) { r.report = ['No marker in the capture: was the ROM built with one?']; return r; }
+        var markerSamples = 2 * built.markerLines;
+        var steady = true;
+        for (var m = r.marker; m < r.marker + markerSamples && m < capture.length; m++) {
+            if (Math.abs(capture[m] - full) > 1e-6) steady = false;
+        }
+        r.start = r.marker + 2 * built.startLine;
+        if (r.start + expect.length > capture.length) {
+            r.report = ['The capture ends before the sample does: ' + capture.length + ' samples, the sample ends at ' +
+                (r.start + expect.length) + '.'];
+            return r;
+        }
+        var silentBefore = 0;
+        for (var s = r.marker + markerSamples; s < r.start; s++) if (capture[s] !== 0) silentBefore++;
+        for (var k = 0; k < expect.length; k++) {
+            var d = Math.abs(capture[r.start + k] - expect[k]);
+            if (d > 1e-6) {
+                r.mismatches++;
+                if (r.firstMismatch < 0) r.firstMismatch = k;
+                if (d > r.worst) r.worst = d;
+            }
+        }
+        var afterLen = Math.min(options.after == null ? 2000 : options.after, capture.length - r.start - expect.length);
+        // the player may pad the data with one silent value (an odd count of nibbles, or of bytes)
+        for (var a = 0; a < afterLen; a++) if (capture[r.start + expect.length + a] !== 0) r.after++;
+        r.ok = steady && silentBefore === 0 && r.mismatches === 0 && r.after === 0;
+        var perWrite = conv.params.lines * 2;
+        r.report = [
+            (r.ok ? 'Exact: ' : 'Differs: ') + 'Stellerator played ' + expect.length + ' samples (' + conv.values.length +
+                ' writes) from sample ' + r.start + ', marker at ' + r.marker + '.',
+            r.mismatches ? r.mismatches + ' samples differ, the first at write ' + Math.floor(r.firstMismatch / perWrite) +
+                ' (sample ' + r.firstMismatch + '), by up to ' + r.worst.toFixed(4) + '.' : 'Every sample matches the model.',
+            steady ? 'The marker is steady at full scale.' : 'The marker is not steady at full scale.',
+            silentBefore ? silentBefore + ' samples between the marker and the sample are not silent.' : 'Silent between the marker and the sample.',
+            r.after ? r.after + ' samples after the sample are not silent.' : 'Silent after the sample (' + afterLen + ' samples checked).'
+        ];
+        return r;
+    }
+
+    // How close a playback (trace: { rate, data } from the conversion's first write, at the source's scale,
+    // as preview() or a mapped capture) is to the source, as heard: both low-passed to options.band (default
+    // 4 kHz, or 0.4 of the write rate if lower, below the converter's anti-alias roll-off, which would
+    // otherwise filter the playback twice and the source once), the source delayed as the hold delays it, and
+    // the gain fitted by least squares. Returns { snr, band, gain }.
+    function compareToSource(trace, source, conv, options) {
+        options = options || {};
+        var band = options.band || Math.min(4000, conv.rate * 0.4);
+        // a write's value is held for the trace's samples from i to i + P - 1: their mean is (P - 1) / 2 on
+        var delay = 0.5 / conv.rate - 0.5 / trace.rate;
+        var n = trace.data.length;
+        var times = new Float64Array(n);
+        for (var i = 0; i < n; i++) times[i] = i / trace.rate - delay;
+        var ref = resampleAt(source.data, source.rate, times, { cutoff: band });
+        var got = lowpass(trace.data, trace.rate, band);
+        var num = 0, den = 0, k;
+        for (k = 0; k < n; k++) { num += got[k] * ref[k]; den += ref[k] * ref[k]; }
+        var g = den ? num / den : 0;
+        var ps = 0, pe = 0;
+        for (k = 0; k < n; k++) {
+            var r = g * ref[k], e = got[k] - r;
+            ps += r * r;
+            pe += e * e;
+        }
+        return { snr: pe ? 10 * Math.log10(ps / pe) : Infinity, band: band, gain: g };
+    }
+
     return {
         VERSION: VERSION,
         DEFAULTS: DEFAULTS,
@@ -621,6 +896,15 @@
         preview: preview,
         pack: pack,
         unpack: unpack,
-        asmInclude: asmInclude
+        asmInclude: asmInclude,
+        boostFilter: boostFilter,
+        boostResponse: boostResponse,
+        CARTS: CARTS,
+        parsePlayer: parsePlayer,
+        playerMode: playerMode,
+        buildRom: buildRom,
+        captureLength: captureLength,
+        analyzeCapture: analyzeCapture,
+        compareToSource: compareToSource
     };
 }));

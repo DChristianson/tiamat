@@ -75,10 +75,11 @@ test-tia: build-a26-demos
 	$(call require_tool,$(NODE))
 	$(NODE) scripts/run_tia_calibrate_tests.mjs --rom build/a26_demos/calibrate_NTSC.a26
 
-# the TIA sample converter (site/js/tia-sample.js): properties, and goldens in test/tia_sample/
-test-tia-sample:
+# the TIA sample converter (site/js/tia-sample.js): properties, goldens in test/tia_sample/, and conversions
+# played by the player ROM (src/a26_demos/samplay.s) in Stellerator's worker, against the model
+test-tia-sample: build-a26-demos
 	$(call require_tool,$(NODE))
-	$(NODE) scripts/run_tia_sample_tests.mjs
+	$(NODE) scripts/run_tia_sample_tests.mjs --player build/a26_demos/samplay_NTSC.a26
 
 # golden-file regression suite against the host tiamat_test binary (2 channels), then the
 # 5-channel programs against the MAX_CHANNELS=5 build
@@ -97,6 +98,7 @@ SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.ab
 	$(foreach T,1262_green_linnet_to 0625_angels_whisper_jw 1160_up_and_down_again_sf,test/abc/corpus/oneills/$(T).abc) \
 	$(foreach T,00_korobeiniki 07_korobeiniki_2ch 02_entertainer 06_amen_break,test/tmt/example_$(T).tmt)
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
+	build/a26_demos/samplay_NTSC.a26 \
 	$(foreach ROM,tiamat portamento keytest notetest freqsync calibrate,build/a26_demos/$(ROM)_NTSC.a26) \
 	build/nes/enkidu.nes build/nes/inputtest.nes
 

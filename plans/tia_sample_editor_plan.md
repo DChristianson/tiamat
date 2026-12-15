@@ -1,8 +1,12 @@
 # TIA sample editor (plan)
 
-Status: steps 1 to 3 of section 8 are built: calibration (the ROM, the capture hook, its model and a
-headless test), the editor shell (the sample editor on the Tools page) and the JS converter with its
-tests. Next is step 4, the emulator round trip. This is a browser-based sample editor and
+Status: steps 1 to 4 of section 8 are built:
+- calibration: the ROM, the capture hook, its model and a headless test;
+- the editor shell: the sample editor on the Tools page;
+- the JS converter, with its tests;
+- the emulator round trip: a player ROM that plays every conversion exactly as modeled in Stellerator.
+
+Next is step 5, two writes a line on the sample points. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -501,7 +505,11 @@ comparison draws instantly before any emulator runs.
    - **Error feedback:** first or second order.
    - **Metrics:** SNR over the whole band and below 4 kHz, clipping, levels used, and ROM use.
    - **Version:** every conversion records the converter version.
-   - **Not done:** the zero-order-hold droop pre-emphasis.
+   - **Boost for the hold:** `boost`, off by default, is a 13-tap filter fitted to 1/sinc(f/fs), within
+     0.1 dB up to the cutoff. It raises the highs before quantizing by what the hold takes off them, so
+     what Stellerator plays is flat. A tone at 0.38 of the write rate loses 2.0 dB without it and is
+     within 0.2 dB with it. It is off by default because a console's own output stage filters the highs
+     too, by an amount not yet measured.
 
    Error feedback only pays when the write rate is well above the band you listen to. On a 440 Hz sine,
    first-order feedback raises the SNR below 4 kHz:
@@ -510,8 +518,45 @@ comparison draws instantly before any emulator runs.
    - but costs 2.9 dB at one write every 2 lines (7.86 kHz).
 
    Second order does worse than first at these rates. So the default is plain rounding.
-4. **Emulator round trip.** Player ROM plus data injected into Stellerator, raw capture, alignment,
-   overlay and difference trace.
+4. **Emulator round trip.** Done.
+   - **The player:** `src/a26_demos/samplay.s` is one 4K bank: a `TIAPLY` header, the player at
+     `$FD00`, and 3,328 data bytes a bank. `TiaSample.buildRom` fills it, writes the header, and
+     repeats it twice for F8 or four times for F6.
+   - **Kernels:** four of them, for 1 line a write and for 2, 4 and 8 lines, each in bytes (one
+     channel, or two channels split into nibbles) or nibbles.
+   - **Timing:**
+     - Every line writes AUDV0 on cycle 2 and AUDV1 on cycle 8.
+     - Lines go in pairs. The frame is counted on A lines, and page and bank changes are made on B
+       lines, so their slow paths never share a line.
+     - Byte data is padded to an even length, so the end is never found on a page change.
+     - The worst line, one that wraps the frame and half-matches the end, finishes at cycle 71. Its
+       `sta WSYNC` must start by cycle 73.
+   - **Sequence:** silence, a marker of 4 pairs at full scale (silent when not asked for, so the
+     timing is the same), a 60-pair gap, then the sample, and silence or a loop after it.
+   - **In the page:** the Stellerator panel builds the ROM and runs it faster than real time. It lines
+     the capture up on the marker and requires it to equal `render()` sample for sample. It draws the
+     capture as trace C and compares it with the source (`compareToSource`), and Listen plays the ROM
+     looping.
+   - **Tests:** `make test-tia-sample` runs every kernel, cart, PAL, the instruction-level CPU and
+     looping.
+
+   Findings:
+   - **The first build slipped a line.** One case missed by a line where a partial end match met a
+     frame wrap. So the tests set the frame to 1–3 pairs, which takes the frame's slow path on every A
+     line. Adding 4 cycles to the worst line now fails them, as the cycle counts predict.
+   - **Comparing with the source needs the hold's delay.** A sample-by-sample comparison penalizes
+     the band limit and the hold. So `compareToSource` low-passes both to the band, delays the source
+     by the hold's mean delay (half a write less half an emulator sample), and fits the gain. It then
+     tracks the converter's own figure below 4 kHz within about a dB.
+   - **The band sits below the anti-alias roll-off.** It is 0.4 of the write rate, not 0.45; at the
+     roll-off, the playback would be filtered twice and the source once. For a 100 Hz to 5 kHz sweep
+     at 7.86 kHz, the boost raises the result from 20.7 to 23.2 dB, against the converter's own
+     23.4.
+
+   Not done yet:
+   - two writes a line (step 5);
+   - looking for the start without a marker (cross-correlation);
+   - a spectrogram of the difference.
 5. **Two-channel 31-level PCM**, writes placed on 6502.ts's sample points; validate against Stella's
    table.
 6. **Compressed PCM:** 2-bit ADPCM or 1-bit DPCM decoded on the 6502, for four to eight times the audio

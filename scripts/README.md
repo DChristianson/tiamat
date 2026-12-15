@@ -7,7 +7,7 @@ Standalone tools: Python 3.10+, and node for the ABC translator tests. Run every
 | [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
 | [run_abc_tests.mjs](#run_abc_testsmjs) | ABC translator tests | `make test-abc`, CI | Is a test |
 | [run_tia_calibrate_tests.mjs](#run_tia_calibrate_testsmjs) | TIA calibration ROM against its model | `make test-tia`, CI | Is a test |
-| [run_tia_sample_tests.mjs](#run_tia_sample_testsmjs) | TIA sample converter against goldens | `make test-tia-sample`, CI | Is a test |
+| [run_tia_sample_tests.mjs](#run_tia_sample_testsmjs) | TIA sample converter against goldens; its player in Stellerator | `make test-tia-sample`, CI | Is a test |
 | [stellerator_node.mjs](#stellerator_nodemjs) | Runs a 2600 ROM headless in Stellerator, captures its audio | The TIA tests | Through them |
 | [abc_corpus_coverage.mjs](#abc_corpus_coveragemjs) | Chooses ABC test tunes for feature coverage | By hand | None |
 | [check_pitch_tables.py](#check_pitch_tablespy) | Check the drivers' pitch tables | `make test-scripts`, CI | Yes |
@@ -93,8 +93,20 @@ converted with different params and compared with `test/tia_sample/<case>.json`:
 and the first bytes of the data. `--only GLOB` and `--update` work as in the other runners. Check that a
 regenerated golden's metrics explain the change, and bump `TiaSample.VERSION` when the bytes change.
 
+Last, the round trip. It builds conversions into the player ROM (`--player`, default
+`build/a26_demos/samplay_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
+cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly what
+`render()` predicts.
+
+The stress runs set the frame to 1-3 pairs of lines, so the frame's slow path meets the player's other slow
+paths on one line. A line that runs past its 76 cycles shifts everything after it, and the comparison fails.
+They fail when 3 cycles are added to the worst line.
+
+Without the ROM built, the round trip is skipped with a warning; `make test-tia-sample` builds it.
+
     make test-tia-sample
     node scripts/run_tia_sample_tests.mjs --only 'golden: sine*' --update
+    node scripts/run_tia_sample_tests.mjs --only 'stellerator: *'
 
 ## stellerator_node.mjs
 
@@ -102,7 +114,8 @@ A module, not a command: `captureAudio({ rom, samples, tvMode, cpu })` loads `js
 vendored 6502.ts emulation worker, into a node `vm` context that stands in for a web worker, drives it with
 the worker's RPC messages (worker-rpc's protocol; names from 6502.ts's `worker/messages.ts`), turns the rate
 limit off and collects the raw PCM frames, as the page gets them from `getPCMChannel()`. The config is the
-one `Stellerator.run()` builds. About 0.3 s for 2 s of audio.
+one `Stellerator.run()` builds. `cartridgeType` (6502.ts's name, such as `bankswitch_8k_F8`) skips its detection.
+About 0.3 s for 2 s of audio.
 
 ## check_pitch_tables.py
 

@@ -1,0 +1,419 @@
+; samplay.s - Atari 2600 sample player for the TIA sample editor (plans/tia_sample_editor_plan.md, step 4)
+;
+; Plays a conversion made by site/js/tia-sample.js: 4-bit PCM through the TIA's volume DAC (AUDC0 =
+; AUDC1 = AUDF0 = AUDF1 = 0, so each channel's output is held high and AUDV sets the level). This ROM is
+; a template: one 4K bank, the player at the top and an empty data area below it. The page
+; (TiaSample.buildRom) copies the conversion's bytes into the data area, fills in the header and, for
+; more data, repeats the bank: twice for F8 (8K), four times for F6 (16K). Every bank holds the same
+; player at the same addresses, so after a bank switch the next instruction comes from the next bank.
+;
+; ----------------------------------
+; Timing
+;
+; Every scanline starts with
+;
+;       sta WSYNC
+;       stx AUDV0               ; write on cycle 2 (cycles count from 0 after WSYNC)
+;       lda v1
+;       sta AUDV1               ; write on cycle 8
+;
+; so both writes come before the line's first audio sample (Stellerator hears a write on cycle 11 or
+; earlier there), and a value holds for whole lines. Lines go in pairs, A and B. A frame is a number
+; of pairs (131 for 262 lines, 156 for 312) with VSYNC on for the 2 lines of its last pair. The frame's
+; bookkeeping is done on A lines and page and bank changes on B lines, so their slow paths never meet on
+; one line. The comments count cycles to the worst case; every line must leave its next sta WSYNC
+; starting by cycle 73.
+;
+; Four kernels, chosen by the header's kernel byte:
+;
+;   0  K1B   1 line a write, a byte a write (one channel, one value a byte; or two channels, AUDV0 =
+;            the low nibble, AUDV1 = the high one). Each line reads the byte for the next.
+;   1  K1N   1 line a write, two writes a byte (one channel, low nibble first). A reads a byte, whose
+;            low nibble is written on B; B shifts it down for the next A.
+;   2  KNB   2u lines a write (u = the header's units: 1, 2 or 4), a byte a write. A counts the pairs
+;            and every u pairs goes to the B line that reads the byte for the next A.
+;   3  KNN   the same, two writes a byte.
+;
+; A value read on one line is written at the next line's start, so the first value plays 1 line (K1B,
+; K1N) or 2 lines (KNB, KNN) after the kernel's first line, which follows the gap's last.
+;
+; ----------------------------------
+; Sequence
+;
+; After reset, in pairs of lines: LEAD_UNITS of silence; MARKER_UNITS at AUDV0 = AUDV1 = 15 if the
+; header's marker flag is set (else silence, so the timing is the same); GAP_UNITS of silence; the
+; sample. After its last value, silence: GAP_UNITS and the sample again if the loop flag is set, else
+; for ever.
+;
+; The data ends before the byte at (end_bank, end_hi, end_lo); an end on a bank boundary is the next
+; bank's first byte. For K1B and KNB the page pads the data to an even number of bytes, so the end is
+; never found on a line that changes pages.
+;
+; Never writes RSYNC (see calibrate.s): in 6502.ts that moves the audio sample points.
+;
+; Built with ca65/ld65 (a26_samplay.cfg).
+
+        .include "atari2600.inc"
+
+; ----------------------------------
+; constants
+
+FORMAT_VERSION = 1
+LEAD_UNITS = 60
+MARKER_UNITS = 4
+GAP_UNITS = 60
+
+FLAG_MARKER = 1
+FLAG_LOOP = 2
+
+DATA_START_HI = $F0
+DATA_END_HI = $FD               ; the player's first page: data is $F000-$FCFF, 3,328 bytes a bank
+
+; ----------------------------------
+; vars
+
+        .zeropage
+
+ptr:            .res 2          ; the data page: ptr = 0, ptr+1 = its high byte; Y indexes it
+v1:             .res 1          ; AUDV1 for the next line (X holds AUDV0's)
+units:          .res 1          ; pairs left in the frame, frame_units down to 1
+frame_units:    .res 1          ; the header's
+hold_left:      .res 1          ; pairs left in a hold
+next_vec:       .res 2          ; where a hold goes when it ends
+wait:           .res 1          ; KNB, KNN: pairs until the next read
+fetch_vec:      .res 2          ; KNB, KNN: the B line that reads
+kernel_a:       .res 2          ; the kernel's A line
+bank:           .res 1          ; the bank playing
+hot:            .res 2          ; the first bank hotspot ($FFF6 or $FFF8), or $FF00 on 4K, for lda (hot),y
+end_lo:         .res 1          ; copies of the header's end
+end_hi:         .res 1
+end_bank:       .res 1
+
+; ----------------------------------
+; the header: the page finds the player by it, and writes the fields marked [page] in every bank
+
+        .segment "HEADER"
+
+Header:
+        .byte "TIAPLY", FORMAT_VERSION
+HdrDataStart:   .byte DATA_START_HI
+HdrDataEnd:     .byte DATA_END_HI
+HdrHotspot:     .byte 0         ; [page] the first hotspot's low byte: $F6 (F6), $F8 (F8), 0 (4K)
+HdrKernel:      .byte 3         ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN
+HdrUnits:       .byte 1         ; [page] KNB, KNN: pairs of lines a write
+HdrFrameUnits:  .byte 131       ; [page] pairs of lines a frame: 131 (262 lines) or 156 (312)
+HdrEndBank:     .byte 0         ; [page]
+HdrEndHi:       .byte DATA_START_HI ; [page]
+HdrEndLo:       .byte 0         ; [page]
+HdrFlags:       .byte 0         ; [page] FLAG_MARKER | FLAG_LOOP
+HdrLead:        .byte LEAD_UNITS
+HdrMarker:      .byte MARKER_UNITS
+HdrGap:         .byte GAP_UNITS
+
+; ----------------------------------
+; macros
+
+; the start of every line: see "Timing". 9 cycles.
+.macro LINE
+        sta WSYNC
+        stx AUDV0               ;  3  write on cycle 2
+        lda v1                  ;  3
+        sta AUDV1               ;  3  write on cycle 8
+.endmacro
+
+; A lines: count the frame's pairs, frame_units down to 1; on the pair that wraps, VSYNC is on for both
+; lines. 13 cycles, 20 when it wraps.
+.macro FRAME
+        .local normal
+        lda #0                  ;  2
+        dec units               ;  5
+        bne normal              ;  3 (2)
+        lda frame_units         ;  3
+        sta units               ;  3
+        lda #2                  ;  2
+normal: sta VSYNC               ;  3
+.endmacro
+
+; before reading: the end? 5 cycles; up to 22 when it is not (the low byte or the page matches), 24 to
+; `done`.
+.macro CHECK_END done
+        .local go_on
+        cpy end_lo              ;  3
+        bne go_on               ;  3 (2)
+        lda ptr+1               ;  3
+        cmp end_hi              ;  3
+        bne go_on               ;  3 (2)
+        lda bank                ;  3
+        cmp end_bank            ;  3
+        bne go_on               ;  3 (2)
+        jmp done                ;  3
+go_on:
+.endmacro
+
+; after Y wrapped to 0: the next page, or the next bank's first. 13 cycles, 32 for a bank.
+.macro NEXT_PAGE
+        .local same_bank
+        inc ptr+1               ;  5
+        lda ptr+1               ;  3
+        cmp #DATA_END_HI        ;  2
+        bne same_bank           ;  3 (2)
+        inc bank                ;  5
+        ldy bank                ;  3
+        lda (hot),y             ;  5   the switch: the next instruction comes from the next bank
+        ldy #0                  ;  2
+        lda #DATA_START_HI      ;  2
+        sta ptr+1               ;  3
+same_bank:
+.endmacro
+
+; X = the byte (AUDV0 takes its low nibble), v1 = its high nibble. 18 cycles.
+.macro READ_BYTE
+        lda (ptr),y             ;  5
+        tax                     ;  2
+        lsr                     ;  2
+        lsr                     ;  2
+        lsr                     ;  2
+        lsr                     ;  2
+        sta v1                  ;  3
+.endmacro
+
+; ----------------------------------
+; code
+
+        .code
+
+Reset:
+        sei
+        cld
+        ; clear RAM and the TIA registers, but not RSYNC (see calibrate.s)
+        ldx #$FF
+        txs
+        lda #0
+:       sta $00,x               ; RAM, $FF-$80
+        dex
+        bmi :-
+        ldx #$3F
+:       sta $00,x               ; TIA, $3F-$04
+        dex
+        cpx #RSYNC
+        bne :-
+        sta VSYNC
+        sta VBLANK
+
+        ; bank 0 (on 4K, hot = $FF00: reading it changes nothing)
+        lda HdrHotspot
+        sta hot
+        lda #$FF
+        sta hot+1
+        ldy #0
+        lda (hot),y
+        lda HdrEndLo
+        sta end_lo
+        lda HdrEndHi
+        sta end_hi
+        lda HdrEndBank
+        sta end_bank
+        lda HdrFrameUnits
+        sta frame_units
+        sta units
+        ldx HdrKernel
+        lda KernelLo,x
+        sta kernel_a
+        lda KernelHi,x
+        sta kernel_a+1
+        lda FetchLo,x
+        sta fetch_vec
+        lda FetchHi,x
+        sta fetch_vec+1
+        lda HdrLead
+        sta hold_left
+        lda #<MarkerStart
+        sta next_vec
+        lda #>MarkerStart
+        sta next_vec+1
+        ldx #0
+        stx v1
+        jmp HoldA
+
+KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A
+KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A
+FetchLo:  .byte <KN_A, <KN_A, <KNB_B, <KNN_BLow
+FetchHi:  .byte >KN_A, >KN_A, >KNB_B, >KNN_BLow
+
+; ----------------------------------
+; holds: X and v1 for hold_left pairs of lines (0 = 256), then next_vec, on a B line
+
+HoldA:
+        LINE                    ;  9
+        FRAME                   ; 29
+HoldB:
+        LINE                    ;  9
+        dec hold_left           ; 14
+        bne HoldA               ; 16
+        jmp (next_vec)          ; 21
+
+; the steps of the sequence: each starts on a B line at cycle 21 and sets the next hold
+
+MarkerStart:
+        ldx #0                  ; 23
+        lda HdrFlags            ; 27
+        lsr                     ; 29   C = the marker flag
+        bcc :+                  ; 32 (31)
+        ldx #15                 ; 33
+:       stx v1                  ; 36
+        lda HdrMarker           ; 40
+        sta hold_left           ; 43
+        lda #<GapStart          ; 45
+        sta next_vec            ; 48
+        jmp HoldA               ; 51
+
+GapStart:
+        ldx #0                  ; 23
+        stx v1                  ; 26
+        lda HdrGap              ; 30
+        sta hold_left           ; 33
+        lda #<PlayStart         ; 35
+        sta next_vec            ; 38
+        jmp HoldA               ; 41
+
+; the sample, from bank 0's first byte; its kernel starts on the next line
+PlayStart:
+        ldy #0                  ; 23
+        sty bank                ; 26
+        lda (hot),y             ; 31   bank 0
+        lda #DATA_START_HI      ; 33
+        sta ptr+1               ; 36
+        lda #1                  ; 38
+        sta wait                ; 41
+        sta hold_left           ; 44   for the hold after the end
+        lda #<AfterStart        ; 46
+        sta next_vec            ; 49
+        jmp (kernel_a)          ; 54
+
+; silence after the sample: GAP_UNITS and again, or for ever
+AfterStart:
+        lda HdrFlags            ; 25
+        and #FLAG_LOOP          ; 27
+        beq :+                  ; 30 (29)
+        lda HdrGap              ; 33
+        sta hold_left           ; 36
+        lda #<PlayStart         ; 38
+        sta next_vec            ; 41
+        jmp HoldA               ; 44
+:       lda #0                  ; 31   256 pairs, then here again
+        sta hold_left           ; 34
+        jmp HoldA               ; 37
+
+        .assert >MarkerStart = >AfterStart && >GapStart = >AfterStart && >PlayStart = >AfterStart, error, "the sequence steps must share a page (next_vec's high byte is set once)"
+
+; the sample's end: silence from the next line, for the one pair PlayStart set, then AfterStart.
+; From an A line (K1B, K1N) the next line is a B line.
+EndOnA:
+        ldx #0                  ; +2
+        stx v1                  ; +5
+        jmp HoldB               ; +8
+EndOnB:
+        ldx #0
+        stx v1
+        jmp HoldA
+
+; ----------------------------------
+; K1B: a byte every line. Y is even on A lines and odd on B lines, so pages change on B lines; the
+; data is an even number of bytes, so its end is found on an A line.
+
+K1B_A:
+        LINE                    ;  9
+        FRAME                   ; 29
+        CHECK_END EndOnA        ; 51 (53 + 8 = 61 at the end)
+        READ_BYTE               ; 69
+        iny                     ; 71
+K1B_B:
+        LINE                    ;  9
+        READ_BYTE               ; 27
+        iny                     ; 29
+        bne :+                  ; 31 (32)
+        NEXT_PAGE               ; 63
+:       jmp K1B_A               ; 66
+
+; ----------------------------------
+; K1N: a byte every pair of lines, low nibble on B, high nibble on the next A
+
+K1N_A:
+        LINE                    ;  9
+        FRAME                   ; 29
+        CHECK_END EndOnA        ; 51 (61 at the end)
+        lda (ptr),y             ; 56
+        tax                     ; 58
+K1N_B:
+        LINE                    ;  9
+        txa                     ; 11
+        lsr                     ; 13
+        lsr                     ; 15
+        lsr                     ; 17
+        lsr                     ; 19
+        tax                     ; 21
+        iny                     ; 23
+        bne :+                  ; 25 (26)
+        NEXT_PAGE               ; 57
+:       jmp K1N_A               ; 60
+
+; ----------------------------------
+; KNB, KNN: a write every `units` pairs. The A line counts them; when it is time it goes to the B line
+; that reads (fetch_vec), else to one that doesn't.
+
+KN_A:
+        LINE                    ;  9
+        FRAME                   ; 29
+        dec wait                ; 34
+        bne KN_Hold             ; 36 (37)
+        lda HdrUnits            ; 40
+        sta wait                ; 43
+        jmp (fetch_vec)         ; 48
+KN_Hold:
+        LINE                    ;  9
+        jmp KN_A                ; 12
+
+; KNB's reading line. The end is at an even Y and pages change after Y = 255, so not both at once.
+KNB_B:
+        LINE                    ;  9
+        CHECK_END EndOnB        ; 14 (31; 33 to the end)
+        READ_BYTE               ; 32 (44)
+        iny                     ; 34 (46)
+        bne :+                  ; 36 (49)
+        NEXT_PAGE               ; 68
+:       jmp KN_A                ; 71
+
+; KNN's reading lines take turns: the low nibble with a new byte, then the high one
+KNN_BLow:
+        LINE                    ;  9
+        CHECK_END EndOnB        ; 14 (31)
+        lda (ptr),y             ; 36
+        tax                     ; 33
+        lda #<KNN_BHigh         ; 35
+        sta fetch_vec           ; 38
+        jmp KN_A                ; 41
+
+KNN_BHigh:
+        LINE                    ;  9
+        txa                     ; 11
+        lsr                     ; 13
+        lsr                     ; 15
+        lsr                     ; 17
+        lsr                     ; 19
+        tax                     ; 21
+        lda #<KNN_BLow          ; 23
+        sta fetch_vec           ; 26
+        iny                     ; 28
+        bne :+                  ; 30 (31)
+        NEXT_PAGE               ; 62
+:       jmp KN_A                ; 65
+
+        .assert >KNN_BLow = >KNN_BHigh, error, "KNN's two B lines must share a page (fetch_vec's high byte is set once)"
+
+; ----------------------------------
+; vectors
+
+        .segment "VECTORS"
+        .word Reset             ; NMI
+        .word Reset             ; RESET
+        .word Reset             ; IRQ
