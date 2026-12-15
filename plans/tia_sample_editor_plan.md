@@ -585,13 +585,23 @@ comparison draws instantly before any emulator runs.
    - two channels at one write a line, for the same 15,720 bytes a second: 28.7 dB.
 
    So for the same data, writing twice as often with error feedback beats the second channel.
-6. **Compressed PCM:** 2-bit ADPCM or 1-bit DPCM decoded on the 6502, for four to eight times the audio
-   per byte.
+6. **Compressed PCM, through pluggable codecs.** In progress; the design is section 11. The order:
+   1. The codec registry, with PCM moved into it unchanged (the same bytes and goldens). Done:
+      `TiaSample.CODECS` and `registerCodec`. A codec's `minLines` limits its rate. `buildRom` refuses
+      codecs the player can't decode yet. The goldens gained only `"codec": "pcm"`, and every hash is
+      unchanged.
+   2. 2-bit ADPCM: its tables and a look-ahead encoder.
+   3. The generic 2-bit decoding kernel, with round-trip and stress tests.
+   4. 1-bit adaptive delta on the same machinery.
+   5. A Codec setting in the page, and the measurements here.
 7. **Resynthesis** for drums and tonal samples, with a TIunA-style player reading about 4 bytes per
    channel per frame. Fully measurable in both emulators.
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
-9. **Not planned: ELF, DPC+ and CDFJ players.** They would add storage and free the kernel, but they are
-   outside F8/F6, Stellerator may not run ELF, and PWM cannot be checked without real hardware.
+9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
+   that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
+   `bankswitch_dpc_plus` and `bankswitch_cdf`), so those could be checked in the page; ELF probably not.
+   A codec's JS decoder is its specification, so an ARM decoder can follow the same tables. To be decided
+   when we get there.
 
 ## 9. Open questions
 
@@ -608,9 +618,80 @@ with no real console, Stellerator is the reference.
   golden tests through `make`. No wasm, so no new tools in `tools.mk` or CI.
 - **Emulator: Stellerator.** The capture tap and the rate-limit switch are private APIs; pin the
   vendored build.
-- **Carts: plain F8 (8K) and F6 (16K).** Each player is a bank-switched stream that runs in Stellerator;
-  with 4-bit packing that is about 2 s (F8) or 4 s (F6) at 7.85 kHz, and more with 2-bit ADPCM. No ELF,
-  DPC+ or CDFJ players for now.
+- **Carts: plain F8 (8K) and F6 (16K)** for now. Each player is a bank-switched stream that runs in
+  Stellerator; with 4-bit packing that is about 1.7 s (F8) or 3.4 s (F6) at 7.86 kHz, and more with the
+  codecs of section 11. Compressed PCM plays at one write every 2 lines or slower on these; faster needs
+  an accelerated cart (step 9).
+- **Codecs: pluggable, as table-driven state machines** (section 11). The first two after PCM are 2-bit
+  ADPCM and 1-bit adaptive delta.
+
+## 11. Pluggable codecs (step 6)
+
+A codec turns the converter's target levels into data bytes, and says exactly how the player turns them
+back. PCM stores each level. The compressed codecs store moves from the level before, so they need fewer
+bits a sample:
+
+| At 7,860 samples a second | 4-bit PCM | 2-bit ADPCM | 1-bit delta |
+|---|--:|--:|--:|
+| Samples a byte | 2 | 4 | 8 |
+| Bytes a second | 3,930 | 1,965 | 983 |
+| In an F6 cart | 3.4 s | 6.8 s at most | 13.5 s at most |
+| Where it struggles | — | sharp attacks, sudden jumps | fast loud highs (it can't keep up: slope overload); a steady hiss |
+
+- **1-bit delta:** each bit means step up or step down. The adaptive kind grows the step after runs of
+  the same direction and shrinks it when the signal turns, so it can follow louder signals than a fixed
+  step would.
+- **2-bit ADPCM:** each code picks one of four moves (big down, small down, small up, big up), from a
+  step size that adapts the same way.
+- **The F6 figures are upper bounds:** compressed codecs give up a page a bank for their tables (see
+  "The ROM" below).
+
+How much the struggles matter depends on the material. "Against the source" measures each codec on the
+real audio.
+
+### Every codec is a state machine of tables
+
+The decoder's state is one byte: for ADPCM, the current level and the current step size combined. Each
+code read from the data picks the next state, and each state has a level to write:
+
+```
+state = NEXT[state, code]
+AUDV  = LEVEL[state]
+```
+
+- **On the 6502:** there is one generic decoding kernel per code width (1, 2 or 4 bits). It knows no
+  codec: it reads codes and looks them up. A codec brings only its tables, which `buildRom` writes into
+  each bank beside the data. A new codec needs no new assembly, as long as it fits a state byte and 256
+  transitions. 2-bit ADPCM over 16 levels and 4 step sizes is 64 states × 4 codes: exactly one page.
+- **In JS:** a registry, `TiaSample.CODECS`, with `registerCodec` to add one. Each codec gives:
+  - its `id`, its `name`, and its bits a sample;
+  - `encode(target, levels, params)`, which returns `{ values, bytes }`;
+  - `decode(bytes, count, params)`, which is exactly what the player does;
+  - `tables(params)`, the bytes for the ROM (none for PCM).
+- **The encoder simulates the decoder.** It picks each code by where the decoder will land, so errors
+  don't pile up. It may look a few samples ahead and choose the best path (as pcmenc does), which matters
+  at 1 and 2 bits.
+- **The rest of the converter doesn't change.** Its `values` are whatever the codec decodes to. Render,
+  preview, the comparison with the source and the Stellerator check all work unchanged. The round trip
+  then proves that the 6502 decodes bit for bit what the JS model says, for every codec, with no test
+  code of its own.
+
+### What the code can't do
+- **A codec must fit a state byte and a 256-entry table.** Anything needing arithmetic on the 6502 needs
+  its own kernel.
+- **The state resets only where the sample starts,** and when it loops. It is not reset at bank changes:
+  the stream is continuous.
+
+### The ROM
+- **Tables:** a compressed codec's tables take one page a bank, so 3,072 data bytes a bank instead of
+  3,328. PCM keeps its layout.
+- **Code:** the decoding kernels need room in the player area, which has 10 bytes free since step 5. The
+  data area may give up another page.
+
+### Rates
+- A table lookup costs roughly 20–25 cycles a sample. That fits one write every 2 lines or slower on F8
+  and F6, so the page offers compressed codecs only at those rates.
+- Faster rates belong to the accelerated carts of step 9.
 
 ## Sources
 

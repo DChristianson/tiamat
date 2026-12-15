@@ -16,7 +16,8 @@
 //   convert(source, params)       the conversion: values, packed bytes, metrics
 //   render(conversion, options)   what Stellerator plays from it: two samples a scanline
 //   preview(conversion, options)  the same, mapped back to the source's scale for listening
-//   pack / unpack                 the data bytes a player reads
+//   pack / unpack                 PCM's data bytes, as a player reads them
+//   CODECS, registerCodec(codec)  the codecs: how target levels become data bytes, and back (see below)
 //   asmInclude(conversion)        the bytes as .byte lines for dasm or ca65
 //   parsePlayer(template)         the header of the player ROM template (src/a26_demos/samplay.s)
 //   buildRom(conversion, template, options)   a playable ROM: the template filled with the conversion
@@ -70,7 +71,10 @@
         // raise the highs before quantizing by what holding each value takes off them (sinc(f / fs), -3.2 dB
         // at 0.45 of the write rate): flat after an ideal hold, as in Stellerator. Off by default: the console's
         // own output stage filters the highs too, by an amount not measured. Ignored with filter off.
-        boost: false
+        boost: false,
+        // how the levels are stored: a key of CODECS. 'pcm' stores each level (4 bits); the compressed codecs
+        // of plans/tia_sample_editor_plan.md section 11 store moves from the level before
+        codec: 'pcm'
     };
 
     // ------------------------------------------------------------------ levels
@@ -395,6 +399,12 @@
         if ([0.5, 1, 2, 4, 8].indexOf(out.lines) < 0) throw new Error('lines must be 0.5, 1, 2, 4 or 8');
         if (out.channels !== 1 && out.channels !== 2) throw new Error('channels must be 1 or 2');
         if (out.channels === 2) out.packing = 'byte';
+        var codec = CODECS[out.codec];
+        if (!codec) throw new Error('no codec "' + out.codec + '": the codecs are ' + Object.keys(CODECS).join(', '));
+        if (out.lines < codec.minLines) {
+            throw new Error('the ' + codec.name + ' codec plays at one write every ' + codec.minLines +
+                ' lines or slower on a banked cart');
+        }
         return out;
     }
 
@@ -551,16 +561,15 @@
             y[k] = center + half * scale * x[k];
             if (y[k] < lo - 1e-12 || y[k] > hi + 1e-12) clipped++;
         }
-        var order = p.dither === 'shape2' ? 2 : p.dither === 'diffuse' ? 1 : 0;
-        var values = quantize(y, table, order);
+        var encoded = CODECS[p.codec].encode(y, table, p);
 
         var conv = {
             version: VERSION,
             params: p,
             rate: w.rate,
             lineRate: w.lineRate,
-            values: values,
-            bytes: pack(values, p),
+            values: encoded.values,
+            bytes: encoded.bytes,
             map: { center: center, half: half, scale: scale }
         };
         conv.metrics = metrics(conv, y, clipped, table);
@@ -628,6 +637,55 @@
         }
         return out;
     }
+
+    // ------------------------------------------------------------------ codecs
+    //
+    // A codec turns the converter's target levels into the data bytes a player reads, and says exactly what
+    // the player makes of them (plans/tia_sample_editor_plan.md, section 11). Each is an object:
+    //
+    //   id, name        its key in CODECS, and what the page calls it
+    //   bits            bits a sample in the data: 1, 2 or 4
+    //   minLines        the fastest rate (lines a write) the banked player decodes it at
+    //   encode(y, levels, params)   { values, bytes }: y is the target for each write, in output units;
+    //                   levels the reachable outputs (levels()); values the level index the player will
+    //                   write for each, as decode() gives it
+    //   decode(bytes, count, params)   the level index of each of the first `count` writes: exactly what
+    //                   the player does, so that the round trip in Stellerator checks the 6502 against it
+    //   tables(params)  the bytes the codec's decoder needs in the ROM, or null (PCM)
+    //
+    // The converter keeps `values` from encode(), so rendering, previews, comparisons and the Stellerator
+    // check work for every codec unchanged.
+
+    var CODECS = {};
+
+    function registerCodec(codec) {
+        if (!codec || typeof codec.id !== 'string' || !codec.id) throw new Error('a codec needs an id');
+        ['encode', 'decode', 'tables'].forEach(function (f) {
+            if (typeof codec[f] !== 'function') throw new Error('the codec "' + codec.id + '" has no ' + f + '()');
+        });
+        if ([1, 2, 4].indexOf(codec.bits) < 0) throw new Error('the codec "' + codec.id + '" must have 1, 2 or 4 bits a sample');
+        if ([0.5, 1, 2, 4, 8].indexOf(codec.minLines) < 0) throw new Error('the codec "' + codec.id + '" needs a minLines');
+        CODECS[codec.id] = codec;
+        return codec;
+    }
+
+    // PCM: each level as it is, rounded (with error feedback if asked), packed as pack() packs it
+    registerCodec({
+        id: 'pcm',
+        name: '4-bit PCM',
+        bits: 4,
+        minLines: 0.5,
+        encode: function (y, table, p) {
+            var order = p.dither === 'shape2' ? 2 : p.dither === 'diffuse' ? 1 : 0;
+            var values = quantize(y, table, order);
+            return { values: values, bytes: pack(values, p) };
+        },
+        decode: function (bytes, count, p) {
+            var v = unpack(bytes, p, count);
+            return v.length > count ? v.subarray(0, count) : v;
+        },
+        tables: function () { return null; }
+    });
 
     // ------------------------------------------------------------------ playback models
 
@@ -738,8 +796,10 @@
     // first line to the sample's.
     function buildRom(conv, template, options) {
         options = options || {};
+        var p = conv.params;
+        if (p.codec !== 'pcm') throw new Error('the player has no decoder yet for the ' + CODECS[p.codec].name + ' codec');
         var info = parsePlayer(template);
-        var p = conv.params, mode = playerMode(p);
+        var mode = playerMode(p);
         var data = mode.repack ? pack(conv.values, { channels: 1, packing: 'nibble' }) : conv.bytes;
         if (mode.even && data.length % 2) {
             var padded = new Uint8Array(data.length + 1);
@@ -909,6 +969,8 @@
         preview: preview,
         pack: pack,
         unpack: unpack,
+        CODECS: CODECS,
+        registerCodec: registerCodec,
         asmInclude: asmInclude,
         boostFilter: boostFilter,
         boostResponse: boostResponse,

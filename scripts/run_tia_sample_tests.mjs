@@ -269,6 +269,48 @@ function wavBytes(format, channels, bits, frames, rate, extra) {
     check('convert: rejects bad params', threw);
 }
 
+// ------------------------------------------------------------------ codecs
+
+{
+    check('codec: PCM is registered and the default', S.CODECS.pcm && S.CODECS.pcm.bits === 4 &&
+        S.normalizeParams({}).codec === 'pcm' && S.CODECS.pcm.tables({}) === null);
+    // decode(encode) gives the values, for every packing
+    const src = chirp(44100, 0.2, 100, 5000, 0.8);
+    for (const params of [{ lines: 2 }, { lines: 2, packing: 'byte' }, { lines: 1, channels: 2 }, { lines: 0.5, dither: 'diffuse' }]) {
+        const conv = S.convert(src, params);
+        const back = S.CODECS.pcm.decode(conv.bytes, conv.values.length, conv.params);
+        check('codec: PCM decodes what it encodes, ' + JSON.stringify(params), back.length === conv.values.length &&
+            back.every((v, i) => v === conv.values[i]));
+    }
+    let threw = '';
+    try { S.convert(src, { codec: 'nope' }); } catch (e) { threw = e.message; }
+    check('codec: an unknown codec is refused', /no codec "nope"/.test(threw), threw);
+    threw = '';
+    try { S.registerCodec({ id: 'broken', bits: 4, minLines: 2, encode() {}, tables() {} }); } catch (e) { threw = e.message; }
+    check('codec: a codec without decode() is refused', /has no decode/.test(threw), threw);
+    // a codec plugged in from outside: PCM rounding to every other level, at 2 lines or slower
+    S.registerCodec({
+        id: 'test-even', name: 'even levels', bits: 4, minLines: 2,
+        encode(y, levels, p) {
+            const values = S.quantize(y, levels, 0).map((v) => v & ~1);
+            return { values, bytes: S.pack(values, p) };
+        },
+        decode(bytes, count, p) { return S.unpack(bytes, p, count); },
+        tables() { return null; }
+    });
+    const even = S.convert(src, { lines: 2, codec: 'test-even' });
+    check('codec: a registered codec converts, renders and compares', even.values.every((v) => v % 2 === 0) &&
+        S.render(even).data.length === even.values.length * 4 &&
+        Number.isFinite(S.compareToSource(S.preview(even), src, even).snr));
+    threw = '';
+    try { S.convert(src, { lines: 1, codec: 'test-even' }); } catch (e) { threw = e.message; }
+    check('codec: too fast for the codec is refused', /every 2 lines or slower/.test(threw), threw);
+    threw = '';
+    try { S.buildRom(even, new Uint8Array(4096)); } catch (e) { threw = e.message; }
+    check('codec: the player refuses a codec it cannot decode', /no decoder yet/.test(threw), threw);
+    delete S.CODECS['test-even'];
+}
+
 // ------------------------------------------------------------------ the boost for the hold
 
 {
