@@ -345,6 +345,7 @@
                 <section class="se-panel" aria-labelledby="se-conv-h">
                     <h3 id="se-conv-h">CONVERSION <span class="count" id="se-conv-version"></span></h3>
                     <div class="se-params" id="se-params">
+                        <label title="How the levels are stored. 4-bit PCM stores each one. 2-bit ADPCM stores a move from the level before in half the bits, so at the same bytes a second it plays twice the rate: better for highs, worse for loud low tones and sudden jumps. 1-bit delta stores only up or down, in a quarter of the bits: twice ADPCM's length again, rough on anything loud and fast.">Codec <select class="select" data-param="codec"></select></label>
                         <label>Rate <select class="select" data-param="lines"></select></label>
                         <label>Channels
                             <select class="select" data-param="channels">

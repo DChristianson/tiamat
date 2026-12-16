@@ -49,20 +49,37 @@
 ; sample. After its last value, silence: GAP_UNITS and the sample again if the loop flag is set, else
 ; for ever.
 ;
-; The data ends before the byte at (end_bank, end_hi, end_lo); an end on a bank boundary is the next
-; bank's first byte. For K1B, KNB and K2N the page pads the data to an even number of bytes, so the
+; The data ends before the byte at (end_bank, end_hi, end_lo), where end_bank is the bank's hotspot's
+; low byte; an end on a bank boundary is the next bank's first byte. For K1B, KNB and K2N the page pads the data to an even number of bytes, so the
 ; end is never found on a line that changes pages.
 ;
 ; Never writes RSYNC (see calibrate.s): in 6502.ts that moves the audio sample points.
 ;
-; Built with ca65/ld65 (a26_samplay.cfg).
+; ----------------------------------
+; The codec player
+;
+; Built with CODEC_PLAYER defined (ca65 -D CODEC_PLAYER, a26_samcodec.cfg) this is samcodec, the player for
+; the compressed codecs of the plan's section 11: the same sequence, with the data at $F000-$FBFF (3,072 bytes
+; a bank), the codec's 256-byte table at $FC00 in every bank, and in place of the PCM kernels one generic
+; kernel per code width. X is the decoder's state, whose low nibble is the level, so `stx AUDV0` writes it as
+; it is (AUDV ignores the high bits); each code read moves it:
+;
+;       X = Table[code << 6 | X]        (2-bit codes; the codes of a byte from its top bits down)
+;
+;   5  KC2   2-bit codes, 2u lines a write. Its A line decodes and its B line, every fourth, reads a byte.
+;   6  KC1   1-bit codes (X = Table[code << 7 | X]), the same, reading every eighth.
+;
+; The decoder starts at the header's start state (its level is 0, so the silence before the sample stays
+; silent), and the first value plays 1 line after the kernel's first. The data is an even number of bytes.
+;
+; Built with ca65/ld65 (a26_samplay.cfg, or a26_samcodec.cfg for the codec player).
 
         .include "atari2600.inc"
 
 ; ----------------------------------
 ; constants
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 LEAD_UNITS = 60
 MARKER_UNITS = 4
 GAP_UNITS = 60
@@ -71,7 +88,15 @@ FLAG_MARKER = 1
 FLAG_LOOP = 2
 
 DATA_START_HI = $F0
+.ifdef CODEC_PLAYER
+DATA_END_HI = $FC               ; the table's page: data is $F000-$FBFF, 3,072 bytes a bank
+TABLE_HI = $FC
+KERNEL_FIRST = 5                ; the header's number for the first of this player's kernels
+.else
 DATA_END_HI = $FD               ; the player's first page: data is $F000-$FCFF, 3,328 bytes a bank
+TABLE_HI = 0                    ; no table
+KERNEL_FIRST = 0
+.endif
 
 ; ----------------------------------
 ; vars
@@ -88,11 +113,14 @@ next_vec:       .res 2          ; where a hold goes when it ends
 wait:           .res 1          ; KNB, KNN: pairs until the next read
 fetch_vec:      .res 2          ; KNB, KNN: the B line that reads
 kernel_a:       .res 2          ; the kernel's A line
-bank:           .res 1          ; the bank playing
-hot:            .res 2          ; the first bank hotspot ($FFF6 or $FFF8), or $FF00 on 4K, for lda (hot),y
+hot:            .res 2          ; the playing bank's hotspot ($FFF6-$FFF9), or $FF00 + the bank on 4K, for
+                                ; lda (hot),y with Y = 0; its low byte stands for the bank
 end_lo:         .res 1          ; copies of the header's end
 end_hi:         .res 1
 end_bank:       .res 1
+bits:           .res 1          ; codecs: the byte being decoded, its next code in the top bits
+left:           .res 1          ; codecs: codes left in it
+per_byte:       .res 1          ; codecs: codes a byte, the kernel's
 
 ; ----------------------------------
 ; the header: the page finds the player by it, and writes the fields marked [page] in every bank
@@ -104,16 +132,18 @@ Header:
 HdrDataStart:   .byte DATA_START_HI
 HdrDataEnd:     .byte DATA_END_HI
 HdrHotspot:     .byte 0         ; [page] the first hotspot's low byte: $F6 (F6), $F8 (F8), 0 (4K)
-HdrKernel:      .byte 3         ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN, 4 K2N
+HdrKernel:      .byte KERNEL_FIRST ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN, 4 K2N; codec player: 5 KC2, 6 KC1
 HdrUnits:       .byte 1         ; [page] KNB, KNN: pairs of lines a write
 HdrFrameUnits:  .byte 131       ; [page] pairs of lines a frame: 131 (262 lines) or 156 (312)
-HdrEndBank:     .byte 0         ; [page]
+HdrEndBank:     .byte 0         ; [page] the end's bank, as its hotspot's low byte (the first's + the bank)
 HdrEndHi:       .byte DATA_START_HI ; [page]
 HdrEndLo:       .byte 0         ; [page]
 HdrFlags:       .byte 0         ; [page] FLAG_MARKER | FLAG_LOOP
 HdrLead:        .byte LEAD_UNITS
 HdrMarker:      .byte MARKER_UNITS
 HdrGap:         .byte GAP_UNITS
+HdrTable:       .byte TABLE_HI  ; the codec table's page, or 0
+HdrStart:       .byte 0         ; [page] the codec's start state (its level is 0); 0 for PCM
 
 ; ----------------------------------
 ; macros
@@ -139,8 +169,8 @@ HdrGap:         .byte GAP_UNITS
 normal: sta VSYNC               ;  3
 .endmacro
 
-; before reading: the end? 5 cycles; up to 22 when it is not (the low byte or the page matches), 24 to
-; `done`.
+; before reading: the end? 6 cycles; up to 22 when it is not (the low byte or the page matches), 24 to
+; `done`. (A taken branch that crosses a page adds a cycle.)
 .macro CHECK_END done
         .local go_on
         cpy end_lo              ;  3
@@ -148,24 +178,22 @@ normal: sta VSYNC               ;  3
         lda ptr+1               ;  3
         cmp end_hi              ;  3
         bne go_on               ;  3 (2)
-        lda bank                ;  3
+        lda hot                 ;  3
         cmp end_bank            ;  3
         bne go_on               ;  3 (2)
         jmp done                ;  3
 go_on:
 .endmacro
 
-; after Y wrapped to 0: the next page, or the next bank's first. 13 cycles, 32 for a bank.
+; after Y wrapped to 0: the next page, or the next bank's first. 13 cycles, 27 for a bank.
 .macro NEXT_PAGE
         .local same_bank
         inc ptr+1               ;  5
         lda ptr+1               ;  3
         cmp #DATA_END_HI        ;  2
         bne same_bank           ;  3 (2)
-        inc bank                ;  5
-        ldy bank                ;  3
-        lda (hot),y             ;  5   the switch: the next instruction comes from the next bank
-        ldy #0                  ;  2
+        inc hot                 ;  5   the next bank's hotspot
+        lda (hot),y             ;  5   Y = 0. The switch: the next instruction comes from the next bank
         lda #DATA_START_HI      ;  2
         sta ptr+1               ;  3
 same_bank:
@@ -222,14 +250,19 @@ Reset:
         sta frame_units
         sta units
         ldx HdrKernel
-        lda KernelLo,x
+        lda KernelLo-KERNEL_FIRST,x
         sta kernel_a
-        lda KernelHi,x
+        lda KernelHi-KERNEL_FIRST,x
         sta kernel_a+1
+.ifdef CODEC_PLAYER
+        lda PerByte-KERNEL_FIRST,x
+        sta per_byte
+.else
         lda FetchLo,x
         sta fetch_vec
         lda FetchHi,x
         sta fetch_vec+1
+.endif
         lda HdrLead
         sta hold_left
         lda #<MarkerStart
@@ -240,10 +273,16 @@ Reset:
         stx v1
         jmp HoldA
 
+.ifdef CODEC_PLAYER
+KernelLo: .byte <KC2_Start, <KC1_Start
+KernelHi: .byte >KC2_Start, >KC1_Start
+PerByte:  .byte 4, 8            ; codes a byte
+.else
 KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A, <K2N_A
 KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A, >K2N_A
 FetchLo:  .byte <KN_A, <KN_A, <KNB_B, <KNN_BLow, <KN_A
 FetchHi:  .byte >KN_A, >KN_A, >KNB_B, >KNN_BLow, >KN_A
+.endif
 
 ; ----------------------------------
 ; holds: X and v1 for hold_left pairs of lines (0 = 256), then next_vec, on a B line
@@ -272,28 +311,34 @@ MarkerStart:
         sta next_vec            ; 48
         jmp HoldA               ; 51
 
+; X = the codec's start state (level 0, silent; 0 for PCM), so the decoder starts there
 GapStart:
-        ldx #0                  ; 23
-        stx v1                  ; 26
-        lda HdrGap              ; 30
-        sta hold_left           ; 33
-        lda #<PlayStart         ; 35
-        sta next_vec            ; 38
-        jmp HoldA               ; 41
+        ldx HdrStart            ; 25
+        stx v1                  ; 28   AUDV1 = its low nibble, 0
+        lda HdrGap              ; 32
+        sta hold_left           ; 35
+        lda #<PlayStart         ; 37
+        sta next_vec            ; 40
+.ifdef CODEC_PLAYER
+        lda per_byte            ; 43   codes left in the first byte
+        sta left                ; 46
+.endif
+        jmp HoldA               ; 43 (49)
 
 ; the sample, from bank 0's first byte; its kernel starts on the next line
 PlayStart:
-        ldy #0                  ; 23
-        sty bank                ; 26
-        lda (hot),y             ; 31   bank 0
-        lda #DATA_START_HI      ; 33
-        sta ptr+1               ; 36
-        lda #1                  ; 38
-        sta wait                ; 41
-        sta hold_left           ; 44   for the hold after the end
-        lda #<AfterStart        ; 46
-        sta next_vec            ; 49
-        jmp (kernel_a)          ; 54
+        lda HdrHotspot          ; 25
+        sta hot                 ; 28
+        ldy #0                  ; 30
+        lda (hot),y             ; 35   bank 0
+        lda #DATA_START_HI      ; 37
+        sta ptr+1               ; 40
+        lda #1                  ; 42
+        sta wait                ; 45
+        sta hold_left           ; 48   for the hold after the end
+        lda #<AfterStart        ; 50
+        sta next_vec            ; 53
+        jmp (kernel_a)          ; 58
 
 ; silence after the sample: GAP_UNITS and again, or for ever
 AfterStart:
@@ -304,7 +349,12 @@ AfterStart:
         sta hold_left           ; 36
         lda #<PlayStart         ; 38
         sta next_vec            ; 41
-        jmp HoldA               ; 44
+        ldx HdrStart            ; 45   as GapStart: the decoder starts again (silent)
+.ifdef CODEC_PLAYER
+        lda per_byte            ; 48
+        sta left                ; 51
+.endif
+        jmp HoldA               ; 48 (54)
 :       lda #0                  ; 31   256 pairs, then here again
         sta hold_left           ; 34
         jmp HoldA               ; 37
@@ -324,6 +374,8 @@ EndOnB:
         stx hi
         jmp HoldA
 
+.ifndef CODEC_PLAYER
+
 ; ----------------------------------
 ; K1B: a byte every line. Y is even on A lines and odd on B lines, so pages change on B lines; the
 ; data is an even number of bytes, so its end is found on an A line.
@@ -339,8 +391,8 @@ K1B_B:
         READ_BYTE               ; 27
         iny                     ; 29
         bne :+                  ; 31 (32)
-        NEXT_PAGE               ; 63
-:       jmp K1B_A               ; 66
+        NEXT_PAGE               ; 58
+:       jmp K1B_A               ; 61
 
 ; ----------------------------------
 ; K1N: a byte every pair of lines, low nibble on B, high nibble on the next A
@@ -361,8 +413,8 @@ K1N_B:
         tax                     ; 21
         iny                     ; 23
         bne :+                  ; 25 (26)
-        NEXT_PAGE               ; 57
-:       jmp K1N_A               ; 60
+        NEXT_PAGE               ; 52
+:       jmp K1N_A               ; 55
 
 ; ----------------------------------
 ; KNB, KNN: a write every `units` pairs. The A line counts them; when it is time it goes to the B line
@@ -387,8 +439,8 @@ KNB_B:
         READ_BYTE               ; 32 (44)
         iny                     ; 34 (46)
         bne :+                  ; 36 (49)
-        NEXT_PAGE               ; 68
-:       jmp KN_A                ; 71
+        NEXT_PAGE               ; 63
+:       jmp KN_A                ; 66
 
 ; KNN's reading lines take turns: the low nibble with a new byte, then the high one
 KNN_BLow:
@@ -412,8 +464,8 @@ KNN_BHigh:
         sta fetch_vec           ; 26
         iny                     ; 28
         bne :+                  ; 30 (31)
-        NEXT_PAGE               ; 62
-:       jmp KN_A                ; 65
+        NEXT_PAGE               ; 57
+:       jmp KN_A                ; 60
 
         .assert >KNN_BLow = >KNN_BHigh, error, "KNN's two B lines must share a page (fetch_vec's high byte is set once)"
 
@@ -454,8 +506,87 @@ K2N_B:
         sta hi                  ; 29
         iny                     ; 31
         bne :+                  ; 33 (34)
-        NEXT_PAGE               ; 65
-:       jmp K2N_A               ; 68
+        NEXT_PAGE               ; 60
+:       jmp K2N_A               ; 63
+
+.else
+
+; ----------------------------------
+; The codec kernels, KC2 and KC1: 2-bit or 1-bit codes, a write every `units` pairs of lines. The A line
+; that decodes falls into the B line, which every fourth (KC2) or eighth (KC1) time reads the next byte. The
+; data is an even number of bytes, so the end (at an even Y) and a page change (after Y = 255) are never on
+; one line. Cycles are KC2's; KC1 has one `asl bits` less, so its A line ends at 66.
+
+.macro CODEC_KERNEL name, mask, per_byte
+        .local A_line, B_line, next, hold
+; on PlayStart's B line, from cycle 58: the first byte (GapStart set left)
+.ident(.concat(name, "_Start")):
+        lda (ptr),y             ; 63   Y = 0
+        sta bits                ; 66
+        iny                     ; 68
+A_line:
+        LINE                    ;  9
+        FRAME                   ; 29
+        dec wait                ; 34
+        bne hold                ; 36 (37)
+        lda HdrUnits            ; 40
+        sta wait                ; 43
+        txa                     ; 45   A = the code in the top bits, the state below them
+        eor bits                ; 48
+        and #mask               ; 50
+        eor bits                ; 53
+        tax                     ; 55
+        lda CodecTable,x        ; 59   the table is page aligned: no page crossing
+        tax                     ; 61
+        .repeat 8 / per_byte
+        asl bits                ; 66, 71
+        .endrepeat
+B_line:
+        LINE                    ;  9
+        dec left                ; 14
+        bne next                ; 16 (17)
+        lda #per_byte           ; 18
+        sta left                ; 21
+        CHECK_END KC_End        ; 27 (43; 45 to the end)
+        lda (ptr),y             ; 32 (48)
+        sta bits                ; 35 (51)
+        iny                     ; 37 (53)
+        bne A_line              ; 39 (40, or 56)
+        NEXT_PAGE               ; 66
+next:
+        jmp A_line              ; 69 (20)
+hold:
+        LINE                    ;  9
+        jmp A_line              ; 12
+.endmacro
+
+        CODEC_KERNEL "KC2", $3F, 4
+        CODEC_KERNEL "KC1", $7F, 8
+
+; the end, found on a B line: the value written at its start (the last) plays `units` pairs of lines in all,
+; to the next A line that would decode, as the others do; then silence, and AfterStart
+KC_End:
+        lda HdrUnits            ; 49
+        sta hold_left           ; 52
+        jmp KC_EndA             ; 55
+KC_EndA:
+        LINE                    ;  9
+        FRAME                   ; 29
+        dec hold_left           ; 34
+        bne KC_EndB             ; 36 (37)
+        ldx #0                  ; 38
+        stx v1                  ; 41
+        lda #1                  ; 43
+        sta hold_left           ; 46   then HoldB's one B line, and AfterStart
+        jmp HoldB               ; 49
+KC_EndB:
+        LINE                    ;  9
+        jmp KC_EndA             ; 12
+
+        .segment "TABLE"
+CodecTable:     .res 256        ; [page] the codec's table, in every bank
+
+.endif
 
 ; ----------------------------------
 ; vectors

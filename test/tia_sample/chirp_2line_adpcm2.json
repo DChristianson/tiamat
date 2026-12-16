@@ -1,0 +1,32 @@
+{
+  "version": "1",
+  "params": {
+    "tv": "ntsc",
+    "clock": "stellerator",
+    "lines": 2,
+    "channels": 1,
+    "packing": "nibble",
+    "table": "mix",
+    "filter": true,
+    "cutoff": 0.45,
+    "drive": 0,
+    "gain": "fit",
+    "headroom": 0,
+    "dither": "none",
+    "boost": false,
+    "codec": "adpcm2"
+  },
+  "writes": 1968,
+  "rate": 7860,
+  "bytes": 492,
+  "seconds": 0.25,
+  "clipped": 0,
+  "levels": [
+    0,
+    15
+  ],
+  "snr": 10.526,
+  "bandSnr": 10.912,
+  "sha256": "e07aa47e1746a128d9a5cb78496765b6a1c3b2a6aa12ff94b3904d6ec895ee1d",
+  "head": "aaa9e6a96665144666552ae7bb9d9111194abbeb9105115e"
+}

@@ -12,7 +12,7 @@
 // selection, or to everything when nothing is selected. Space plays, A and B switch at the same place.
 //
 // The Stellerator panel puts the conversion into the player ROM (src/a26_demos/samplay.s, served as
-// roms/samplay_NTSC.a26) with TiaSample.buildRom, runs it in Stellerator (loaded on first use) faster than
+// roms/samplay_NTSC.a26, or for the compressed codecs as roms/samcodec_NTSC.a26) with TiaSample.buildRom, runs it in Stellerator (loaded on first use) faster than
 // real time through tia-capture.js, and checks the capture against B sample for sample; the capture is
 // drawn as trace C. Listen plays the ROM looping, with sound.
 (function () {
@@ -31,7 +31,7 @@
 
     var UI_DEFAULTS = {
         lines: 2, channels: 1, tv: 'ntsc', clock: 'stellerator', table: 'mix', packing: 'nibble',
-        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false
+        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false, codec: 'pcm'
     };
 
     var canvas = $('se-canvas');
@@ -49,7 +49,8 @@
     var player = { ctx: null, node: null, which: 'a', from: 0, to: 0, startedAt: 0, loop: false, raf: 0 };
     var cap = null;         // Stellerator's capture of the current conversion, at the source's scale
     var capRaw = null;      // the same, as captured: { rate, data }
-    var emu = { loading: null, stellerator: null, capture: null, template: null, busy: false, listening: false };
+    // templates: the player ROMs by name (TiaSample.playerFor), each fetched when first needed
+    var emu = { loading: null, stellerator: null, capture: null, templates: {}, templateLoading: {}, busy: false, listening: false };
     var bufferCache = new WeakMap();
     var peakCache = new WeakMap();
 
@@ -427,11 +428,33 @@
         var select = document.querySelector('#se-params [data-param="lines"]');
         var labels = { 0.5: 'Two a line', 1: 'Every line', 2: 'Every 2 lines', 4: 'Every 4 lines', 8: 'Every 8 lines' };
         var notes = { 0.5: ', screen blank', 1: ', screen blank' };
+        var codec = S.CODECS[ui.codec] || S.CODECS.pcm;
         select.textContent = '';
         [0.5, 1, 2, 4, 8].forEach(function (l) {
-            select.appendChild(new Option(labels[l] + ': ' + hz(lineRate / l) + (notes[l] || ''), String(l)));
+            var o = new Option(labels[l] + ': ' + hz(lineRate / l) + (notes[l] || ''), String(l));
+            // a compressed codec is too slow to decode at the fastest rates on a banked cart
+            o.disabled = l < codec.minLines;
+            select.appendChild(o);
         });
         select.value = String(ui.lines);
+    }
+
+    function codecOptions() {
+        var select = document.querySelector('#se-params [data-param="codec"]');
+        select.textContent = '';
+        Object.keys(S.CODECS).forEach(function (id) {
+            var c = S.CODECS[id];
+            select.appendChild(new Option(c.name + (c.bits < 4 ? ' (every ' + c.minLines + ' lines or slower, one channel)' : ''), id));
+        });
+    }
+
+    // a codec's limits, applied to the settings: its fastest rate, and its channels
+    function fitCodec(ui) {
+        var codec = S.CODECS[ui.codec];
+        if (!codec) { ui.codec = 'pcm'; codec = S.CODECS.pcm; }
+        if (ui.lines < codec.minLines) ui.lines = codec.minLines;
+        if (codec.channels.indexOf(ui.channels) < 0) ui.channels = codec.channels[0];
+        return ui;
     }
 
     function readUi() {
@@ -448,6 +471,8 @@
     }
 
     function writeUi(ui) {
+        if (!document.querySelector('#se-params [data-param="codec"]').options.length) codecOptions();
+        ui = fitCodec(Object.assign({}, ui));
         rateOptions(ui);
         document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
             var k = el.getAttribute('data-param');
@@ -457,10 +482,18 @@
         syncUi(ui);
     }
 
+    function enable(param, on) {
+        var el = document.querySelector('#se-params [data-param="' + param + '"]');
+        el.disabled = !on;
+        el.closest('label').classList.toggle('disabled', !on);
+    }
+
     function syncUi(ui) {
-        var packing = document.querySelector('#se-params [data-param="packing"]');
-        packing.disabled = ui.channels === 2;
-        packing.closest('label').classList.toggle('disabled', ui.channels === 2);
+        var pcmCodec = (S.CODECS[ui.codec] || S.CODECS.pcm).bits === 4;
+        // a compressed codec stores its own codes: one channel, no packing choice, no error feedback
+        enable('packing', pcmCodec && ui.channels !== 2);
+        enable('channels', pcmCodec);
+        enable('dither', pcmCodec);
         $('se-gain-label').textContent = ui.gainMode === 'fit' ? 'Headroom, dB' : 'Gain, dB';
         var boost = document.querySelector('#se-params [data-param="boost"]');
         boost.disabled = !ui.filter;
@@ -472,13 +505,19 @@
             tv: ui.tv, clock: ui.clock, lines: ui.lines, channels: ui.channels, packing: ui.packing,
             table: ui.table, filter: ui.filter, boost: !!ui.boost, drive: Math.max(0, ui.drive), dither: ui.dither,
             gain: ui.gainMode === 'fit' ? 'fit' : ui.gainDb,
-            headroom: ui.gainMode === 'fit' ? Math.max(0, ui.gainDb) : 0
+            headroom: ui.gainMode === 'fit' ? Math.max(0, ui.gainDb) : 0,
+            codec: ui.codec || 'pcm'
         };
     }
 
     function onParamChange(e) {
         var ui = readUi();
-        if (e && e.target && (e.target.getAttribute('data-param') === 'tv' || e.target.getAttribute('data-param') === 'clock')) {
+        var param = e && e.target && e.target.getAttribute('data-param');
+        if (param === 'codec') {
+            // its limits may move the rate or the channels
+            ui = fitCodec(ui);
+            writeUi(ui);
+        } else if (param === 'tv' || param === 'clock') {
             rateOptions(ui);
         }
         syncUi(ui);
@@ -685,11 +724,14 @@
         metricRow(dl, 'Level', (cmp.gain > 0 ? (20 * Math.log10(cmp.gain)).toFixed(1) : '—') + ' dB',
             Math.abs(20 * Math.log10(cmp.gain || 1e-9)) > 1,
             'How much the source had to be scaled to match what plays: 0 dB is the volume coming through right');
-        metricRow(dl, 'Rounding SNR', dbText(m.snr), false,
-            'The rounding to the TIA\'s levels alone, against what the converter aimed for, over the whole band. ' +
-            'The boost lowers it on purpose: it aims for a louder top end, so there is less room for the rest.');
-        metricRow(dl, 'Rounding < ' + (m.band / 1000).toFixed(1) + ' kHz', dbText(m.bandSnr), false,
-            'The same, low-passed: what error feedback improves');
+        var coded = S.CODECS[conv.params.codec].bits < 4;
+        metricRow(dl, coded ? 'Coding SNR' : 'Rounding SNR', dbText(m.snr), false,
+            (coded ? 'The codec\'s error alone (the ' + S.CODECS[conv.params.codec].name + ' codes, against what the converter ' +
+                'aimed for), over the whole band.' : 'The rounding to the TIA\'s levels alone, against what the converter aimed ' +
+                'for, over the whole band.') +
+            ' The boost lowers it on purpose: it aims for a louder top end, so there is less room for the rest.');
+        metricRow(dl, (coded ? 'Coding < ' : 'Rounding < ') + (m.band / 1000).toFixed(1) + ' kHz', dbText(m.bandSnr), false,
+            coded ? 'The same, low-passed' : 'The same, low-passed: what error feedback improves');
         metricRow(dl, 'Clipped', m.clipped ? m.clipped + ' writes' : 'none', m.clipped > 0,
             'Writes the gain pushed past the lowest or highest level');
         metricRow(dl, 'Levels used', m.lowest + '–' + m.highest + ' of 0–' + (conv.params.channels === 2 ? 30 : 15));
@@ -720,7 +762,8 @@
 
     function cardTitle(c) {
         var p = c.params;
-        return hz(c.rate) + ', ' + (p.channels === 2 ? 'two channels' : 'one channel') +
+        var codec = S.CODECS[p.codec || 'pcm'];
+        return hz(c.rate) + ', ' + (codec && codec.bits < 4 ? codec.name : p.channels === 2 ? 'two channels' : 'one channel') +
             (p.dither !== 'none' ? ', ' + (p.dither === 'shape2' ? '2nd-order' : '1st-order') + ' feedback' : '') +
             (p.filter ? (p.boost ? ', highs boosted' : '') : ', unfiltered');
     }
@@ -1201,7 +1244,7 @@
         emu.loading = (window.TiamatGate ? TiamatGate.ready : Promise.resolve()).then(function () {
             return Promise.all([
                 typeof $6502 !== 'undefined' && $6502.Stellerator ? null : loadScript('js/stellerator-embedded.js'),
-                loadTemplate()
+                loadTemplate(conv ? S.playerFor(conv.params) : S.PLAYERS.pcm)
             ]);
         }).then(function () {
             if (typeof $6502 === 'undefined' || !$6502.Stellerator) throw new Error('Stellerator did not load');
@@ -1230,37 +1273,42 @@
         return emu.loading;
     }
 
-    function loadTemplate() {
-        if (emu.template) return Promise.resolve(emu.template);
-        if (emu.templateLoading) return emu.templateLoading;
-        emu.templateLoading = Promise.resolve().then(function () {
-            return fetch('roms/samplay_NTSC.a26');
+    // a player template by name (samplay, samcodec); with no name, the one the conversion needs
+    function loadTemplate(name) {
+        name = name || (conv ? S.playerFor(conv.params) : S.PLAYERS.pcm);
+        if (emu.templates[name]) return Promise.resolve(emu.templates[name]);
+        if (emu.templateLoading[name]) return emu.templateLoading[name];
+        emu.templateLoading[name] = Promise.resolve().then(function () {
+            return fetch('roms/' + name + '_NTSC.a26');
         }).then(function (r) {
             if (!r.ok) throw new Error('the player ROM is missing (' + r.status + ')');
             return r.arrayBuffer();
         }).then(function (b) {
             var t = new Uint8Array(b);
             S.parsePlayer(t);
-            emu.template = t;
+            emu.templates[name] = t;
+            emu.templateLoading[name] = null;
             return t;
         }).catch(function (e) {
-            emu.templateLoading = null;
+            emu.templateLoading[name] = null;
             throw e;
         });
-        return emu.templateLoading;
+        return emu.templateLoading[name];
     }
+
+    function template() { return conv ? emu.templates[S.playerFor(conv.params)] : null; }
 
     // the conversion in the player, or null with the reason in the cart line
     function build(options) {
-        if (!conv || !emu.template) return null;
-        return S.buildRom(conv, emu.template, Object.assign({ cart: $('se-cart').value }, options || {}));
+        if (!conv || !template()) return null;
+        return S.buildRom(conv, template(), Object.assign({ cart: $('se-cart').value }, options || {}));
     }
 
     function updateCartFit() {
         var el = $('se-cart-fit');
         el.classList.remove('over');
         if (!conv) { el.textContent = ''; return; }
-        if (!emu.template) {
+        if (!template()) {
             loadTemplate().then(updateCartFit, function () { el.textContent = 'The player ROM is not on this site.'; });
             return;
         }
@@ -1292,7 +1340,7 @@
         emu.busy = true;
         var c = conv;
         emuReport('Running the player in Stellerator…');
-        loadEmulator().then(function () {
+        loadEmulator().then(function () { return loadTemplate(); }).then(function () {
             if (c !== conv) throw new Error('the conversion changed');
             var built = build({ marker: true });
             var St = $6502.Stellerator;
@@ -1331,7 +1379,7 @@
         if (emu.busy) return;
         stop();
         emu.busy = true;
-        loadEmulator().then(function () {
+        loadEmulator().then(function () { return loadTemplate(); }).then(function () {
             var built = build({ marker: false, loop: true });
             var St = $6502.Stellerator;
             return emu.stellerator.stop().then(function () {

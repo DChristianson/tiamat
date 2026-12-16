@@ -93,16 +93,19 @@ converted with different params and compared with `test/tia_sample/<case>.json`:
 and the first bytes of the data. `--only GLOB` and `--update` work as in the other runners. Check that a
 regenerated golden's metrics explain the change, and bump `TiaSample.VERSION` when the bytes change.
 
-Last, the round trip. It builds conversions into the player ROM (`--player`, default
-`build/a26_demos/samplay_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
-cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly what
-`render()` predicts. That covers two writes a line (K2N) as well.
+Last, the round trip. It builds conversions into the player ROMs (`--player`, default
+`build/a26_demos/samplay_NTSC.a26`, and for the compressed codecs `--codec-player`, default
+`build/a26_demos/samcodec_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
+codec, cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly
+what `render()` predicts. That covers two writes a line (K2N), 2-bit ADPCM (KC2) and 1-bit delta (KC1) as
+well. Before that, the codec checks include each encoder against every path of a short target.
 
 The stress runs set the frame to 1-3 pairs of lines, so the frame's slow path meets the player's other slow
 paths on one line. A line that runs past its 76 cycles shifts everything after it, and the comparison fails.
-They fail when a single cycle is added to K2N's worst line, which ends at cycle 73, the most allowed.
+They fail when a single cycle is added to K2N's worst line, which ends at cycle 73, the most allowed, or 3
+to KC2's decoding line.
 
-Without the ROM built, the round trip is skipped with a warning; `make test-tia-sample` builds it.
+Without a ROM built, its round trips are skipped with a warning; `make test-tia-sample` builds both.
 
     make test-tia-sample
     node scripts/run_tia_sample_tests.mjs --only 'golden: sine*' --update

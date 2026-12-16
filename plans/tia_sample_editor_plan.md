@@ -7,7 +7,8 @@ Status: steps 1 to 4 of section 8 are built:
 - the emulator round trip: a player ROM that plays every conversion exactly as modeled in Stellerator;
 - two writes a line on the sample points, for one channel.
 
-Next is step 6, compressed PCM. This is a browser-based sample editor and
+Step 6, compressed PCM through pluggable codecs, is done: 2-bit ADPCM and 1-bit adaptive delta play in
+their own player and are in the page. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -585,13 +586,33 @@ comparison draws instantly before any emulator runs.
    - two channels at one write a line, for the same 15,720 bytes a second: 28.7 dB.
 
    So for the same data, writing twice as often with error feedback beats the second channel.
-6. **Compressed PCM:** 2-bit ADPCM or 1-bit DPCM decoded on the 6502, for four to eight times the audio
-   per byte.
+6. **Compressed PCM, through pluggable codecs.** Done; the design and measurements are section 11. The
+   order:
+   1. The codec registry, with PCM moved into it unchanged (the same bytes and goldens). Done:
+      `TiaSample.CODECS` and `registerCodec`. A codec's `minLines` limits its rate. `buildRom` refuses
+      codecs the player can't decode yet. The goldens gained only `"codec": "pcm"`, and every hash is
+      unchanged.
+   2. 2-bit ADPCM: its tables and an encoder. Done: `adpcm2`, built by `TiaSample.tableCodec`, which
+      makes any codec of section 11's kind from a `next(state, code)` function. Its encoder is exact (a
+      Viterbi search over all 64 states), not a look-ahead. The step table and the measurements are in
+      section 11.
+   3. The generic 2-bit decoding kernel, with round-trip and stress tests. Done: KC2, in a second
+      player built from the same source, `samcodec` (section 11, "The ROM"). Every cart, PAL, the
+      instruction-level CPU, looping and the 1–3 pair stress runs play exactly what the model says.
+   4. 1-bit adaptive delta on the same machinery. Done: `delta1`, played by KC1, which is KC2 from the
+      same macro with a 7-bit state mask, one shift a code and 8 codes a byte. No new test code was
+      needed beyond its properties: the round trips, stress runs and loop run for both codecs.
+   5. A Codec setting in the page, and the measurements here. Done: choosing a compressed codec moves the
+      rate to 2 lines or slower and one channel, and turns off packing and error feedback; the
+      Stellerator panel fetches the player the codec needs.
 7. **Resynthesis** for drums and tonal samples, with a TIunA-style player reading about 4 bytes per
    channel per frame. Fully measurable in both emulators.
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
-9. **Not planned: ELF, DPC+ and CDFJ players.** They would add storage and free the kernel, but they are
-   outside F8/F6, Stellerator may not run ELF, and PWM cannot be checked without real hardware.
+9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
+   that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
+   `bankswitch_dpc_plus` and `bankswitch_cdf`), so those could be checked in the page; ELF probably not.
+   A codec's JS decoder is its specification, so an ARM decoder can follow the same tables. To be decided
+   when we get there.
 
 ## 9. Open questions
 
@@ -608,9 +629,157 @@ with no real console, Stellerator is the reference.
   golden tests through `make`. No wasm, so no new tools in `tools.mk` or CI.
 - **Emulator: Stellerator.** The capture tap and the rate-limit switch are private APIs; pin the
   vendored build.
-- **Carts: plain F8 (8K) and F6 (16K).** Each player is a bank-switched stream that runs in Stellerator;
-  with 4-bit packing that is about 2 s (F8) or 4 s (F6) at 7.85 kHz, and more with 2-bit ADPCM. No ELF,
-  DPC+ or CDFJ players for now.
+- **Carts: plain F8 (8K) and F6 (16K)** for now. Each player is a bank-switched stream that runs in
+  Stellerator; with 4-bit packing that is about 1.7 s (F8) or 3.4 s (F6) at 7.86 kHz, and more with the
+  codecs of section 11. Compressed PCM plays at one write every 2 lines or slower on these; faster needs
+  an accelerated cart (step 9).
+- **Codecs: pluggable, as table-driven state machines** (section 11). The first two after PCM are 2-bit
+  ADPCM and 1-bit adaptive delta, both done. They play in their own player, `samcodec`, as the PCM player
+  has no room.
+
+## 11. Pluggable codecs (step 6)
+
+A codec turns the converter's target levels into data bytes, and says exactly how the player turns them
+back. PCM stores each level. The compressed codecs store moves from the level before, so they need fewer
+bits a sample:
+
+| At 7,860 samples a second | 4-bit PCM | 2-bit ADPCM | 1-bit delta |
+|---|--:|--:|--:|
+| Samples a byte | 2 | 4 | 8 |
+| Bytes a second | 3,930 | 1,965 | 983 |
+| In an F6 cart | 3.4 s | 6.8 s at most | 13.5 s at most |
+| Where it struggles | — | sharp attacks, sudden jumps | fast loud highs (it can't keep up: slope overload); a steady hiss |
+
+- **1-bit delta:** each bit means step up or step down. The adaptive kind grows the step after runs of
+  the same direction and shrinks it when the signal turns, so it can follow louder signals than a fixed
+  step would.
+- **2-bit ADPCM:** each code picks one of four moves (big down, small down, small up, big up), from a
+  step size that adapts the same way.
+- **The F6 figures are upper bounds:** compressed codecs give up a page a bank for their tables (see
+  "The ROM" below).
+
+How much the struggles matter depends on the material. "Against the source" measures each codec on the
+real audio.
+
+### Every codec is a state machine of tables
+
+The decoder's state is one byte: for ADPCM, the current level and the current step size combined. Each
+code read from the data picks the next state. The level to write is the state's low nibble, so no table
+is needed for it: `stx AUDV0` writes the state as it is, and AUDV ignores the high bits.
+
+```
+state = NEXT[code << 6 | state]       2-bit codes, 64 states; 1-bit: code << 7, 128 states
+AUDV  = state & 15
+```
+
+- **On the 6502:** there is one generic decoding kernel per code width (1 or 2 bits; PCM is the 4-bit
+  case). It knows no codec: it reads codes and looks them up. A codec brings only its 256-byte table,
+  which `buildRom` writes into each bank beside the data, and its start state, which goes in the header.
+  A new codec needs no new assembly, as long as it fits a state byte and 256 transitions. 2-bit ADPCM over
+  16 levels and 4 step sizes is 64 states × 4 codes: exactly one page.
+- **The codes of a byte are read from its top bits down.** With the code in the top bits and the state
+  below them, the index is `(state & $3F) | (bits & $C0)`, which the 6502 gets in 10 cycles with
+  `txa / eor bits / and #$3F / eor bits`.
+- **In JS:** a registry, `TiaSample.CODECS`, with `registerCodec` to add one. Each codec gives:
+  - its `id`, its `name`, and its bits a sample;
+  - `encode(target, levels, params)`, which returns `{ values, bytes }`;
+  - `decode(bytes, count, params)`, which is exactly what the player does;
+  - `tables(params)`, the bytes for the ROM (none for PCM).
+- **The encoder simulates the decoder, exactly.** With 64 or 128 states, there is no need to look a few
+  samples ahead (as pcmenc does): a Viterbi search keeps, for every state, the best path that ends
+  there, write by write, and follows the best one back. Of every sequence of codes, it finds the one
+  whose levels are closest to the targets in total squared error. That is 256 steps a write: about 15 ms
+  for a second of audio at 2 lines a write. A test checks it against all 4^6 paths of a short target.
+- **The start state has level 0,** so the silence before the sample stays silent. ADPCM starts at its
+  largest step size, so it reaches the middle level in two writes.
+- **The rest of the converter doesn't change.** Its `values` are whatever the codec decodes to. Render,
+  preview, the comparison with the source and the Stellerator check all work unchanged. The round trip
+  then proves that the 6502 decodes bit for bit what the JS model says, for every codec, with no test
+  code of its own.
+
+### What the code can't do
+- **A codec must fit a state byte and a 256-entry table.** Anything needing arithmetic on the 6502 needs
+  its own kernel.
+- **The state resets only where the sample starts,** and when it loops. It is not reset at bank changes:
+  the stream is continuous.
+
+### The ROM
+- **Two players from one source.** The PCM player had 10 bytes free, so the codecs have their own:
+  `samplay.s` built with `CODEC_PLAYER` defined is `samcodec` (`a26_samcodec.cfg`). It keeps the header,
+  sequence and end handling, and swaps the PCM kernels for the codec kernels (428 of 758 bytes used, so
+  the 1-bit kernel fits). `TiaSample.playerFor(params)` names the player a conversion needs, and
+  `buildRom` refuses the wrong one.
+- **Its banks:** data at `$F000-$FBFF` (3,072 bytes), the codec's table at `$FC00`, the player at
+  `$FD00`. PCM keeps its 3,328 bytes a bank.
+- **The header is version 2** in both players: it adds the table's page (0 in the PCM player) and the
+  start state (0 for PCM), which GapStart, and AfterStart when it loops, put in X.
+- **The data is a whole, even number of bytes.** The converter pads the targets to a multiple of 8
+  writes (2 bytes of 2-bit codes), repeating the last, so the player plays exactly the values the codec
+  decodes, and the end is never found on the line that changes pages.
+
+### Rates and timing
+- **KC2 decodes on A lines and reads on B lines.** The A line counts the frame and the write's pairs
+  (43 cycles), then decodes (28): 71 cycles at worst. The B line that follows, every fourth time, checks
+  the end, reads a byte and may change the bank: 69 cycles at worst. Adding 3 cycles to the A line, or 6
+  to the B line, fails the stress tests.
+- **Bank changes got 5 cycles cheaper, for both players.** The ZP pointer `hot` now holds the playing
+  bank's hotspot, and the bank is its low byte: `inc hot / lda (hot),y` with Y already 0. The header's
+  end bank is the hotspot's low byte plus the bank. Without this, KC2's B line came to 74.
+  (`CHECK_END`'s fast path is 6 cycles, not the 5 its comment said.)
+- **The last value plays its full time.** The end is found on a B line; the value written there holds
+  to where the next A line would have decoded, then silence (`KC_End`).
+- That fits one write every 2 lines or slower on F8 and F6, so the page offers compressed codecs only at
+  those rates. Faster rates belong to the accelerated carts of step 9.
+
+### 2-bit ADPCM: the step table and what it buys
+The moves for each step size, codes 0 to 3, were picked by a search over SNR against the source at 2
+lines a write, on tones, a sweep, noise and a voice-like pulse train through three formants:
+
+| Step size | Moves | Then |
+|---|---|---|
+| 0 | −2, 0, 0, +2 | the second 0, like the big moves, goes up a size |
+| 1 | −3, −1, +1, +3 | big moves up a size, small ones down |
+| 2 | −9, −2, +2, +9 | the same |
+| 3 | −13, −5, +5, +13 | the same |
+
+Small moves of 0 at the smallest size let silence hold still; without them a quiet passage buzzes at
+half the write rate. Tuning further on synthetic signals would only fit them.
+
+Against the source, below 3.1 kHz (0.4 of 7,860 Hz), in dB:
+
+| | 440 Hz | 1 kHz | 2 kHz | Sweep to 3.5 kHz | Noise | Voice-like | Quiet 300 Hz |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| ADPCM, 2 lines (1,965 B/s) | 22.4 | 16.7 | 12.4 | 11.1 | 6.8 | 11.4 | 22.2 |
+| PCM, 4 lines (1,965 B/s) | 25.3 | 10.2 | −43.9 | 0.2 | 0.7 | 9.4 | 25.5 |
+| PCM, 2 lines (3,930 B/s) | 26.6 | 26.5 | 25.6 | 20.9 | 17.1 | 15.7 | 26.6 |
+
+- **For the same data, ADPCM doubles the band.** PCM at 4 lines can't play above 1.97 kHz at all, so
+  anything with content there (the sweep, noise, the 2 kHz tone) is far better as ADPCM.
+- **Below PCM's band, PCM wins.** On low tones it is 3 dB better, as its 16 levels already describe
+  them well, and the ADPCM steps can't always land on the right one.
+- **It is not a free halving.** At the same rate, PCM is 4–10 dB better: ADPCM is for fitting twice the
+  length, or twice the band, in a cart.
+
+### 1-bit delta: the step sizes and what it buys
+The state is the level, a step size (2 bits) and the last bit's direction: 128 states, 2 codes. A bit
+that goes the same way as the last grows the size and one that turns shrinks it; the move is the new
+size, of **0, 1, 2 or 4** levels. The 0 lets silence hold still, since a turn at the smallest size
+doesn't move. The decoder starts at the largest size, going up, at level 0. Of the tables tried (sizes
+up to 9, a reset to the smallest on a turn, moving by the old size), none was best on everything; these
+sizes average nearly the best at 2 lines and the best at 4.
+
+Against the source, below 3.1 kHz, in dB, at 983 bytes a second:
+
+| | 440 Hz | 1 kHz | 2 kHz | Sweep to 3.5 kHz | Noise | Voice-like | Quiet 300 Hz |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Delta, 2 lines | 12.6 | 8.1 | 0.6 | 0.6 | 0.6 | 4.9 | 13.1 |
+| ADPCM, 4 lines | 13.1 | 7.7 | −50.7 | −0.5 | −0.9 | 4.8 | 15.6 |
+| PCM, 8 lines | 9.2 | −41.6 | −40.3 | −5.3 | −5.4 | 1.7 | 12.7 |
+
+- **It is for length, not quality:** 12.5 s in an F6 at 7,860 writes a second. Loud fast content
+  overloads its slope, and is lost (about 0 dB).
+- **For the same data it is the best of the three** on everything above about 1 kHz, and level with
+  ADPCM on the voice-like signal; ADPCM keeps the low tones better.
 
 ## Sources
 

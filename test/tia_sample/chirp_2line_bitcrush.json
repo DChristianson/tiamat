@@ -13,7 +13,8 @@
     "gain": "fit",
     "headroom": 0,
     "dither": "none",
-    "boost": false
+    "boost": false,
+    "codec": "pcm"
   },
   "writes": 1965,
   "rate": 7860,
