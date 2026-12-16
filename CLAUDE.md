@@ -155,8 +155,9 @@ property checks, then synthetic sources converted with several settings against 
 and a hash of the bytes). It takes `--only GLOB` and `--update`. Bump `TiaSample.VERSION` whenever the same source and
 settings give other bytes: kept conversions record it, and the page marks those made by another version. Then it
 builds conversions into the player ROMs (`src/a26_demos/samplay.s`, and the same source built as the codec player,
-`samcodec`) and runs them in Stellerator headless: every kernel, codec and cart must play exactly what `TiaSample.render`
-predicts. Its stress runs set the frame to 1-3 pairs of lines, so the player's slow paths meet on one line. The worst
+`samcodec`, and the synth player, `samsynth`) and runs them in Stellerator headless: every kernel, codec and cart must
+play exactly what `TiaSample.render` predicts; for the synth player that is `TiaSample.ToneChannel`, a port of
+6502.ts's tone generator, on random registers in every AUDC mode. Its stress runs set the frame to 1-3 pairs of lines, so the player's slow paths meet on one line. The worst
 lines end at cycle 73, the most allowed (K2N), 71 (K1B) and 71 (KC2's decoding line; KC1's is 66), so a change that adds a cycle to
 K2N, or 3 to the others, fails the tests.
 ## Architecture
@@ -203,8 +204,10 @@ K2N, or 3 to the others, fails the tests.
   and, for one channel, two writes a line (K2N, whose worst line has no cycle to spare), every line timed
   to the cycle; built with `CODEC_PLAYER` defined it is `samcodec`, the player for the compressed codecs,
   linked by `a26_samcodec.cfg`: data at `$F000-$FBFF`, the codec's 256-byte state table at `$FC00`, and a
-  generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
-  it from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
+  generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; built with
+  `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), which writes AUDC, AUDF and
+  AUDV of both channels from 4-byte updates every few pairs of lines, at fixed cycles; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
+  them from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
   channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,

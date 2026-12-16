@@ -80,7 +80,8 @@ test-tia: build-a26-demos
 test-tia-sample: build-a26-demos
 	$(call require_tool,$(NODE))
 	$(NODE) scripts/run_tia_sample_tests.mjs --player build/a26_demos/samplay_NTSC.a26 \
-		--codec-player build/a26_demos/samcodec_NTSC.a26
+		--codec-player build/a26_demos/samcodec_NTSC.a26 \
+		--synth-player build/a26_demos/samsynth_NTSC.a26
 
 # golden-file regression suite against the host tiamat_test binary (2 channels), then the
 # 5-channel programs against the MAX_CHANNELS=5 build
@@ -101,6 +102,7 @@ SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.ab
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
 	build/a26_demos/samplay_NTSC.a26 \
 	build/a26_demos/samcodec_NTSC.a26 \
+	build/a26_demos/samsynth_NTSC.a26 \
 	$(foreach ROM,tiamat portamento keytest notetest freqsync calibrate,build/a26_demos/$(ROM)_NTSC.a26) \
 	build/nes/enkidu.nes build/nes/inputtest.nes
 

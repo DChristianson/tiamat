@@ -2,7 +2,8 @@
 // Tests for the TIA sample converter (site/js/tia-sample.js).
 //
 //   node scripts/run_tia_sample_tests.mjs [--player build/a26_demos/samplay_NTSC.a26]
-//       [--codec-player build/a26_demos/samcodec_NTSC.a26] [--only GLOB] [--update]
+//       [--codec-player build/a26_demos/samcodec_NTSC.a26] [--synth-player build/a26_demos/samsynth_NTSC.a26]
+//       [--only GLOB] [--update]
 //
 // 1. Properties: WAV reading and writing, the resampler's passband, stopband and DC, packing, the
 //    level tables (against the calibration model, site/js/tia-calibrate.js), quantization, the
@@ -13,7 +14,7 @@
 //    check that the change in the metrics explains itself, and bump TiaSample.VERSION when the
 //    bytes change.
 // 3. The round trip: conversions built into the player ROMs (src/a26_demos/samplay.s, --player, and the
-//    same source built as the codec player, --codec-player) and run in
+//    same source built as the codec player, --codec-player, and the synth player, --synth-player) and run in
 //    Stellerator's worker headless (stellerator_node.mjs): every kernel and cart must play exactly what
 //    render() predicts. The stress runs use frames of 1 to 3 pairs of lines (with 1, every A line takes
 //    the frame's slow path), so it meets every other slow path of the player (page and bank changes, a
@@ -38,12 +39,14 @@ const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 const args = {
     only: null, update: false,
     player: path.join(ROOT, 'build/a26_demos/samplay_NTSC.a26'),
-    codecPlayer: path.join(ROOT, 'build/a26_demos/samcodec_NTSC.a26')
+    codecPlayer: path.join(ROOT, 'build/a26_demos/samcodec_NTSC.a26'),
+    synthPlayer: path.join(ROOT, 'build/a26_demos/samsynth_NTSC.a26')
 };
 for (let i = 2; i < process.argv.length; i++) {
     if (process.argv[i] === '--only') args.only = process.argv[++i];
     else if (process.argv[i] === '--player') args.player = process.argv[++i];
     else if (process.argv[i] === '--codec-player') args.codecPlayer = process.argv[++i];
+    else if (process.argv[i] === '--synth-player') args.synthPlayer = process.argv[++i];
     else if (process.argv[i] === '--update') args.update = true;
     else { console.error('unknown argument ' + process.argv[i]); process.exit(2); }
 }
@@ -508,6 +511,76 @@ if (codecPlayer) {
         (pcmInfo.table === -1 && player[pcmInfo.fields.start] === 0));
 }
 
+// ------------------------------------------------------------------ the tone model and the synth data
+
+// random register updates: every AUDC mode, AUDF and AUDV
+function randomUpdates(n, seed) {
+    const b = new Uint8Array(4 * n);
+    let x = seed >>> 0;
+    const next = (m) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return (x >>> 8) % m; };
+    for (let i = 0; i < b.length; i += 2) { b[i] = next(16) | next(16) << 4; b[i + 1] = next(32); }
+    return b;
+}
+
+{
+    // a pure tone: AUDC 4 halves the divider's rate, so the output's period is 2 (AUDF + 1) ticks
+    const period = (audc, audf) => {
+        const ch = new S.ToneChannel();
+        ch.audc = audc; ch.audf = audf; ch.audv = 15;
+        const out = [];
+        for (let i = 0; i < 4000; i++) { ch.phase0(); out.push(ch.phase1()); }
+        const tail = out.slice(1000);
+        for (let p = 1; p < 1500; p++) if (tail.slice(0, 2000).every((v, i) => v === tail[i + p])) return p;
+        return -1;
+    };
+    check('tone: periods of the pure, div 6, div 31 and 4-bit modes', period(4, 0) === 2 && period(4, 9) === 20 &&
+        period(12, 2) === 18 && period(6, 0) === 31 && period(1, 0) === 15 && period(8, 0) === 511,
+        [period(4, 0), period(4, 9), period(12, 2), period(6, 0), period(1, 0), period(8, 0)].join(','));
+    const conv = S.synthConversion(randomUpdates(10, 1), { units: 3 });
+    const r = S.render(conv);
+    check('synth: render length and the silence at the end', r.data.length === 10 * 6 * 2 && r.rate === 31440 &&
+        r.data[r.data.length - 1] === 0 && conv.count === 10 && near(conv.rate, 15720 / 6, 1e-9));
+    let threw = '';
+    try { S.synthConversion(new Uint8Array(4), { units: 1 }); } catch (e) { threw = e.message; }
+    check('synth: refuses an update every pair', /every 2 to 255 pairs/.test(threw), threw);
+    check('synth: the synth player', S.playerFor({ synth: true, units: 4 }) === 'samsynth');
+}
+
+const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;
+if (!synthPlayer) console.log('WARN ' + path.relative(ROOT, args.synthPlayer) + ' is missing (make build-a26-demos): skipping the synth player tests');
+
+if (synthPlayer) {
+    const info = S.parsePlayer(synthPlayer);
+    check('synth player: header', info.name === 'samsynth' && info.perBank === 3328 && info.table === -1, JSON.stringify(info));
+    const conv = S.synthConversion(randomUpdates(900, 2), { units: 4 });
+    const b = S.buildRom(conv, synthPlayer);
+    check('synth player: build F8 with the count', b.cart === 'F8' && b.kernel === 'KS' && b.rom[info.fields.kernel] === 7 &&
+        b.rom[info.fields.countLo] === (900 & 255) && b.rom[4096 + info.fields.countHi] === 900 >> 8 && b.rom[4096] === conv.bytes[3328]);
+    let threw = '';
+    try { S.buildRom(conv, player || codecPlayer); } catch (e) { threw = e.message; }
+    check('synth player: the other players refuse a synth conversion', /plays in the samsynth player/.test(threw), threw);
+}
+
+async function synthTrip(name, conv, options) {
+    if (!synthPlayer || !selected('stellerator: ' + name)) return;
+    const built = S.buildRom(conv, synthPlayer, options);
+    const cap = await captureAudio({ rom: built.rom, samples: S.captureLength(conv, built), cartridgeType: built.cartridgeType,
+        tvMode: conv.params.tv, cpu: (options && options.cpu) || 'cycle' });
+    const r = S.analyzeCapture(cap.samples, conv, built);
+    check('stellerator: ' + name, r.ok, built.cart + ' ' + built.kernel + '\n     ' + r.report.join('\n     '));
+}
+
+if (synthPlayer) {
+    await synthTrip('KS, once a frame, 4K', S.synthConversion(randomUpdates(60, 3), { units: 131 }));
+    await synthTrip('KS, every 2 pairs, F6 across all banks', S.synthConversion(randomUpdates(3300, 4), { units: 2 }));
+    await synthTrip('KS, PAL', S.synthConversion(randomUpdates(300, 5), { units: 7, tv: 'pal' }));
+    await synthTrip('KS, instruction CPU', S.synthConversion(randomUpdates(300, 6), { units: 3 }), { cpu: 'instruction' });
+    for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 64]]) {
+        await synthTrip('stress synth, ' + fu + '-pair frames, +' + extra,
+            S.synthConversion(randomUpdates(832 + 64 + extra, 7 + fu), { units: 2 }), { cart: 'F6', frameUnits: fu });
+    }
+}
+
 async function roundTrip(name, source, params, options) {
     const template = S.playerFor(params) === 'samcodec' ? codecPlayer : player;
     if (!template || !selected('stellerator: ' + name)) return;
@@ -571,10 +644,11 @@ if (codecPlayer) {
 }
 
 for (const [label, template, params] of [['loop', player, { lines: 2 }], ['loop, ADPCM', codecPlayer, { lines: 2, codec: 'adpcm2' }],
-    ['loop, delta', codecPlayer, { lines: 2, codec: 'delta1' }]]) {
+    ['loop, delta', codecPlayer, { lines: 2, codec: 'delta1' }],
+    ['loop, synth', synthPlayer, null]]) {
     // looping: the sample comes round again, after its silence
     if (!template) continue;
-    const looped = S.convert(sine(22050, 0.1, 440, 0.8), params);
+    const looped = params ? S.convert(sine(22050, 0.1, 440, 0.8), params) : S.synthConversion(randomUpdates(20, 9), { units: 10 });
     const lb = S.buildRom(looped, template, { loop: true });
     if (selected('stellerator: ' + label)) {
         const once = S.render(looped).data;

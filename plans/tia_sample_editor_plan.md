@@ -8,7 +8,8 @@ Status: steps 1 to 4 of section 8 are built:
 - two writes a line on the sample points, for one channel.
 
 Step 6, compressed PCM through pluggable codecs, is done: 2-bit ADPCM and 1-bit adaptive delta play in
-their own player and are in the page. This is a browser-based sample editor and
+their own player and are in the page. Step 7, resynthesis, is under way (section 12): its player and an
+exact model of the TIA's tone generator are built; the analysis is next. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -606,7 +607,16 @@ comparison draws instantly before any emulator runs.
       rate to 2 lines or slower and one channel, and turns off packing and error feedback; the
       Stellerator panel fetches the player the codec needs.
 7. **Resynthesis** for drums and tonal samples, with a TIunA-style player reading about 4 bytes per
-   channel per frame. Fully measurable in both emulators.
+   channel per frame. Fully measurable in both emulators. In progress; the design is section 12. The
+   order:
+   1. An exact model of the tone generator, and a player for register updates. Done: `ToneChannel` (a
+      port of 6502.ts's), `synthConversion`, and `samsynth`. Random registers in every AUDC mode play
+      exactly as modeled, on every cart.
+   2. The analysis: the source's frames against a library of every (AUDC, AUDF) spectrum, two channels
+      chosen per frame, smoothed over frames.
+   3. A comparison that suits resynthesis: spectra, not waveforms.
+   4. In the page: a Method setting (PCM or resynthesis) and its settings.
+   5. Finer pitch: TIunA's switching between AUDF N and N + 1, and the measurements here.
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
@@ -780,6 +790,58 @@ Against the source, below 3.1 kHz, in dB, at 983 bytes a second:
   overloads its slope, and is lost (about 0 dB).
 - **For the same data it is the best of the three** on everything above about 1 kHz, and level with
   ADPCM on the voice-like signal; ADPCM keeps the low tones better.
+
+## 12. Resynthesis (step 7)
+
+The data is the TIA's own tone registers, updated a few hundred times a second at most, instead of a level
+for every write. A conversion is a list of updates of 4 bytes:
+
+```
+AUDV0 << 4 | AUDC0,   AUDF0,   AUDV1 << 4 | AUDC1,   AUDF1
+```
+
+At one update a frame that is 240 bytes a second: 55 s in an F6 cart.
+
+### The model must be exact
+- **The tone generator is ported, not approximated.** `TiaSample.ToneChannel` is 6502.ts's PCMChannel
+  (Stella's AudioChannel): a 5-bit divider and two counters, the pulse and the noise, stepped by phase0 at
+  color clocks 9 and 81, with phase1 at 37 and 149 giving the output. A test checks the periods of the
+  pure, divide-by-6, divide-by-31 and 4-bit modes.
+- **When a write lands matters.** A write on cycle c lands on color clock 3c + 2 or 3c + 3 (the
+  calibration ROM places it), so the model knows which tick sees it, and refuses a write that might land
+  on one. A register change in mid-period can glitch the divider, and the model plays the glitch too.
+- **The counters start settled.** In the player's gap, AUDC, AUDF and AUDV are 0 for 240 ticks, which
+  leaves the pulse counter at 5 and the noise counter at $1F. The end of a sample sets them back to 0, so
+  a loop starts the same way.
+
+### The player: samsynth
+- **A third build of `samplay.s`,** with `SYNTH_PLAYER` defined: the PCM layout (3,328 bytes a bank, 832
+  updates), kernel KS. The header (version 3, in all three players) gains the count of updates.
+- **An update every `units` pairs of lines,** 2 to 255: 131 is once an NTSC frame; 2 is 3,930 a second.
+  The update's first B line writes channel 0 and its second channel 1, each AUDC on cycle 7, AUDV on 18
+  and AUDF on 28: between the ticks at 9, 37 and 81, the same on every line. So the lines that vary
+  (counting the frame and the updates, changing pages) write nothing, and the model needs no knowledge
+  of the frame. The end's two AUDV writes land between 81 and 149 whichever way the frame went.
+- **Its slowest line is 69 cycles:** the second B line when it changes banks. Adding 6 cycles fails the
+  stress tests; 4 pass.
+
+### The analysis (next)
+As section 5 sets out:
+- **Frames** at the update rate, each with a Hann window two frames long, and their power in log-spaced
+  bands.
+- **A library** of every (AUDC, AUDF) pair's spectrum, rendered by the model once (16 × 32, many alike).
+  AUDV only scales it.
+- **Two channels a frame:** channel 0 against the target, channel 1 against what is left, then channel
+  0 again; tonal modes when the frame is tonal, noise modes when it is flat.
+- **Smoothing over frames** by dynamic programming over each frame's best few choices, with a cost for
+  changing AUDC or AUDF: changes glitch the divider and sound like clicks.
+- **Judged by spectra:** a resynthesis has none of the source's phases, so the waveform comparison used
+  for PCM says nothing. The page needs a log-spectral distance between source and playback.
+
+### Later in the step
+- **Finer pitch:** AUDF gives only 32 periods a mode. TIunA switches between N and N + 1 at period
+  boundaries to reach the pitches between; that needs a kernel that services the channels every few
+  lines.
 
 ## Sources
 
