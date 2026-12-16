@@ -106,7 +106,9 @@ paths on one line. A line that runs past its 76 cycles shifts everything after i
 They fail when a single cycle is added to K2N's worst line, which ends at cycle 73, the most allowed, or 3
 to KC2's decoding line.
 
-The synth player plays random register updates in every AUDC mode, which checks `ToneChannel`, the model
+The resynthesis checks (`site/js/tia-resynth.js`) find a square wave's own setting and white noise's mode,
+and make fewer tone changes when they cost more; two goldens keep its output. The synth player plays random
+register updates in every AUDC mode, and a resynthesized tune, which checks `ToneChannel`, the model
 of the tone generator, against Stellerator's.
 
 Without a ROM built, its round trips are skipped with a warning; `make test-tia-sample` builds all three.

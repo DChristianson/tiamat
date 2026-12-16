@@ -34,6 +34,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = require(path.join(ROOT, 'site/js/tia-sample.js'));
 const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
+const R = require(path.join(ROOT, 'site/js/tia-resynth.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
 const args = {
@@ -546,6 +547,57 @@ function randomUpdates(n, seed) {
     check('synth: the synth player', S.playerFor({ synth: true, units: 4 }) === 'samsynth');
 }
 
+// ------------------------------------------------------------------ resynthesis
+
+// a square wave, a tune of squares, and noise, at the TIA's own output rate
+function square(rate, seconds, freqAt, amp) {
+    const d = new Float32Array(Math.round(rate * seconds));
+    let phase = 0;
+    for (let i = 0; i < d.length; i++) {
+        phase += freqAt(i / rate) / rate;
+        d[i] = (phase % 1 < 0.5 ? 1 : -1) * amp;
+    }
+    return { rate, data: d };
+}
+const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4) % 4], 0.6);
+
+{
+    const lib = R.library({});
+    check('resynth: the library has every distinct sounding setting, and not AUDC 0', lib.entries.length > 300 && lib.entries.length < 512 &&
+        lib.entries.every((e) => e.audc !== 0), lib.entries.length + ' settings');
+    // a 218 Hz square is AUDC 12 at AUDF 23 (5240 / 24 Hz): the analysis finds it, on one channel or the other
+    const sq = square(31440, 1, () => 5240 / 24, 0.5);
+    const conv = R.resynthesize(sq, { units: 131 });
+    let found = 0;
+    for (let k = 1; k < conv.count - 1; k++) {
+        for (const ch of [0, 1]) {
+            const cv = conv.bytes[4 * k + 2 * ch], f = conv.bytes[4 * k + 2 * ch + 1];
+            if ((cv & 15) === 12 && f === 23 && cv >> 4 >= 12) { found++; break; }
+        }
+    }
+    check('resynth: a square finds its own setting', found >= conv.count - 4 && conv.metrics.lsd < 3,
+        found + ' of ' + conv.count + ' updates, distance ' + conv.metrics.lsd.toFixed(2) + ' dB');
+    const nz = R.resynthesize(noise(31440, 1, 0.5), { units: 131, channels: 1 });
+    const noiseModes = Array.from({ length: nz.count }, (_, k) => nz.bytes[4 * k] & 15);
+    check('resynth: white noise picks the noise modes, one channel', noiseModes.slice(1, -1).every((c) => c === 8) &&
+        Array.from({ length: nz.count }, (_, k) => nz.bytes[4 * k + 2] >> 4).every((v) => v === 0), noiseModes.join(','));
+    const t = tune();
+    const free = R.resynthesize(t, { units: 32, change: 0 }), held = R.resynthesize(t, { units: 32, change: 3 });
+    const changes = (c) => {
+        let n = 0;
+        for (let k = 1; k < c.count; k++) {
+            for (const ch of [0, 1]) {
+                const a = 4 * (k - 1) + 2 * ch, b = 4 * k + 2 * ch;
+                if (c.bytes[b] >> 4 && ((c.bytes[a] ^ c.bytes[b]) & 15 || c.bytes[a + 1] !== c.bytes[b + 1])) n++;
+            }
+        }
+        return n;
+    };
+    check('resynth: a cost on tone changes makes fewer', changes(held) < changes(free), changes(free) + ' -> ' + changes(held));
+    check('resynth: the preview is centered and at the source\'s scale', Math.abs(S.preview(conv).data.reduce((a, x) => a + x, 0) /
+        S.preview(conv).data.length) < 0.02 && conv.map.scale > 0);
+}
+
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;
 if (!synthPlayer) console.log('WARN ' + path.relative(ROOT, args.synthPlayer) + ' is missing (make build-a26-demos): skipping the synth player tests');
 
@@ -575,6 +627,7 @@ if (synthPlayer) {
     await synthTrip('KS, every 2 pairs, F6 across all banks', S.synthConversion(randomUpdates(3300, 4), { units: 2 }));
     await synthTrip('KS, PAL', S.synthConversion(randomUpdates(300, 5), { units: 7, tv: 'pal' }));
     await synthTrip('KS, instruction CPU', S.synthConversion(randomUpdates(300, 6), { units: 3 }), { cpu: 'instruction' });
+    await synthTrip('KS, a resynthesized tune', R.resynthesize(tune(), { units: 32 }));
     for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 64]]) {
         await synthTrip('stress synth, ' + fu + '-pair frames, +' + extra,
             S.synthConversion(randomUpdates(832 + 64 + extra, 7 + fu), { units: 2 }), { cart: 'F6', frameUnits: fu });
@@ -690,6 +743,11 @@ const CASES = [
     }
 ];
 
+const SYNTH_CASES = [
+    { name: 'resynth_tune_frame', source: tune, params: { units: 131 } },
+    { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } }
+];
+
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
 
 function summarize(conv) {
@@ -710,10 +768,26 @@ function summarize(conv) {
     };
 }
 
-for (const c of CASES) {
+function summarizeSynth(conv) {
+    const m = conv.metrics;
+    return {
+        version: S.VERSION,
+        params: conv.params,
+        updates: conv.count,
+        rate: round(conv.rate),
+        bytes: m.bytes,
+        seconds: round(m.seconds),
+        distance: round(m.lsd),
+        sha256: crypto.createHash('sha256').update(conv.bytes).digest('hex'),
+        head: Buffer.from(conv.bytes.subarray(0, 24)).toString('hex')
+    };
+}
+
+for (const c of CASES.concat(SYNTH_CASES)) {
     const name = 'golden: ' + c.name;
     if (!selected(name) && !selected(c.name)) continue;
-    const got = summarize(S.convert(c.source(), c.params));
+    const synth = SYNTH_CASES.indexOf(c) >= 0;
+    const got = synth ? summarizeSynth(R.resynthesize(c.source(), c.params)) : summarize(S.convert(c.source(), c.params));
     const file = path.join(GOLDEN_DIR, c.name + '.json');
     const text = JSON.stringify(got, null, 2) + '\n';
     const want = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;

@@ -8,8 +8,9 @@ Status: steps 1 to 4 of section 8 are built:
 - two writes a line on the sample points, for one channel.
 
 Step 6, compressed PCM through pluggable codecs, is done: 2-bit ADPCM and 1-bit adaptive delta play in
-their own player and are in the page. Step 7, resynthesis, is under way (section 12): its player and an
-exact model of the TIA's tone generator are built; the analysis is next. This is a browser-based sample editor and
+their own player and are in the page. Step 7, resynthesis, is under way (section 12): its player, an exact
+model of the TIA's tone generator, a first analysis and its spectral comparison are built and in the page;
+finer pitch is next. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -613,9 +614,13 @@ comparison draws instantly before any emulator runs.
       port of 6502.ts's), `synthConversion`, and `samsynth`. Random registers in every AUDC mode play
       exactly as modeled, on every cart.
    2. The analysis: the source's frames against a library of every (AUDC, AUDF) spectrum, two channels
-      chosen per frame, smoothed over frames.
-   3. A comparison that suits resynthesis: spectra, not waveforms.
-   4. In the page: a Method setting (PCM or resynthesis) and its settings.
+      chosen per frame, smoothed over frames. Done, a first version: `site/js/tia-resynth.js`
+      (`TiaResynth.resynthesize`); section 12 has how it works and what it measures.
+   3. A comparison that suits resynthesis: spectra, not waveforms. Done: `TiaResynth.compare`, the
+      log-spectral distance of the exact render from the source.
+   4. In the page: a Method setting (PCM or resynthesis) and its settings. Done: Method, Updates,
+      Channels and Tone changes; the metrics show the spectral distance, and the Stellerator panel runs
+      `samsynth`.
    5. Finer pitch: TIunA's switching between AUDF N and N + 1, and the measurements here.
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
@@ -825,18 +830,47 @@ At one update a frame that is 240 bytes a second: 55 s in an F6 cart.
 - **Its slowest line is 69 cycles:** the second B line when it changes banks. Adding 6 cycles fails the
   stress tests; 4 pass.
 
-### The analysis (next)
-As section 5 sets out:
-- **Frames** at the update rate, each with a Hann window two frames long, and their power in log-spaced
-  bands.
-- **A library** of every (AUDC, AUDF) pair's spectrum, rendered by the model once (16 × 32, many alike).
-  AUDV only scales it.
-- **Two channels a frame:** channel 0 against the target, channel 1 against what is left, then channel
-  0 again; tonal modes when the frame is tonal, noise modes when it is flat.
-- **Smoothing over frames** by dynamic programming over each frame's best few choices, with a cost for
-  changing AUDC or AUDF: changes glitch the divider and sound like clicks.
-- **Judged by spectra:** a resynthesis has none of the source's phases, so the waveform comparison used
-  for PCM says nothing. The page needs a log-spectral distance between source and playback.
+### The analysis (`site/js/tia-resynth.js`)
+As section 5 sets out, with what the first trials taught:
+- **Frames** at the update rate, each with a Hann window two updates long (at least 512 samples, so
+  fast updates keep some frequency resolution), and their power in log-spaced bands: 6 an octave from
+  40 Hz to 12 kHz, 44 bands, each at least a bin wide.
+- **A library** of every (AUDC, AUDF) setting's spectrum, rendered by the model once: 124 distinct
+  settings that make a sound (AUDC 0's steady level, and settings that repeat another, are left out).
+  AUDV only scales it, by the one-channel mix.
+- **The distance** is the mean squared difference of log band powers, where what is 50 dB under the
+  frame's loudest band counts as that (`range`), so faint harmonics don't decide a match.
+- **Two channels a frame:** the 48 settings closest to the frame alone (from logs worked out once, so
+  this is quick) are the shortlist; channel 0 is chosen from them, channel 1 against the frame with
+  channel 0 beside it, then channel 0 again, never both on one setting. The best 8 such pairs, and each
+  with channel 1 silent, are kept.
+- **Analysis by synthesis:** each kept pair is rendered for a window by the model, with the real mix,
+  and scored on that. Adding powers misses two things: two close tones beat (a 218 Hz square went from
+  7.2 to 1.1 dB when this came in), and the mix compresses.
+- **Smoothing over frames** by dynamic programming over the kept pairs, with a cost for each change of
+  AUDC or AUDF on a sounding channel (`change`, in units of the mean distance): changes glitch the
+  divider and sound like clicks. Volume changes and silence are free.
+- **The level:** the loudest frame plays at what one channel at full volume plays at its loudest.
+- **Speed:** about 6 ms a frame: 0.35 s per second of audio at once a frame, 1 s at every 32 pairs.
+
+### Judging it
+A resynthesis keeps none of the source's phases, so the waveform comparison used for PCM says nothing.
+`TiaResynth.compare` renders the conversion exactly and measures the log-spectral distance from the source,
+frame by frame in the same bands and range, with the level matched; the page shows it as "Spectral
+distance". Lower is closer. On the test signals, in dB:
+
+| Updates | 220 Hz square | Tune of squares | Noise | 440 Hz sine | Drums |
+|---|--:|--:|--:|--:|--:|
+| Once a frame (60 Hz) | 2.0 | 4.2 | 6.5 | 6.8 | 10.5 |
+| Every 32 pairs (246 Hz) | 1.1 | 4.3 | 4.5 | 8.3 | 15.1 |
+
+- **Squares and noise are the TIA's own sounds,** and come close.
+- **A sine can only be a pulse wave,** whose harmonics a sine doesn't have.
+- **Drums are hard:** a kick is nearly a sine at 40–100 Hz, and a channel's volume spans only about 24 dB
+  (AUDV 1 against 15), so decays fall to silence. Faster updates follow the decay but not the pitch.
+
+Not done yet: listening on real material, compressing the dynamics before the analysis (as drive does for
+PCM), and smarter choices for drums (8bitsound's gating, section 6).
 
 ### Later in the step
 - **Finer pitch:** AUDF gives only 32 periods a mode. TIunA switches between N and N + 1 at period

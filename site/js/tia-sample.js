@@ -1001,6 +1001,8 @@
         options = options || {};
         var p = conv.params, b = conv.bytes;
         var lines = [
+            conv.kind === 'synth' ? '; TIA resynthesis: ' + conv.count + ' updates (AUDV0 << 4 | AUDC0, AUDF0, AUDV1 << 4 | ' +
+                'AUDC1, AUDF1) at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes' :
             '; TIA sample: ' + conv.values.length + ' writes at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes',
             '; converter ' + VERSION + ': ' + JSON.stringify(p)
         ];
