@@ -157,7 +157,7 @@ settings give other bytes: kept conversions record it, and the page marks those 
 builds conversions into the player ROMs (`src/a26_demos/samplay.s`, and the same source built as the codec player,
 `samcodec`) and runs them in Stellerator headless: every kernel, codec and cart must play exactly what `TiaSample.render`
 predicts. Its stress runs set the frame to 1-3 pairs of lines, so the player's slow paths meet on one line. The worst
-lines end at cycle 73, the most allowed (K2N), 71 (K1B) and 71 (KC2's decoding line), so a change that adds a cycle to
+lines end at cycle 73, the most allowed (K2N), 71 (K1B) and 71 (KC2's decoding line; KC1's is 66), so a change that adds a cycle to
 K2N, or 3 to the others, fails the tests.
 ## Architecture
 
@@ -203,7 +203,7 @@ K2N, or 3 to the others, fails the tests.
   and, for one channel, two writes a line (K2N, whose worst line has no cycle to spare), every line timed
   to the cycle; built with `CODEC_PLAYER` defined it is `samcodec`, the player for the compressed codecs,
   linked by `a26_samcodec.cfg`: data at `$F000-$FBFF`, the codec's 256-byte state table at `$FC00`, and a
-  generic kernel per code width, KC2 for 2-bit codes; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
+  generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
   it from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
@@ -285,8 +285,8 @@ anything else decoded by the browser at 48 kHz), applies a non-destructive edit 
 conversion as Stellerator would play it (B, level matched) and their difference on one canvas, and plays A or B.
 Workspaces live in IndexedDB `tiamat-samples` (`workspaces`, `blobs`: `<id>/original` and `<id>/pcm`, `conversions`:
 the kept ones with their bytes), the last one open in localStorage `tiamat-samples-last`; a workspace exports to and
-imports from a zip. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM, a table codec
-of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
+imports from a zip. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
+codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
 the player ROM `TiaSample.playerFor` names (`roms/samplay_NTSC.a26`, or `roms/samcodec_NTSC.a26` for a compressed codec,
 copied by `make site`), runs it in Stellerator (loaded on first use, after `TiamatGate.ready`) faster than real time
 through `tia-capture.js` with the cart type named (`cartridgeType`), checks the capture against B sample for

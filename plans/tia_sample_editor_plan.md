@@ -7,8 +7,8 @@ Status: steps 1 to 4 of section 8 are built:
 - the emulator round trip: a player ROM that plays every conversion exactly as modeled in Stellerator;
 - two writes a line on the sample points, for one channel.
 
-Step 6, compressed PCM through pluggable codecs, is under way: 2-bit ADPCM plays in its own player and
-is in the page; 1-bit adaptive delta is next. This is a browser-based sample editor and
+Step 6, compressed PCM through pluggable codecs, is done: 2-bit ADPCM and 1-bit adaptive delta play in
+their own player and are in the page. This is a browser-based sample editor and
 converter for the TIA sound chip (2600/7800): load and edit audio, convert it to something a TIA player
 can play, play the conversion in Stellerator in the page, and compare the captured output with the
 original. The research report this was saved from had an interactive scope (a waveform against its
@@ -586,7 +586,8 @@ comparison draws instantly before any emulator runs.
    - two channels at one write a line, for the same 15,720 bytes a second: 28.7 dB.
 
    So for the same data, writing twice as often with error feedback beats the second channel.
-6. **Compressed PCM, through pluggable codecs.** In progress; the design is section 11. The order:
+6. **Compressed PCM, through pluggable codecs.** Done; the design and measurements are section 11. The
+   order:
    1. The codec registry, with PCM moved into it unchanged (the same bytes and goldens). Done:
       `TiaSample.CODECS` and `registerCodec`. A codec's `minLines` limits its rate. `buildRom` refuses
       codecs the player can't decode yet. The goldens gained only `"codec": "pcm"`, and every hash is
@@ -598,8 +599,10 @@ comparison draws instantly before any emulator runs.
    3. The generic 2-bit decoding kernel, with round-trip and stress tests. Done: KC2, in a second
       player built from the same source, `samcodec` (section 11, "The ROM"). Every cart, PAL, the
       instruction-level CPU, looping and the 1–3 pair stress runs play exactly what the model says.
-   4. 1-bit adaptive delta on the same machinery.
-   5. A Codec setting in the page, and the measurements here. Done for ADPCM: choosing it moves the
+   4. 1-bit adaptive delta on the same machinery. Done: `delta1`, played by KC1, which is KC2 from the
+      same macro with a 7-bit state mask, one shift a code and 8 codes a byte. No new test code was
+      needed beyond its properties: the round trips, stress runs and loop run for both codecs.
+   5. A Codec setting in the page, and the measurements here. Done: choosing a compressed codec moves the
       rate to 2 lines or slower and one channel, and turns off packing and error feedback; the
       Stellerator panel fetches the player the codec needs.
 7. **Resynthesis** for drums and tonal samples, with a TIunA-style player reading about 4 bytes per
@@ -631,7 +634,7 @@ with no real console, Stellerator is the reference.
   codecs of section 11. Compressed PCM plays at one write every 2 lines or slower on these; faster needs
   an accelerated cart (step 9).
 - **Codecs: pluggable, as table-driven state machines** (section 11). The first two after PCM are 2-bit
-  ADPCM (done) and 1-bit adaptive delta. They play in their own player, `samcodec`, as the PCM player
+  ADPCM and 1-bit adaptive delta, both done. They play in their own player, `samcodec`, as the PCM player
   has no room.
 
 ## 11. Pluggable codecs (step 6)
@@ -756,6 +759,27 @@ Against the source, below 3.1 kHz (0.4 of 7,860 Hz), in dB:
   them well, and the ADPCM steps can't always land on the right one.
 - **It is not a free halving.** At the same rate, PCM is 4–10 dB better: ADPCM is for fitting twice the
   length, or twice the band, in a cart.
+
+### 1-bit delta: the step sizes and what it buys
+The state is the level, a step size (2 bits) and the last bit's direction: 128 states, 2 codes. A bit
+that goes the same way as the last grows the size and one that turns shrinks it; the move is the new
+size, of **0, 1, 2 or 4** levels. The 0 lets silence hold still, since a turn at the smallest size
+doesn't move. The decoder starts at the largest size, going up, at level 0. Of the tables tried (sizes
+up to 9, a reset to the smallest on a turn, moving by the old size), none was best on everything; these
+sizes average nearly the best at 2 lines and the best at 4.
+
+Against the source, below 3.1 kHz, in dB, at 983 bytes a second:
+
+| | 440 Hz | 1 kHz | 2 kHz | Sweep to 3.5 kHz | Noise | Voice-like | Quiet 300 Hz |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| Delta, 2 lines | 12.6 | 8.1 | 0.6 | 0.6 | 0.6 | 4.9 | 13.1 |
+| ADPCM, 4 lines | 13.1 | 7.7 | −50.7 | −0.5 | −0.9 | 4.8 | 15.6 |
+| PCM, 8 lines | 9.2 | −41.6 | −40.3 | −5.3 | −5.4 | 1.7 | 12.7 |
+
+- **It is for length, not quality:** 12.5 s in an F6 at 7,860 writes a second. Loud fast content
+  overloads its slope, and is lost (about 0 dB).
+- **For the same data it is the best of the three** on everything above about 1 kHz, and level with
+  ADPCM on the voice-like signal; ADPCM keeps the low tones better.
 
 ## Sources
 

@@ -359,6 +359,48 @@ function wavBytes(format, channels, bits, frames, rate, extra) {
         S.playerFor({ lines: 2 }) === 'samplay');
 }
 
+// ------------------------------------------------------------------ 1-bit delta
+
+{
+    const D = S.CODECS.delta1;
+    const t = D.tables({});
+    let inRange = t.length === 256;
+    for (let i = 0; i < 256; i++) if (t[i] >= 128) inRange = false;
+    check('delta: a 256-byte table of 128 states, starting silent', inRange && D.bits === 1 && D.minLines === 2 &&
+        (D.start & 15) === 0 && D.start < 128 && JSON.stringify(D.channels) === '[1]');
+    // silence holds still: at the smallest size a turn doesn't move, so a steady target gives a steady level
+    const held = S.convert({ rate: 15720, data: new Float32Array(15720) }, { lines: 2, codec: 'delta1', gain: 0 });
+    const tail = held.values.subarray(64);
+    check('delta: silence holds still', tail.every((v) => v === tail[0]), Array.from(tail.subarray(0, 16)).join(','));
+    // the encoder's path is the best of all 2^12 code sequences on a short target
+    const levels = S.levels(1, 'mix');
+    const y = Float64Array.from([0.1, 0.3, 0.5, 0.55, 0.3, 0.62, 0.05, 0.2, 0.4, 0.4, 0.41, 0.6]);
+    const enc = D.encode(y, levels, {});
+    const cost = (v) => v.reduce((sum, x, i) => sum + (levels[x] - y[i]) ** 2, 0);
+    let best = Infinity;
+    for (let codes = 0; codes < 1 << 12; codes++) {
+        const bytes = Uint8Array.from([codes >> 4, (codes & 15) << 4]);
+        best = Math.min(best, cost(D.decode(bytes, 12)));
+    }
+    check('delta: the encoder finds the best path', Math.abs(cost(enc.values) - best) < 1e-12,
+        cost(enc.values) + ' vs ' + best);
+    const src = chirp(44100, 0.3, 100, 3500, 0.8);
+    const conv = S.convert(src, { lines: 2, codec: 'delta1' });
+    const back = D.decode(conv.bytes, conv.values.length, conv.params);
+    check('delta: decodes what it encodes, padded to a whole even number of bytes', conv.values.length % 16 === 0 &&
+        conv.bytes.length === conv.values.length / 8 && conv.bytes.length % 2 === 0 &&
+        back.every((v, i) => v === conv.values[i]));
+    // at the same bytes a second, PCM plays every 8 lines: nothing above 1 kHz
+    const band = { band: 3000 };
+    const d = S.compareToSource(S.preview(conv), src, conv, band).snr;
+    const pcm8 = S.convert(src, { lines: 8 });
+    const p = S.compareToSource(S.preview(pcm8), src, pcm8, band).snr;
+    check('delta: a sweep to 3.5 kHz beats PCM at the same bytes a second', d > p + 3 &&
+        Math.abs(conv.bytes.length - pcm8.bytes.length) < 4, 'delta ' + d.toFixed(1) + ' dB, PCM at 8 lines ' + p.toFixed(1));
+    check('delta: the codec player, kernel KC1', S.playerFor({ lines: 2, codec: 'delta1' }) === 'samcodec' &&
+        S.playerMode(S.normalizeParams({ lines: 4, codec: 'delta1' })).kernel === 'KC1');
+}
+
 // ------------------------------------------------------------------ the boost for the hold
 
 {
@@ -511,18 +553,25 @@ if (codecPlayer) {
     await roundTrip('KC2, ADPCM, 8 lines, PAL, hardware clock', sweep(0.5), { lines: 8, codec: 'adpcm2', tv: 'pal', clock: 'hardware' });
     await roundTrip('KC2, ADPCM, instruction CPU', sweep(0.4), { lines: 2, codec: 'adpcm2' }, { cpu: 'instruction' });
     await roundTrip('KC2, ADPCM, F6 across all banks', chirp(44100, 6.2, 100, 3000, 0.8), { lines: 2, codec: 'adpcm2' });
-    for (const lines of [2, 4]) {
-        for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 256]]) {
-            const writes = (3072 + 512 + extra) * 4;
-            const rate = 15720 / lines;
-            await roundTrip('stress ADPCM, ' + lines + ' lines, ' + fu + '-pair frames, +' + extra,
-                { rate, data: noise(rate, writes / rate, 0.9).data },
-                { lines, codec: 'adpcm2', filter: false }, { cart: 'F6', frameUnits: fu });
+    await roundTrip('KC1, delta, 2 lines, 4K', sweep(0.5), { lines: 2, codec: 'delta1' });
+    await roundTrip('KC1, delta, 8 lines, PAL, hardware clock', sweep(0.5), { lines: 8, codec: 'delta1', tv: 'pal', clock: 'hardware' });
+    await roundTrip('KC1, delta, instruction CPU', sweep(0.4), { lines: 2, codec: 'delta1' }, { cpu: 'instruction' });
+    await roundTrip('KC1, delta, F6 across all banks', chirp(22050, 12.4, 100, 3000, 0.8), { lines: 2, codec: 'delta1' });
+    for (const [codec, perByte] of [['adpcm2', 4], ['delta1', 8]]) {
+        for (const lines of [2, 4]) {
+            for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 256]]) {
+                const writes = (3072 + 512 + extra) * perByte;
+                const rate = 15720 / lines;
+                await roundTrip('stress ' + (codec === 'adpcm2' ? 'ADPCM' : 'delta') + ', ' + lines + ' lines, ' + fu +
+                    '-pair frames, +' + extra, { rate, data: noise(rate, writes / rate, 0.9).data },
+                    { lines, codec, filter: false }, { cart: 'F6', frameUnits: fu });
+            }
         }
     }
 }
 
-for (const [label, template, params] of [['loop', player, { lines: 2 }], ['loop, ADPCM', codecPlayer, { lines: 2, codec: 'adpcm2' }]]) {
+for (const [label, template, params] of [['loop', player, { lines: 2 }], ['loop, ADPCM', codecPlayer, { lines: 2, codec: 'adpcm2' }],
+    ['loop, delta', codecPlayer, { lines: 2, codec: 'delta1' }]]) {
     // looping: the sample comes round again, after its silence
     if (!template) continue;
     const looped = S.convert(sine(22050, 0.1, 440, 0.8), params);
@@ -555,6 +604,7 @@ const CASES = [
     { name: 'sine1k_halfline_2ch_pal_hw', source: () => sine(48000, 0.1, 1000, 0.5), params: { lines: 0.5, channels: 2, tv: 'pal', clock: 'hardware' } },
     { name: 'chirp_2line_adpcm2', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 2, codec: 'adpcm2' } },
     { name: 'noise_4line_adpcm2_pal_linear', source: () => noise(16000, 0.1, 0.5), params: { lines: 4, codec: 'adpcm2', tv: 'pal', table: 'linear' } },
+    { name: 'chirp_2line_delta1', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 2, codec: 'delta1' } },
     { name: 'sine110_8line_byte_gain', source: () => sine(22050, 0.25, 110, 0.8), params: { lines: 8, packing: 'byte', gain: -3, dither: 'none' } },
     {
         name: 'edits_1line',

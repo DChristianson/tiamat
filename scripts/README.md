@@ -97,8 +97,8 @@ Last, the round trip. It builds conversions into the player ROMs (`--player`, de
 `build/a26_demos/samplay_NTSC.a26`, and for the compressed codecs `--codec-player`, default
 `build/a26_demos/samcodec_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
 codec, cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly
-what `render()` predicts. That covers two writes a line (K2N) and 2-bit ADPCM (KC2) as well. Before that,
-the codec checks include the ADPCM encoder against every path of a short target.
+what `render()` predicts. That covers two writes a line (K2N), 2-bit ADPCM (KC2) and 1-bit delta (KC1) as
+well. Before that, the codec checks include each encoder against every path of a short target.
 
 The stress runs set the frame to 1-3 pairs of lines, so the frame's slow path meets the player's other slow
 paths on one line. A line that runs past its 76 cycles shifts everything after it, and the comparison fails.

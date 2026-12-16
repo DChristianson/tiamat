@@ -809,6 +809,26 @@
         }
     });
 
+    // 1-bit adaptive delta: each bit moves the level down or up. The state remembers the last direction and
+    // a step size: a bit that goes the same way as the one before grows the size, one that turns shrinks it,
+    // and the move is the new size, of 0, 1, 2 or 4 levels. A size of 0 lets silence hold still (a turn at
+    // the smallest size doesn't move). Chosen as section 11 says, from the same sources as ADPCM's.
+    var DELTA1_SIZES = [0, 1, 2, 4];
+    tableCodec({
+        id: 'delta1',
+        name: '1-bit delta',
+        bits: 1,
+        minLines: 2,
+        start: 3 << 4 | 1 << 6,     // the largest size, last going up, at level 0
+        next: function (state, code) {
+            var level = state & 15, size = (state >> 4) & 3, up = state >> 6;
+            size = code === up ? Math.min(3, size + 1) : Math.max(0, size - 1);
+            var move = DELTA1_SIZES[size];
+            level = Math.max(0, Math.min(15, level + (code ? move : -move)));
+            return level | size << 4 | code << 6;
+        }
+    });
+
     // ------------------------------------------------------------------ playback models
 
     // The emulator's output for the conversion: two samples a scanline at its own rate (31,440 Hz NTSC,
@@ -861,7 +881,7 @@
         F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
         F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
     };
-    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5 };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6 };
     // The two players: samplay plays PCM, samcodec the table codecs (each serves as roms/<name>_NTSC.a26)
     var PLAYERS = { pcm: 'samplay', table: 'samcodec' };
     var FLAG_MARKER = 1, FLAG_LOOP = 2;
@@ -902,9 +922,8 @@
     function playerMode(p) {
         var codec = CODECS[p.codec];
         if (codec.bits < 4) {
-            if (codec.bits !== 2) throw new Error('the player has no kernel yet for ' + codec.bits + '-bit codes');
             // the A line decodes, and the value is written at the B line's start
-            return { kernel: 'KC2', units: p.lines / 2, delay: 1, even: true, player: PLAYERS.table };
+            return { kernel: 'KC' + codec.bits, units: p.lines / 2, delay: 1, even: true, player: PLAYERS.table };
         }
         var bytes = p.channels === 2 || p.packing === 'byte';
         if (p.lines === 0.5) {
