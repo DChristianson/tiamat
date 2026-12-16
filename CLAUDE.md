@@ -156,8 +156,8 @@ and a hash of the bytes). It takes `--only GLOB` and `--update`. Bump `TiaSample
 settings give other bytes: kept conversions record it, and the page marks those made by another version. Then it
 builds conversions into the player ROM (`src/a26_demos/samplay.s`) and runs them in Stellerator headless: every kernel
 and cart must play exactly what `TiaSample.render` predicts. Its stress runs set the frame to 1-3 pairs of lines, so
-the player's slow paths meet on one line; the worst line ends at cycle 71 of the 73 allowed, so a change that adds
-3 cycles to it fails them.
+the player's slow paths meet on one line. The worst lines end at cycle 73, the most allowed (K2N), and 71 (K1B), so
+a change that adds a cycle to them fails the tests.
 ## Architecture
 
 ### Compiler/runtime core (`src/c/`)
@@ -198,8 +198,9 @@ the player's slow paths meet on one line; the worst line ends at cycle 71 of the
   `TIACAL` header the page and tests read, and a clockslide probe of the audio sample points; it must
   not write RSYNC, which in 6502.ts shifts the sample points) and `samplay.s` (the sample editor's
   player: a 4K template, linked by `a26_samplay.cfg` with its data area at `$F000-$FCFF` and a `TIAPLY`
-  header, which `TiaSample.buildRom` fills and repeats for F8/F6; four kernels for 1, 2, 4 and 8 lines a
-  write, every line timed to the cycle) are ca65/ld65 builds, some linked with this directory's copies
+  header, which `TiaSample.buildRom` fills and repeats for F8/F6; kernels for 1, 2, 4 and 8 lines a write
+  and, for one channel, two writes a line (K2N, whose worst line has no cycle to spare), every line timed
+  to the cycle) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
   channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,

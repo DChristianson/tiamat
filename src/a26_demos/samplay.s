@@ -33,9 +33,13 @@
 ;   2  KNB   2u lines a write (u = the header's units: 1, 2 or 4), a byte a write. A counts the pairs
 ;            and every u pairs goes to the B line that reads the byte for the next A.
 ;   3  KNN   the same, two writes a byte.
+;   4  K2N   two writes a line, a byte a line (one channel): the low nibble on cycle 2, the high one on
+;            cycle 15, between Stellerator's sample points (it hears a write on cycle 11 or earlier
+;            with a line's first sample, on cycle 48 or earlier with its second) and before cycle 27,
+;            where the console's second audio tick is believed to be. AUDV1 stays 0.
 ;
 ; A value read on one line is written at the next line's start, so the first value plays 1 line (K1B,
-; K1N) or 2 lines (KNB, KNN) after the kernel's first line, which follows the gap's last.
+; K1N, K2N) or 2 lines (KNB, KNN) after the kernel's first line, which follows the gap's last.
 ;
 ; ----------------------------------
 ; Sequence
@@ -46,8 +50,8 @@
 ; for ever.
 ;
 ; The data ends before the byte at (end_bank, end_hi, end_lo); an end on a bank boundary is the next
-; bank's first byte. For K1B and KNB the page pads the data to an even number of bytes, so the end is
-; never found on a line that changes pages.
+; bank's first byte. For K1B, KNB and K2N the page pads the data to an even number of bytes, so the
+; end is never found on a line that changes pages.
 ;
 ; Never writes RSYNC (see calibrate.s): in 6502.ts that moves the audio sample points.
 ;
@@ -76,6 +80,7 @@ DATA_END_HI = $FD               ; the player's first page: data is $F000-$FCFF, 
 
 ptr:            .res 2          ; the data page: ptr = 0, ptr+1 = its high byte; Y indexes it
 v1:             .res 1          ; AUDV1 for the next line (X holds AUDV0's)
+hi:             .res 1          ; K2N: the second write of the next line
 units:          .res 1          ; pairs left in the frame, frame_units down to 1
 frame_units:    .res 1          ; the header's
 hold_left:      .res 1          ; pairs left in a hold
@@ -99,7 +104,7 @@ Header:
 HdrDataStart:   .byte DATA_START_HI
 HdrDataEnd:     .byte DATA_END_HI
 HdrHotspot:     .byte 0         ; [page] the first hotspot's low byte: $F6 (F6), $F8 (F8), 0 (4K)
-HdrKernel:      .byte 3         ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN
+HdrKernel:      .byte 3         ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN, 4 K2N
 HdrUnits:       .byte 1         ; [page] KNB, KNN: pairs of lines a write
 HdrFrameUnits:  .byte 131       ; [page] pairs of lines a frame: 131 (262 lines) or 156 (312)
 HdrEndBank:     .byte 0         ; [page]
@@ -235,10 +240,10 @@ Reset:
         stx v1
         jmp HoldA
 
-KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A
-KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A
-FetchLo:  .byte <KN_A, <KN_A, <KNB_B, <KNN_BLow
-FetchHi:  .byte >KN_A, >KN_A, >KNB_B, >KNN_BLow
+KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A, <K2N_A
+KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A, >K2N_A
+FetchLo:  .byte <KN_A, <KN_A, <KNB_B, <KNN_BLow, <KN_A
+FetchHi:  .byte >KN_A, >KN_A, >KNB_B, >KNN_BLow, >KN_A
 
 ; ----------------------------------
 ; holds: X and v1 for hold_left pairs of lines (0 = 256), then next_vec, on a B line
@@ -311,10 +316,12 @@ AfterStart:
 EndOnA:
         ldx #0                  ; +2
         stx v1                  ; +5
-        jmp HoldB               ; +8
+        stx hi                  ; +8
+        jmp HoldB               ; +11
 EndOnB:
         ldx #0
         stx v1
+        stx hi
         jmp HoldA
 
 ; ----------------------------------
@@ -409,6 +416,46 @@ KNN_BHigh:
 :       jmp KN_A                ; 65
 
         .assert >KNN_BLow = >KNN_BHigh, error, "KNN's two B lines must share a page (fetch_vec's high byte is set once)"
+
+; ----------------------------------
+; K2N: two writes a line. Each line writes the byte read on the line before (its low nibble, then its
+; high one) and reads the next. The data is an even number of bytes, so the end is found on an A line
+; and pages change on B lines. Reading the byte past the end is harmless: on the end, the line's two
+; writes are done and the next line is silent.
+
+K2N_A:
+        sta WSYNC
+        stx AUDV0               ;  3   write on cycle 2
+        lda (ptr),y             ;  8
+        tax                     ; 10
+        lda hi                  ; 13
+        sta AUDV0               ; 16   write on cycle 15
+        txa                     ; 18
+        lsr                     ; 20
+        lsr                     ; 22
+        lsr                     ; 24
+        lsr                     ; 26
+        sta hi                  ; 29
+        CHECK_END EndOnA        ; 34 (51; 53 + 11 = 64 at the end)
+        iny                     ; 36 (53)
+        FRAME                   ; 49 (73)
+K2N_B:
+        sta WSYNC
+        stx AUDV0               ;  3   write on cycle 2
+        lda (ptr),y             ;  8
+        tax                     ; 10
+        lda hi                  ; 13
+        sta AUDV0               ; 16   write on cycle 15
+        txa                     ; 18
+        lsr                     ; 20
+        lsr                     ; 22
+        lsr                     ; 24
+        lsr                     ; 26
+        sta hi                  ; 29
+        iny                     ; 31
+        bne :+                  ; 33 (34)
+        NEXT_PAGE               ; 65
+:       jmp K2N_A               ; 68
 
 ; ----------------------------------
 ; vectors
