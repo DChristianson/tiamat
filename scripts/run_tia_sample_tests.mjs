@@ -1,22 +1,24 @@
 #!/usr/bin/env node
 // Tests for the TIA sample converter (site/js/tia-sample.js).
 //
-//   node scripts/run_tia_sample_tests.mjs [--player build/a26_demos/samplay_NTSC.a26] [--only GLOB] [--update]
+//   node scripts/run_tia_sample_tests.mjs [--player build/a26_demos/samplay_NTSC.a26]
+//       [--codec-player build/a26_demos/samcodec_NTSC.a26] [--only GLOB] [--update]
 //
 // 1. Properties: WAV reading and writing, the resampler's passband, stopband and DC, packing, the
 //    level tables (against the calibration model, site/js/tia-calibrate.js), quantization, the
-//    edits and the render model.
+//    edits, the render model and the codecs (the ADPCM encoder against every path, on a short one).
 // 2. Goldens: synthetic sources (sine, chirp, noise, all made here, so no audio files are kept)
 //    converted with different params; each conversion's metrics and a hash of its bytes are
 //    compared with test/tia_sample/<case>.json. --update rewrites the goldens of failing cases:
 //    check that the change in the metrics explains itself, and bump TiaSample.VERSION when the
 //    bytes change.
-// 3. The round trip: conversions built into the player ROM (src/a26_demos/samplay.s, --player) and run in
+// 3. The round trip: conversions built into the player ROMs (src/a26_demos/samplay.s, --player, and the
+//    same source built as the codec player, --codec-player) and run in
 //    Stellerator's worker headless (stellerator_node.mjs): every kernel and cart must play exactly what
 //    render() predicts. The stress runs use frames of 1 to 3 pairs of lines (with 1, every A line takes
 //    the frame's slow path), so it meets every other slow path of the player (page and bank changes, a
-//    partial match of the end): a line that runs past 76 cycles shifts the rest of the capture by a line. Skipped, with a warning,
-//    when the player ROM is not built.
+//    partial match of the end): a line that runs past 76 cycles shifts the rest of the capture by a line.
+//    Skipped, with a warning, when a player ROM is not built.
 //
 // Exit status is nonzero on any failure.
 
@@ -33,10 +35,15 @@ const S = require(path.join(ROOT, 'site/js/tia-sample.js'));
 const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
-const args = { only: null, update: false, player: path.join(ROOT, 'build/a26_demos/samplay_NTSC.a26') };
+const args = {
+    only: null, update: false,
+    player: path.join(ROOT, 'build/a26_demos/samplay_NTSC.a26'),
+    codecPlayer: path.join(ROOT, 'build/a26_demos/samcodec_NTSC.a26')
+};
 for (let i = 2; i < process.argv.length; i++) {
     if (process.argv[i] === '--only') args.only = process.argv[++i];
     else if (process.argv[i] === '--player') args.player = process.argv[++i];
+    else if (process.argv[i] === '--codec-player') args.codecPlayer = process.argv[++i];
     else if (process.argv[i] === '--update') args.update = true;
     else { console.error('unknown argument ' + process.argv[i]); process.exit(2); }
 }
@@ -305,10 +312,51 @@ function wavBytes(format, channels, bits, frames, rate, extra) {
     threw = '';
     try { S.convert(src, { lines: 1, codec: 'test-even' }); } catch (e) { threw = e.message; }
     check('codec: too fast for the codec is refused', /every 2 lines or slower/.test(threw), threw);
-    threw = '';
-    try { S.buildRom(even, new Uint8Array(4096)); } catch (e) { threw = e.message; }
-    check('codec: the player refuses a codec it cannot decode', /no decoder yet/.test(threw), threw);
     delete S.CODECS['test-even'];
+}
+
+// ------------------------------------------------------------------ 2-bit ADPCM
+
+{
+    const A = S.CODECS.adpcm2;
+    const t = A.tables({});
+    let inRange = t.length === 256;
+    for (let i = 0; i < 256; i++) if (t[i] >= 64) inRange = false;
+    check('adpcm: a 256-byte table of 64 states, starting silent', inRange && A.bits === 2 && A.minLines === 2 &&
+        (A.start & 15) === 0 && A.start < 64 && JSON.stringify(A.channels) === '[1]');
+    // the encoder's path is the best of all 4^6 code sequences on a short target
+    const levels = S.levels(1, 'mix');
+    const y = Float64Array.from([0.1, 0.5, 0.55, 0.3, 0.62, 0.05]);
+    const enc = A.encode(y, levels, {});
+    const cost = (v) => v.reduce((sum, x, i) => sum + (levels[x] - y[i]) ** 2, 0);
+    let best = Infinity;
+    for (let codes = 0; codes < 1 << 12; codes++) {
+        const bytes = Uint8Array.from([codes >> 4, (codes & 15) << 4]);
+        best = Math.min(best, cost(A.decode(bytes, 6)));
+    }
+    check('adpcm: the encoder finds the best path', Math.abs(cost(enc.values) - best) < 1e-12,
+        cost(enc.values) + ' vs ' + best);
+    const src = chirp(44100, 0.3, 100, 3500, 0.8);
+    const conv = S.convert(src, { lines: 2, codec: 'adpcm2' });
+    const back = A.decode(conv.bytes, conv.values.length, conv.params);
+    check('adpcm: decodes what it encodes, padded to a whole even number of bytes', conv.values.length % 8 === 0 &&
+        conv.bytes.length === conv.values.length / 4 && conv.bytes.length % 2 === 0 &&
+        back.every((v, i) => v === conv.values[i]) && conv.metrics.writes === conv.values.length);
+    // the codec's point: at the same bytes a second, twice the band of PCM
+    const band = { band: 3000 };
+    const a = S.compareToSource(S.preview(conv), src, conv, band).snr;
+    const pcm4 = S.convert(src, { lines: 4 });
+    const p = S.compareToSource(S.preview(pcm4), src, pcm4, band).snr;
+    check('adpcm: a sweep to 3.5 kHz beats PCM at the same bytes a second', a > p + 5 &&
+        Math.abs(conv.bytes.length - pcm4.bytes.length) < 4, 'ADPCM ' + a.toFixed(1) + ' dB, PCM at 4 lines ' + p.toFixed(1));
+    let threw = '';
+    try { S.convert(src, { lines: 1, codec: 'adpcm2' }); } catch (e) { threw = e.message; }
+    let threw2 = '';
+    try { S.convert(src, { lines: 2, channels: 2, codec: 'adpcm2' }); } catch (e) { threw2 = e.message; }
+    check('adpcm: refuses 1 line a write and two channels', /every 2 lines or slower/.test(threw) &&
+        /plays 1 channel, not 2/.test(threw2), threw + ' / ' + threw2);
+    check('adpcm: the codec player', S.playerFor({ lines: 2, codec: 'adpcm2' }) === 'samcodec' &&
+        S.playerFor({ lines: 2 }) === 'samplay');
 }
 
 // ------------------------------------------------------------------ the boost for the hold
@@ -374,7 +422,7 @@ if (player) {
     const b8 = S.buildRom(two, player, { loop: true, marker: false });
     check('player: build F8, padded even, every bank the same player', b8.cart === 'F8' && b8.rom.length === 8192 &&
         b8.data === two.bytes.length + (two.bytes.length % 2) && b8.data % 2 === 0 && b8.rom[4096 + f.hotspot] === 0xf8 &&
-        b8.rom[f.flags] === 2 && b8.rom[4096 + f.endBank] === 1 &&
+        b8.rom[f.flags] === 2 && b8.rom[4096 + f.endBank] === 0xf9 &&
         b8.rom.subarray(info.dataEnd, 4096).every((v, i) => v === b8.rom[4096 + info.dataEnd + i]) &&
         b8.rom[4096] === two.bytes[3328], 'data ' + b8.data);
     let threw = '';
@@ -390,12 +438,39 @@ if (player) {
     threw = '';
     try { S.buildRom(conv, player, { cart: '4K' }); S.buildRom(two, player, { cart: '4K' }); } catch (e) { threw = e.message; }
     check('player: a cart too small', /4K cart holds/.test(threw), threw);
+    threw = '';
+    try { S.buildRom(S.convert(sine(22050, 0.1, 440, 0.8), { lines: 2, codec: 'adpcm2' }), player); } catch (e) { threw = e.message; }
+    check('player: refuses a table codec', /plays in the samcodec player, not samplay/.test(threw), threw);
+}
+
+const codecPlayer = fs.existsSync(args.codecPlayer) ? new Uint8Array(fs.readFileSync(args.codecPlayer)) : null;
+if (!codecPlayer) console.log('WARN ' + path.relative(ROOT, args.codecPlayer) + ' is missing (make build-a26-demos): skipping the codec player tests');
+
+if (codecPlayer) {
+    const info = S.parsePlayer(codecPlayer);
+    check('codec player: header', info.dataStart === 0 && info.perBank === 3072 && info.table === 0xc00 &&
+        info.lead === 60 && info.marker === 4 && info.gap === 60, JSON.stringify(info));
+    const conv = S.convert(chirp(44100, 1.7, 100, 3000, 0.8), { lines: 2, codec: 'adpcm2' });
+    const b = S.buildRom(conv, codecPlayer);
+    const f = info.fields, table = S.CODECS.adpcm2.tables({});
+    const sameTable = (o) => b.rom.subarray(o + info.table, o + info.table + 256).every((v, i) => v === table[i]);
+    check('codec player: build F8, the table and start in every bank', b.cart === 'F8' && b.kernel === 'KC2' &&
+        b.player === 'samcodec' && b.rom[f.kernel] === 5 && b.rom[4096 + f.kernel] === 5 && b.rom[f.units] === 1 &&
+        b.rom[f.start] === S.CODECS.adpcm2.start && b.rom[4096 + f.start] === S.CODECS.adpcm2.start &&
+        sameTable(0) && sameTable(4096) && b.rom[4096] === conv.bytes[3072], b.cart + ' ' + b.data);
+    let threw = '';
+    try { S.buildRom(S.convert(sine(22050, 0.1, 440, 0.8), { lines: 2 }), codecPlayer); } catch (e) { threw = e.message; }
+    check('codec player: refuses PCM', /plays in the samplay player, not samcodec/.test(threw), threw);
+    const pcmInfo = player && S.parsePlayer(player);
+    check('codec player: the PCM player has no table and a start of 0', !player ||
+        (pcmInfo.table === -1 && player[pcmInfo.fields.start] === 0));
 }
 
 async function roundTrip(name, source, params, options) {
-    if (!player || !selected('stellerator: ' + name)) return;
+    const template = S.playerFor(params) === 'samcodec' ? codecPlayer : player;
+    if (!template || !selected('stellerator: ' + name)) return;
     const conv = S.convert(source, params);
-    const built = S.buildRom(conv, player, options);
+    const built = S.buildRom(conv, template, options);
     const cap = await captureAudio({ rom: built.rom, samples: S.captureLength(conv, built), cartridgeType: built.cartridgeType,
         tvMode: params.tv || 'ntsc', cpu: (options && options.cpu) || 'cycle' });
     const r = S.analyzeCapture(cap.samples, conv, built);
@@ -427,10 +502,32 @@ if (player) {
                 Object.assign({ filter: false }, params), { cart: 'F6', frameUnits: fu });
         }
     }
+}
+
+if (codecPlayer) {
+    const sweep = (sec) => chirp(44100, sec, 100, 3500, 0.8);
+    await roundTrip('KC2, ADPCM, 2 lines, 4K', sweep(0.4), { lines: 2, codec: 'adpcm2' });
+    await roundTrip('KC2, ADPCM, 4 lines, F8', sweep(1.7), { lines: 4, codec: 'adpcm2' });
+    await roundTrip('KC2, ADPCM, 8 lines, PAL, hardware clock', sweep(0.5), { lines: 8, codec: 'adpcm2', tv: 'pal', clock: 'hardware' });
+    await roundTrip('KC2, ADPCM, instruction CPU', sweep(0.4), { lines: 2, codec: 'adpcm2' }, { cpu: 'instruction' });
+    await roundTrip('KC2, ADPCM, F6 across all banks', chirp(44100, 6.2, 100, 3000, 0.8), { lines: 2, codec: 'adpcm2' });
+    for (const lines of [2, 4]) {
+        for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 256]]) {
+            const writes = (3072 + 512 + extra) * 4;
+            const rate = 15720 / lines;
+            await roundTrip('stress ADPCM, ' + lines + ' lines, ' + fu + '-pair frames, +' + extra,
+                { rate, data: noise(rate, writes / rate, 0.9).data },
+                { lines, codec: 'adpcm2', filter: false }, { cart: 'F6', frameUnits: fu });
+        }
+    }
+}
+
+for (const [label, template, params] of [['loop', player, { lines: 2 }], ['loop, ADPCM', codecPlayer, { lines: 2, codec: 'adpcm2' }]]) {
     // looping: the sample comes round again, after its silence
-    const looped = S.convert(sine(22050, 0.1, 440, 0.8), { lines: 2 });
-    const lb = S.buildRom(looped, player, { loop: true });
-    if (selected('stellerator: loop')) {
+    if (!template) continue;
+    const looped = S.convert(sine(22050, 0.1, 440, 0.8), params);
+    const lb = S.buildRom(looped, template, { loop: true });
+    if (selected('stellerator: ' + label)) {
         const once = S.render(looped).data;
         const cap = await captureAudio({ rom: lb.rom, samples: S.captureLength(looped, lb) * 2, cartridgeType: lb.cartridgeType });
         const first = S.analyzeCapture(cap.samples, looped, lb, { after: 0 });
@@ -441,7 +538,7 @@ if (player) {
             if (k === once.length) again = at;
         }
         const gapSamples = again - first.start - once.length;
-        check('stellerator: loop', first.mismatches === 0 && again > 0 && gapSamples >= 4 * 60 && gapSamples < 4 * 64,
+        check('stellerator: ' + label, first.mismatches === 0 && again > 0 && gapSamples >= 4 * 60 && gapSamples < 4 * 64,
             'again at ' + again + ', ' + gapSamples + ' samples after the end');
     }
 }
@@ -456,6 +553,8 @@ const CASES = [
     { name: 'chirp_2line_bitcrush', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 2, filter: false, dither: 'none' } },
     { name: 'noise_4line_2ch_linear_drive', source: () => noise(16000, 0.1, 0.5), params: { lines: 4, channels: 2, table: 'linear', drive: 6 } },
     { name: 'sine1k_halfline_2ch_pal_hw', source: () => sine(48000, 0.1, 1000, 0.5), params: { lines: 0.5, channels: 2, tv: 'pal', clock: 'hardware' } },
+    { name: 'chirp_2line_adpcm2', source: () => chirp(44100, 0.25, 100, 6000, 0.9), params: { lines: 2, codec: 'adpcm2' } },
+    { name: 'noise_4line_adpcm2_pal_linear', source: () => noise(16000, 0.1, 0.5), params: { lines: 4, codec: 'adpcm2', tv: 'pal', table: 'linear' } },
     { name: 'sine110_8line_byte_gain', source: () => sine(22050, 0.25, 110, 0.8), params: { lines: 8, packing: 'byte', gain: -3, dither: 'none' } },
     {
         name: 'edits_1line',

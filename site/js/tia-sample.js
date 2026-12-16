@@ -401,6 +401,10 @@
         if (out.channels === 2) out.packing = 'byte';
         var codec = CODECS[out.codec];
         if (!codec) throw new Error('no codec "' + out.codec + '": the codecs are ' + Object.keys(CODECS).join(', '));
+        if (codec.channels.indexOf(out.channels) < 0) {
+            throw new Error('the ' + codec.name + ' codec plays ' + codec.channels.join(' or ') + ' channel' +
+                (codec.channels.length > 1 || codec.channels[0] > 1 ? 's' : '') + ', not ' + out.channels);
+        }
         if (out.lines < codec.minLines) {
             throw new Error('the ' + codec.name + ' codec plays at one write every ' + codec.minLines +
                 ' lines or slower on a banked cart');
@@ -556,9 +560,11 @@
         } else {
             scale = Math.pow(10, Number(p.gain) / 20);
         }
-        var y = new Float64Array(x.length), clipped = 0;
-        for (var k = 0; k < x.length; k++) {
-            y[k] = center + half * scale * x[k];
+        var align = CODECS[p.codec].align;
+        var y = new Float64Array(Math.ceil(x.length / align) * align), clipped = 0;
+        for (var k = 0; k < y.length; k++) {
+            // past the end (padding to the codec's align): the last target again
+            y[k] = k < x.length ? center + half * scale * x[k] : k ? y[k - 1] : center;
             if (y[k] < lo - 1e-12 || y[k] > hi + 1e-12) clipped++;
         }
         var encoded = CODECS[p.codec].encode(y, table, p);
@@ -652,6 +658,10 @@
     //   decode(bytes, count, params)   the level index of each of the first `count` writes: exactly what
     //                   the player does, so that the round trip in Stellerator checks the 6502 against it
     //   tables(params)  the bytes the codec's decoder needs in the ROM, or null (PCM)
+    //   channels        optional: the channel counts it plays (default [1, 2])
+    //   align           optional: the converter pads the targets to a multiple of this many writes (default 1),
+    //                   repeating the last, so that the data ends on a whole number of codes and bytes
+    //   start           optional: the decoder's state before the first code (default 0)
     //
     // The converter keeps `values` from encode(), so rendering, previews, comparisons and the Stellerator
     // check work for every codec unchanged.
@@ -665,6 +675,9 @@
         });
         if ([1, 2, 4].indexOf(codec.bits) < 0) throw new Error('the codec "' + codec.id + '" must have 1, 2 or 4 bits a sample');
         if ([0.5, 1, 2, 4, 8].indexOf(codec.minLines) < 0) throw new Error('the codec "' + codec.id + '" needs a minLines');
+        if (codec.channels === undefined) codec.channels = [1, 2];
+        if (codec.align === undefined) codec.align = 1;
+        if (codec.start === undefined) codec.start = 0;
         CODECS[codec.id] = codec;
         return codec;
     }
@@ -685,6 +698,115 @@
             return v.length > count ? v.subarray(0, count) : v;
         },
         tables: function () { return null; }
+    });
+
+    // A codec of section 11's table kind. Its state is a byte whose low nibble is the level written (AUDV
+    // ignores the rest), and each code read moves it: state = next[code << (8 - bits) | state], with the codes
+    // of a byte taken from its top bits down. The player's generic kernel for `bits` does exactly that with the
+    // 256-byte table in each bank, so a codec of this kind needs no new assembly. spec: id, name, bits (1 or 2),
+    // minLines, start (a state at level 0, so the silence before the sample stays silent), next(state, code).
+    //
+    // The encoder is exact: of every sequence of codes, it finds the one whose levels come closest to the
+    // targets in total squared error (the Viterbi algorithm: for each state it keeps the best path that ends
+    // there, write by write, then follows the best one back). Its cost is the states times the codes, 256
+    // steps a write.
+    function tableCodec(spec) {
+        var bits = spec.bits, shift = 8 - bits, states = 1 << shift, codes = 1 << bits, perByte = 8 / bits;
+        if (bits !== 1 && bits !== 2) throw new Error('a table codec has 1 or 2 bits a code');
+        if ((spec.start & 15) !== 0 || spec.start >= states) throw new Error('a table codec must start at level 0');
+        var next = new Uint8Array(256);
+        for (var s = 0; s < states; s++) {
+            for (var c = 0; c < codes; c++) {
+                var t = spec.next(s, c);
+                if (!(t >= 0 && t < states && t === Math.floor(t))) throw new Error(spec.id + ': no next state for ' + s + ', ' + c);
+                next[c << shift | s] = t;
+            }
+        }
+
+        function decode(bytes, count) {
+            var out = new Uint8Array(count), state = spec.start;
+            for (var i = 0; i < count; i++) {
+                var code = (bytes[(i / perByte) | 0] >> (8 - bits * (i % perByte + 1))) & (codes - 1);
+                state = next[code << shift | state];
+                out[i] = state & 15;
+            }
+            return out;
+        }
+
+        function encode(y, table) {
+            var n = y.length;
+            var cost = new Float64Array(states), nc = new Float64Array(states), err = new Float64Array(16);
+            // back[i * states + t]: the index into next (code and state before) of the best path to t at write i
+            var back = new Uint8Array(n * states);
+            var i, st, c2;
+            for (st = 0; st < states; st++) cost[st] = Infinity;
+            cost[spec.start] = 0;
+            for (i = 0; i < n; i++) {
+                for (var v = 0; v < 16; v++) {
+                    var e = (v < table.length ? table[v] : Infinity) - y[i];
+                    err[v] = e * e;
+                }
+                for (st = 0; st < states; st++) nc[st] = Infinity;
+                for (st = 0; st < states; st++) {
+                    var base = cost[st];
+                    if (base === Infinity) continue;
+                    for (c2 = 0; c2 < codes; c2++) {
+                        var idx = c2 << shift | st, to = next[idx], total = base + err[to & 15];
+                        if (total < nc[to]) { nc[to] = total; back[i * states + to] = idx; }
+                    }
+                }
+                var swap = cost; cost = nc; nc = swap;
+            }
+            var best = 0;
+            for (st = 1; st < states; st++) if (cost[st] < cost[best]) best = st;
+            var bytes = new Uint8Array(Math.ceil(n / perByte));
+            for (i = n - 1; i >= 0; i--) {
+                var from = back[i * states + best];
+                bytes[(i / perByte) | 0] |= (from >> shift) << (8 - bits * (i % perByte + 1));
+                best = from & (states - 1);
+            }
+            return { values: decode(bytes, n), bytes: bytes };
+        }
+
+        return registerCodec({
+            id: spec.id,
+            name: spec.name,
+            bits: bits,
+            minLines: spec.minLines,
+            channels: [1],
+            // whole bytes, and an even number of them, as the player's end check needs
+            align: perByte * 2,
+            start: spec.start,
+            next: next,
+            encode: encode,
+            decode: decode,
+            tables: function () { return next; }
+        });
+    }
+
+    // 2-bit ADPCM: 16 levels times 4 step sizes. Each code is a move (big down, small down, small up, big up);
+    // big moves go to the next larger step size and small ones to the next smaller. The smallest step's
+    // small moves are both 0, the second also going up a size, so silence can hold still. The moves were
+    // picked by the SNR against sources (tones, a sweep, noise and a voice-like pulse train) at 2 lines a
+    // write: see plans/tia_sample_editor_plan.md, section 11.
+    var ADPCM2_MOVES = [
+        [[-2, 1], [0, 0], [0, 1], [2, 1]],
+        [[-3, 1], [-1, -1], [1, -1], [3, 1]],
+        [[-9, 1], [-2, -1], [2, -1], [9, 1]],
+        [[-13, 0], [-5, -1], [5, -1], [13, 0]]
+    ];
+    tableCodec({
+        id: 'adpcm2',
+        name: '2-bit ADPCM',
+        bits: 2,
+        minLines: 2,
+        start: 0x30,                // the largest step, at level 0
+        next: function (state, code) {
+            var level = state & 15, size = state >> 4, m = ADPCM2_MOVES[size][code];
+            level = Math.max(0, Math.min(15, level + m[0]));
+            size = Math.max(0, Math.min(3, size + m[1]));
+            return size << 4 | level;
+        }
     });
 
     // ------------------------------------------------------------------ playback models
@@ -731,7 +853,7 @@
     // ------------------------------------------------------------------ the player ROM
 
     var PLAYER_SIGNATURE = 'TIAPLY';
-    var PLAYER_VERSION = 1;
+    var PLAYER_VERSION = 2;
     var BANK = 4096;
     // Cartridges the player runs on: the bank is repeated, and the header names the first hotspot
     var CARTS = {
@@ -739,11 +861,13 @@
         F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
         F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
     };
-    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4 };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5 };
+    // The two players: samplay plays PCM, samcodec the table codecs (each serves as roms/<name>_NTSC.a26)
+    var PLAYERS = { pcm: 'samplay', table: 'samcodec' };
     var FLAG_MARKER = 1, FLAG_LOOP = 2;
 
-    // Finds the header in a 4K template. Returns { at, dataStart, dataEnd, perBank, lead, marker, gap } as
-    // offsets in the bank, or throws.
+    // Finds the header in a 4K template. Returns { at, fields, dataStart, dataEnd, perBank, table, lead, marker,
+    // gap } as offsets in the bank (table: the codec table's, or -1 for the PCM player), or throws.
     function parsePlayer(template) {
         var t = template instanceof Uint8Array ? template : new Uint8Array(template);
         if (t.length !== BANK) throw new Error('the player template should be 4K, not ' + t.length + ' bytes');
@@ -761,11 +885,12 @@
             at: at,
             fields: {
                 hotspot: h + 3, kernel: h + 4, units: h + 5, frameUnits: h + 6,
-                endBank: h + 7, endHi: h + 8, endLo: h + 9, flags: h + 10
+                endBank: h + 7, endHi: h + 8, endLo: h + 9, flags: h + 10, start: h + 15
             },
             dataStart: dataStart,
             dataEnd: dataEnd,
             perBank: dataEnd - dataStart,
+            table: t[h + 14] ? (t[h + 14] - 0xf0) << 8 : -1,
             lead: t[h + 11],
             marker: t[h + 12],
             gap: t[h + 13]
@@ -775,6 +900,12 @@
     // How the player plays a conversion: its kernel, the pairs of lines a write (KNB, KNN), and the lines
     // from the kernel's first line to the first value's.
     function playerMode(p) {
+        var codec = CODECS[p.codec];
+        if (codec.bits < 4) {
+            if (codec.bits !== 2) throw new Error('the player has no kernel yet for ' + codec.bits + '-bit codes');
+            // the A line decodes, and the value is written at the B line's start
+            return { kernel: 'KC2', units: p.lines / 2, delay: 1, even: true, player: PLAYERS.table };
+        }
         var bytes = p.channels === 2 || p.packing === 'byte';
         if (p.lines === 0.5) {
             if (p.channels === 2) {
@@ -782,14 +913,19 @@
                     'two reads don\'t fit in a line (and an F6 would hold 0.4 s)');
             }
             // one channel: nibbles, whatever the conversion's packing (repack says so)
-            return { kernel: 'K2N', units: 1, delay: 1, even: true, repack: p.packing === 'byte' };
+            return { kernel: 'K2N', units: 1, delay: 1, even: true, repack: p.packing === 'byte', player: PLAYERS.pcm };
         }
-        if (p.lines === 1) return { kernel: bytes ? 'K1B' : 'K1N', units: 1, delay: 1, even: bytes };
-        if (p.lines >= 2) return { kernel: bytes ? 'KNB' : 'KNN', units: p.lines / 2, delay: 2, even: bytes };
+        if (p.lines === 1) return { kernel: bytes ? 'K1B' : 'K1N', units: 1, delay: 1, even: bytes, player: PLAYERS.pcm };
+        if (p.lines >= 2) return { kernel: bytes ? 'KNB' : 'KNN', units: p.lines / 2, delay: 2, even: bytes, player: PLAYERS.pcm };
         throw new Error('the player has no kernel yet for ' + p.lines + ' lines a write');
     }
 
-    // The conversion in the player. options: cart ('auto', '4K', 'F8', 'F6'), marker (default true: a
+    // The name of the player template a conversion needs: samplay (PCM) or samcodec (the table codecs)
+    function playerFor(params) {
+        return playerMode(normalizeParams(params)).player;
+    }
+
+    // The conversion in the player (the template playerFor names). options: cart ('auto', '4K', 'F8', 'F6'), marker (default true: a
     // full-scale pulse before the sample, to align a capture), loop (default false). Returns { rom, cart,
     // cartridgeType (Stellerator's name), banks, kernel, data (bytes in the ROM, after padding),
     // capacity, use (data / capacity), startLine, ... } where startLine counts lines from the marker's
@@ -797,9 +933,14 @@
     function buildRom(conv, template, options) {
         options = options || {};
         var p = conv.params;
-        if (p.codec !== 'pcm') throw new Error('the player has no decoder yet for the ' + CODECS[p.codec].name + ' codec');
         var info = parsePlayer(template);
         var mode = playerMode(p);
+        var codec = CODECS[p.codec];
+        if ((info.table >= 0) !== (mode.player === PLAYERS.table)) {
+            throw new Error('the ' + codec.name + ' codec plays in the ' + mode.player + ' player, not ' +
+                (info.table >= 0 ? PLAYERS.table : PLAYERS.pcm));
+        }
+        var codecTable = codec.tables(p);
         var data = mode.repack ? pack(conv.values, { channels: 1, packing: 'nibble' }) : conv.bytes;
         if (mode.even && data.length % 2) {
             var padded = new Uint8Array(data.length + 1);
@@ -834,10 +975,12 @@
             rom[o + f.units] = mode.units;
             // options.frameUnits is for tests: a short frame meets every slow path of the player often
             rom[o + f.frameUnits] = options.frameUnits || (p.tv === 'pal' ? 156 : 131);
-            rom[o + f.endBank] = endBank;
+            rom[o + f.endBank] = cart.hotspot + endBank;     // the player keeps the bank as its hotspot
             rom[o + f.endHi] = 0xf0 + ((info.dataStart + within) >> 8);
             rom[o + f.endLo] = within & 255;
             rom[o + f.flags] = (options.marker === false ? 0 : FLAG_MARKER) | (options.loop ? FLAG_LOOP : 0);
+            rom[o + f.start] = codec.start;
+            if (info.table >= 0) rom.set(codecTable, o + info.table);
         }
         return {
             rom: rom,
@@ -845,6 +988,7 @@
             cartridgeType: cart.type,
             banks: cart.banks,
             kernel: mode.kernel,
+            player: mode.player,
             data: data.length,
             capacity: capacity,
             use: data.length / capacity,
@@ -971,12 +1115,15 @@
         unpack: unpack,
         CODECS: CODECS,
         registerCodec: registerCodec,
+        tableCodec: tableCodec,
         asmInclude: asmInclude,
         boostFilter: boostFilter,
         boostResponse: boostResponse,
         CARTS: CARTS,
         parsePlayer: parsePlayer,
         playerMode: playerMode,
+        playerFor: playerFor,
+        PLAYERS: PLAYERS,
         buildRom: buildRom,
         captureLength: captureLength,
         analyzeCapture: analyzeCapture,

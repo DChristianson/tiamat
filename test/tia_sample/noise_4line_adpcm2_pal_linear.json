@@ -1,0 +1,32 @@
+{
+  "version": "1",
+  "params": {
+    "tv": "pal",
+    "clock": "stellerator",
+    "lines": 4,
+    "channels": 1,
+    "packing": "nibble",
+    "table": "linear",
+    "filter": true,
+    "cutoff": 0.45,
+    "drive": 0,
+    "gain": "fit",
+    "headroom": 0,
+    "dither": "none",
+    "boost": false,
+    "codec": "adpcm2"
+  },
+  "writes": 392,
+  "rate": 3900,
+  "bytes": 98,
+  "seconds": 0.101,
+  "clipped": 0,
+  "levels": [
+    0,
+    15
+  ],
+  "snr": 7.013,
+  "bandSnr": 7.422,
+  "sha256": "551f2ac6dba6a00add015a6fc8273f24fc38c9f579f161c0f743d9fdcc954653",
+  "head": "d6d47e147e1b4e1b4389267a4b82ad2d249a678d4e1e281d"
+}
