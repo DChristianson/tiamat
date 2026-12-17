@@ -57,6 +57,8 @@
                                 // common period of a chord's notes, for one): the frame isn't tonal
         loudness: 4,            // the weight, in bands, of the total power in the choice: so the level follows the
                                 // source's too, and not the spectrum's shape alone
+        rumble: false,          // whether frames without a pitch may take AUDC 2 and 3 (pulses 2-67 times a second):
+                                // they played a sweep's start, and a fifth of an organ recording, as clicks
         fineTolerance: 10,      // cents: the same with finer pitch, where the error is what a fraction reaches
         style: 'sound',         // 'sound': match the spectra (all of the above). 'melody': follow the melody's
                                 // pitch and loudness on one waveform (the settings below)
@@ -584,6 +586,8 @@
         if (an.params.style !== 'sound') throw new Error('style must be sound or melody');
         var p = an.params, lib = library(p);
         useLoudness(lib, p.loudness);
+        // every setting but the rumbles (AUDC 2 and 3), for frames without a pitch
+        if (!lib.calm) lib.calm = lib.entries.map(function (en, e) { return en.audc === 2 || en.audc === 3 ? -1 : e; }).filter(function (e) { return e >= 0; });
         // the loudest frame at what one channel at full volume plays at its loudest
         var fullPower = 0;
         lib.entries.forEach(function (en) {
@@ -638,7 +642,7 @@
                     list1 = shortlist(target, lib, floor, p.shortlist, Object.keys(allowed1).map(Number).sort(function (x, y) { return x - y; }));
                 }
             }
-            if (!list) list = list1 = shortlist(target, lib, floor, p.shortlist);
+            if (!list) list = list1 = shortlist(target, lib, floor, p.shortlist, p.rumble ? null : lib.calm);
             var first = bestFor(target, lib, null, floor, p.keep, maxV, list);
             var pairs = [], agains = {};
             first.forEach(function (c0) {

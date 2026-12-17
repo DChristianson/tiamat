@@ -698,6 +698,18 @@ function pitchChecks() {
             errs.every((e) => Math.abs(e) <= 3) && loudest === 15, errs.map((e) => e.toFixed(1)).join(' ') + ', AUDV ' + loudest);
     }
 
+    // no rumbles (AUDC 2 and 3, pulses 2-67 times a second) by default: a sweep, whose start has no pitch to
+    // find, once began with four of them at full volume, a click
+    {
+        const sweep = chirp(44100, 1, 100, 4000, 0.8), sc = R.resynthesize(sweep, { units: 32, channels: 1, change: 0.5 });
+        let rumbles = 0;
+        for (let k = 0; k < sc.count; k++) for (const o of [0, 2]) if ([2, 3].includes(sc.bytes[4 * k + o] & 15) && sc.bytes[4 * k + o] >> 4) rumbles++;
+        const asked = R.resynthesize(sweep, { units: 32, channels: 1, change: 0.5, rumble: true });
+        let allowed = 0;
+        for (let k = 0; k < asked.count; k++) for (const o of [0, 2]) if ([2, 3].includes(asked.bytes[4 * k + o] & 15) && asked.bytes[4 * k + o] >> 4) allowed++;
+        check('resynth: no rumble modes unless asked for', rumbles === 0 && allowed > 0, rumbles + ' by default, ' + allowed + ' when allowed');
+    }
+
     // a chord whose notes share only a period no note plays (330 and 523 Hz: 65 Hz)
     const chord = new Float32Array(rate / 2), a = tone(330, 'saw', 0.5), b = tone(523.25, 'saw', 0.5);
     for (let i = 0; i < chord.length; i++) chord[i] = (a[i] + b[i]) / 2;

@@ -1012,7 +1012,12 @@ The losses are all on sines and kicks (a 60 Hz decaying sine, which is tonal, so
 where a louder pulse wave brings harmonics the source doesn't have, and the 50 dB measure counts each as
 the old choice did. It can't tell a louder, buzzier kick from a worse one: listening has to. A lighter
 loudness weight (1 or 2) doesn't win the drums back (15.9 to 16.9). The chirp's first updates, whose frames
-have no pitch yet, play AUDC 2 at full volume, a short click.
+have no pitch (a sweep that fast doesn't repeat over the pitch tracker's window), played AUDC 2 at full volume,
+a short click. AUDC 2 and 3 are pulses 2 to 67 times a second; frames without a pitch no longer choose them
+unless asked (`rumble`). Without them the chirp starts on AUDC 14, and the measures hardly move: the chirp
+10.67 to 10.58 dB, an organ recording unchanged at 9.97 without its 89 rumble updates, drums at most 0.17 dB
+further. Keeping the pitch tracker's window inside the sound at its ends was tried first: it changed nothing on
+a tone that starts at once, and made the sweep's start read less periodic, not more.
 
 ### Follow the melody
 On a recording of the Toccata and Fugue in D minor (organ, 11.8 s), matching the sound sounded glitchy: channel

@@ -21,6 +21,7 @@
     "tolerance": 50,
     "presence": 20,
     "loudness": 4,
+    "rumble": false,
     "fineTolerance": 10,
     "style": "sound",
     "wave": "square",
@@ -32,7 +33,7 @@
   "rate": 245.625,
   "bytes": 984,
   "seconds": 1.002,
-  "distance": 10.762,
-  "sha256": "cd69fb612730b0441bddccd2b6337a5fa8f60d3eacc8984333a2dc50936dbdb5",
-  "head": "f2140000f2140000f2140000f21400006e0100006e010000"
+  "distance": 10.681,
+  "sha256": "032802f8de06161ddddfe4134a4da805116d0215cf6f3ec575997b25d92f139c",
+  "head": "de100000ee100000ee100000de1200006e0100006e010000"
 }

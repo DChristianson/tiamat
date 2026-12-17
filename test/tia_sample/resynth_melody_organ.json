@@ -21,6 +21,7 @@
     "tolerance": 50,
     "presence": 20,
     "loudness": 4,
+    "rumble": false,
     "fineTolerance": 10,
     "style": "melody",
     "wave": "square",
