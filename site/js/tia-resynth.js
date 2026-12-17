@@ -730,6 +730,14 @@
         var r = S.render(conv), mean = 0;
         for (var m = 0; m < r.data.length; m++) mean += r.data[m];
         conv.map.center = r.data.length ? mean / r.data.length : 0;
+        // the preview at the source's level, measured: the render's RMS over the source's (the gain worked out
+        // above is in the analysis's units, which the melody style's loudness isn't, and B played 28 dB quiet)
+        var rq = 0, sq = 0, sm = 0;
+        for (m = 0; m < r.data.length; m++) rq += (r.data[m] - conv.map.center) * (r.data[m] - conv.map.center);
+        for (m = 0; m < source.data.length; m++) sm += source.data[m];
+        sm /= source.data.length || 1;
+        for (m = 0; m < source.data.length; m++) sq += (source.data[m] - sm) * (source.data[m] - sm);
+        if (rq > 0 && sq > 0) conv.map.scale = Math.sqrt(rq / r.data.length) / Math.sqrt(sq / source.data.length);
         // every setting that made it, so kept conversions compare as they should
         conv.params = Object.assign({}, conv.params, p);
         conv.analysis = analysis;

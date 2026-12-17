@@ -1038,7 +1038,10 @@ On synthetic tunes: an organ-like tone (its octave twice as loud as the note) ho
 a half-second octave leap plays (one shorter than about 0.3 s plays in the octave before); notes 6 dB apart
 play within 3.5 dB of that (AUDV's steps are up to 6 dB at the bottom). On the fugue: the opening reads A-G-A,
 G-F-E-D-C#-D, 26 notes in 11.8 s, moved up two octaves, in 0.5 s. Its spectral distance is high (14.6 dB) and
-isn't the aim. A fugue has several voices: the line follows the strongest periodic one, and still changes
+isn't the aim. B, the preview, played 28 dB quiet at first: its level came from the analysis's band powers,
+which the melody's loudness (the signal's) isn't measured in. Both styles now set it from the measured RMS of
+the render against the source's, which also moved the spectral distances a little (the tune golden 3.61 to
+3.86), as its floor follows that level. A fugue has several voices: the line follows the strongest periodic one, and still changes
 octave where the recording's register does (the sound repeats only at the lower period there). Choosing a
 voice would be the next step.
 

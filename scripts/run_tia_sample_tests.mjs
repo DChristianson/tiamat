@@ -804,6 +804,11 @@ function melodyChecks() {
         if (Math.abs(1200 * Math.log2(f(b[2] & 15, b[3]) / f(b[0] & 15, b[1])) - 1200) < 20 && (b[2] >> 4) < (b[0] >> 4)) octaveAbove++;
     }
     check('melody: channel 1 an octave above, quieter', sounding > 50 && octaveAbove === sounding, octaveAbove + ' of ' + sounding);
+    // B, the preview, plays at the source's level in both styles (the melody's once came 28 dB quiet)
+    const rms = (d) => { let m = 0; for (const v of d) m += v; m /= d.length; let q = 0; for (const v of d) q += (v - m) ** 2; return Math.sqrt(q / d.length); };
+    const levels = ['sound', 'melody'].map((style) => 20 * Math.log10(rms(S.preview(R.resynthesize(organ, { style, units: 131 })).data) / rms(organ.data)));
+    check('resynth: the preview plays at the source\'s level, in both styles', levels.every((x) => Math.abs(x) < 0.5),
+        levels.map((x) => x.toFixed(2) + ' dB').join(', '));
     let threw = '';
     try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
     check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);
