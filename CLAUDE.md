@@ -291,7 +291,7 @@ anything else decoded by the browser at 48 kHz), applies a non-destructive edit 
 conversion as Stellerator would play it (B, level matched) and their difference on one canvas, and plays A or B.
 Workspaces live in IndexedDB `tiamat-samples` (`workspaces`, `blobs`: `<id>/original` and `<id>/pcm`, `conversions`:
 the kept ones with their bytes), the last one open in localStorage `tiamat-samples-last`; a workspace exports to and
-imports from a zip. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
+imports from a zip. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest or lowest voice): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
 both channels a few hundred times a second at most, keeping tonal frames on the pitch YIN tracks and choosing the rest by spectra against a library rendered with the exact tone model,
 and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into

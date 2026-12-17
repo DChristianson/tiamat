@@ -1061,6 +1061,47 @@ the render against the source's, which also moved the spectral distances a littl
 octave where the recording's register does (the sound repeats only at the lower period there). Choosing a
 voice would be the next step.
 
+### Voices
+Where several notes sound at once, the pitch tracker gives the strongest periodicity, which hops between
+voices: on two parts (a tune of squares over a louder bass) the line took the bass for some notes, an octave
+of it for others, and the tune for none. The Voice setting (`voice`) picks which to follow: Strongest (the
+tracker's, as before), Highest or Lowest.
+
+**Finding the voices** (after Klapuri, "Multiple fundamental frequency estimation by summing harmonic
+amplitudes", 2006), every 512 samples:
+- A spectrum of 4096 points (130 ms, Hann), its magnitudes square-rooted. Each pitch on a grid of a fifth of a
+  semitone from 55 Hz to 1.76 kHz scores the peaks within a quarter tone of its first 10 harmonics, weighted
+  0.8 to the h - 1.
+- The best is a voice, its pitch refined from the peaks of its first 4 harmonics (those at 0.3 of the
+  fundamental or more), each placed between bins by a parabola.
+- Its harmonics are taken out, up to the 40th, by what a voice falling off as 1/h from its fundamental (a
+  square, a sawtooth) would give them, on the linear scale and no more than is there; when its even
+  harmonics are mostly missing (their lower median under 0.3 of the odd ones'), it is a square and takes
+  none of them.
+- Then the next best, up to 3 voices, while it scores 0.4 of the first, its fundamental is 0.25 of the
+  spectrum's top, and its 2nd or 3rd harmonic (within an eighth of a tone) is 0.3 of its fundamental.
+
+Each rule came from a failure on test mixes of squares and sawtooths: the "smooth spectrum" Klapuri cancels by
+left a square's odd harmonics (the same voice was found twice); cancelling on the compressed scale took a
+shared bin's other voice; stopping at the 10th harmonic left a square's 11th and 13th to pass for a voice at
+1.2 kHz; a median taken as the upper middle of four let one shared harmonic call a square a sawtooth. Now
+they find: one voice, two (a fifth apart, two octaves apart, an octave apart) and three-note chords of
+sawtooths exactly; of three-note chords of squares, the bass and the top (up to 27 cents flat) but not the
+middle.
+
+**Following one.** With Highest or Lowest, a frame's candidates are its voices and each voice's octaves (a
+little dearer, 0.15: an organ's doubling an octave up is found in some frames and not others, and the line
+holds that octave through them), each costing how much less it scores than the strongest (0.5 at most) and
+how many octaves it is under the highest or over the lowest (1 an octave); the path's step, jump, rest and
+register costs are as before. Afterwards a note shorter than 50 ms (two voices changing at once) continues
+the note before it.
+
+On the two parts, Highest plays the tune and Lowest the bass, note for note, for squares and sawtooths. On the
+fugue, Highest gives the opening in the upper register, A5 then G F E D C# D held, with 14 jumps wider than a
+sixth in 11.8 s (Strongest: 12, but between voices); the denser part after it still hops where the voices
+cross. Lowest follows the lower voices but changes octave where the pedal and manuals double each other. It
+takes 0.8 s for the fugue, against 0.44 for Strongest.
+
 ## 13. Projects, clips and separation (steps 10 and 11)
 
 A workspace holds one recording and one way of using it: its own copy of the audio, one edit list, one set of

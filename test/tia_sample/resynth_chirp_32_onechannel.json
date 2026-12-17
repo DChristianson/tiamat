@@ -27,7 +27,8 @@
     "wave": "square",
     "second": "off",
     "octave": 0,
-    "compress": 1
+    "compress": 1,
+    "voice": "strongest"
   },
   "updates": 246,
   "rate": 245.625,

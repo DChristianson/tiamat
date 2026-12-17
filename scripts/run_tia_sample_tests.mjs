@@ -821,6 +821,38 @@ function melodyChecks() {
     const levels = ['sound', 'melody'].map((style) => 20 * Math.log10(rms(S.preview(R.resynthesize(organ, { style, units: 131 })).data) / rms(organ.data)));
     check('resynth: the preview plays at the source\'s level, in both styles', levels.every((x) => Math.abs(x) < 0.5),
         levels.map((x) => x.toFixed(2) + ' dB').join(', '));
+    // two parts, a tune over a louder bass line: Highest follows the tune and Lowest the bass, note for note
+    {
+        const rate = 31440, tuneNotes = [[72, 0.3], [74, 0.3], [76, 0.3], [77, 0.3], [79, 0.6], [77, 0.3], [76, 0.3], [74, 0.6]];
+        const bassNotes = [[48, 1.2], [43, 1.2], [45, 0.6]], d = new Float32Array(Math.round(rate * 3));
+        [[tuneNotes, 0.25], [bassNotes, 0.4]].forEach(([notes, amp]) => {
+            let i0 = 0, ph = 0;
+            for (const [m, dur] of notes) {
+                const f = 440 * 2 ** ((m - 69) / 12), len = Math.round(dur * rate);
+                for (let i = 0; i < len && i0 + i < d.length; i++) {
+                    ph += f / rate;
+                    const t = i / rate;
+                    d[i0 + i] += amp * Math.min(1, t * 80, (dur - t) * 80) * (ph % 1 < 0.5 ? 1 : -1);
+                }
+                i0 += len;
+            }
+        });
+        const follows = (voice, notes) => {
+            const c = R.resynthesize({ rate, data: d }, { style: 'melody', units: 131, voice, octave: 0 });
+            let t0 = 0, wrong = [];
+            for (const [m, dur] of notes) {
+                const ks = [];
+                for (let k = 0; k < c.count; k++) { const t = (k + 0.5) / c.rate; if (t > t0 + 0.06 && t < t0 + dur - 0.06) ks.push(k); }
+                const off = ks.map((k) => c.analysis.line[k] ? 12 * Math.log2(c.analysis.line[k] / (440 * 2 ** ((m - 69) / 12))) : 99);
+                if (off.some((x) => Math.abs(x) > 0.3)) wrong.push(m + ': ' + off.map((x) => x.toFixed(1)).filter((x, i, a) => a.indexOf(x) === i).join('/'));
+                t0 += dur;
+            }
+            return wrong;
+        };
+        const top = follows('top', tuneNotes), bottom = follows('bottom', bassNotes);
+        check('melody: Highest follows the tune over a bass line', !top.length, top.join(', '));
+        check('melody: Lowest follows the bass under a tune', !bottom.length, bottom.join(', '));
+    }
     let threw = '';
     try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
     check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);
@@ -991,7 +1023,8 @@ const CASES = [
 const SYNTH_CASES = [
     { name: 'resynth_tune_frame', source: tune, params: { units: 131 } },
     { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } },
-    { name: 'resynth_melody_organ', source: organTune, params: { style: 'melody', units: 131, second: 'down', compress: 2 } }
+    { name: 'resynth_melody_organ', source: organTune, params: { style: 'melody', units: 131, second: 'down', compress: 2 } },
+    { name: 'resynth_melody_organ_top', source: organTune, params: { style: 'melody', units: 32, voice: 'top' } }
 ];
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
