@@ -106,6 +106,9 @@ paths on one line. A line that runs past its 76 cycles shifts everything after i
 They fail when a single cycle is added to K2N's worst line, which ends at cycle 73, the most allowed, or 3
 to KC2's decoding line.
 
+The projects checks (`site/js/sample-projects.js`) migrate version 1 workspaces and read a project's zip
+metadata both ways, a version 1 workspace's too.
+
 The resynthesis checks (`site/js/tia-resynth.js`) find a square wave's own setting and white noise's mode,
 and make fewer tone changes when they cost more; two goldens keep its output. Its pitch tracker reads steady
 tones within a cent and noise as aperiodic, a sawtooth scale plays every note on its pitch with one setting

@@ -274,12 +274,19 @@
             <div class="tool-head"><span class="badge px">TIA</span><h2 id="se-tool-h" class="wide">Sample editor</h2></div>
 
             <div class="bar">
-                <label>Workspace <select class="select" id="se-ws" aria-label="Workspace"></select></label>
-                <button class="btn ghost" id="se-rename">Rename</button>
-                <button class="btn ghost" id="se-delete">Delete</button>
-                <button class="btn ghost" id="se-export" title="The workspace as one .zip: workspace.json, the original file and every kept conversion">Export .zip</button>
-                <button class="btn ghost" id="se-import">Import .zip</button>
+                <label title="A project is one recording, stored once, with any number of clips on it">Project <select class="select" id="se-project" aria-label="Project"></select></label>
+                <button class="btn ghost" id="se-project-rename">Rename</button>
+                <button class="btn ghost" id="se-project-delete">Delete</button>
+                <button class="btn ghost" id="se-export" title="The project as one .zip: project.json, the original file, every clip and every kept conversion">Export .zip</button>
+                <button class="btn ghost" id="se-import" title="A project's .zip, or a workspace's from before projects">Import .zip</button>
                 <span class="se-storage" id="se-storage"></span>
+            </div>
+
+            <div class="bar">
+                <label title="A clip is an edit list and settings on the project's recording: crops of one recording are clips of one project">Clip <select class="select" id="se-clip" aria-label="Clip"></select></label>
+                <button class="btn ghost" id="se-clip-new" title="A new clip on the same recording, starting from this one's edits and settings">New clip</button>
+                <button class="btn ghost" id="se-clip-rename">Rename</button>
+                <button class="btn ghost" id="se-clip-delete" title="Deletes the clip and its kept conversions; the recording stays. A project keeps at least one clip.">Delete</button>
             </div>
 
             <div class="bar">
@@ -516,6 +523,7 @@
     <script src="js/tiamat-abc.js"></script>
     <script src="js/translate.js"></script>
     <script src="js/tia-sample.js"></script>
+    <script src="js/sample-projects.js"></script>
     <script src="js/tia-resynth.js"></script>
     <script src="js/tia-capture.js"></script>
     <script src="js/sample-editor.js"></script>

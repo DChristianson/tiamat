@@ -35,6 +35,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = require(path.join(ROOT, 'site/js/tia-sample.js'));
 const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
 const R = require(path.join(ROOT, 'site/js/tia-resynth.js'));
+const P = require(path.join(ROOT, 'site/js/sample-projects.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
 const args = {
@@ -886,6 +887,44 @@ function melodyChecks() {
     let threw = '';
     try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
     check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);
+}
+
+// ------------------------------------------------------------------ projects and clips (sample-projects.js)
+
+{
+    const ws = [
+        { id: 'w1', name: 'loop.wav', created: 10, modified: 20, source: { kind: 'file', name: 'loop.wav', url: null, rate: 44100, length: 88200, bytes: 176444, how: 'WAV, 16-bit' },
+            edits: [{ kind: 'crop', start: 0, end: 22050 }], params: { method: 'synth', units: 32 } },
+        { id: 'w2', name: 'voice', created: 30, modified: 40, source: { kind: 'url', name: 'voice.mp3', url: 'https://example.com/voice.mp3', rate: 48000, length: 48000, bytes: 9000, how: 'decoded by the browser' },
+            edits: [], params: {} }
+    ];
+    const convs = [{ id: 'c1', ws: 'w1', created: 50, params: { units: 32 } }, { id: 'c2', ws: 'w2', created: 60, params: {} }];
+    const m = P.migrate(ws, convs);
+    const p1 = m.projects[0], k1 = m.clips[0];
+    check('projects: a workspace becomes a project of one source and one clip, keeping its ids and blob keys',
+        m.projects.length === 2 && m.clips.length === 2 && p1.id === 'w1' && k1.id === 'w1' && k1.project === 'w1' && p1.lastClip === 'w1' &&
+        p1.sources.length === 1 && p1.sources[0].pcm === 'w1/pcm' && P.originalKey('w1') === 'w1/original' &&
+        p1.sources[0].rate === 44100 && p1.sources[0].length === 88200 && p1.original.name === 'loop.wav' && p1.modified === 20 &&
+        k1.source === 'original' && k1.edits[0].end === 22050 && k1.params.units === 32 && m.projects[1].original.url === 'https://example.com/voice.mp3',
+        JSON.stringify(m.projects[0]));
+    check('projects: conversions follow their workspace\'s clip', m.conversions.every((c, i) => c.clip === convs[i].ws && !('ws' in c)),
+        JSON.stringify(m.conversions));
+    const copy = P.newClip('k2', p1, 'original', 'loop.wav 2', 70, k1.edits, k1.params);
+    copy.edits[0].end = 1;
+    check('projects: a new clip copies the edit list, not shares it', k1.edits[0].end === 22050 && copy.project === 'w1');
+    // a made source (as separation will add) and the zip's metadata both ways
+    p1.sources.push({ id: 'hits', name: 'Hits', kind: 'separated', rate: 44100, length: 22050, pcm: P.pcmKey('w1', 'hits') });
+    const back = P.importMeta(JSON.parse(JSON.stringify(P.exportMeta(p1, [k1, copy], [Object.assign({ data: new ArrayBuffer(4) }, m.conversions[0])], '7'))));
+    check('projects: a project\'s zip metadata reads back, with its files',
+        back.project.sources.length === 2 && back.sourceFiles.hits === 'sources/hits.wav' && back.originalFile === 'original/loop.wav' &&
+        back.clips.length === 2 && back.conversions.length === 1 && !('data' in back.conversions[0]) && P.pcmKey('w1', 'hits') === 'w1/hits/pcm',
+        JSON.stringify(back.sourceFiles));
+    const v1 = P.importMeta({ format: 'tiamat-sample-workspace', formatVersion: 1, workspace: ws[0], conversions: [{ id: 'c9', ws: 'w1' }] });
+    check('projects: a workspace\'s zip from before projects imports as a project of one clip',
+        v1.clips.length === 1 && v1.conversions[0].clip === v1.clips[0].id && v1.originalFile === 'original/loop.wav' && !Object.keys(v1.sourceFiles).length);
+    let threw = '';
+    try { P.importMeta({ format: 'something else' }); } catch (e) { threw = e.message; }
+    check('projects: refuses a zip that isn\'t one', /not a sample editor project/.test(threw), threw);
 }
 
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;

@@ -638,7 +638,8 @@ comparison draws instantly before any emulator runs.
    when we get there.
 10. **Projects and clips** (section 13): a project holds one recording, the sources made from it and any
     number of clips, each an edit list and settings on one source. IndexedDB version 2 migrates every
-    workspace to a project of one source and one clip; the zip format follows.
+    workspace to a project of one source and one clip; the zip format follows. Done: `site/js/sample-projects.js`
+    and the page's Project and Clip bars; section 13, "Built".
 11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
     by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
     Machine-learned separation is a later, optional step, whose model would be loaded on demand.
@@ -1207,6 +1208,28 @@ What that costs, and why it is a separate step:
 
 Order: projects and clips first (the migration is the risky part), then HPSS, then REPET, then, if wanted,
 a machine-learned model.
+
+### Built (step 10)
+- **`site/js/sample-projects.js`** (`TiaProjects`, browser and node) holds the records and nothing else: new
+  projects and clips, blob keys, the migration, and the zip metadata both ways. A source names its blob
+  (`pcm`), so the original keeps version 1's key (`<project>/pcm`) and a made source gets `<project>/<source>/pcm`.
+- **The migration** gives a workspace's project and clip the workspace's id, so its blob keys, the last-open
+  setting (now a clip's id) and its conversions' key all hold; a conversion's `ws` becomes `clip`. It runs in the
+  IndexedDB upgrade's own transaction (reading the old workspaces and conversions, writing the new records,
+  dropping the old store), so it is all or nothing.
+- **The page** has a Project bar (picker, Rename, Delete, Export, Import) and a Clip bar (picker, New clip,
+  Rename, Delete). New clip starts from the current clip's edits and settings. A project keeps at least one
+  clip, so a lone clip's Delete is off: delete the project. Deleting a project deletes its blobs, clips and
+  their conversions.
+- **The zip** is `project.json` (format `tiamat-sample-project`, version 2), `original/<name>`,
+  `sources/<id>.wav` (32-bit float) for made sources, `conv/<id>.bin`. Import gives every record a new id, so a
+  project imported twice is two projects; a version 1 zip (`workspace.json`) imports as a project of one clip.
+- **Tested** in node (the migration, the metadata both ways, a clip's copy of its edits, a refused zip) and in
+  Chrome: a workspace with an edit and a kept conversion made by the previous build, opened by this one in the
+  same profile, came back as a project and clip with both; a second clip, export, import of that and of the
+  previous build's zip, deleting a clip and a project all worked, without errors. (Serving two builds at one
+  address, Chrome's cache gave the old page to the new run until the cache was turned off: a reminder that a
+  real visitor's first load after a deploy may mix old and new files.)
 
 ## Sources
 
