@@ -51,8 +51,12 @@
         voicing: 0.2,           // YIN's aperiodicity under which a frame is tonal
         tolerance: 50,          // cents: how far from the pitch channel 0 may play (further when no setting is
                                 // that close: the nearest, and up to half this beyond it)
-        presence: 20            // dB: a pitch whose band is further under the frame's loudest isn't sounding (the
+        presence: 20,           // dB: a pitch whose band is further under the frame's loudest isn't sounding (the
                                 // common period of a chord's notes, for one): the frame isn't tonal
+        fineTolerance: 10,      // cents: the same with finer pitch, where the error is what a fraction reaches
+        fine: 'auto'            // finer pitch (the player's KF kernel): a tonal frame's AUDF gets a fraction, in
+                                // eighths, that aims its mean period at the pitch. 'auto': when the updates come
+                                // every 8 pairs or more, which KF needs
     };
 
     // A tonal setting's fundamental: the audio clock over the waveform's length in divider periods, times
@@ -60,6 +64,14 @@
     // a tonal frame may add on channel 1. 0 and 11 hold a level.
     var PERIODS = [0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93];
     var NOISE = { 2: true, 3: true, 8: true };
+    // The modes that take KF's fraction cleanly: the square and pulse waves (93-98% of the power stays on the
+    // mean pitch's harmonics). In the poly modes (1, 7, 9, 15) a hold of 4 divider periods cuts the bit
+    // pattern at other points each time, and 15-30% of the power goes between the harmonics: a rough sound,
+    // which the pitch tracker reads an octave low. Those keep their AUDF.
+    var FRACTIONS = { 4: true, 5: true, 6: true, 10: true, 12: true, 13: true, 14: true };
+    // the harmonics of a tonal frame's pitch channel 1 may play: not an octave under (the note read lower), and
+    // not the pitch itself (two equal tones, at whatever phase their dividers have, can cancel)
+    var HARMONICS = [2, 3, 4];
 
     // ------------------------------------------------------------------ spectra
 
@@ -146,6 +158,7 @@
     function normalize(p) {
         var out = {};
         for (var k in DEFAULTS) out[k] = p && p[k] !== undefined ? p[k] : DEFAULTS[k];
+        out.fine = out.fine === 'auto' ? out.units >= 8 : !!out.fine;
         S.synthParams(out);
         if (out.channels !== 1 && out.channels !== 2) throw new Error('channels must be 1 or 2');
         return out;
@@ -291,9 +304,21 @@
     function cents(a, b) { return 1200 * Math.log(a / b) / Math.LN2; }
 
     // The tonal settings near a pitch: within `tolerance` cents, or, when none is, the nearest and those up
-    // to half the tolerance beyond it
-    function near(lib, f, tolerance) {
-        var errs = lib.entries.map(function (en) { return en.f0 ? Math.abs(cents(en.f0, f)) : Infinity; });
+    // to half the tolerance beyond it. With finer pitch (fine), a setting's error is what its mode reaches
+    // with a fraction, for the AUDF just under the pitch's period and the one over (the others keep theirs).
+    function near(lib, f, tolerance, fine) {
+        var rate = lib.setup.rate;
+        var errs = lib.entries.map(function (en) {
+            if (!en.f0) return Infinity;
+            if (fine && FRACTIONS[en.audc]) {
+                var x = rate / (PERIODS[en.audc] * f) - 1, n = Math.floor(x);
+                if (en.audf === n || en.audf === n + 1) {
+                    var got = fineAudf(en, f, 0, rate);
+                    return Math.abs(cents(rate / (PERIODS[en.audc] * ((got & 31) + 1 + (got >> 5) / 8)), f));
+                }
+            }
+            return Math.abs(cents(en.f0, f));
+        });
         var best = Math.min.apply(null, errs), limit = Math.max(tolerance, best + tolerance / 2), out = [];
         if (!isFinite(best)) return out;
         errs.forEach(function (x, e) { if (x <= limit) out.push(e); });
@@ -473,6 +498,28 @@
         return bandPower(out, 0, a, mean / a.size);
     }
 
+    // A tonal setting's AUDF byte aimed at the pitch with KF's fraction: the mean period, AUDF + 1 + fraction/8
+    // ticks, as close to the pitch's as eighths go. Channel 0 aims at the pitch; channel 1 at the harmonic its
+    // setting was chosen near (2 to 4 times the pitch). A poly mode, a setting near no harmonic, or a period
+    // out of AUDF's range keeps its AUDF.
+    function fineAudf(en, f0, chn, rate) {
+        if (!en.f0 || !FRACTIONS[en.audc]) return en.audf;
+        var target = f0;
+        if (chn) {
+            var best = Infinity;
+            HARMONICS.forEach(function (h) {
+                var e = Math.abs(cents(en.f0, f0 * h));
+                if (e < best) { best = e; target = f0 * h; }
+            });
+            // a step of AUDF is at most an octave (1 to 0): further is a setting chosen for another reason
+            if (best > 1200) return en.audf;
+        }
+        var x = rate / (PERIODS[en.audc] * target) - 1, n = Math.floor(x), frac = Math.round(8 * (x - n));
+        if (frac === 8) { n++; frac = 0; }
+        if (n < 0 || n > 31 || (frac && n > 30)) return en.audf;
+        return frac << 5 | n;
+    }
+
     function resynthesize(source, params, progress) {
         var report = typeof progress === 'function' ? progress : function () {};
         report(0);
@@ -519,13 +566,15 @@
             var floor = Math.max(globalFloor, top * Math.pow(10, -p.range / 10));
             floor = Math.pow(10, Math.round(Math.log10(floor) * 4) / 4);
             var target = logs(scaled, floor);
-            // a tonal frame: channel 0 plays its pitch, and channel 1 a harmonic of it (or the octave under),
+            // a tonal frame: channel 0 plays its pitch, and channel 1 a harmonic of it (2 to 4 times),
             // or noise; the spectra choose among those. Other frames choose from every setting.
             var list = null, list1 = null, f0 = tonal[k];
             if (f0) {
-                var allowed0 = near(lib, f0, p.tolerance), allowed1 = {};
-                [0.5, 1, 2, 3, 4].forEach(function (h) { near(lib, f0 * h, p.tolerance).forEach(function (e) { allowed1[e] = true; }); });
-                lib.entries.forEach(function (en, e) { if (en.noise) allowed1[e] = true; });
+                var tol = p.fine ? p.fineTolerance : p.tolerance;
+                var allowed0 = near(lib, f0, tol, p.fine), allowed1 = {};
+                HARMONICS.forEach(function (h) { near(lib, f0 * h, tol, p.fine).forEach(function (e) { allowed1[e] = true; }); });
+                // and white noise (AUDC 2 and 3 are rumbles, which the ear takes for a low pitch)
+                lib.entries.forEach(function (en, e) { if (en.audc === 8) allowed1[e] = true; });
                 if (allowed0.length) {
                     list = shortlist(target, lib, floor, p.shortlist, allowed0);
                     list1 = shortlist(target, lib, floor, p.shortlist, Object.keys(allowed1).map(Number).sort(function (x, y) { return x - y; }));
@@ -604,6 +653,7 @@
                 if (c && c.e >= 0) {
                     keepC[chn] = lib.entries[c.e].audc;
                     keepF[chn] = lib.entries[c.e].audf;
+                    if (p.fine && tonal[k]) keepF[chn] = fineAudf(lib.entries[c.e], tonal[k], chn, lib.setup.rate);
                     v = c.v;
                 }
                 bytes[4 * k + 2 * chn] = keepC[chn] | v << 4;
@@ -612,7 +662,7 @@
         });
         // the preview maps the output back to the source's level: output power = source power * gain, around
         // the output's mean
-        var conv = S.synthConversion(bytes, { tv: p.tv, units: p.units }, { center: 0, half: 1, scale: Math.sqrt(gain) });
+        var conv = S.synthConversion(bytes, { tv: p.tv, units: p.units, fine: p.fine }, { center: 0, half: 1, scale: Math.sqrt(gain) });
         var r = S.render(conv), mean = 0;
         for (var m = 0; m < r.data.length; m++) mean += r.data[m];
         conv.map.center = r.data.length ? mean / r.data.length : 0;

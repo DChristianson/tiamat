@@ -5,6 +5,7 @@
     "tv": "ntsc",
     "clock": "stellerator",
     "units": 32,
+    "fine": true,
     "channels": 1,
     "change": 0.5,
     "keep": 8,
@@ -17,13 +18,14 @@
     "pitch": true,
     "voicing": 0.2,
     "tolerance": 50,
-    "presence": 20
+    "presence": 20,
+    "fineTolerance": 10
   },
   "updates": 246,
   "rate": 245.625,
   "bytes": 984,
   "seconds": 1.002,
-  "distance": 9.931,
-  "sha256": "d502a0cea19104a1cd80fae8ea700846f8eb90657262ef985cf9d4df792439c2",
+  "distance": 9.805,
+  "sha256": "2bf63c5c2aa5ecb38606c37f9c22cb1c7f737103d23c4e16aca42f0c920dc6db",
   "head": "52120000321200003212000032120000321200001f180000"
 }

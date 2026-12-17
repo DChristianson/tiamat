@@ -205,8 +205,10 @@ K2N, or 3 to the others, fails the tests.
   to the cycle; built with `CODEC_PLAYER` defined it is `samcodec`, the player for the compressed codecs,
   linked by `a26_samcodec.cfg`: data at `$F000-$FBFF`, the codec's 256-byte state table at `$FC00`, and a
   generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; built with
-  `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), which writes AUDC, AUDF and
-  AUDV of both channels from 4-byte updates every few pairs of lines, at fixed cycles; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
+  `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), linked by `a26_samsynth.cfg` (data at
+  `$F000-$FBFF`, 768 updates a bank), which writes AUDC, AUDF and AUDV of both channels from 4-byte updates every
+  few pairs of lines, at fixed cycles: KS, or for finer pitch KF (every 8 pairs or more), which services each
+  channel every second line as TIunA does, the AUDF byte's top 3 bits a fraction in eighths; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
   them from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5

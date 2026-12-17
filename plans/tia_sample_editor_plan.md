@@ -624,8 +624,9 @@ comparison draws instantly before any emulator runs.
    5. Pitch tracking, so it plays the notes: the first version matched spectra alone, in bands two
       semitones wide, and let a note's timbre outweigh its pitch. Done: YIN, and a tonal frame's channel
       0 kept on its pitch; section 12, "Pitch".
-   6. Finer pitch: TIunA's switching between AUDF N and N + 1, aimed at the tracked pitch, and the
-      measurements here.
+   6. Finer pitch: TIunA's switching between AUDF N and N + 1, aimed at the tracked pitch. Done, a first
+      version: the KF kernel and its model, the fraction aimed at the pitch on the modes that take it
+      cleanly; section 12, "Finer pitch". Next: volume from loudness.
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
@@ -929,10 +930,53 @@ its notes with one setting each, and the chord's common period out.
 Not done yet: listening on real material, compressing the dynamics before the analysis (as drive does for
 PCM), smarter choices for drums (8bitsound's gating, section 6), and a second pitch for chords.
 
-### Later in the step
-- **Finer pitch:** AUDF gives only 32 periods a mode. TIunA switches between N and N + 1 at period
-  boundaries to reach the pitches between, aimed now at the tracked pitch; that needs a kernel that
-  services the channels every second line, and a fraction byte a channel in each update.
+### Finer pitch
+AUDF gives only 32 periods a mode: the nearest a plain AUDF plays a note is 13 cents off at the median, and
+up to about 50. TIunA switches between N and N + 1 to reach the pitches between, and so does KF, the synth
+player's second kernel:
+- **The data stays 4 bytes an update:** the AUDF byte's top 3 bits, which the TIA ignores, are a fraction
+  in eighths (KS plays the same data at the plain pitch). An eighth of the step reaches within 1/16 of it:
+  under 10 cents for most notes, and 3 bits more would cost 2 bytes an update and a page change off the
+  update's boundary.
+- **Each channel is serviced every second line,** 4 divider ticks: channel 0 at the A line's start,
+  channel 1 at the B line's, AUDF written on cycle 5 every time. A value N is held for N + 1 services, 4
+  whole periods, so every write lands at the same point of a period; when a hold ends, the fraction (<< 5)
+  goes into an 8-bit accumulator, and the next hold is N, or N + 1 on a carry. The service takes 32 cycles
+  either way (the hold pads with two `jsr` to an `rts`), so every write stays on a fixed cycle.
+- **An update is read a step a B line** over 6 pairs: the count and the end, AUDC and AUDV of channel 0
+  (cycles 50 and 61), its AUDF byte, the same for channel 1, the page (and the bank, a step more). So KF
+  needs an update every 8 pairs or more; every 4 stays with KS. A new AUDF takes over when the hold playing
+  ends, at most 32 services (4 ms) later.
+- **The player grew,** so samsynth has its own linker config, with data at `$F000-$FBFF`: 768 updates a
+  bank instead of 832.
+- **The model,** `renderFine` in tia-sample.js, steps the same state line by line; random updates with
+  fractions, in every AUDC mode, play in Stellerator exactly as it predicts, on 4K, F6 across every bank,
+  PAL, the instruction CPU and frames of 1 to 3 pairs.
+
+In the analysis (`fine: 'auto'`, on when updates come every 8 pairs or more), a tonal frame's channel 0 aims
+its mean period at the pitch, and channel 1 at the harmonic it was chosen near. Not every mode takes a
+fraction: a hold of 4 periods cuts a poly mode's bit pattern at other points each time. Rendered with
+fractions, 93-98% of the square and pulse modes' power stays on the mean pitch's harmonics (AUDC 4, 12, 6,
+14), against 72-88% for the poly modes (1, 7, 15), which the pitch tracker then reads an octave low. So only
+the square and pulse modes get fractions, and with finer pitch a setting must reach within 10 cents
+(`fineTolerance`) to be chosen.
+
+Measured by tracking the pitch of the exact render, on a scale of 20 notes from A2 to E6:
+
+| Source | Plain AUDF, median / worst | Finer pitch, median / worst |
+|---|--:|--:|
+| Squares | 13 / 48 cents | 4 / 14 |
+| Sawtooths | 13 / 48 | 4 / 43 (two channels), 4 / 11 (one) |
+| Sines | 13 / 48 (one note read 20 semitones low) | 6 / 13 |
+
+Two changes came with it: on a tonal frame channel 1 no longer plays the octave under (it made a sine read
+lower) or the pitch itself (two equal tones at whatever phase their dividers have can cancel), and of the
+noise modes only white noise (AUDC 8), not AUDC 2 and 3, whose rumble the ear takes for a low pitch. The
+tune golden went from 4.41 to 4.92 dB, as channel 1 no longer doubles the notes.
+
+Next: the volume. The spectral distance hardly constrains it: a pulse wave can't match a sine's shape at
+any volume, and with the floor a quiet one comes closest, so a steady sine at half scale played at AUDV 1.
+A loudness term in the choice should keep AUDV with the source's level.
 
 ## Sources
 

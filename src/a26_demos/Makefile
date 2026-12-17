@@ -27,7 +27,7 @@ samcodec_CFG = a26_samcodec.cfg
 # samsynth: the player for resynthesis, from samplay.s
 samsynth_SRC = samplay.s
 samsynth_DEFINES = -D SYNTH_PLAYER
-samsynth_CFG = a26_samplay.cfg
+samsynth_CFG = a26_samsynth.cfg
 CA65_SRCS = $(sort $(foreach ASM,$(CA65_ASMS),$(or $($(ASM)_SRC),$(ASM).s)))
 AUDIO_OBJS = $(sort $(foreach ASM,$(CA65_ASMS),$($(ASM)_OBJS)))
 

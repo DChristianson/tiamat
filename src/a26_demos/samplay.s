@@ -75,7 +75,7 @@
 ; ----------------------------------
 ; The synth player
 ;
-; Built with SYNTH_PLAYER defined (a26_samplay.cfg) this is samsynth, the player for resynthesis (the plan's
+; Built with SYNTH_PLAYER defined (a26_samsynth.cfg: data at $F000-$FBFF) this is samsynth, the player for resynthesis (the plan's
 ; step 7): the data is the TIA's own tone registers, not levels. Every `units` pairs of lines (2 or more) it
 ; reads an update of 4 bytes:
 ;
@@ -88,17 +88,28 @@
 ;            nothing, except the end, whose AUDV writes come on cycle 33 or 40, both between clocks 81 and
 ;            149. Its lines don't write AUDV from X.
 ;
+;   8  KF    finer pitch (TIunA's, the plan's section 4C): the AUDF byte's top 3 bits are a fraction, in
+;            eighths, and the channel plays a mean period of AUDF + 1 + fraction/8 divider ticks. Each
+;            channel is serviced every second line: channel 0 at the A line's start, channel 1 at the B
+;            line's, AUDF written on cycle 5 every time. A service holds a value N for N + 1 services, which
+;            is 4 (N + 1) ticks, 4 whole periods, so every write lands at the same point of a period; when
+;            a hold ends, the fraction is added to an 8-bit accumulator and the next hold is N, or N + 1 on
+;            a carry. The service takes 30 cycles either way, so every line keeps its writes on fixed cycles.
+;            An update is read over the B lines of 6 pairs, a step a line (see KF_S0), so it comes every 8
+;            pairs or more; a new AUDF takes over when the hold playing ends.
+;
 ; The header's count is the number of updates. At the end AUDV0 = AUDV1 = 0, and AUDC and AUDF go back to
 ; 0, so in the gap before the next start the channels' counters settle to the same state every time.
 ;
-; Built with ca65/ld65 (a26_samplay.cfg, or a26_samcodec.cfg for the codec player).
+; Built with ca65/ld65 (a26_samplay.cfg, a26_samcodec.cfg for the codec player, a26_samsynth.cfg for the synth
+; player).
 
         .include "atari2600.inc"
 
 ; ----------------------------------
 ; constants
 
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 LEAD_UNITS = 60
 MARKER_UNITS = 4
 GAP_UNITS = 60
@@ -112,7 +123,7 @@ DATA_END_HI = $FC               ; the table's page: data is $F000-$FBFF, 3,072 b
 TABLE_HI = $FC
 KERNEL_FIRST = 5                ; the header's number for the first of this player's kernels
 .elseif .defined(SYNTH_PLAYER)
-DATA_END_HI = $FD               ; data is $F000-$FCFF, 3,328 bytes a bank: 832 updates
+DATA_END_HI = $FC               ; data is $F000-$FBFF, 3,072 bytes a bank: 768 updates (a26_samsynth.cfg)
 TABLE_HI = 0
 KERNEL_FIRST = 7
 .else
@@ -145,7 +156,17 @@ bits:           .res 1          ; codecs: the byte being decoded, its next code 
 left:           .res 1          ; codecs: codes left in it
 cnt_lo:         .res 1          ; synth: updates left
 cnt_hi:         .res 1
-units1:         .res 1          ; synth: the header's units - 1
+units1:         .res 1          ; synth: pairs to wait after an update's steps: the header's units - 1 (KS),
+                                ; units - 6 (KF)
+units2:         .res 1          ; KF: the same after a bank change, which takes a step more
+; KF: per channel (0, 1): the AUDF its next service writes, services left in the hold, the accumulator, and
+; the update's AUDF and fraction (the fraction << 5, as in the data)
+kf_f:           .res 2
+kf_cnt:         .res 2
+kf_acc:         .res 2
+kf_n:           .res 2
+kf_fr:          .res 2
+bstep:          .res 2          ; KF: the B line's step
 per_byte:       .res 1          ; codecs: codes a byte, the kernel's
 
 ; ----------------------------------
@@ -158,7 +179,8 @@ Header:
 HdrDataStart:   .byte DATA_START_HI
 HdrDataEnd:     .byte DATA_END_HI
 HdrHotspot:     .byte 0         ; [page] the first hotspot's low byte: $F6 (F6), $F8 (F8), 0 (4K)
-HdrKernel:      .byte KERNEL_FIRST ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN, 4 K2N; codec player: 5 KC2, 6 KC1
+HdrKernel:      .byte KERNEL_FIRST ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN, 4 K2N; codec player: 5 KC2, 6 KC1;
+                                ; synth player: 7 KS, 8 KF
 HdrUnits:       .byte 1         ; [page] KNB, KNN: pairs of lines a write
 HdrFrameUnits:  .byte 131       ; [page] pairs of lines a frame: 131 (262 lines) or 156 (312)
 HdrEndBank:     .byte 0         ; [page] the end's bank, as its hotspot's low byte (the first's + the bank)
@@ -288,8 +310,14 @@ Reset:
 .elseif .defined(SYNTH_PLAYER)
         lda HdrUnits
         sec
-        sbc #1
+        sbc UnitsOff-KERNEL_FIRST,x
         sta units1
+        sbc #1
+        sta units2
+        lda #<KF_Idle           ; KF's state is 0 (RAM was cleared), and KF_End3 leaves it so
+        sta bstep
+        lda #>KF_Idle
+        sta bstep+1
 .else
         lda FetchLo,x
         sta fetch_vec
@@ -306,19 +334,6 @@ Reset:
         stx v1
         jmp HoldA
 
-.ifdef CODEC_PLAYER
-KernelLo: .byte <KC2_Start, <KC1_Start
-KernelHi: .byte >KC2_Start, >KC1_Start
-PerByte:  .byte 4, 8            ; codes a byte
-.elseif .defined(SYNTH_PLAYER)
-KernelLo: .byte <KS_A
-KernelHi: .byte >KS_A
-.else
-KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A, <K2N_A
-KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A, >K2N_A
-FetchLo:  .byte <KN_A, <KN_A, <KNB_B, <KNN_BLow, <KN_A
-FetchHi:  .byte >KN_A, >KN_A, >KNB_B, >KNN_BLow, >KN_A
-.endif
 
 ; ----------------------------------
 ; holds: X and v1 for hold_left pairs of lines (0 = 256), then next_vec, on a B line
@@ -422,6 +437,22 @@ EndOnB:
         stx hi
         jmp HoldA
 
+; the kernels' first lines, by the header's kernel number (after the sequence, which must share a page)
+.ifdef CODEC_PLAYER
+KernelLo: .byte <KC2_Start, <KC1_Start
+KernelHi: .byte >KC2_Start, >KC1_Start
+PerByte:  .byte 4, 8            ; codes a byte
+.elseif .defined(SYNTH_PLAYER)
+KernelLo: .byte <KS_A, <KF_A
+KernelHi: .byte >KS_A, >KF_A
+UnitsOff: .byte 1, 6            ; pairs of an update that aren't waits
+.else
+KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A, <K2N_A
+KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A, >K2N_A
+FetchLo:  .byte <KN_A, <KN_A, <KNB_B, <KNN_BLow, <KN_A
+FetchHi:  .byte >KN_A, >KN_A, >KNB_B, >KNN_BLow, >KN_A
+.endif
+
 .if .defined(SYNTH_PLAYER)
 
 ; ----------------------------------
@@ -490,6 +521,194 @@ KS_B1:
 :       lda units1              ; 63
         sta wait                ; 66
         jmp KS_A                ; 69
+
+; ----------------------------------
+; KF: finer pitch (see "The synth player"). The A line writes channel 0's AUDF and services it, and counts
+; the frame; the B line does the same for channel 1, then its step, through bstep: KF_Idle counts the pairs to
+; the next update, whose steps take the B lines of 6 pairs (7 at a bank change):
+;
+;   S0  the count of updates, and the end     S3  AUDC1 (cycle 50), AUDV1 (61)
+;   S1  AUDC0 (cycle 50), AUDV0 (61)          S4  channel 1's AUDF and fraction
+;   S2  channel 0's AUDF and fraction         S5  the next page (S5b the next bank), and the wait
+;
+; The steps start on cycle 43 and must leave KF_A's sta WSYNC starting by 73. cnt counts the updates left:
+; S0 ends the sample when it would go below 0.
+
+; a channel's service: 32 cycles either way. It writes nothing: the next line of the channel writes kf_f.
+.macro KF_SERVICE ch
+        .local hold, done, next
+        dec kf_cnt+ch           ;  5
+        bpl hold                ;  7 (8)
+next:   lda kf_acc+ch           ; 10   the hold is over: the next is N, or N + 1 on the fraction's carry
+        clc                     ; 12
+        adc kf_fr+ch            ; 15
+        sta kf_acc+ch           ; 18
+        lda kf_n+ch             ; 21
+        adc #0                  ; 23
+        sta kf_f+ch             ; 26
+        sta kf_cnt+ch           ; 29   N + 1 services: 4 (N + 1) ticks, 4 periods
+        jmp done                ; 32
+hold:   jsr Wait12              ; 20
+        jsr Wait12              ; 32
+done:
+        .assert >hold = >next, error, "KF_SERVICE's branch must not cross a page"
+.endmacro
+
+Wait12: rts
+        .res 3, $EA             ; so that neither service's branch crosses a page, and the steps share one (the
+                                ; asserts say when this needs changing)
+KF_A:
+        sta WSYNC
+        lda kf_f                ;  3
+        sta AUDF0               ;  6   write on cycle 5
+        KF_SERVICE 0            ; 38
+        FRAME                   ; 58 (51)
+KF_B:
+        sta WSYNC
+        lda kf_f+1              ;  3
+        sta AUDF1               ;  6   write on cycle 5
+        KF_SERVICE 1            ; 38
+        jmp (bstep)             ; 43
+
+KF_Idle:                        ; 43
+        dec wait                ; 48
+        bne :+                  ; 50 (51)
+        lda #<KF_S0             ; 52
+        sta bstep               ; 55
+:       jmp KF_A                ; 58 (54)
+
+KF_S0:                          ; 43
+        lda cnt_lo              ; 46
+        bne :+                  ; 48 (49)
+        dec cnt_hi              ; 53
+        bmi KF_End1             ; 55 (56)
+:       dec cnt_lo              ; 60 (54)
+        lda #<KF_S1             ; 62
+        sta bstep               ; 65
+        jmp KF_A                ; 68
+; the end, from S0's cycle 56: silence at once (the rest of the end is KF_End2-4, below)
+KF_End1:                        ; 56
+        lda #0                  ; 58
+        sta AUDV0               ; 61   write on cycle 60
+        sta AUDV1               ; 64   write on cycle 63
+        lda #<KF_End2           ; 66
+        sta bstep               ; 69
+        jmp KF_A                ; 72
+
+KF_S1:                          ; 43
+        lda (ptr),y             ; 48
+        sta AUDC0               ; 51   write on cycle 50
+        lsr                     ; 53
+        lsr                     ; 55
+        lsr                     ; 57
+        lsr                     ; 59
+        sta AUDV0               ; 62   write on cycle 61
+        iny                     ; 64
+        lda #<KF_S2             ; 66
+        sta bstep               ; 69
+        jmp KF_A                ; 72
+
+KF_S2:                          ; 43
+        lda (ptr),y             ; 48
+        tax                     ; 50
+        and #$1F                ; 52
+        sta kf_n                ; 55
+        txa                     ; 57
+        and #$E0                ; 59
+        sta kf_fr               ; 62
+        iny                     ; 64
+        lda #<KF_S3             ; 66
+        sta bstep               ; 69
+        jmp KF_A                ; 72
+
+KF_S3:                          ; 43
+        lda (ptr),y             ; 48
+        sta AUDC1               ; 51   write on cycle 50
+        lsr                     ; 53
+        lsr                     ; 55
+        lsr                     ; 57
+        lsr                     ; 59
+        sta AUDV1               ; 62   write on cycle 61
+        iny                     ; 64
+        lda #<KF_S4             ; 66
+        sta bstep               ; 69
+        jmp KF_A                ; 72
+
+KF_S4:                          ; 43
+        lda (ptr),y             ; 48
+        tax                     ; 50
+        and #$1F                ; 52
+        sta kf_n+1              ; 55
+        txa                     ; 57
+        and #$E0                ; 59
+        sta kf_fr+1             ; 62
+        iny                     ; 64   updates are 4 bytes, so a page changes only after this one
+        lda #<KF_S5             ; 66
+        sta bstep               ; 69
+        jmp KF_A                ; 72
+
+KF_S5:                          ; 43
+        cpy #0                  ; 45
+        bne KF_Wait             ; 47 (48)
+        inc ptr+1               ; 52
+        lda ptr+1               ; 55
+        cmp #DATA_END_HI        ; 57
+        beq :+                  ; 59 (60)
+KF_Wait:                        ; 59 (48)
+        lda units1              ; 62
+        sta wait                ; 65
+        lda #<KF_Idle           ; 67
+        sta bstep               ; 70
+        jmp KF_A                ; 73
+:       lda #<KF_S5b            ; 62
+        sta bstep               ; 65
+        jmp KF_A                ; 68
+
+KF_S5b:                         ; 43   Y = 0
+        inc hot                 ; 48   the next bank's hotspot
+        lda (hot),y             ; 53   the switch: the next instruction comes from the next bank
+        lda #DATA_START_HI      ; 55
+        sta ptr+1               ; 58
+        lda units2              ; 61   this step took a pair more
+        sta wait                ; 64
+        lda #<KF_Idle           ; 66
+        sta bstep               ; 69
+        jmp KF_A                ; 72
+
+; the rest of the end, over the B lines of 3 more pairs: KF's state back to 0 and the registers to 0, so the
+; next start finds them as the first did
+KF_End2:                        ; 43
+        lda #0                  ; 45
+        sta kf_n                ; 48
+        sta kf_n+1              ; 51
+        sta kf_fr               ; 54
+        sta kf_fr+1             ; 57
+        lda #<KF_End3           ; 59
+        sta bstep               ; 62
+        jmp KF_A                ; 65
+KF_End3:                        ; 43   the next services hold 0: kf_f and kf_cnt become 0, kf_acc stays 0
+        lda #0                  ; 45
+        sta kf_cnt              ; 48
+        sta kf_cnt+1            ; 51
+        sta kf_acc              ; 54
+        sta kf_acc+1            ; 57
+        lda #<KF_End4           ; 59
+        sta bstep               ; 62
+        jmp KF_A                ; 65
+KF_End4:                        ; 43   channel 0's service has run once more, and channel 1's on this line
+        lda #0                  ; 45
+        sta AUDC0               ; 48
+        sta AUDC1               ; 51
+        sta AUDF0               ; 54
+        sta AUDF1               ; 57
+        tax                     ; 59   the holds play X and v1: silence
+        sta v1                  ; 62
+        lda #<KF_Idle           ; 64
+        sta bstep               ; 67
+        jmp HoldA               ; 70   the hold PlayStart set, then AfterStart
+KF_Last:
+
+        .assert >KF_Idle = >KF_Last, error, "KF's steps must share a page (bstep's high byte is set once)"
 
 .elseif .not .defined(CODEC_PLAYER)
 
