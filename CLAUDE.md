@@ -155,8 +155,9 @@ property checks, then synthetic sources converted with several settings against 
 and a hash of the bytes). It takes `--only GLOB` and `--update`. Bump `TiaSample.VERSION` whenever the same source and
 settings give other bytes: kept conversions record it, and the page marks those made by another version. Then it
 builds conversions into the player ROMs (`src/a26_demos/samplay.s`, and the same source built as the codec player,
-`samcodec`) and runs them in Stellerator headless: every kernel, codec and cart must play exactly what `TiaSample.render`
-predicts. Its stress runs set the frame to 1-3 pairs of lines, so the player's slow paths meet on one line. The worst
+`samcodec`, and the synth player, `samsynth`) and runs them in Stellerator headless: every kernel, codec and cart must
+play exactly what `TiaSample.render` predicts; for the synth player that is `TiaSample.ToneChannel`, a port of
+6502.ts's tone generator, on random registers in every AUDC mode. Its stress runs set the frame to 1-3 pairs of lines, so the player's slow paths meet on one line. The worst
 lines end at cycle 73, the most allowed (K2N), 71 (K1B) and 71 (KC2's decoding line; KC1's is 66), so a change that adds a cycle to
 K2N, or 3 to the others, fails the tests.
 ## Architecture
@@ -203,8 +204,10 @@ K2N, or 3 to the others, fails the tests.
   and, for one channel, two writes a line (K2N, whose worst line has no cycle to spare), every line timed
   to the cycle; built with `CODEC_PLAYER` defined it is `samcodec`, the player for the compressed codecs,
   linked by `a26_samcodec.cfg`: data at `$F000-$FBFF`, the codec's 256-byte state table at `$FC00`, and a
-  generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
-  it from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
+  generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; built with
+  `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), which writes AUDC, AUDF and
+  AUDV of both channels from 4-byte updates every few pairs of lines, at fixed cycles; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
+  them from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
   channels (`MAX_CHANNELS=5`): a TNROM cart (MMC3, `mmc3.cfg`: 128 KB PRG,
@@ -279,13 +282,15 @@ emulated editor buffer, sends Esc U, and asks whether to add it to the macro tan
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
 The sample editor section of `tools.html` (`site/js/sample-editor.js`, `site/css/sample-editor.css`;
-`plans/tia_sample_editor_plan.md`) loads audio (file, URL or drop; WAV is parsed by `tia-sample.js` at its own rate,
+`plans/tia_sample_editor_plan.md`; resynthesis in `site/js/tia-resynth.js`, section 12) loads audio (file, URL or drop; WAV is parsed by `tia-sample.js` at its own rate,
 anything else decoded by the browser at 48 kHz), applies a non-destructive edit list, and converts it with
 `site/js/tia-sample.js`, the dependency-free converter for the browser and node. It draws the edited source (A), the
 conversion as Stellerator would play it (B, level matched) and their difference on one canvas, and plays A or B.
 Workspaces live in IndexedDB `tiamat-samples` (`workspaces`, `blobs`: `<id>/original` and `<id>/pcm`, `conversions`:
 the kept ones with their bytes), the last one open in localStorage `tiamat-samples-last`; a workspace exports to and
-imports from a zip. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
+imports from a zip. Its Method setting picks sample or resynthesis: `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
+both channels a few hundred times a second at most, by spectra against a library rendered with the exact tone model,
+and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
 the player ROM `TiaSample.playerFor` names (`roms/samplay_NTSC.a26`, or `roms/samcodec_NTSC.a26` for a compressed codec,
 copied by `make site`), runs it in Stellerator (loaded on first use, after `TiamatGate.ready`) faster than real time

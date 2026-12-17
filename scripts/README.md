@@ -95,7 +95,8 @@ regenerated golden's metrics explain the change, and bump `TiaSample.VERSION` wh
 
 Last, the round trip. It builds conversions into the player ROMs (`--player`, default
 `build/a26_demos/samplay_NTSC.a26`, and for the compressed codecs `--codec-player`, default
-`build/a26_demos/samcodec_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
+`build/a26_demos/samcodec_NTSC.a26`, and for resynthesis `--synth-player`, default
+`build/a26_demos/samsynth_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
 codec, cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly
 what `render()` predicts. That covers two writes a line (K2N), 2-bit ADPCM (KC2) and 1-bit delta (KC1) as
 well. Before that, the codec checks include each encoder against every path of a short target.
@@ -105,7 +106,13 @@ paths on one line. A line that runs past its 76 cycles shifts everything after i
 They fail when a single cycle is added to K2N's worst line, which ends at cycle 73, the most allowed, or 3
 to KC2's decoding line.
 
-Without a ROM built, its round trips are skipped with a warning; `make test-tia-sample` builds both.
+The resynthesis checks (`site/js/tia-resynth.js`) find a square wave's own setting and white noise's mode,
+and make fewer tone changes when they cost more; two goldens keep its output. The page's worker,
+`site/js/tia-resynth-worker.js`, runs in a `vm` context and must give the same bytes, with progress first. The synth player plays random
+register updates in every AUDC mode, and a resynthesized tune, which checks `ToneChannel`, the model
+of the tone generator, against Stellerator's.
+
+Without a ROM built, its round trips are skipped with a warning; `make test-tia-sample` builds all three.
 
     make test-tia-sample
     node scripts/run_tia_sample_tests.mjs --only 'golden: sine*' --update

@@ -2,7 +2,8 @@
 // Tests for the TIA sample converter (site/js/tia-sample.js).
 //
 //   node scripts/run_tia_sample_tests.mjs [--player build/a26_demos/samplay_NTSC.a26]
-//       [--codec-player build/a26_demos/samcodec_NTSC.a26] [--only GLOB] [--update]
+//       [--codec-player build/a26_demos/samcodec_NTSC.a26] [--synth-player build/a26_demos/samsynth_NTSC.a26]
+//       [--only GLOB] [--update]
 //
 // 1. Properties: WAV reading and writing, the resampler's passband, stopband and DC, packing, the
 //    level tables (against the calibration model, site/js/tia-calibrate.js), quantization, the
@@ -13,7 +14,7 @@
 //    check that the change in the metrics explains itself, and bump TiaSample.VERSION when the
 //    bytes change.
 // 3. The round trip: conversions built into the player ROMs (src/a26_demos/samplay.s, --player, and the
-//    same source built as the codec player, --codec-player) and run in
+//    same source built as the codec player, --codec-player, and the synth player, --synth-player) and run in
 //    Stellerator's worker headless (stellerator_node.mjs): every kernel and cart must play exactly what
 //    render() predicts. The stress runs use frames of 1 to 3 pairs of lines (with 1, every A line takes
 //    the frame's slow path), so it meets every other slow path of the player (page and bank changes, a
@@ -33,17 +34,20 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = require(path.join(ROOT, 'site/js/tia-sample.js'));
 const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
+const R = require(path.join(ROOT, 'site/js/tia-resynth.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
 const args = {
     only: null, update: false,
     player: path.join(ROOT, 'build/a26_demos/samplay_NTSC.a26'),
-    codecPlayer: path.join(ROOT, 'build/a26_demos/samcodec_NTSC.a26')
+    codecPlayer: path.join(ROOT, 'build/a26_demos/samcodec_NTSC.a26'),
+    synthPlayer: path.join(ROOT, 'build/a26_demos/samsynth_NTSC.a26')
 };
 for (let i = 2; i < process.argv.length; i++) {
     if (process.argv[i] === '--only') args.only = process.argv[++i];
     else if (process.argv[i] === '--player') args.player = process.argv[++i];
     else if (process.argv[i] === '--codec-player') args.codecPlayer = process.argv[++i];
+    else if (process.argv[i] === '--synth-player') args.synthPlayer = process.argv[++i];
     else if (process.argv[i] === '--update') args.update = true;
     else { console.error('unknown argument ' + process.argv[i]); process.exit(2); }
 }
@@ -508,6 +512,162 @@ if (codecPlayer) {
         (pcmInfo.table === -1 && player[pcmInfo.fields.start] === 0));
 }
 
+// ------------------------------------------------------------------ the tone model and the synth data
+
+// random register updates: every AUDC mode, AUDF and AUDV
+function randomUpdates(n, seed) {
+    const b = new Uint8Array(4 * n);
+    let x = seed >>> 0;
+    const next = (m) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return (x >>> 8) % m; };
+    for (let i = 0; i < b.length; i += 2) { b[i] = next(16) | next(16) << 4; b[i + 1] = next(32); }
+    return b;
+}
+
+{
+    // a pure tone: AUDC 4 halves the divider's rate, so the output's period is 2 (AUDF + 1) ticks
+    const period = (audc, audf) => {
+        const ch = new S.ToneChannel();
+        ch.audc = audc; ch.audf = audf; ch.audv = 15;
+        const out = [];
+        for (let i = 0; i < 4000; i++) { ch.phase0(); out.push(ch.phase1()); }
+        const tail = out.slice(1000);
+        for (let p = 1; p < 1500; p++) if (tail.slice(0, 2000).every((v, i) => v === tail[i + p])) return p;
+        return -1;
+    };
+    check('tone: periods of the pure, div 6, div 31 and 4-bit modes', period(4, 0) === 2 && period(4, 9) === 20 &&
+        period(12, 2) === 18 && period(6, 0) === 31 && period(1, 0) === 15 && period(8, 0) === 511,
+        [period(4, 0), period(4, 9), period(12, 2), period(6, 0), period(1, 0), period(8, 0)].join(','));
+    const conv = S.synthConversion(randomUpdates(10, 1), { units: 3 });
+    const r = S.render(conv);
+    check('synth: render length and the silence at the end', r.data.length === 10 * 6 * 2 && r.rate === 31440 &&
+        r.data[r.data.length - 1] === 0 && conv.count === 10 && near(conv.rate, 15720 / 6, 1e-9));
+    let threw = '';
+    try { S.synthConversion(new Uint8Array(4), { units: 1 }); } catch (e) { threw = e.message; }
+    check('synth: refuses an update every pair', /every 2 to 255 pairs/.test(threw), threw);
+    check('synth: the synth player', S.playerFor({ synth: true, units: 4 }) === 'samsynth');
+}
+
+// ------------------------------------------------------------------ resynthesis
+
+// a square wave, a tune of squares, and noise, at the TIA's own output rate
+function square(rate, seconds, freqAt, amp) {
+    const d = new Float32Array(Math.round(rate * seconds));
+    let phase = 0;
+    for (let i = 0; i < d.length; i++) {
+        phase += freqAt(i / rate) / rate;
+        d[i] = (phase % 1 < 0.5 ? 1 : -1) * amp;
+    }
+    return { rate, data: d };
+}
+const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4) % 4], 0.6);
+
+{
+    const lib = R.library({});
+    check('resynth: the library has every distinct sounding setting, and not AUDC 0', lib.entries.length > 300 && lib.entries.length < 512 &&
+        lib.entries.every((e) => e.audc !== 0), lib.entries.length + ' settings');
+    // a 218 Hz square is AUDC 12 at AUDF 23 (5240 / 24 Hz): the analysis finds it, on one channel or the other
+    const sq = square(31440, 1, () => 5240 / 24, 0.5);
+    const conv = R.resynthesize(sq, { units: 131 });
+    let found = 0;
+    for (let k = 1; k < conv.count - 1; k++) {
+        for (const ch of [0, 1]) {
+            const cv = conv.bytes[4 * k + 2 * ch], f = conv.bytes[4 * k + 2 * ch + 1];
+            if ((cv & 15) === 12 && f === 23 && cv >> 4 >= 12) { found++; break; }
+        }
+    }
+    check('resynth: a square finds its own setting', found >= conv.count - 4 && conv.metrics.lsd < 3,
+        found + ' of ' + conv.count + ' updates, distance ' + conv.metrics.lsd.toFixed(2) + ' dB');
+    const nz = R.resynthesize(noise(31440, 1, 0.5), { units: 131, channels: 1 });
+    const noiseModes = Array.from({ length: nz.count }, (_, k) => nz.bytes[4 * k] & 15);
+    check('resynth: white noise picks the noise modes, one channel', noiseModes.slice(1, -1).every((c) => c === 8) &&
+        Array.from({ length: nz.count }, (_, k) => nz.bytes[4 * k + 2] >> 4).every((v) => v === 0), noiseModes.join(','));
+    const t = tune();
+    const free = R.resynthesize(t, { units: 32, change: 0 }), held = R.resynthesize(t, { units: 32, change: 3 });
+    const changes = (c) => {
+        let n = 0;
+        for (let k = 1; k < c.count; k++) {
+            for (const ch of [0, 1]) {
+                const a = 4 * (k - 1) + 2 * ch, b = 4 * k + 2 * ch;
+                if (c.bytes[b] >> 4 && ((c.bytes[a] ^ c.bytes[b]) & 15 || c.bytes[a + 1] !== c.bytes[b + 1])) n++;
+            }
+        }
+        return n;
+    };
+    check('resynth: a cost on tone changes makes fewer', changes(held) < changes(free), changes(free) + ' -> ' + changes(held));
+    check('resynth: the preview is centered and at the source\'s scale', Math.abs(S.preview(conv).data.reduce((a, x) => a + x, 0) /
+        S.preview(conv).data.length) < 0.02 && conv.map.scale > 0);
+    // updates faster than the library's window still get a frame each (the window is shared, not its hop)
+    const fast = R.resynthesize(sq, { units: 8 }), slow = R.resynthesize(sq, { units: 32 });
+    check('resynth: an update every 8 pairs makes 4 times the updates of 32', fast.count === 4 * slow.count ||
+        Math.abs(fast.count - 4 * slow.count) <= 3, fast.count + ' and ' + slow.count);
+    const marks = [];
+    R.resynthesize(sq, { units: 131 }, (f) => marks.push(f));
+    check('resynth: progress goes from 0 to 1, never back', marks[0] === 0 && marks[marks.length - 1] === 1 &&
+        marks.every((f, i) => !i || f >= marks[i - 1]), marks.length + ' calls');
+    await workerCheck(sq);
+}
+
+// The page's worker, tia-resynth-worker.js, in a vm context with importScripts and postMessage: the same bytes as
+// resynthesize here, with progress before them, and an error message for bad params
+async function workerCheck(source) {
+    const vm = await import('node:vm');
+    const posted = [];
+    const ctx = { console };
+    ctx.self = ctx;
+    ctx.postMessage = (m) => posted.push(m);
+    ctx.importScripts = (...files) => files.forEach((f) =>
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'site/js', f), 'utf8'), ctx, { filename: f }));
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'site/js/tia-resynth-worker.js'), 'utf8'), ctx, { filename: 'tia-resynth-worker.js' });
+    const params = { units: 32, channels: 2 };
+    ctx.onmessage({ data: { id: 7, source, params } });
+    const done = posted[posted.length - 1], direct = R.resynthesize(source, params);
+    check('resynth worker: progress, then the same bytes as here', posted.length > 2 && posted[0].progress === 0 &&
+        done.id === 7 && done.conv && Buffer.from(done.conv.bytes).equals(Buffer.from(direct.bytes)) &&
+        done.conv.metrics.lsd === direct.metrics.lsd, posted.length + ' messages');
+    posted.length = 0;
+    ctx.onmessage({ data: { id: 8, source, params: { units: 1 } } });
+    const last = posted[posted.length - 1];
+    check('resynth worker: an error comes back as its last message', last.id === 8 && /pairs of lines/.test(last.error) && !last.conv,
+        JSON.stringify(last));
+}
+
+const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;
+if (!synthPlayer) console.log('WARN ' + path.relative(ROOT, args.synthPlayer) + ' is missing (make build-a26-demos): skipping the synth player tests');
+
+if (synthPlayer) {
+    const info = S.parsePlayer(synthPlayer);
+    check('synth player: header', info.name === 'samsynth' && info.perBank === 3328 && info.table === -1, JSON.stringify(info));
+    const conv = S.synthConversion(randomUpdates(900, 2), { units: 4 });
+    const b = S.buildRom(conv, synthPlayer);
+    check('synth player: build F8 with the count', b.cart === 'F8' && b.kernel === 'KS' && b.rom[info.fields.kernel] === 7 &&
+        b.rom[info.fields.countLo] === (900 & 255) && b.rom[4096 + info.fields.countHi] === 900 >> 8 && b.rom[4096] === conv.bytes[3328]);
+    let threw = '';
+    try { S.buildRom(conv, player || codecPlayer); } catch (e) { threw = e.message; }
+    check('synth player: the other players refuse a synth conversion', /plays in the samsynth player/.test(threw), threw);
+}
+
+async function synthTrip(name, conv, options) {
+    if (!synthPlayer || !selected('stellerator: ' + name)) return;
+    const built = S.buildRom(conv, synthPlayer, options);
+    const cap = await captureAudio({ rom: built.rom, samples: S.captureLength(conv, built), cartridgeType: built.cartridgeType,
+        tvMode: conv.params.tv, cpu: (options && options.cpu) || 'cycle' });
+    const r = S.analyzeCapture(cap.samples, conv, built);
+    check('stellerator: ' + name, r.ok, built.cart + ' ' + built.kernel + '\n     ' + r.report.join('\n     '));
+}
+
+if (synthPlayer) {
+    await synthTrip('KS, once a frame, 4K', S.synthConversion(randomUpdates(60, 3), { units: 131 }));
+    await synthTrip('KS, every 2 pairs, F6 across all banks', S.synthConversion(randomUpdates(3300, 4), { units: 2 }));
+    await synthTrip('KS, PAL', S.synthConversion(randomUpdates(300, 5), { units: 7, tv: 'pal' }));
+    await synthTrip('KS, instruction CPU', S.synthConversion(randomUpdates(300, 6), { units: 3 }), { cpu: 'instruction' });
+    await synthTrip('KS, a resynthesized tune', R.resynthesize(tune(), { units: 32 }));
+    for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 64]]) {
+        await synthTrip('stress synth, ' + fu + '-pair frames, +' + extra,
+            S.synthConversion(randomUpdates(832 + 64 + extra, 7 + fu), { units: 2 }), { cart: 'F6', frameUnits: fu });
+    }
+}
+
 async function roundTrip(name, source, params, options) {
     const template = S.playerFor(params) === 'samcodec' ? codecPlayer : player;
     if (!template || !selected('stellerator: ' + name)) return;
@@ -571,10 +731,11 @@ if (codecPlayer) {
 }
 
 for (const [label, template, params] of [['loop', player, { lines: 2 }], ['loop, ADPCM', codecPlayer, { lines: 2, codec: 'adpcm2' }],
-    ['loop, delta', codecPlayer, { lines: 2, codec: 'delta1' }]]) {
+    ['loop, delta', codecPlayer, { lines: 2, codec: 'delta1' }],
+    ['loop, synth', synthPlayer, null]]) {
     // looping: the sample comes round again, after its silence
     if (!template) continue;
-    const looped = S.convert(sine(22050, 0.1, 440, 0.8), params);
+    const looped = params ? S.convert(sine(22050, 0.1, 440, 0.8), params) : S.synthConversion(randomUpdates(20, 9), { units: 10 });
     const lb = S.buildRom(looped, template, { loop: true });
     if (selected('stellerator: ' + label)) {
         const once = S.render(looped).data;
@@ -616,6 +777,11 @@ const CASES = [
     }
 ];
 
+const SYNTH_CASES = [
+    { name: 'resynth_tune_frame', source: tune, params: { units: 131 } },
+    { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } }
+];
+
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
 
 function summarize(conv) {
@@ -636,10 +802,26 @@ function summarize(conv) {
     };
 }
 
-for (const c of CASES) {
+function summarizeSynth(conv) {
+    const m = conv.metrics;
+    return {
+        version: S.VERSION,
+        params: conv.params,
+        updates: conv.count,
+        rate: round(conv.rate),
+        bytes: m.bytes,
+        seconds: round(m.seconds),
+        distance: round(m.lsd),
+        sha256: crypto.createHash('sha256').update(conv.bytes).digest('hex'),
+        head: Buffer.from(conv.bytes.subarray(0, 24)).toString('hex')
+    };
+}
+
+for (const c of CASES.concat(SYNTH_CASES)) {
     const name = 'golden: ' + c.name;
     if (!selected(name) && !selected(c.name)) continue;
-    const got = summarize(S.convert(c.source(), c.params));
+    const synth = SYNTH_CASES.indexOf(c) >= 0;
+    const got = synth ? summarizeSynth(R.resynthesize(c.source(), c.params)) : summarize(S.convert(c.source(), c.params));
     const file = path.join(GOLDEN_DIR, c.name + '.json');
     const text = JSON.stringify(got, null, 2) + '\n';
     const want = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;

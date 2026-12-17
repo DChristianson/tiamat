@@ -345,9 +345,15 @@
                 <section class="se-panel" aria-labelledby="se-conv-h">
                     <h3 id="se-conv-h">CONVERSION <span class="count" id="se-conv-version"></span></h3>
                     <div class="se-params" id="se-params">
-                        <label title="How the levels are stored. 4-bit PCM stores each one. 2-bit ADPCM stores a move from the level before in half the bits, so at the same bytes a second it plays twice the rate: better for highs, worse for loud low tones and sudden jumps. 1-bit delta stores only up or down, in a quarter of the bits: twice ADPCM's length again, rough on anything loud and fast.">Codec <select class="select" data-param="codec"></select></label>
-                        <label>Rate <select class="select" data-param="lines"></select></label>
-                        <label>Channels
+                        <label title="Sample: the levels themselves, written to the volume registers many times a line or every few lines. Resynthesis: the TIA's own tones (AUDC, AUDF, AUDV) for both channels, chosen to match the source's spectrum a few hundred times a second at most: far less data, but only what pulse waves and noise can sound like.">Method
+                            <select class="select" data-param="method">
+                                <option value="sample">Sample (PCM and codecs)</option>
+                                <option value="synth">Resynthesis (the TIA's tones)</option>
+                            </select>
+                        </label>
+                        <label class="se-sample" title="How the levels are stored. 4-bit PCM stores each one. 2-bit ADPCM stores a move from the level before in half the bits, so at the same bytes a second it plays twice the rate: better for highs, worse for loud low tones and sudden jumps. 1-bit delta stores only up or down, in a quarter of the bits: twice ADPCM's length again, rough on anything loud and fast.">Codec <select class="select" data-param="codec"></select></label>
+                        <label class="se-sample">Rate <select class="select" data-param="lines"></select></label>
+                        <label class="se-sample">Channels
                             <select class="select" data-param="channels">
                                 <option value="1">One: 16 levels</option>
                                 <option value="2">Two: 31 levels</option>
@@ -356,41 +362,56 @@
                         <label>TV
                             <select class="select" data-param="tv"><option value="ntsc">NTSC</option><option value="pal">PAL</option></select>
                         </label>
-                        <label>Clock
+                        <label class="se-synth" hidden>Updates <select class="select" data-param="units"></select></label>
+                        <label class="se-synth" hidden>Channels
+                            <select class="select" data-param="synthChannels">
+                                <option value="2">Two</option>
+                                <option value="1">One</option>
+                            </select>
+                        </label>
+                        <label class="se-synth" hidden title="What changing a channel's tone (AUDC or AUDF) costs against a closer match. A change can glitch the divider and sounds like a click; volume changes are free.">Tone changes
+                            <select class="select" data-param="change">
+                                <option value="0">Free: the closest match every update</option>
+                                <option value="0.5">Cheap</option>
+                                <option value="1">Normal</option>
+                                <option value="3">Costly: hold tones longer</option>
+                            </select>
+                        </label>
+                        <label class="se-sample">Clock
                             <select class="select" data-param="clock">
                                 <option value="stellerator">Stellerator (to check here)</option>
                                 <option value="hardware">Console (to export)</option>
                             </select>
                         </label>
-                        <label>Levels
+                        <label class="se-sample">Levels
                             <select class="select" data-param="table">
                                 <option value="mix">2v/(30+v): Stella, Stellerator</option>
                                 <option value="linear">Linear: js7800</option>
                             </select>
                         </label>
-                        <label>Packing
+                        <label class="se-sample">Packing
                             <select class="select" data-param="packing">
                                 <option value="nibble">Two samples a byte</option>
                                 <option value="byte">One sample a byte</option>
                             </select>
                         </label>
-                        <label>Error feedback
+                        <label class="se-sample">Error feedback
                             <select class="select" data-param="dither">
                                 <option value="none">None: round</option>
                                 <option value="diffuse">1st order (1 line or faster)</option>
                                 <option value="shape2">2nd order (two a line)</option>
                             </select>
                         </label>
-                        <label>Gain
+                        <label class="se-sample">Gain
                             <select class="select" data-param="gainMode">
                                 <option value="fit">Fit the peak</option>
                                 <option value="fixed">Fixed</option>
                             </select>
                         </label>
-                        <label><span id="se-gain-label">Headroom, dB</span> <input class="se-input" data-param="gainDb" type="number" step="0.5" value="0"></label>
-                        <label>Drive (soft clip), dB <input class="se-input" data-param="drive" type="number" min="0" max="30" step="1" value="0"></label>
-                        <label class="se-check"><input type="checkbox" data-param="filter" checked> Anti-alias filter</label>
-                        <label class="se-check" title="Holding each value until the next write softens the highs: by 0.9 dB at a quarter of the write rate and 3.2 dB at the filter's cutoff. This raises them first, so what Stellerator plays comes out flat. Off by default: a console's own output stage filters the highs as well, by an amount not yet measured."><input type="checkbox" data-param="boost"> Boost highs for the hold</label>
+                        <label class="se-sample"><span id="se-gain-label">Headroom, dB</span> <input class="se-input" data-param="gainDb" type="number" step="0.5" value="0"></label>
+                        <label class="se-sample">Drive (soft clip), dB <input class="se-input" data-param="drive" type="number" min="0" max="30" step="1" value="0"></label>
+                        <label class="se-check se-sample"><input type="checkbox" data-param="filter" checked> Anti-alias filter</label>
+                        <label class="se-check se-sample" title="Holding each value until the next write softens the highs: by 0.9 dB at a quarter of the write rate and 3.2 dB at the filter's cutoff. This raises them first, so what Stellerator plays comes out flat. Off by default: a console's own output stage filters the highs as well, by an amount not yet measured."><input type="checkbox" data-param="boost"> Boost highs for the hold</label>
                     </div>
                     <dl class="se-metrics" id="se-metrics"></dl>
                     <div class="se-rom" id="se-rom"></div>
@@ -452,6 +473,7 @@
     <script src="js/tiamat-abc.js"></script>
     <script src="js/translate.js"></script>
     <script src="js/tia-sample.js"></script>
+    <script src="js/tia-resynth.js"></script>
     <script src="js/tia-capture.js"></script>
     <script src="js/sample-editor.js"></script>
 </body>

@@ -1,0 +1,25 @@
+{
+  "version": "1",
+  "params": {
+    "synth": true,
+    "tv": "ntsc",
+    "clock": "stellerator",
+    "units": 131,
+    "channels": 2,
+    "change": 1,
+    "keep": 8,
+    "shortlist": 48,
+    "range": 50,
+    "headroom": 0,
+    "lowest": 40,
+    "highest": 12000,
+    "perOctave": 6
+  },
+  "updates": 120,
+  "rate": 60,
+  "bytes": 480,
+  "seconds": 2,
+  "distance": 4.291,
+  "sha256": "60201db989f812d85db2f8e1abf69e8bf29feed5dc673f6142c308bda62beda5",
+  "head": "8f0a00000f0afc130f0afc130f0afc130f0afc130f0afc13"
+}

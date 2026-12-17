@@ -829,11 +829,154 @@
         }
     });
 
+    // ------------------------------------------------------------------ the TIA's tone generator
+    //
+    // One audio channel as 6502.ts models it (src/machine/stella/tia/PCMChannel.ts, after Stella's
+    // AudioChannel): the divider and the two counters step in phase0, at color clocks 9 and 81 of a line, and
+    // phase1, at 37 and 149, gives the output, (pulse counter bit 0) * AUDV.
+    function ToneChannel() {
+        this.audc = this.audf = this.audv = 0;
+        this.clkEnable = false;
+        this.noiseFeedback = false;
+        this.noiseBit4 = false;
+        this.pulseHold = false;
+        this.div = 0;
+        this.noise = 0;
+        this.pulse = 0;
+    }
+
+    ToneChannel.prototype.phase0 = function () {
+        var c = this.audc;
+        if (this.clkEnable) {
+            this.noiseBit4 = !!(this.noise & 1);
+            switch (c & 3) {
+                case 0: case 1: this.pulseHold = false; break;
+                case 2: this.pulseHold = (this.noise & 0x1e) !== 2; break;
+                case 3: this.pulseHold = !this.noiseBit4; break;
+            }
+            if ((c & 3) === 0) {
+                this.noiseFeedback = !!((this.pulse ^ this.noise) & 1) || !(this.noise !== 0 || this.pulse !== 0x0a) ||
+                    !(c & 0x0c);
+            } else {
+                this.noiseFeedback = !!(((this.noise & 4) ? 1 : 0) ^ (this.noise & 1)) || this.noise === 0;
+            }
+        }
+        this.clkEnable = this.div === this.audf;
+        if (this.div === this.audf || this.div === 0x1f) this.div = 0;
+        else this.div++;
+    };
+
+    ToneChannel.prototype.phase1 = function () {
+        if (this.clkEnable) {
+            var c = this.audc, p = this.pulse, feedback = false;
+            switch (c >> 2) {
+                case 0: feedback = !!(((p & 2) ? 1 : 0) ^ (p & 1)) && p !== 0x0a && !!(c & 3); break;
+                case 1: feedback = !(p & 8); break;
+                case 2: feedback = !this.noiseBit4; break;
+                case 3: feedback = !(!!(p & 2) || !(p & 0x0e)); break;
+            }
+            this.noise >>= 1;
+            if (this.noiseFeedback) this.noise |= 0x10;
+            if (!this.pulseHold) {
+                this.pulse = ~(p >> 1) & 7;
+                if (feedback) this.pulse |= 8;
+            }
+        }
+        return (this.pulse & 1) * this.audv;
+    };
+
+    // The audio ticks of a line, in color clocks, and which the 6502 cycle of a write falls between: a write
+    // on cycle c (counting from 0 after WSYNC) lands on color clock 3c + 2 or 3c + 3 (the calibration ROM
+    // places it: cycle 11 is heard at clock 37, cycle 12 is not). A write that might land on a tick is refused.
+    var TICKS = [9, 37, 81, 149];
+    function tickSlot(cycle) {
+        var lo = 3 * cycle + 2, hi = 3 * cycle + 3, slot = 0;
+        for (var i = 0; i < TICKS.length; i++) {
+            if (lo <= TICKS[i] && TICKS[i] <= hi) throw new Error('a write on cycle ' + cycle + ' may land on the tick at ' + TICKS[i]);
+            if (TICKS[i] < lo) slot = i + 1;
+        }
+        return slot;
+    }
+
+    // The two channels after a long time at AUDC = AUDF = AUDV = 0, as in the player's gap: every counter has
+    // settled (the pulse counter to 5, the noise counter to $1F)
+    function settledChannels() {
+        var ch = [new ToneChannel(), new ToneChannel()];
+        for (var i = 0; i < 64; i++) ch.forEach(function (c) { c.phase0(); c.phase1(); });
+        return ch;
+    }
+
+    // ------------------------------------------------------------------ the synth player's data
+    //
+    // A synth conversion (plan step 7) is a list of updates of the tone registers, 4 bytes each:
+    // AUDV0 << 4 | AUDC0, AUDF0, AUDV1 << 4 | AUDC1, AUDF1. The player samsynth makes one every `units` pairs
+    // of lines (2 to 255): channel 0's writes on the update's first line, channel 1's two lines later, each
+    // on the same cycles of its line; at the end, AUDV0 = AUDV1 = 0 on the update's last line.
+    var SYNTH_WRITES = { audc: 7, audv: 18, audf: 28, end: 33 };    // cycles (the end's: 33 or 40)
+
+    function synthParams(p) {
+        var out = { synth: true, tv: (p && p.tv) || 'ntsc', clock: 'stellerator', units: (p && p.units) || 131 };
+        if (!LINE_RATE[out.tv]) throw new Error('tv must be ntsc or pal');
+        if (!(out.units >= 2 && out.units <= 255 && out.units === Math.floor(out.units))) {
+            throw new Error('a synth update comes every 2 to 255 pairs of lines');
+        }
+        return out;
+    }
+
+    // A conversion from register updates (bytes: 4 an update). Returns the same shape as convert(), with
+    // kind 'synth', count (updates) and rate (updates a second).
+    function synthConversion(bytes, params, map) {
+        var p = synthParams(params);
+        if (bytes.length % 4) throw new Error('a synth update is 4 bytes');
+        var lineRate = LINE_RATE[p.tv].stellerator;
+        return {
+            version: VERSION,
+            kind: 'synth',
+            params: p,
+            rate: lineRate / (2 * p.units),
+            lineRate: lineRate,
+            count: bytes.length / 4,
+            bytes: bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes),
+            map: map || { center: 0, half: 1, scale: 1 }
+        };
+    }
+
+    // What Stellerator plays for a synth conversion, from the first update's first line: two samples a line
+    function renderSynth(conv) {
+        var p = conv.params, b = conv.bytes, n = conv.count, period = 2 * p.units;
+        var lines = n * period, out = new Float32Array(2 * lines);
+        var ch = settledChannels();
+        var slots = { audc: tickSlot(SYNTH_WRITES.audc), audv: tickSlot(SYNTH_WRITES.audv), audf: tickSlot(SYNTH_WRITES.audf),
+            end: tickSlot(SYNTH_WRITES.end) };
+        if (tickSlot(SYNTH_WRITES.end + 7) !== slots.end) throw new Error('the end\'s writes straddle a tick');
+        var o = 0;
+        for (var line = 0; line < lines; line++) {
+            var at = line % period, k = (line - at) / period, writes = null, which = -1;
+            if (at === 0 || at === 2) {
+                which = at / 2;
+                var cv = b[4 * k + 2 * which], f = b[4 * k + 2 * which + 1];
+                writes = [[slots.audc, 'audc', cv & 15], [slots.audv, 'audv', cv >> 4], [slots.audf, 'audf', f & 31]];
+            }
+            var last = line === lines - 1;
+            for (var slot = 0; slot <= TICKS.length; slot++) {
+                if (writes) {
+                    for (var w = 0; w < writes.length; w++) if (writes[w][0] === slot) ch[which][writes[w][1]] = writes[w][2];
+                }
+                if (last && slot === slots.end) { ch[0].audv = 0; ch[1].audv = 0; }
+                if (slot === TICKS.length) break;
+                if (slot === 0 || slot === 2) { ch[0].phase0(); ch[1].phase0(); }
+                else out[o++] = STELLERATOR_LEVELS[ch[0].phase1() + ch[1].phase1()];
+            }
+        }
+        return { rate: 2 * conv.lineRate, data: out };
+    }
+
     // ------------------------------------------------------------------ playback models
 
     // The emulator's output for the conversion: two samples a scanline at its own rate (31,440 Hz NTSC,
     // 31,200 PAL), each write held until the next. options.table 'linear' gives js7800's mix instead.
     function render(conv, options) {
+        if (conv.kind === 'synth') return renderSynth(conv);
         options = options || {};
         var p = conv.params;
         var perWrite = p.lines * 2;
@@ -858,6 +1001,8 @@
         options = options || {};
         var p = conv.params, b = conv.bytes;
         var lines = [
+            conv.kind === 'synth' ? '; TIA resynthesis: ' + conv.count + ' updates (AUDV0 << 4 | AUDC0, AUDF0, AUDV1 << 4 | ' +
+                'AUDC1, AUDF1) at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes' :
             '; TIA sample: ' + conv.values.length + ' writes at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes',
             '; converter ' + VERSION + ': ' + JSON.stringify(p)
         ];
@@ -873,7 +1018,7 @@
     // ------------------------------------------------------------------ the player ROM
 
     var PLAYER_SIGNATURE = 'TIAPLY';
-    var PLAYER_VERSION = 2;
+    var PLAYER_VERSION = 3;
     var BANK = 4096;
     // Cartridges the player runs on: the bank is repeated, and the header names the first hotspot
     var CARTS = {
@@ -881,9 +1026,11 @@
         F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
         F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
     };
-    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6 };
-    // The two players: samplay plays PCM, samcodec the table codecs (each serves as roms/<name>_NTSC.a26)
-    var PLAYERS = { pcm: 'samplay', table: 'samcodec' };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6, KS: 7 };
+    // The three players: samplay plays PCM, samcodec the table codecs, samsynth the tone registers (each
+    // serves as roms/<name>_NTSC.a26). A template's kernel byte holds its first kernel's number.
+    var PLAYERS = { pcm: 'samplay', table: 'samcodec', synth: 'samsynth' };
+    var PLAYER_BY_KERNEL = { 0: PLAYERS.pcm, 5: PLAYERS.table, 7: PLAYERS.synth };
     var FLAG_MARKER = 1, FLAG_LOOP = 2;
 
     // Finds the header in a 4K template. Returns { at, fields, dataStart, dataEnd, perBank, table, lead, marker,
@@ -905,8 +1052,10 @@
             at: at,
             fields: {
                 hotspot: h + 3, kernel: h + 4, units: h + 5, frameUnits: h + 6,
-                endBank: h + 7, endHi: h + 8, endLo: h + 9, flags: h + 10, start: h + 15
+                endBank: h + 7, endHi: h + 8, endLo: h + 9, flags: h + 10, start: h + 15,
+                countLo: h + 16, countHi: h + 17
             },
+            name: PLAYER_BY_KERNEL[t[h + 4]] || 'unknown',
             dataStart: dataStart,
             dataEnd: dataEnd,
             perBank: dataEnd - dataStart,
@@ -920,6 +1069,7 @@
     // How the player plays a conversion: its kernel, the pairs of lines a write (KNB, KNN), and the lines
     // from the kernel's first line to the first value's.
     function playerMode(p) {
+        if (p.synth) return { kernel: 'KS', units: p.units, delay: 1, even: false, player: PLAYERS.synth };
         var codec = CODECS[p.codec];
         if (codec.bits < 4) {
             // the A line decodes, and the value is written at the B line's start
@@ -941,7 +1091,7 @@
 
     // The name of the player template a conversion needs: samplay (PCM) or samcodec (the table codecs)
     function playerFor(params) {
-        return playerMode(normalizeParams(params)).player;
+        return playerMode(params && params.synth ? synthParams(params) : normalizeParams(params)).player;
     }
 
     // The conversion in the player (the template playerFor names). options: cart ('auto', '4K', 'F8', 'F6'), marker (default true: a
@@ -954,10 +1104,10 @@
         var p = conv.params;
         var info = parsePlayer(template);
         var mode = playerMode(p);
-        var codec = CODECS[p.codec];
-        if ((info.table >= 0) !== (mode.player === PLAYERS.table)) {
-            throw new Error('the ' + codec.name + ' codec plays in the ' + mode.player + ' player, not ' +
-                (info.table >= 0 ? PLAYERS.table : PLAYERS.pcm));
+        var codec = p.synth ? { name: 'synth', start: 0, tables: function () { return null; } } : CODECS[p.codec];
+        if (info.name !== mode.player) {
+            throw new Error((p.synth ? 'a synth conversion' : 'the ' + codec.name + ' codec') + ' plays in the ' +
+                mode.player + ' player, not ' + info.name);
         }
         var codecTable = codec.tables(p);
         var data = mode.repack ? pack(conv.values, { channels: 1, packing: 'nibble' }) : conv.bytes;
@@ -999,6 +1149,8 @@
             rom[o + f.endLo] = within & 255;
             rom[o + f.flags] = (options.marker === false ? 0 : FLAG_MARKER) | (options.loop ? FLAG_LOOP : 0);
             rom[o + f.start] = codec.start;
+            rom[o + f.countLo] = p.synth ? conv.count & 255 : 0;
+            rom[o + f.countHi] = p.synth ? conv.count >> 8 : 0;
             if (info.table >= 0) rom.set(codecTable, o + info.table);
         }
         return {
@@ -1063,11 +1215,14 @@
         // the player may pad the data with one silent value (an odd count of nibbles, or of bytes)
         for (var a = 0; a < afterLen; a++) if (capture[r.start + expect.length + a] !== 0) r.after++;
         r.ok = steady && silentBefore === 0 && r.mismatches === 0 && r.after === 0;
-        var perWrite = conv.params.lines * 2;
+        var synth = conv.kind === 'synth';
+        var perWrite = synth ? conv.params.units * 4 : conv.params.lines * 2;
         r.report = [
-            (r.ok ? 'Exact: ' : 'Differs: ') + 'Stellerator played ' + expect.length + ' samples (' + conv.values.length +
-                ' writes) from sample ' + r.start + ', marker at ' + r.marker + '.',
-            r.mismatches ? r.mismatches + ' samples differ, the first at write ' + Math.floor(r.firstMismatch / perWrite) +
+            (r.ok ? 'Exact: ' : 'Differs: ') + 'Stellerator played ' + expect.length + ' samples (' +
+                (synth ? conv.count + ' updates' : conv.values.length + ' writes') + ') from sample ' + r.start +
+                ', marker at ' + r.marker + '.',
+            r.mismatches ? r.mismatches + ' samples differ, the first at ' + (synth ? 'update ' : 'write ') +
+                Math.floor(r.firstMismatch / perWrite) +
                 ' (sample ' + r.firstMismatch + '), by up to ' + r.worst.toFixed(4) + '.' : 'Every sample matches the model.',
             steady ? 'The marker is steady at full scale.' : 'The marker is not steady at full scale.',
             silentBefore ? silentBefore + ' samples between the marker and the sample are not silent.' : 'Silent between the marker and the sample.',
@@ -1142,6 +1297,9 @@
         parsePlayer: parsePlayer,
         playerMode: playerMode,
         playerFor: playerFor,
+        ToneChannel: ToneChannel,
+        synthParams: synthParams,
+        synthConversion: synthConversion,
         PLAYERS: PLAYERS,
         buildRom: buildRom,
         captureLength: captureLength,

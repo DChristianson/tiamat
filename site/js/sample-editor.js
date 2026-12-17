@@ -26,13 +26,20 @@
     var LAST_KEY = 'tiamat-samples-last';
     var DECODE_RATE = 48000;          // the rate the browser decodes compressed files to
     var AUTO_CONVERT_SECONDS = 30;    // longer sources convert on request
+    var AUTO_RESYNTH_SECONDS = 10;    // and longer ones resynthesize on request, as that is slower
     var PEAK_BLOCK = 64;
     var RULER = 18;
 
     var UI_DEFAULTS = {
         lines: 2, channels: 1, tv: 'ntsc', clock: 'stellerator', table: 'mix', packing: 'nibble',
-        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false, codec: 'pcm'
+        dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false, codec: 'pcm',
+        // resynthesis (tia-resynth.js): an update every `units` pairs of lines
+        method: 'sample', units: 131, synthChannels: 2, change: 1
     };
+    var R = window.TiaResynth;
+    // resynthesis runs in a worker (tia-resynth-worker.js, beside this script), or here if workers fail
+    var WORKER_URL = document.currentScript ? new URL('tia-resynth-worker.js', document.currentScript.src).href : 'js/tia-resynth-worker.js';
+    var resynth = { worker: null, broken: false, job: null, next: 0 };   // job: { id, force, progress }
 
     var canvas = $('se-canvas');
     var store = null;
@@ -267,6 +274,7 @@
 
     function closeWorkspace() {
         stop();
+        cancelResynth();
         ws = pcm = edited = conv = tia = diff = null;
         kept = [];
         sel = null;
@@ -439,6 +447,20 @@
         select.value = String(ui.lines);
     }
 
+    // resynthesis: updates once a frame down to every 4 pairs of lines
+    function unitOptions(ui) {
+        var select = document.querySelector('#se-params [data-param="units"]');
+        var frame = ui.tv === 'pal' ? 156 : 131, lineRate = S.LINE_RATE[ui.tv].stellerator;
+        var list = [frame, Math.round(frame / 2), 32, 16, 8, 4];
+        var labels = ['Once a frame', 'Twice a frame', 'Every 32 pairs of lines', 'Every 16 pairs', 'Every 8 pairs', 'Every 4 pairs'];
+        // a frame's worth from the other TV
+        if (ui.units === 131 || ui.units === 156) ui.units = frame;
+        if (ui.units === 65 || ui.units === 78) ui.units = Math.round(frame / 2);
+        select.textContent = '';
+        list.forEach(function (u, i) { select.appendChild(new Option(labels[i] + ': ' + hz(lineRate / (2 * u)), String(u))); });
+        select.value = String(list.indexOf(ui.units) >= 0 ? ui.units : frame);
+    }
+
     function codecOptions() {
         var select = document.querySelector('#se-params [data-param="codec"]');
         select.textContent = '';
@@ -462,7 +484,9 @@
         document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
             var k = el.getAttribute('data-param');
             if (el.type === 'checkbox') ui[k] = el.checked;
-            else if (k === 'lines' || k === 'channels' || k === 'gainDb' || k === 'drive') ui[k] = Number(el.value) || 0;
+            else if (['lines', 'channels', 'gainDb', 'drive', 'units', 'synthChannels', 'change'].indexOf(k) >= 0) {
+                ui[k] = Number(el.value) || 0;
+            }
             else ui[k] = el.value;
         });
         if (!ui.lines) ui.lines = UI_DEFAULTS.lines;
@@ -474,6 +498,7 @@
         if (!document.querySelector('#se-params [data-param="codec"]').options.length) codecOptions();
         ui = fitCodec(Object.assign({}, ui));
         rateOptions(ui);
+        unitOptions(ui);
         document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
             var k = el.getAttribute('data-param');
             if (el.type === 'checkbox') el.checked = !!ui[k];
@@ -489,6 +514,9 @@
     }
 
     function syncUi(ui) {
+        var synth = ui.method === 'synth';
+        document.querySelectorAll('#se-params .se-sample').forEach(function (el) { el.hidden = synth; });
+        document.querySelectorAll('#se-params .se-synth').forEach(function (el) { el.hidden = !synth; });
         var pcmCodec = (S.CODECS[ui.codec] || S.CODECS.pcm).bits === 4;
         // a compressed codec stores its own codes: one channel, no packing choice, no error feedback
         enable('packing', pcmCodec && ui.channels !== 2);
@@ -501,6 +529,9 @@
     }
 
     function converterParams(ui) {
+        if (ui.method === 'synth') {
+            return { synth: true, tv: ui.tv, units: ui.units || 131, channels: ui.synthChannels || 2, change: ui.change };
+        }
         return {
             tv: ui.tv, clock: ui.clock, lines: ui.lines, channels: ui.channels, packing: ui.packing,
             table: ui.table, filter: ui.filter, boost: !!ui.boost, drive: Math.max(0, ui.drive), dither: ui.dither,
@@ -519,6 +550,8 @@
             writeUi(ui);
         } else if (param === 'tv' || param === 'clock') {
             rateOptions(ui);
+            unitOptions(ui);
+            ui = readUi();
         }
         syncUi(ui);
         if (!ws) return;
@@ -638,19 +671,108 @@
     }
 
     function convertNow(force) {
+        cancelResynth();
         conv = tia = diff = cap = capRaw = null;
         $('se-show-c-label').hidden = true;
         emuReport('');
         if (!edited || !edited.data.length) { renderMetrics(); return; }
-        var seconds = edited.data.length / edited.rate;
-        if (seconds > AUTO_CONVERT_SECONDS && !force) { renderMetrics('long'); return; }
+        var seconds = edited.data.length / edited.rate, params;
         try {
-            conv = S.convert(edited, converterParams(readUi()));
+            params = converterParams(readUi());
+            if (params.synth && !R) throw new Error('tia-resynth.js did not load');
         } catch (e) {
             renderMetrics();
             toast('Could not convert: ' + e.message);
             return;
         }
+        if (seconds > (params.synth ? AUTO_RESYNTH_SECONDS : AUTO_CONVERT_SECONDS) && !force) { renderMetrics('long'); return; }
+        if (params.synth) { startResynth(params, force); return; }
+        try {
+            conv = S.convert(edited, params);
+        } catch (e) {
+            renderMetrics();
+            toast('Could not convert: ' + e.message);
+            return;
+        }
+        finishConversion();
+    }
+
+    // ------------------------------------------------------------------ resynthesis, in the background
+
+    // Starts a resynthesis of `edited` in the worker; the page carries on, and the metrics show its progress
+    function startResynth(params, force) {
+        var job = resynth.job = { id: ++resynth.next, force: force, progress: 0 };
+        renderMetrics('busy');
+        var w = resynthWorker();
+        if (w) {
+            w.postMessage({ id: job.id, source: { rate: edited.rate, data: edited.data }, params: params });
+            return;
+        }
+        // no worker: here, after the page has shown that it is busy
+        setTimeout(function () {
+            if (resynth.job !== job) return;
+            var c, error = null;
+            try { c = R.resynthesize(edited, params); } catch (e) { error = e.message; }
+            resynthDone(job.id, c, error);
+        }, 50);
+    }
+
+    function resynthWorker() {
+        if (resynth.worker) return resynth.worker;
+        if (resynth.broken || typeof Worker === 'undefined') return null;
+        var w;
+        try { w = new Worker(WORKER_URL); } catch (e) { resynth.broken = true; return null; }
+        w.onmessage = function (ev) {
+            var m = ev.data, job = resynth.job;
+            if (!job || m.id !== job.id) return;
+            if (m.progress !== undefined) { job.progress = m.progress; showResynthProgress(); return; }
+            resynthDone(m.id, m.conv, m.error);
+        };
+        // the worker didn't load (a page opened from a file, for one): do it here from now on
+        w.onerror = function (ev) {
+            if (ev.preventDefault) ev.preventDefault();
+            w.terminate();
+            if (resynth.worker === w) resynth.worker = null;
+            resynth.broken = true;
+            var job = resynth.job;
+            if (job) { resynth.job = null; convertNow(job.force); renderCards(); draw(); }
+        };
+        resynth.worker = w;
+        return w;
+    }
+
+    function resynthDone(id, c, error) {
+        if (!resynth.job || resynth.job.id !== id) return;
+        resynth.job = null;
+        if (error || !c) {
+            renderMetrics();
+            toast('Could not resynthesize: ' + (error || 'no result'));
+            return;
+        }
+        conv = c;
+        finishConversion();
+        renderCards();
+        draw();
+    }
+
+    // Stops the resynthesis running, if one is: the worker is ended, and a new one starts with the next
+    function cancelResynth() {
+        if (!resynth.job) return;
+        resynth.job = null;
+        if (resynth.worker) { resynth.worker.terminate(); resynth.worker = null; }
+    }
+
+    function showResynthProgress() {
+        var el = $('se-resynth-progress');
+        if (!el || !resynth.job) return;
+        var pct = Math.round(resynth.job.progress * 100);
+        el.value = pct;
+        el.textContent = pct + '%';
+    }
+
+    // ------------------------------------------------------------------ metrics
+
+    function finishConversion() {
         tia = S.preview(conv);
         diff = { rate: tia.rate, data: new Float32Array(tia.data.length) };
         for (var i = 0; i < tia.data.length; i++) {
@@ -693,25 +815,57 @@
         rom.textContent = '';
         $('se-conv-version').textContent = 'converter ' + S.VERSION;
         ['se-keep', 'se-dl-bin', 'se-dl-inc', 'se-dl-tia'].forEach(function (id) { $(id).disabled = !conv; });
+        if (!conv && !why && resynth.job) why = 'busy';
         if (!conv) {
             var p = document.createElement('p');
             p.className = 'muted';
             p.style.margin = '0';
             p.style.gridColumn = '1 / -1';
-            if (why === 'long') {
-                p.textContent = 'This is over ' + AUTO_CONVERT_SECONDS + ' s, so it converts on request (crop it to keep it quick). ';
-                var b = document.createElement('button');
+            var synth = readUi().method === 'synth', b;
+            if (why === 'long' || why === 'cancelled') {
+                p.textContent = why === 'cancelled' ? 'Cancelled. ' : synth
+                    ? 'This is over ' + AUTO_RESYNTH_SECONDS + ' s, so it resynthesizes on request (crop it to keep it quick). '
+                    : 'This is over ' + AUTO_CONVERT_SECONDS + ' s, so it converts on request (crop it to keep it quick). ';
+                b = document.createElement('button');
                 b.className = 'btn';
-                b.textContent = 'Convert';
+                b.textContent = synth ? 'Resynthesize' : 'Convert';
                 b.addEventListener('click', function () { convertNow(true); renderCards(); draw(); });
+                p.appendChild(b);
+            } else if (why === 'busy') {
+                p.textContent = 'Resynthesizing… ';
+                var bar = document.createElement('progress');
+                bar.id = 'se-resynth-progress';
+                bar.max = 100;
+                bar.value = 0;
+                bar.style.verticalAlign = 'middle';
+                p.appendChild(bar);
+                p.appendChild(document.createTextNode(' '));
+                b = document.createElement('button');
+                b.className = 'btn';
+                b.textContent = 'Cancel';
+                b.addEventListener('click', function () { cancelResynth(); renderMetrics('cancelled'); });
                 p.appendChild(b);
             } else {
                 p.textContent = ws ? 'Nothing to convert.' : 'Open some audio to convert it.';
             }
             dl.appendChild(p);
+            showResynthProgress();
             return;
         }
         var m = conv.metrics;
+        if (conv.kind === 'synth') {
+            metricRow(dl, 'Updates', hz(m.rate), false, 'How often the player writes the tone registers');
+            metricRow(dl, 'Length', sec(m.seconds) + ' s');
+            metricRow(dl, 'Data', bytesText(m.bytes));
+            metricRow(dl, 'Per second', bytesText(Math.round(m.bytesPerSecond)));
+            metricRow(dl, 'Spectral distance', dbText(m.lsd), false,
+                'How far what plays (B) is from the edited source (A), in spectra rather than waveforms (a resynthesis keeps ' +
+                'none of the source\'s phases): the mean difference in band levels, frame by frame, with the volume matched and ' +
+                'what is 50 dB under a frame\'s loudest band counted as that. Lower is closer; a pure tone, which the TIA ' +
+                'can only play as a pulse wave, comes to about 7 dB.');
+            romBars(rom, m.bytes);
+            return;
+        }
         metricRow(dl, 'Write rate', hz(m.rate));
         metricRow(dl, 'Length', sec(m.seconds) + ' s');
         metricRow(dl, 'Data', bytesText(m.bytes));
@@ -746,9 +900,10 @@
         var rec = {
             id: newId(), ws: ws.id, created: Date.now(), version: conv.version,
             params: conv.params, ui: ui, edits: JSON.parse(editsKey(ws.edits)),
-            writes: conv.values.length, rate: conv.rate,
+            writes: conv.kind === 'synth' ? conv.count : conv.values.length, rate: conv.rate,
+            kind: conv.kind || 'sample', map: conv.map,
             metrics: { seconds: conv.metrics.seconds, bytes: conv.metrics.bytes, snr: conv.metrics.snr,
-                bandSnr: conv.metrics.bandSnr, clipped: conv.metrics.clipped },
+                bandSnr: conv.metrics.bandSnr, clipped: conv.metrics.clipped, lsd: conv.metrics.lsd },
             data: conv.bytes.slice().buffer
         };
         store.put('conversions', rec).then(function () {
@@ -762,6 +917,10 @@
 
     function cardTitle(c) {
         var p = c.params;
+        if (p.synth) {
+            return hz(c.rate) + ' updates, resynthesis, ' + (p.channels === 1 ? 'one channel' : 'two channels') +
+                (p.change !== 1 ? ', tone changes ' + (p.change > 1 ? 'costly' : p.change ? 'cheap' : 'free') : '');
+        }
         var codec = S.CODECS[p.codec || 'pcm'];
         return hz(c.rate) + ', ' + (codec && codec.bits < 4 ? codec.name : p.channels === 2 ? 'two channels' : 'one channel') +
             (p.dither !== 'none' ? ', ' + (p.dither === 'shape2' ? '2nd-order' : '1st-order') + ' feedback' : '') +
@@ -774,6 +933,11 @@
     }
 
     function asConversion(c) {
+        if (c.kind === 'synth') {
+            var sc = S.synthConversion(new Uint8Array(c.data), c.params, c.map);
+            sc.params = c.params;
+            return sc;
+        }
         return { params: c.params, rate: c.rate, bytes: new Uint8Array(c.data), values: { length: c.writes } };
     }
 
@@ -797,7 +961,8 @@
             title.textContent = cardTitle(c);
             var meta = document.createElement('div');
             meta.className = 'meta';
-            meta.textContent = sec(c.metrics.seconds) + ' s, ' + bytesText(c.metrics.bytes) + ', SNR ' + dbText(c.metrics.snr) +
+            meta.textContent = sec(c.metrics.seconds) + ' s, ' + bytesText(c.metrics.bytes) +
+                (c.kind === 'synth' ? ', distance ' + dbText(c.metrics.lsd) : ', SNR ' + dbText(c.metrics.snr)) +
                 (c.metrics.clipped ? ', ' + c.metrics.clipped + ' clipped' : '') + ', ' + new Date(c.created).toLocaleString();
             card.appendChild(title);
             card.appendChild(meta);
@@ -1361,7 +1526,7 @@
                 var lines = r.report.slice();
                 lines.unshift(built.cart + ' cart, kernel ' + built.kernel + ', ' + built.data + ' data bytes. Captured ' +
                     result.samples.length + ' samples at ' + hz(result.sampleRate) + '.');
-                if (cap) {
+                if (cap && c.kind !== 'synth') {
                     var cmp = S.compareToSource(cap, edited, c);
                     lines.push('Against the edited source (A), both below ' + (cmp.band / 1000).toFixed(1) + ' kHz: ' +
                         dbText(cmp.snr) + ' SNR, level ' + (20 * Math.log10(cmp.gain || 1e-9)).toFixed(1) + ' dB.');

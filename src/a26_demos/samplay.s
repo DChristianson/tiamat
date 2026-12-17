@@ -72,6 +72,25 @@
 ; The decoder starts at the header's start state (its level is 0, so the silence before the sample stays
 ; silent), and the first value plays 1 line after the kernel's first. The data is an even number of bytes.
 ;
+; ----------------------------------
+; The synth player
+;
+; Built with SYNTH_PLAYER defined (a26_samplay.cfg) this is samsynth, the player for resynthesis (the plan's
+; step 7): the data is the TIA's own tone registers, not levels. Every `units` pairs of lines (2 or more) it
+; reads an update of 4 bytes:
+;
+;       AUDV0 << 4 | AUDC0,  AUDF0,  AUDV1 << 4 | AUDC1,  AUDF1
+;
+;   7  KS    its A line counts the pairs and the updates; the B line of an update's first pair writes
+;            channel 0, and the B line of its second pair channel 1, each at fixed cycles: AUDC on cycle 7,
+;            AUDV on 18, AUDF on 28 (between the TIA's audio ticks at color clocks 9, 37 and 81, so the
+;            model in tia-sample.js knows which tick sees each write). Lines that vary in length write
+;            nothing, except the end, whose AUDV writes come on cycle 33 or 40, both between clocks 81 and
+;            149. Its lines don't write AUDV from X.
+;
+; The header's count is the number of updates. At the end AUDV0 = AUDV1 = 0, and AUDC and AUDF go back to
+; 0, so in the gap before the next start the channels' counters settle to the same state every time.
+;
 ; Built with ca65/ld65 (a26_samplay.cfg, or a26_samcodec.cfg for the codec player).
 
         .include "atari2600.inc"
@@ -79,7 +98,7 @@
 ; ----------------------------------
 ; constants
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 LEAD_UNITS = 60
 MARKER_UNITS = 4
 GAP_UNITS = 60
@@ -92,6 +111,10 @@ DATA_START_HI = $F0
 DATA_END_HI = $FC               ; the table's page: data is $F000-$FBFF, 3,072 bytes a bank
 TABLE_HI = $FC
 KERNEL_FIRST = 5                ; the header's number for the first of this player's kernels
+.elseif .defined(SYNTH_PLAYER)
+DATA_END_HI = $FD               ; data is $F000-$FCFF, 3,328 bytes a bank: 832 updates
+TABLE_HI = 0
+KERNEL_FIRST = 7
 .else
 DATA_END_HI = $FD               ; the player's first page: data is $F000-$FCFF, 3,328 bytes a bank
 TABLE_HI = 0                    ; no table
@@ -120,6 +143,9 @@ end_hi:         .res 1
 end_bank:       .res 1
 bits:           .res 1          ; codecs: the byte being decoded, its next code in the top bits
 left:           .res 1          ; codecs: codes left in it
+cnt_lo:         .res 1          ; synth: updates left
+cnt_hi:         .res 1
+units1:         .res 1          ; synth: the header's units - 1
 per_byte:       .res 1          ; codecs: codes a byte, the kernel's
 
 ; ----------------------------------
@@ -144,6 +170,8 @@ HdrMarker:      .byte MARKER_UNITS
 HdrGap:         .byte GAP_UNITS
 HdrTable:       .byte TABLE_HI  ; the codec table's page, or 0
 HdrStart:       .byte 0         ; [page] the codec's start state (its level is 0); 0 for PCM
+HdrCountLo:     .byte 0         ; [page] the synth player: updates
+HdrCountHi:     .byte 0         ; [page]
 
 ; ----------------------------------
 ; macros
@@ -257,6 +285,11 @@ Reset:
 .ifdef CODEC_PLAYER
         lda PerByte-KERNEL_FIRST,x
         sta per_byte
+.elseif .defined(SYNTH_PLAYER)
+        lda HdrUnits
+        sec
+        sbc #1
+        sta units1
 .else
         lda FetchLo,x
         sta fetch_vec
@@ -277,6 +310,9 @@ Reset:
 KernelLo: .byte <KC2_Start, <KC1_Start
 KernelHi: .byte >KC2_Start, >KC1_Start
 PerByte:  .byte 4, 8            ; codes a byte
+.elseif .defined(SYNTH_PLAYER)
+KernelLo: .byte <KS_A
+KernelHi: .byte >KS_A
 .else
 KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A, <K2N_A
 KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A, >K2N_A
@@ -323,7 +359,13 @@ GapStart:
         lda per_byte            ; 43   codes left in the first byte
         sta left                ; 46
 .endif
-        jmp HoldA               ; 43 (49)
+.ifdef SYNTH_PLAYER
+        lda HdrCountLo          ; 44
+        sta cnt_lo              ; 47
+        lda HdrCountHi          ; 51
+        sta cnt_hi              ; 54
+.endif
+        jmp HoldA               ; 43 (49; 57)
 
 ; the sample, from bank 0's first byte; its kernel starts on the next line
 PlayStart:
@@ -354,7 +396,13 @@ AfterStart:
         lda per_byte            ; 48
         sta left                ; 51
 .endif
-        jmp HoldA               ; 48 (54)
+.ifdef SYNTH_PLAYER
+        lda HdrCountLo          ; 49
+        sta cnt_lo              ; 52
+        lda HdrCountHi          ; 56
+        sta cnt_hi              ; 59
+.endif
+        jmp HoldA               ; 48 (54; 62)
 :       lda #0                  ; 31   256 pairs, then here again
         sta hold_left           ; 34
         jmp HoldA               ; 37
@@ -374,7 +422,76 @@ EndOnB:
         stx hi
         jmp HoldA
 
-.ifndef CODEC_PLAYER
+.if .defined(SYNTH_PLAYER)
+
+; ----------------------------------
+; KS: an update of the tone registers every `units` pairs (see "The synth player"). The A line that
+; finds the count down to 0 ends the sample.
+
+KS_A:
+        sta WSYNC
+        FRAME                   ; 20 (13)
+        dec wait                ; 25
+        bne KS_Hold             ; 27 (28)
+        lda cnt_lo              ; 30
+        ora cnt_hi              ; 33
+        beq KS_End              ; 35 (36)
+        lda cnt_lo              ; 38
+        bne :+                  ; 41 (40)
+        dec cnt_hi              ; 45
+:       dec cnt_lo              ; 50
+        jmp KS_B0               ; 53
+KS_Hold:
+        sta WSYNC
+        jmp KS_A                ;  3
+
+; the end, from KS_A's cycle 36 (or 29 without the frame's slow path): silence, then the counters settle
+KS_End:
+        lda #0                  ; 38
+        sta AUDV0               ; 41   write on cycle 40 (33)
+        sta AUDV1               ; 44   write on cycle 43 (36)
+        sta AUDC0
+        sta AUDC1
+        sta AUDF0
+        sta AUDF1
+        jmp EndOnA
+
+KS_B0:
+        sta WSYNC
+        lda (ptr),y             ;  5
+        sta AUDC0               ;  8   write on cycle 7
+        lsr                     ; 10
+        lsr                     ; 12
+        lsr                     ; 14
+        lsr                     ; 16
+        sta AUDV0               ; 19   write on cycle 18
+        iny                     ; 21
+        lda (ptr),y             ; 26
+        sta AUDF0               ; 29   write on cycle 28
+        iny                     ; 31
+KS_A2:
+        sta WSYNC
+        FRAME                   ; 20
+KS_B1:
+        sta WSYNC
+        lda (ptr),y             ;  5
+        sta AUDC1               ;  8   write on cycle 7
+        lsr                     ; 10
+        lsr                     ; 12
+        lsr                     ; 14
+        lsr                     ; 16
+        sta AUDV1               ; 19   write on cycle 18
+        iny                     ; 21
+        lda (ptr),y             ; 26
+        sta AUDF1               ; 29   write on cycle 28
+        iny                     ; 31   updates are 4 bytes, so a page changes only here
+        bne :+                  ; 33 (34)
+        NEXT_PAGE               ; 60
+:       lda units1              ; 63
+        sta wait                ; 66
+        jmp KS_A                ; 69
+
+.elseif .not .defined(CODEC_PLAYER)
 
 ; ----------------------------------
 ; K1B: a byte every line. Y is even on A lines and odd on B lines, so pages change on B lines; the
