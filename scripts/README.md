@@ -96,7 +96,7 @@ regenerated golden's metrics explain the change, and bump `TiaSample.VERSION` wh
 Last, the round trip. It builds conversions into the player ROMs (`--player`, default
 `build/a26_demos/samplay_NTSC.a26`, and for the compressed codecs `--codec-player`, default
 `build/a26_demos/samcodec_NTSC.a26`, and for resynthesis `--synth-player`, default
-`build/a26_demos/samsynth_NTSC.a26`) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
+`build/a26_demos/samsynth_NTSC.a26`, with its kernels KS and KF, finer pitch) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
 codec, cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly
 what `render()` predicts. That covers two writes a line (K2N), 2-bit ADPCM (KC2) and 1-bit delta (KC1) as
 well. Before that, the codec checks include each encoder against every path of a short target.
@@ -107,7 +107,12 @@ They fail when a single cycle is added to K2N's worst line, which ends at cycle 
 to KC2's decoding line.
 
 The resynthesis checks (`site/js/tia-resynth.js`) find a square wave's own setting and white noise's mode,
-and make fewer tone changes when they cost more; two goldens keep its output. The page's worker,
+and make fewer tone changes when they cost more; two goldens keep its output. Its pitch tracker reads steady
+tones within a cent and noise as aperiodic, a sawtooth scale plays every note on its pitch with one setting
+a note (within 8 cents at the median with finer pitch), a chord's common period isn't taken for a pitch, and a
+melody's volume follows its loudness. The melody style holds an organ-like tune in one octave, plays a
+half-second octave leap, follows loudness, and plays in Stellerator as modeled (`resynth_melody_organ` keeps
+its output). The page's worker,
 `site/js/tia-resynth-worker.js`, runs in a `vm` context and must give the same bytes, with progress first. The synth player plays random
 register updates in every AUDC mode, and a resynthesized tune, which checks `ToneChannel`, the model
 of the tone generator, against Stellerator's.

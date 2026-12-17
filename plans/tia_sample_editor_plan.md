@@ -41,6 +41,9 @@ is Stellerator; the carts are plain F8 (8K) and F6 (16K).
 
 ### Workspace schema (IndexedDB `tiamat-samples`)
 
+This is the first version's schema, one recording per workspace. Section 13 replaces it with projects that
+share a recording among several clips and the parts separated from it.
+
 | Store | Key | Holds |
 |---|---|---|
 | workspaces | `id` | name, dates, source (kind, name, url or text, rate), ordered edit list, conversion ids |
@@ -621,13 +624,24 @@ comparison draws instantly before any emulator runs.
    4. In the page: a Method setting (PCM or resynthesis) and its settings. Done: Method, Updates,
       Channels and Tone changes; the metrics show the spectral distance, and the Stellerator panel runs
       `samsynth`.
-   5. Finer pitch: TIunA's switching between AUDF N and N + 1, and the measurements here.
+   5. Pitch tracking, so it plays the notes: the first version matched spectra alone, in bands two
+      semitones wide, and let a note's timbre outweigh its pitch. Done: YIN, and a tonal frame's channel
+      0 kept on its pitch; section 12, "Pitch".
+   6. Finer pitch: TIunA's switching between AUDF N and N + 1, aimed at the tracked pitch. Done, a first
+      version: the KF kernel and its model, the fraction aimed at the pitch on the modes that take it
+      cleanly; section 12, "Finer pitch". Then the volume from loudness: section 12, "Volume".
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
    `bankswitch_dpc_plus` and `bankswitch_cdf`), so those could be checked in the page; ELF probably not.
    A codec's JS decoder is its specification, so an ARM decoder can follow the same tables. To be decided
    when we get there.
+10. **Projects and clips** (section 13): a project holds one recording, the sources made from it and any
+    number of clips, each an edit list and settings on one source. IndexedDB version 2 migrates every
+    workspace to a project of one source and one clip; the zip format follows.
+11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
+    by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
+    Machine-learned separation is a later, optional step, whose model would be loaded on demand.
 
 ## 9. Open questions
 
@@ -636,6 +650,8 @@ with no real console, Stellerator is the reference.
 
 - Settled: 6502.ts's sample points sit where its source suggests, for a ROM that never writes RSYNC
   (section 7).
+- Machine-learned separation (section 13): which model, whether its weights' license allows serving them
+  from the site, how large a download is acceptable, and how long it takes in a browser on a CPU.
 
 ## 10. Decisions
 
@@ -885,13 +901,262 @@ distance". Lower is closer. On the test signals, in dB:
 - **Drums are hard:** a kick is nearly a sine at 40–100 Hz, and a channel's volume spans only about 24 dB
   (AUDV 1 against 15), so decays fall to silence. Faster updates follow the decay but not the pitch.
 
-Not done yet: listening on real material, compressing the dynamics before the analysis (as drive does for
-PCM), and smarter choices for drums (8bitsound's gating, section 6).
+### Pitch
+Matching spectra alone wasn't musical. Its bands are a sixth of an octave wide, about two semitones, so a
+tone a semitone off cost it next to nothing, and a source whose timbre looks like a buzzy or noise mode
+went to that mode at whatever pitch. On a scale from A3 to A5 (notes of 0.4 s, the louder channel's
+setting against the note), in cents:
 
-### Later in the step
-- **Finer pitch:** AUDF gives only 32 periods a mode. TIunA switches between N and N + 1 at period
-  boundaries to reach the pitches between; that needs a kernel that services the channels every few
-  lines.
+| Source | Median | Worst notes |
+|---|--:|---|
+| Squares | 15 | 46 |
+| Sines | 15–16 | 82, 111, and 218 with two channels |
+| Sawtooths | 43–57 | a semitone off, and the top notes as noise (thousands) |
+
+The nearest a plain AUDF can play these notes is 13 cents, at the median.
+
+So the analysis now tracks pitch first, as section 5 proposed:
+- **YIN** on the source at the output rate: a window of 2048 samples (65 ms), lags to 1024 (31 Hz), every
+  512 samples, the frame using the nearest. The difference function comes from one FFT (the window and
+  its lags as the two halves of one complex transform). A short period is placed again at its dip about
+  256 lags in (k periods on, divided by k), so steady tones read within 1 cent from 55 Hz to 2 kHz.
+- **A tonal frame** is one whose aperiodicity is under 0.2 (`voicing`), no more than 40 dB under the
+  loudest frame, and whose fundamental is sounding: its band no more than 20 dB under the frame's
+  loudest (`presence`). Without that check, two notes a sixth apart (330 and 523 Hz) read as their common
+  period, 65 Hz, which no note plays; chords then fell 0.6–2.7 dB behind, and now match or beat the
+  spectral choice, which they get.
+- **On a tonal frame,** channel 0 chooses among the tonal settings within 50 cents of the pitch
+  (`tolerance`; when none is, the nearest and up to 25 cents beyond it), and the spectra choose the mode
+  among them: the timbre. Channel 1 chooses among the settings near half, 1, 2, 3 and 4 times the pitch,
+  and the noise modes (AUDC 2, 3 and 8). Other frames choose from everything, as before.
+  A free channel 1, no louder than channel 0, did no better on chords and was slower.
+
+On the scale every note now plays within the tolerance on channel 0, sawtooths included: the median is
+the grid's 15 cents and the worst 46 (a note AUDF can't come closer to), with one setting a note. The
+spectral distance moved both ways, as the pitch now outranks the shape: squares 0.4–0.7 dB closer, a
+sawtooth on one channel 1.2 dB further, drums at every 32 pairs 1.3 dB closer; the tune golden 4.29 to
+4.41. It costs about a tenth more time. The tests keep the tracker within a cent, the sawtooth scale on
+its notes with one setting each, and the chord's common period out.
+
+Not done yet: listening on real material, compressing the dynamics before the analysis (as drive does for
+PCM), smarter choices for drums (8bitsound's gating, section 6), and a second pitch for chords.
+
+### Finer pitch
+AUDF gives only 32 periods a mode: the nearest a plain AUDF plays a note is 13 cents off at the median, and
+up to about 50. TIunA switches between N and N + 1 to reach the pitches between, and so does KF, the synth
+player's second kernel:
+- **The data stays 4 bytes an update:** the AUDF byte's top 3 bits, which the TIA ignores, are a fraction
+  in eighths (KS plays the same data at the plain pitch). An eighth of the step reaches within 1/16 of it:
+  under 10 cents for most notes, and 3 bits more would cost 2 bytes an update and a page change off the
+  update's boundary.
+- **Each channel is serviced every second line,** 4 divider ticks: channel 0 at the A line's start,
+  channel 1 at the B line's, AUDF written on cycle 5 every time. A value N is held for N + 1 services, 4
+  whole periods, so every write lands at the same point of a period; when a hold ends, the fraction (<< 5)
+  goes into an 8-bit accumulator, and the next hold is N, or N + 1 on a carry. The service takes 32 cycles
+  either way (the hold pads with two `jsr` to an `rts`), so every write stays on a fixed cycle.
+- **An update is read a step a B line** over 6 pairs: the count and the end, AUDC and AUDV of channel 0
+  (cycles 50 and 61), its AUDF byte, the same for channel 1, the page (and the bank, a step more). So KF
+  needs an update every 8 pairs or more; every 4 stays with KS. A new AUDF takes over when the hold playing
+  ends, at most 32 services (4 ms) later.
+- **The player grew,** so samsynth has its own linker config, with data at `$F000-$FBFF`: 768 updates a
+  bank instead of 832.
+- **The model,** `renderFine` in tia-sample.js, steps the same state line by line; random updates with
+  fractions, in every AUDC mode, play in Stellerator exactly as it predicts, on 4K, F6 across every bank,
+  PAL, the instruction CPU and frames of 1 to 3 pairs.
+
+In the analysis (`fine: 'auto'`, on when updates come every 8 pairs or more), a tonal frame's channel 0 aims
+its mean period at the pitch, and channel 1 at the harmonic it was chosen near. Not every mode takes a
+fraction: a hold of 4 periods cuts a poly mode's bit pattern at other points each time. Rendered with
+fractions, 93-98% of the square and pulse modes' power stays on the mean pitch's harmonics (AUDC 4, 12, 6,
+14), against 72-88% for the poly modes (1, 7, 15), which the pitch tracker then reads an octave low. So only
+the square and pulse modes get fractions, and with finer pitch a setting must reach within 10 cents
+(`fineTolerance`) to be chosen.
+
+Measured by tracking the pitch of the exact render, on a scale of 20 notes from A2 to E6:
+
+| Source | Plain AUDF, median / worst | Finer pitch, median / worst |
+|---|--:|--:|
+| Squares | 13 / 48 cents | 4 / 14 |
+| Sawtooths | 13 / 48 | 4 / 43 (two channels), 4 / 11 (one) |
+| Sines | 13 / 48 (one note read 20 semitones low) | 6 / 13 |
+
+Two changes came with it: on a tonal frame channel 1 no longer plays the octave under (it made a sine read
+lower) or the pitch itself (two equal tones at whatever phase their dividers have can cancel), and of the
+noise modes only white noise (AUDC 8), not AUDC 2 and 3, whose rumble the ear takes for a low pitch. The
+tune golden went from 4.41 to 4.92 dB, as channel 1 no longer doubles the notes.
+
+### Volume
+The spectral distance hardly constrained the volume: a pulse wave can't match a sine's shape at any volume,
+and against a floor 50 dB under the frame's loudest band, the harmonics a pulse has and a sine doesn't cost
+far more than a quiet fundamental. A steady sine at half scale played at AUDV 1 or 2; a melody whose notes
+rise and fall by 18 dB played its loudest note at AUDV 2 to 4. Two changes:
+- **The choice's floor is 30 dB** (`range`), roughly what decides a tone's color; the spectral distance the
+  page shows keeps 50 (`judgeRange`), so the measurements stay comparable.
+- **A loudness term:** the frame's total power counts as 4 more bands (`loudness`), so the level must match
+  as well as the shape.
+
+On that melody each note now plays within 2 dB of the source's level (sines, loudest at AUDV 15), and squares
+and sawtooths within 5 (the quiet notes a volume step loud: AUDV 1 and 2 are 6 dB apart). Every note of the
+scales above still lands within 14 cents. Measured as before (50 dB), the spectral distance moved:
+
+| Source | Before | After |
+|---|--:|--:|
+| Tune of squares (golden) | 4.92 | 3.61 |
+| Chords, two channels, once a frame / every 32 pairs | 9.35 / 8.95 | 6.82 / 8.05 |
+| Melody of squares / sines | 7.30 / 8.86 | 6.95 / 9.44 |
+| Wobbling tone, once a frame | 8.0 | 8.6 |
+| Drums, one channel, every 32 pairs | 13.2 | 17.7 |
+| Chirp (golden, a sine sweep) | 9.81 | 10.42 |
+
+The losses are all on sines and kicks (a 60 Hz decaying sine, which is tonal, so it plays a 60 Hz pulse),
+where a louder pulse wave brings harmonics the source doesn't have, and the 50 dB measure counts each as
+the old choice did. It can't tell a louder, buzzier kick from a worse one: listening has to. A lighter
+loudness weight (1 or 2) doesn't win the drums back (15.9 to 16.9). The chirp's first updates, whose frames
+have no pitch (a sweep that fast doesn't repeat over the pitch tracker's window), played AUDC 2 at full volume,
+a short click. AUDC 2 and 3 are pulses 2 to 67 times a second; frames without a pitch no longer choose them
+unless asked (`rumble`). Without them the chirp starts on AUDC 14, and the measures hardly move: the chirp
+10.67 to 10.58 dB, an organ recording unchanged at 9.97 without its 89 rumble updates, drums at most 0.17 dB
+further. Keeping the pitch tracker's window inside the sound at its ends was tried first: it changed nothing on
+a tone that starts at once, and made the sweep's start read less periodic, not more.
+
+### Follow the melody
+On a recording of the Toccata and Fugue in D minor (organ, 11.8 s), matching the sound sounded glitchy: channel
+1 played white noise in 58% of the updates (filling the reverb's and the other voices' spectrum), channel 0
+was silent while only that noise played in 218 of 706, the tracked pitch jumped an octave 40 times (the
+organ's octave pipe: A3, then A4, then A3), each jump changing the mode too, and 30% of the updates had no
+pitch (reverb, voices) and took rumble and buzz modes. What was wanted was a square lead that follows the
+tune: a different aim, not a better spectral match. So resynthesis has two styles (`style`):
+- **Match the sound** (`sound`): all of the above.
+- **Follow the melody** (`melody`): the tune's pitch and loudness on one waveform; the timbre is left behind.
+
+The melody style:
+- **One line of pitch.** Per frame, a rest or one of three candidates (YIN's pitch, an octave under, an octave
+  over), each costing how badly the sound repeats at that period: the difference against the window's energy,
+  not d', which leans to longer lags (a plain square at A4 read better at twice its period), and between the
+  lags by a parabola (a period that isn't a whole number of samples repeats at no whole lag). The octaves
+  cost a little more (`octaveBias`, 0.07), as a tone repeats at twice its period too: a plain square's
+  octave under is 0.013 worse than its own period, an organ's own period 0.05-0.1 worse than its octave under.
+  A path over the frames adds a cost for each step by its size, much more for a jump wider than a major
+  sixth (an octave pipe makes an octave, or an octave and a step), and for each rest; a second pass also
+  charges for straying more than an octave from the first's median (an organ's pedal voice). Costs scale with
+  the frame's length, so the same holds at any update rate. A rest under 60 ms where the sound isn't quiet
+  holds the note (a dropout of a frame is a click).
+- **One waveform**: square (AUDC 4 and 12), pulse (6, 14) or buzz (1), finer pitch on the first two. A note
+  keeps its mode while it plays within 15 cents. The tune is moved by the fewest octaves that fit 90% of
+  its notes into the waveform's range (the square's lowest is 164 Hz), then by the Octave setting; a note still
+  outside is folded in.
+- **Volume from loudness**: the signal's power over each update (the bands hold averages, which made higher
+  notes read 3 dB quieter), in dB against the loudest but the top 2%, divided by `compress` (the page's
+  Loudness range, half by default), mapped to the nearest AUDV level of the real mix; a note never under AUDV 1.
+- **Channel 1**: silent, or the tune an octave above or below, 6 dB under.
+
+On synthetic tunes: an organ-like tone (its octave twice as loud as the note) holds one octave on every note;
+a half-second octave leap plays (one shorter than about 0.3 s plays in the octave before); notes 6 dB apart
+play within 3.5 dB of that (AUDV's steps are up to 6 dB at the bottom). On the fugue: the opening reads A-G-A,
+G-F-E-D-C#-D, 26 notes in 11.8 s, moved up two octaves, in 0.5 s. Its spectral distance is high (14.6 dB) and
+isn't the aim. B, the preview, played 28 dB quiet at first: its level came from the analysis's band powers,
+which the melody's loudness (the signal's) isn't measured in. Both styles now set it from the measured RMS of
+the render against the source's, which also moved the spectral distances a little (the tune golden 3.61 to
+3.86), as its floor follows that level. A fugue has several voices: the line follows the strongest periodic one, and still changes
+octave where the recording's register does (the sound repeats only at the lower period there). Choosing a
+voice would be the next step.
+
+## 13. Projects, clips and separation (steps 10 and 11)
+
+A workspace holds one recording and one way of using it: its own copy of the audio, one edit list, one set of
+settings, its kept conversions. Two crops of one recording are two workspaces with two copies and nothing
+between them, and a part separated from a mix would be a third. The edit list is already what makes a crop,
+so the recording should be stored once and the edit lists made many.
+
+### The model
+- **A project** is one recording, stored once, with a name. It holds sources and clips.
+- **A source** is audio: the original, or a part made from it. A separated part is new audio, computed once
+  and stored, with how it was made (the clip and its edit list it came from, the method and its settings), so
+  it can be made again or explained.
+- **A clip** is what a workspace is now, less the audio: a name, its source, an edit list, conversion
+  settings, kept conversions. Two crops of the beat are two clips on one source; the synth as a melody and
+  the beat as samples are clips on the two separated sources.
+
+| Store | Key | Holds |
+|---|---|---|
+| projects | `id` | name, dates, the original's description (kind, name, url, rate, length), sources: [{ id, name, kind 'original' or 'separated', rate, length, from: { clip, edits, method, params } }] |
+| clips | `id`, index `project` | project, source, name, dates, edit list, settings |
+| blobs | `<project>/original`, `<project>/<source>/pcm` | the file as loaded; each source's mono samples |
+| conversions | `id`, index `clip` | as now, keyed to a clip |
+
+localStorage keeps the last project and clip.
+
+### Migration (IndexedDB version 2)
+Every workspace becomes a project of one source (the original) and one clip, and the clip takes the
+workspace's id, so its kept conversions stay keyed as they are (the index is renamed `clip`). The blobs move
+to the project's keys. Nothing is lost and nothing is recomputed. The migration is a pure function of the
+old records, so node can test it; the IndexedDB upgrade only applies it.
+
+### The page
+A project picker, then the project's clips. New clip starts from the current clip's edits (so a second crop
+is a new clip and a different selection); rename and delete as now, and deleting a project deletes its
+sources, clips and conversions. Each clip shows its source. Separate, in the edits panel, adds the parts as
+sources of the project and a clip on each, named after the clip they came from ("bass line: sustained").
+Export and import move a project as one zip (`project.json`, `original/<name>`, `sources/<id>.wav` as 32-bit
+float, `conv/*.bin`); a version 1 workspace zip still imports, as a project of one clip.
+
+A separated part takes about 2.3 MB per 13 s (mono, 44.1 kHz, 32-bit). Storing it, rather than separating
+again on every open (about 2 s), keeps switching clips instant; the storage line already shows the total.
+
+### Separating
+Separation works on the clip's edited sound, not the whole original: crop first and it stays quick, and the
+parts line up with the clip.
+
+**Harmonic-percussive separation (HPSS, Fitzgerald 2010).** In a spectrogram, what holds is smooth along time
+and what hits is smooth along frequency. A median filter along time estimates the first and one along
+frequency the second; soft masks (each estimate squared, over the sum of both squared) split every bin
+between them, and the inverse transform gives two signals that add back to the source exactly. Plain JS:
+an STFT of 2048 with a hop of 512 and a square-root Hann window both ways, medians of 17 frames (0.2 s) and
+17 bins (370 Hz). On `RP_edited.wav`, a loud beat over a synth (13.1 s, mono 44.1 kHz), in node:
+- 1.8 s; the parts add back to the source within 90 dB.
+- Sustained -19.6 dB, hits -24.8 dB, the source -17.7.
+- The hits take the beat's attacks, hats and snares. A kick's body is a low tone decaying over a fifth of a
+  second, smooth along time and narrow in frequency, so it stays with the sustained part: under 150 Hz that
+  part is -20.7 dB against -29.2, and its low band still pulses with the beat (every 0.42 s, correlation
+  0.76). Longer time medians (0.36 and 0.48 s) moved nothing; it is the frequency median that doesn't see
+  a narrow low tone as a hit.
+- By ear (the owner's), HPSS sounded better than REPET on this file.
+
+**Repeating pattern (REPET, Rafii and Pardo 2013).** A loop at a steady tempo repeats exactly: the median of
+each spectrogram bin across the periods is the loop, and the rest is what changes. At a bar (1.68 s, four
+beats of 0.42 s) it moved the kick's body to the beat (under 150 Hz: -23.3 dB against the rest's -25.8), but
+some still pulsed in the rest (correlation 0.68), and it needs the period: detected from the beat's
+self-similarity, or from a selected bar. A second method, after HPSS.
+
+Both run in a worker, like resynthesis, as a dependency-free `site/js/tia-separate.js` that node can test:
+synthetic mixes (a held tone with clicks; a loop of noise bursts under a changing tone) must split as they
+were made, and the parts must add back to the source.
+
+### Later: machine-learned separation
+Trained models separate far better than either: drums, bass, vocals and the rest as separate stems, kick
+bodies included. The candidates, all with code under the MIT license (to check, with their weights):
+- **Spleeter** (Deezer, 2019): a U-Net on spectrograms, 2, 4 or 5 stems; TensorFlow.
+- **Open-Unmix** (2019): an LSTM on spectrograms, 4 stems; PyTorch.
+- **Demucs** (Meta; v4 is Hybrid Transformer Demucs): waveform and spectrogram together, the best of the
+  three in published comparisons; PyTorch.
+
+In the page they would run through a runtime for converted models (ONNX Runtime Web on WebAssembly or
+WebGPU, or TensorFlow.js), in a worker, on the clip's edited sound, giving one source per stem.
+
+What that costs, and why it is a separate step:
+- **A download of tens to hundreds of MB** of weights, and a runtime of several MB: far more than the page
+  is. It would load only when asked for, the first time, like Stellerator, and be cached by the browser.
+- **The editor's rule so far is no dependencies.** The model and runtime would be pinned by URL and SHA-256 and
+  checked, as `emulatorjs.mk` pins EmulatorJS, and fetched only with the owner's agreement; nothing would be
+  downloaded or vendored before that.
+- **The weights' license**, separate from the code's: models trained on research datasets may carry their
+  terms. To check before serving them from the site.
+- **Speed is unknown:** Demucs on a CPU in WebAssembly may take longer than the clip. To measure.
+- **Tests:** the plumbing (stems in, sources out) can be tested with a stub; the model itself only by
+  listening and by measuring on known mixes.
+
+Order: projects and clips first (the migration is the risky part), then HPSS, then REPET, then, if wanted,
+a machine-learned model.
 
 ## Sources
 
@@ -907,6 +1172,9 @@ PCM), and smarter choices for drums (8bitsound's gating, section 6).
 - TIAtune: github.com/utz82/tiatune; audio2fourbits: little-scale.blogspot.com/2009/06/audio2fourbits.html
 - AtariAge threads: 256280 (4-bit PCM), 298816 (when is AUDV read), 370460 (8-bit audio), 298498
   (WaveTari), blog 138 entry 5907 (wav2ataripl)
+- Separation: D. Fitzgerald, "Harmonic/percussive separation using median filtering", DAFx 2010; Z. Rafii and
+  B. Pardo, "REpeating Pattern Extraction Technique (REPET)", IEEE TASLP 2013; Spleeter (Deezer), Open-Unmix,
+  Demucs (Meta): their repositories on GitHub
 - Web: MDN audio codecs guide, Using AudioWorklet, storage quotas and eviction; web.dev
   storage-for-the-web; WebKit bug 226922; Mozilla bugs 865553, 1377893
 - Libraries: github.com/katspaugh/wavesurfer.js, github.com/bbc/peaks.js, github.com/discordier/sam,

@@ -515,11 +515,12 @@ if (codecPlayer) {
 // ------------------------------------------------------------------ the tone model and the synth data
 
 // random register updates: every AUDC mode, AUDF and AUDV
-function randomUpdates(n, seed) {
+// random updates in every AUDC mode; with fractions, the AUDF bytes' top 3 bits too (KF plays them, KS ignores them)
+function randomUpdates(n, seed, fractions) {
     const b = new Uint8Array(4 * n);
     let x = seed >>> 0;
     const next = (m) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return (x >>> 8) % m; };
-    for (let i = 0; i < b.length; i += 2) { b[i] = next(16) | next(16) << 4; b[i + 1] = next(32); }
+    for (let i = 0; i < b.length; i += 2) { b[i] = next(16) | next(16) << 4; b[i + 1] = next(32) | (fractions ? next(8) << 5 : 0); }
     return b;
 }
 
@@ -605,6 +606,115 @@ const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4
     check('resynth: progress goes from 0 to 1, never back', marks[0] === 0 && marks[marks.length - 1] === 1 &&
         marks.every((f, i) => !i || f >= marks[i - 1]), marks.length + ' calls');
     await workerCheck(sq);
+    pitchChecks();
+    melodyChecks();
+}
+
+// Pitch tracking (YIN) and the choice it steers: steady tones within a few cents, noise aperiodic; a scale
+// played as a sawtooth (whose spectrum looks like the buzzy and noise modes, and once lost its pitch to
+// them) lands every note on its own pitch, or the nearest the TIA has, with one setting a note; a chord's
+// common period, which no note plays, isn't taken for a pitch.
+function pitchChecks() {
+    const rate = 31440, D = [0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93], noisy = [2, 3, 8];
+    const fOf = (c, f) => (D[c] && !noisy.includes(c) ? 2 * S.LINE_RATE.ntsc.stellerator / (D[c] * (f + 1)) : 0);
+    const cents = (a, b) => 1200 * Math.log2(a / b);
+    const tone = (f, wave, seconds) => {
+        const d = new Float32Array(Math.round(rate * seconds));
+        let ph = 0;
+        for (let i = 0; i < d.length; i++) {
+            ph += f / rate;
+            d[i] = 0.5 * (wave === 'sine' ? Math.sin(2 * Math.PI * ph) : 2 * (ph % 1) - 1);
+        }
+        return d;
+    };
+    const worst = [];
+    for (const wave of ['sine', 'saw']) {
+        for (const f of [55, 220, 880, 2000]) {
+            const an = R.analyze({ rate, data: tone(f, wave, 0.5) }, {}), k = an.frames.length >> 1;
+            worst.push(Math.abs(cents(an.pitch.f0[k], f)));
+        }
+    }
+    check('pitch: steady sines and saws within 1 cent, 55 Hz to 2 kHz', Math.max(...worst) < 1, worst.map((x) => x.toFixed(1)).join(' '));
+    const n = new Float32Array(rate / 2);
+    let seed = 5;
+    for (let i = 0; i < n.length; i++) n[i] = ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5);
+    const na = R.analyze({ rate, data: n }, {});
+    check('pitch: noise is aperiodic', na.pitch.ap[na.frames.length >> 1] > 0.5, na.pitch.ap[na.frames.length >> 1]);
+
+    // the scale: A3 to A5 in sawtooth notes of 0.3 s
+    const notes = [57, 60, 62, 64, 67, 69, 72, 76, 81].map((m) => 440 * Math.pow(2, (m - 69) / 12)), dur = 0.3;
+    const data = new Float32Array(Math.round(rate * dur * notes.length));
+    notes.forEach((f, j) => data.set(tone(f, 'saw', dur), Math.round(j * dur * rate)));
+    // channel 0's pitch from its bytes: with finer pitch the mean period is AUDF + 1 + fraction/8
+    const played = (c, af) => (D[c] && !noisy.includes(c) ? 2 * S.LINE_RATE.ntsc.stellerator / (D[c] * ((af & 31) + 1 + (af >> 5) / 8)) : 0);
+    const lib = R.library({});
+    const tonalF = lib.entries.map((en) => fOf(en.audc, en.audf)).filter((x) => x);
+    for (const fine of [false, true]) {
+        const conv = R.resynthesize({ rate, data }, { units: 131, fine });
+        const out = [], settings = [], errs = [];
+        notes.forEach((f, j) => {
+            const nearest = Math.min(...tonalF.map((g) => Math.abs(cents(g, f))));
+            const modes = new Set();
+            for (let k = 0; k < conv.count; k++) {
+                const t = (k + 0.5) / conv.rate;
+                if (t < j * dur + 0.06 || t > (j + 1) * dur - 0.04) continue;
+                const c = conv.bytes[4 * k] & 15, af = conv.bytes[4 * k + 1];
+                modes.add(c);
+                const e = Math.abs(cents(played(c, af) || 1, f));
+                errs.push(e);
+                if (e > Math.max(50, nearest + 25)) out.push(Math.round(f) + ' Hz: ' + c + '/' + af + ' ' + Math.round(e) + 'c');
+            }
+            settings.push(modes.size);
+        });
+        const name = fine ? ', finer pitch' : '';
+        check('resynth: a sawtooth scale plays every note on its pitch, on channel 0' + name, !out.length, out.slice(0, 4).join(', '));
+        check('resynth: one mode a note' + name, settings.every((x) => x === 1), settings.join(' '));
+        if (fine) {
+            errs.sort((x, y) => x - y);
+            const median = errs[errs.length >> 1];
+            check('resynth: finer pitch lands the median note within 8 cents', median < 8, median.toFixed(1) + ' cents');
+        }
+    }
+
+    // the volume follows the loudness: a sine melody rising and falling 18 dB plays each note within 3 dB of its
+    // level, its loudest at full volume (it once played at AUDV 2: the pulse's harmonics outweighed the level)
+    {
+        const amps = [0.1, 0.2, 0.4, 0.8, 0.8, 0.4, 0.2, 0.1], fs = [220, 262, 330, 392, 440, 392, 330, 262], nd = 0.4;
+        const m = new Float32Array(Math.round(rate * nd * amps.length));
+        let ph = 0;
+        for (let i = 0; i < m.length; i++) { const j = Math.floor(i / (rate * nd)); ph += fs[j] / rate; m[i] = amps[j] * Math.sin(2 * Math.PI * ph); }
+        const c = R.resynthesize({ rate, data: m }, { units: 131 }), r = S.render(c);
+        const level = (j) => {
+            const a = Math.round((j * nd + 0.1) * r.rate), b = Math.round((j * nd + 0.3) * r.rate);
+            let mean = 0, q = 0;
+            for (let i = a; i < b; i++) mean += r.data[i];
+            mean /= b - a;
+            for (let i = a; i < b; i++) q += (r.data[i] - mean) ** 2;
+            return 10 * Math.log10(q / (b - a));
+        };
+        const errs = amps.map((x, j) => level(j) - level(3) - 20 * Math.log10(x / 0.8));
+        const loudest = c.bytes[4 * Math.round((3 * nd + 0.2) * c.rate)] >> 4;
+        check('resynth: the volume follows the loudness, within 3 dB, the loudest note at full volume',
+            errs.every((e) => Math.abs(e) <= 3) && loudest === 15, errs.map((e) => e.toFixed(1)).join(' ') + ', AUDV ' + loudest);
+    }
+
+    // no rumbles (AUDC 2 and 3, pulses 2-67 times a second) by default: a sweep, whose start has no pitch to
+    // find, once began with four of them at full volume, a click
+    {
+        const sweep = chirp(44100, 1, 100, 4000, 0.8), sc = R.resynthesize(sweep, { units: 32, channels: 1, change: 0.5 });
+        let rumbles = 0;
+        for (let k = 0; k < sc.count; k++) for (const o of [0, 2]) if ([2, 3].includes(sc.bytes[4 * k + o] & 15) && sc.bytes[4 * k + o] >> 4) rumbles++;
+        const asked = R.resynthesize(sweep, { units: 32, channels: 1, change: 0.5, rumble: true });
+        let allowed = 0;
+        for (let k = 0; k < asked.count; k++) for (const o of [0, 2]) if ([2, 3].includes(asked.bytes[4 * k + o] & 15) && asked.bytes[4 * k + o] >> 4) allowed++;
+        check('resynth: no rumble modes unless asked for', rumbles === 0 && allowed > 0, rumbles + ' by default, ' + allowed + ' when allowed');
+    }
+
+    // a chord whose notes share only a period no note plays (330 and 523 Hz: 65 Hz)
+    const chord = new Float32Array(rate / 2), a = tone(330, 'saw', 0.5), b = tone(523.25, 'saw', 0.5);
+    for (let i = 0; i < chord.length; i++) chord[i] = (a[i] + b[i]) / 2;
+    const cc = R.resynthesize({ rate, data: chord }, { units: 131 }), pitched = Array.from(cc.analysis.pitch).filter((x) => x > 0 && x < 200);
+    check('resynth: a chord\'s common period is not taken for a pitch', pitched.length === 0, pitched.slice(0, 4).join(' '));
 }
 
 // The page's worker, tia-resynth-worker.js, in a vm context with importScripts and postMessage: the same bytes as
@@ -632,16 +742,105 @@ async function workerCheck(source) {
         JSON.stringify(last));
 }
 
+// ------------------------------------------------------------------ the melody style
+
+// A tune of notes [midi, seconds, amplitude], at the output rate: square waves, or with organ true an organ-like
+// tone, its octave above twice as loud as the note and a little noise (an organ's 4' pipe made the pitch read
+// jump an octave frame by frame)
+function notesTune(notes, organ) {
+    const rate = 31440, total = notes.reduce((a, n) => a + n[1], 0), d = new Float32Array(Math.round(rate * total));
+    let i0 = 0, seed = 9;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5);
+    for (const [m, dur, amp] of notes) {
+        const f = 440 * 2 ** ((m - 69) / 12), len = Math.round(dur * rate);
+        for (let i = 0; i < len; i++) {
+            const t = i / rate, env = Math.min(1, t * 80, (dur - t) * 80);
+            let x = Math.sign(Math.sin(2 * Math.PI * f * t));
+            if (organ) x = 0.5 * x + Math.sign(Math.sin(4 * Math.PI * f * t)) + 0.2 * rnd();
+            d[i0 + i] = (amp || 1) * env * x * 0.4;
+        }
+        i0 += len;
+    }
+    return { rate, data: d, notes };
+}
+// the Toccata's opening phrase
+function organTune() {
+    return notesTune([[57, 0.4], [55, 0.2], [57, 0.6], [55, 0.15], [53, 0.15], [52, 0.15], [50, 0.15], [49, 0.4], [50, 0.8]], true);
+}
+
+// For each note of a tune, the semitones its played pitch is from the note (median, inside the note), its median
+// AUDV and the modes it used
+function notesPlayed(src, conv) {
+    let t0 = 0;
+    return src.notes.map(([m, dur]) => {
+        const ks = [];
+        for (let k = 0; k < conv.count; k++) { const t = (k + 0.5) / conv.rate; if (t > t0 + 0.05 && t < t0 + dur - 0.05) ks.push(k); }
+        t0 += dur;
+        const ps = ks.map((k) => conv.analysis.pitch[k]).filter((x) => x > 0).sort((a, b) => a - b);
+        const med = ps[ps.length >> 1];
+        return { m, semis: med ? 12 * Math.log2(med / (440 * 2 ** ((m - 69) / 12))) : null,
+            v: ks.map((k) => conv.bytes[4 * k] >> 4).sort((a, b) => a - b)[ks.length >> 1],
+            modes: [...new Set(ks.map((k) => conv.bytes[4 * k] & 15))] };
+    });
+}
+
+function melodyChecks() {
+    // the organ-like tune: every note on its pitch class, all in one octave, on the square modes
+    const organ = organTune(), oc = R.resynthesize(organ, { style: 'melody', units: 131 }), on = notesPlayed(organ, oc);
+    const shifts = on.map((x) => x.semis === null ? null : Math.round(x.semis));
+    check('melody: an organ-like tune holds one octave, every note on its pitch',
+        shifts.every((x) => x !== null && x === shifts[0] && x % 12 === 0) && on.every((x) => Math.abs(x.semis - shifts[0]) < 0.25),
+        shifts.join(' ') + ' semitones');
+    check('melody: a square plays on the square modes', on.every((x) => x.modes.every((c) => c === 4 || c === 12)), on.map((x) => x.modes.join('/')).join(' '));
+    // a real octave leap of half a second plays (the path holds octaves, but not against a note that long)
+    const leap = notesTune([[57, 0.5], [69, 0.5], [57, 0.5]]), ln = notesPlayed(leap, R.resynthesize(leap, { style: 'melody', units: 131 }));
+    check('melody: a half-second octave leap plays', ln.every((x) => x.semis !== null && Math.abs(x.semis - Math.round(ln[0].semis)) < 0.25),
+        ln.map((x) => x.semis && x.semis.toFixed(1)).join(' '));
+    // the volume follows the loudness: notes 6 dB apart play about 6 dB apart (AUDV's steps are up to 6 dB at the bottom)
+    const dyn = notesTune([[64, 0.4, 0.2], [64, 0.4, 0.4], [64, 0.4, 0.8], [64, 0.4, 0.4], [64, 0.4, 0.2]]);
+    const dc = R.resynthesize(dyn, { style: 'melody', units: 131 }), dn = notesPlayed(dyn, dc);
+    const lv = dn.map((x) => 20 * Math.log10(R.library({}).amp[x.v] / R.library({}).amp[15]));
+    const errs = lv.map((x, j) => x - lv[2] - 20 * Math.log10(dyn.notes[j][2] / 0.8));
+    check('melody: the volume follows the loudness, within 3.5 dB', errs.every((e) => Math.abs(e) <= 3.5) && dn[2].v === 15,
+        errs.map((e) => e.toFixed(1)).join(' ') + ', AUDV ' + dn.map((x) => x.v).join(' '));
+    const half = dn.map((x) => x.v), hc = notesPlayed(dyn, R.resynthesize(dyn, { style: 'melody', units: 131, compress: 2 })).map((x) => x.v);
+    check('melody: halving the loudness range lifts the quiet notes', hc[0] > half[0] && hc[2] === 15, half.join(' ') + ' -> ' + hc.join(' '));
+    // channel 1 an octave above, 6 dB under
+    const up = R.resynthesize(organ, { style: 'melody', units: 131, second: 'up' });
+    let octaveAbove = 0, sounding = 0;
+    for (let k = 0; k < up.count; k++) {
+        const b = up.bytes.subarray(4 * k, 4 * k + 4);
+        if (!(b[0] >> 4) || !(b[2] >> 4)) continue;
+        sounding++;
+        const f = (c, x) => 2 * S.LINE_RATE.ntsc.stellerator / ([0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93][c] * ((x & 31) + 1 + (x >> 5) / 8));
+        if (Math.abs(1200 * Math.log2(f(b[2] & 15, b[3]) / f(b[0] & 15, b[1])) - 1200) < 20 && (b[2] >> 4) < (b[0] >> 4)) octaveAbove++;
+    }
+    check('melody: channel 1 an octave above, quieter', sounding > 50 && octaveAbove === sounding, octaveAbove + ' of ' + sounding);
+    // B, the preview, plays at the source's level in both styles (the melody's once came 28 dB quiet)
+    const rms = (d) => { let m = 0; for (const v of d) m += v; m /= d.length; let q = 0; for (const v of d) q += (v - m) ** 2; return Math.sqrt(q / d.length); };
+    const levels = ['sound', 'melody'].map((style) => 20 * Math.log10(rms(S.preview(R.resynthesize(organ, { style, units: 131 })).data) / rms(organ.data)));
+    check('resynth: the preview plays at the source\'s level, in both styles', levels.every((x) => Math.abs(x) < 0.5),
+        levels.map((x) => x.toFixed(2) + ' dB').join(', '));
+    let threw = '';
+    try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
+    check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);
+}
+
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;
 if (!synthPlayer) console.log('WARN ' + path.relative(ROOT, args.synthPlayer) + ' is missing (make build-a26-demos): skipping the synth player tests');
 
 if (synthPlayer) {
     const info = S.parsePlayer(synthPlayer);
-    check('synth player: header', info.name === 'samsynth' && info.perBank === 3328 && info.table === -1, JSON.stringify(info));
+    check('synth player: header', info.name === 'samsynth' && info.perBank === 3072 && info.table === -1, JSON.stringify(info));
     const conv = S.synthConversion(randomUpdates(900, 2), { units: 4 });
     const b = S.buildRom(conv, synthPlayer);
     check('synth player: build F8 with the count', b.cart === 'F8' && b.kernel === 'KS' && b.rom[info.fields.kernel] === 7 &&
-        b.rom[info.fields.countLo] === (900 & 255) && b.rom[4096 + info.fields.countHi] === 900 >> 8 && b.rom[4096] === conv.bytes[3328]);
+        b.rom[info.fields.countLo] === (900 & 255) && b.rom[4096 + info.fields.countHi] === 900 >> 8 && b.rom[4096] === conv.bytes[3072]);
+    const fine = S.buildRom(S.synthConversion(randomUpdates(20, 2, true), { units: 8, fine: true }), synthPlayer);
+    check('synth player: finer pitch plays in KF', fine.kernel === 'KF' && fine.rom[info.fields.kernel] === 8);
+    let refused = '';
+    try { S.synthConversion(new Uint8Array(4), { units: 7, fine: true }); } catch (e) { refused = e.message; }
+    check('synth player: KF refuses an update every 7 pairs', /every 8 to 255/.test(refused), refused);
     let threw = '';
     try { S.buildRom(conv, player || codecPlayer); } catch (e) { threw = e.message; }
     check('synth player: the other players refuse a synth conversion', /plays in the samsynth player/.test(threw), threw);
@@ -658,13 +857,25 @@ async function synthTrip(name, conv, options) {
 
 if (synthPlayer) {
     await synthTrip('KS, once a frame, 4K', S.synthConversion(randomUpdates(60, 3), { units: 131 }));
-    await synthTrip('KS, every 2 pairs, F6 across all banks', S.synthConversion(randomUpdates(3300, 4), { units: 2 }));
+    await synthTrip('KS, every 2 pairs, F6 across all banks', S.synthConversion(randomUpdates(3000, 4), { units: 2 }));
+    await synthTrip('KS, fractions ignored', S.synthConversion(randomUpdates(200, 14, true), { units: 5 }));
     await synthTrip('KS, PAL', S.synthConversion(randomUpdates(300, 5), { units: 7, tv: 'pal' }));
     await synthTrip('KS, instruction CPU', S.synthConversion(randomUpdates(300, 6), { units: 3 }), { cpu: 'instruction' });
-    await synthTrip('KS, a resynthesized tune', R.resynthesize(tune(), { units: 32 }));
+    await synthTrip('KS, a resynthesized tune', R.resynthesize(tune(), { units: 32, fine: false }));
+    await synthTrip('KF, a resynthesized tune', R.resynthesize(tune(), { units: 32 }));
+    await synthTrip('KF, a melody with its octave above', R.resynthesize(organTune(), { style: 'melody', units: 32, second: 'up' }));
     for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 64]]) {
         await synthTrip('stress synth, ' + fu + '-pair frames, +' + extra,
-            S.synthConversion(randomUpdates(832 + 64 + extra, 7 + fu), { units: 2 }), { cart: 'F6', frameUnits: fu });
+            S.synthConversion(randomUpdates(768 + 64 + extra, 7 + fu), { units: 2 }), { cart: 'F6', frameUnits: fu });
+    }
+    // KF, finer pitch: fractions in every update
+    await synthTrip('KF, once a frame, 4K', S.synthConversion(randomUpdates(60, 21, true), { units: 131, fine: true }));
+    await synthTrip('KF, every 8 pairs, F6 across all banks', S.synthConversion(randomUpdates(3000, 22, true), { units: 8, fine: true }));
+    await synthTrip('KF, PAL', S.synthConversion(randomUpdates(200, 23, true), { units: 11, tv: 'pal', fine: true }));
+    await synthTrip('KF, instruction CPU', S.synthConversion(randomUpdates(200, 24, true), { units: 9, fine: true }), { cpu: 'instruction' });
+    for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 64]]) {
+        await synthTrip('stress KF, ' + fu + '-pair frames, +' + extra,
+            S.synthConversion(randomUpdates(768 + 64 + extra, 27 + fu, true), { units: 8, fine: true }), { cart: 'F6', frameUnits: fu });
     }
 }
 
@@ -779,7 +990,8 @@ const CASES = [
 
 const SYNTH_CASES = [
     { name: 'resynth_tune_frame', source: tune, params: { units: 131 } },
-    { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } }
+    { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } },
+    { name: 'resynth_melody_organ', source: organTune, params: { style: 'melody', units: 131, second: 'down', compress: 2 } }
 ];
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));

@@ -205,8 +205,10 @@ K2N, or 3 to the others, fails the tests.
   to the cycle; built with `CODEC_PLAYER` defined it is `samcodec`, the player for the compressed codecs,
   linked by `a26_samcodec.cfg`: data at `$F000-$FBFF`, the codec's 256-byte state table at `$FC00`, and a
   generic kernel per code width, KC2 and KC1 for 2- and 1-bit codes, from one macro; built with
-  `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), which writes AUDC, AUDF and
-  AUDV of both channels from 4-byte updates every few pairs of lines, at fixed cycles; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
+  `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), linked by `a26_samsynth.cfg` (data at
+  `$F000-$FBFF`, 768 updates a bank), which writes AUDC, AUDF and AUDV of both channels from 4-byte updates every
+  few pairs of lines, at fixed cycles: KS, or for finer pitch KF (every 8 pairs or more), which services each
+  channel every second line as TIunA does, the AUDF byte's top 3 bits a fraction in eighths; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
   them from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
@@ -289,8 +291,8 @@ anything else decoded by the browser at 48 kHz), applies a non-destructive edit 
 conversion as Stellerator would play it (B, level matched) and their difference on one canvas, and plays A or B.
 Workspaces live in IndexedDB `tiamat-samples` (`workspaces`, `blobs`: `<id>/original` and `<id>/pcm`, `conversions`:
 the kept ones with their bytes), the last one open in localStorage `tiamat-samples-last`; a workspace exports to and
-imports from a zip. Its Method setting picks sample or resynthesis: `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
-both channels a few hundred times a second at most, by spectra against a library rendered with the exact tone model,
+imports from a zip. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
+both channels a few hundred times a second at most, keeping tonal frames on the pitch YIN tracks and choosing the rest by spectra against a library rendered with the exact tone model,
 and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
 the player ROM `TiaSample.playerFor` names (`roms/samplay_NTSC.a26`, or `roms/samcodec_NTSC.a26` for a compressed codec,

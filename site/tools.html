@@ -362,14 +362,49 @@
                         <label>TV
                             <select class="select" data-param="tv"><option value="ntsc">NTSC</option><option value="pal">PAL</option></select>
                         </label>
+                        <label class="se-synth" hidden title="Match the sound: the settings whose spectra come closest to the source's, for effects, noise and drums. Follow the melody: the tune's pitch and loudness on one waveform, like a lead; the source's timbre is left behind.">Style
+                            <select class="select" data-param="style">
+                                <option value="sound">Match the sound</option>
+                                <option value="melody">Follow the melody</option>
+                            </select>
+                        </label>
                         <label class="se-synth" hidden>Updates <select class="select" data-param="units"></select></label>
-                        <label class="se-synth" hidden>Channels
+                        <label class="se-synth se-melody" hidden>Waveform
+                            <select class="select" data-param="wave">
+                                <option value="square">Square</option>
+                                <option value="pulse">Pulse</option>
+                                <option value="buzz">Buzz</option>
+                            </select>
+                        </label>
+                        <label class="se-synth se-melody" hidden title="What channel 1 plays beside the tune, 6 dB under it">Channel 1
+                            <select class="select" data-param="second">
+                                <option value="off">Silent</option>
+                                <option value="up">An octave above</option>
+                                <option value="down">An octave below</option>
+                            </select>
+                        </label>
+                        <label class="se-synth se-melody" hidden title="Moves the tune by an octave, after it has been moved to fit the waveform's range">Octave
+                            <select class="select" data-param="octave">
+                                <option value="-1">Lower</option>
+                                <option value="0">As heard</option>
+                                <option value="1">Higher</option>
+                            </select>
+                        </label>
+                        <label class="se-synth se-melody" hidden title="How much of the source's loudness range the volume follows. The TIA's volume spans about 24 dB, so a quiet passage can fall below its lowest step.">Loudness range
+                            <select class="select" data-param="compress">
+                                <option value="1">All of it</option>
+                                <option value="1.5">Two thirds</option>
+                                <option value="2">Half</option>
+                                <option value="3">A third</option>
+                            </select>
+                        </label>
+                        <label class="se-synth se-sound" hidden>Channels
                             <select class="select" data-param="synthChannels">
                                 <option value="2">Two</option>
                                 <option value="1">One</option>
                             </select>
                         </label>
-                        <label class="se-synth" hidden title="What changing a channel's tone (AUDC or AUDF) costs against a closer match. A change can glitch the divider and sounds like a click; volume changes are free.">Tone changes
+                        <label class="se-synth se-sound" hidden title="What changing a channel's tone (AUDC or AUDF) costs against a closer match. A change can glitch the divider and sounds like a click; volume changes are free.">Tone changes
                             <select class="select" data-param="change">
                                 <option value="0">Free: the closest match every update</option>
                                 <option value="0.5">Cheap</option>

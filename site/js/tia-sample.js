@@ -913,12 +913,25 @@
     // of lines (2 to 255): channel 0's writes on the update's first line, channel 1's two lines later, each
     // on the same cycles of its line; at the end, AUDV0 = AUDV1 = 0 on the update's last line.
     var SYNTH_WRITES = { audc: 7, audv: 18, audf: 28, end: 33 };    // cycles (the end's: 33 or 40)
+    //
+    // With params.fine the player's kernel is KF (finer pitch, TIunA's): the AUDF byte's top 3 bits are a
+    // fraction in eighths. Each channel is serviced every second line (channel 0 on A lines, 1 on B lines),
+    // its AUDF written on cycle 5; a value N is held for N + 1 services, and when a hold ends the fraction
+    // (<< 5) is added to an 8-bit accumulator: the next hold is N, or N + 1 on a carry. An update is read
+    // over the B lines of 6 pairs (the count, AUDC and AUDV of channel 0 on cycles 50 and 61, its AUDF, the
+    // same for channel 1, the page), so it comes every 8 pairs or more; its first step is on the second pair.
+    var FINE_WRITES = { audf: 5, audc: 50, audv: 61, end0: 60, end1: 63 };
+    var FINE_STEPS = 6;
 
     function synthParams(p) {
-        var out = { synth: true, tv: (p && p.tv) || 'ntsc', clock: 'stellerator', units: (p && p.units) || 131 };
+        var out = { synth: true, tv: (p && p.tv) || 'ntsc', clock: 'stellerator', units: (p && p.units) || 131,
+            fine: !!(p && p.fine) };
         if (!LINE_RATE[out.tv]) throw new Error('tv must be ntsc or pal');
         if (!(out.units >= 2 && out.units <= 255 && out.units === Math.floor(out.units))) {
             throw new Error('a synth update comes every 2 to 255 pairs of lines');
+        }
+        if (out.fine && out.units < FINE_STEPS + 2) {
+            throw new Error('with finer pitch, a synth update comes every ' + (FINE_STEPS + 2) + ' to 255 pairs of lines');
         }
         return out;
     }
@@ -941,8 +954,9 @@
         };
     }
 
-    // What Stellerator plays for a synth conversion, from the first update's first line: two samples a line
+    // What Stellerator plays for a synth conversion, from the kernel's first line: two samples a line
     function renderSynth(conv) {
+        if (conv.params.fine) return renderFine(conv);
         var p = conv.params, b = conv.bytes, n = conv.count, period = 2 * p.units;
         var lines = n * period, out = new Float32Array(2 * lines);
         var ch = settledChannels();
@@ -966,6 +980,52 @@
                 if (slot === TICKS.length) break;
                 if (slot === 0 || slot === 2) { ch[0].phase0(); ch[1].phase0(); }
                 else out[o++] = STELLERATOR_LEVELS[ch[0].phase1() + ch[1].phase1()];
+            }
+        }
+        return { rate: 2 * conv.lineRate, data: out };
+    }
+
+    // KF's playback: the kernel's pairs from its first, through the B line of the pair whose first step finds
+    // no update left (where AUDV goes to 0)
+    function renderFine(conv) {
+        var p = conv.params, b = conv.bytes, n = conv.count, U = p.units;
+        var pairs = n * U + 2, out = new Float32Array(4 * pairs), o = 0;
+        var ch = settledChannels();
+        var slot = {};
+        Object.keys(FINE_WRITES).forEach(function (k) { slot[k] = tickSlot(FINE_WRITES[k]); });
+        // the kernel's state, per channel: the AUDF it writes next, services left, accumulator, update's N and fraction
+        var f = [0, 0], cnt = [0, 0], acc = [0, 0], nn = [0, 0], fr = [0, 0];
+        var service = function (c) {
+            cnt[c] = (cnt[c] - 1) & 255;
+            if (cnt[c] & 128) {
+                var sum = acc[c] + fr[c];
+                acc[c] = sum & 255;
+                f[c] = nn[c] + (sum > 255 ? 1 : 0);
+                cnt[c] = f[c];
+            }
+        };
+        for (var q = 0; q < pairs; q++) {
+            var r = q ? (q - 1) % U : -1, k = q ? (q - 1 - r) / U : -1, end = r === 0 && k === n;
+            for (var half = 0; half < 2; half++) {
+                var c = half, writes = [[slot.audf, c, 'audf', f[c] & 31]];
+                service(c);
+                if (half === 1 && k >= 0 && k < n) {
+                    if (r === 1 || r === 3) {
+                        var w = r === 1 ? 0 : 1, cv = b[4 * k + 2 * w];
+                        writes.push([slot.audc, w, 'audc', cv & 15], [slot.audv, w, 'audv', cv >> 4]);
+                    } else if (r === 2 || r === 4) {
+                        var x = b[4 * k + (r === 2 ? 1 : 3)], v = r === 2 ? 0 : 1;
+                        nn[v] = x & 31;
+                        fr[v] = x & 0xe0;
+                    }
+                }
+                if (half === 1 && end) writes.push([slot.end0, 0, 'audv', 0], [slot.end1, 1, 'audv', 0]);
+                for (var s = 0; s <= TICKS.length; s++) {
+                    for (var i = 0; i < writes.length; i++) if (writes[i][0] === s) ch[writes[i][1]][writes[i][2]] = writes[i][3];
+                    if (s === TICKS.length) break;
+                    if (s === 0 || s === 2) { ch[0].phase0(); ch[1].phase0(); }
+                    else out[o++] = STELLERATOR_LEVELS[ch[0].phase1() + ch[1].phase1()];
+                }
             }
         }
         return { rate: 2 * conv.lineRate, data: out };
@@ -1018,7 +1078,7 @@
     // ------------------------------------------------------------------ the player ROM
 
     var PLAYER_SIGNATURE = 'TIAPLY';
-    var PLAYER_VERSION = 3;
+    var PLAYER_VERSION = 4;
     var BANK = 4096;
     // Cartridges the player runs on: the bank is repeated, and the header names the first hotspot
     var CARTS = {
@@ -1026,7 +1086,7 @@
         F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
         F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
     };
-    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6, KS: 7 };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6, KS: 7, KF: 8 };
     // The three players: samplay plays PCM, samcodec the table codecs, samsynth the tone registers (each
     // serves as roms/<name>_NTSC.a26). A template's kernel byte holds its first kernel's number.
     var PLAYERS = { pcm: 'samplay', table: 'samcodec', synth: 'samsynth' };
@@ -1069,7 +1129,7 @@
     // How the player plays a conversion: its kernel, the pairs of lines a write (KNB, KNN), and the lines
     // from the kernel's first line to the first value's.
     function playerMode(p) {
-        if (p.synth) return { kernel: 'KS', units: p.units, delay: 1, even: false, player: PLAYERS.synth };
+        if (p.synth) return { kernel: p.fine ? 'KF' : 'KS', units: p.units, delay: p.fine ? 0 : 1, even: false, player: PLAYERS.synth };
         var codec = CODECS[p.codec];
         if (codec.bits < 4) {
             // the A line decodes, and the value is written at the B line's start

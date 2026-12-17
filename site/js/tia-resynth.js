@@ -6,10 +6,11 @@
 //   1. a library: the power spectrum of every (AUDC, AUDF) setting, rendered by TiaSample.ToneChannel, the
 //      exact model of the tone generator, in log-spaced bands
 //   2. the source, cut into frames at the update rate, each measured the same way (a Hann window two
-//      frames long)
+//      frames long), and its pitch tracked (YIN)
 //   3. per frame, the settings and volumes for both channels whose summed spectrum comes closest to the
 //      frame's in log power (channel 0 alone, then channel 1 against the frame, then channel 0 again), keeping
-//      the best few pairs
+//      the best few pairs; on a tonal frame channel 0 only from the settings at its pitch, and channel 1 from
+//      those at its harmonics and the noise modes, so the spectra choose the timbre and not the note
 //   4. dynamic programming over the frames: the path through those choices with the least distance plus a
 //      cost for every change of AUDC or AUDF (a change can glitch the divider, and sounds like a click)
 //
@@ -40,13 +41,49 @@
         change: 1,              // the cost of changing AUDC or AUDF on a channel, in units of the mean distance
         keep: 8,                // choices kept a frame for the smoothing
         shortlist: 48,          // settings tried against a frame with the other channel beside them
-        range: 50,              // dB: what is further under the frame's loudest band doesn't count, in the
-                                // choice and in compare()
+        range: 30,              // dB: what is further under the frame's loudest band doesn't count in the choice.
+                                // Deeper, the harmonics a pulse wave has and a sine doesn't outweighed the level,
+                                // and a steady sine played at AUDV 2
+        judgeRange: 50,         // dB: the same in compare(), the spectral distance the page shows
         headroom: 0,            // dB below the loudest a channel can play
         lowest: 40,             // Hz: the bands' range
         highest: 12000,
-        perOctave: 6
+        perOctave: 6,
+        pitch: true,            // track the pitch, and keep a tonal frame's channels on it (section 12)
+        voicing: 0.2,           // YIN's aperiodicity under which a frame is tonal
+        tolerance: 50,          // cents: how far from the pitch channel 0 may play (further when no setting is
+                                // that close: the nearest, and up to half this beyond it)
+        presence: 20,           // dB: a pitch whose band is further under the frame's loudest isn't sounding (the
+                                // common period of a chord's notes, for one): the frame isn't tonal
+        loudness: 4,            // the weight, in bands, of the total power in the choice: so the level follows the
+                                // source's too, and not the spectrum's shape alone
+        rumble: false,          // whether frames without a pitch may take AUDC 2 and 3 (pulses 2-67 times a second):
+                                // they played a sweep's start, and a fifth of an organ recording, as clicks
+        fineTolerance: 10,      // cents: the same with finer pitch, where the error is what a fraction reaches
+        style: 'sound',         // 'sound': match the spectra (all of the above). 'melody': follow the melody's
+                                // pitch and loudness on one waveform (the settings below)
+        wave: 'square',         // melody: the waveform, 'square' (AUDC 4, 12), 'pulse' (6, 14) or 'buzz' (1)
+        second: 'off',          // melody: channel 1, 'off', 'up' (an octave above) or 'down' (an octave below)
+        octave: 0,              // melody: octaves to move the tune by, -1 to 1
+        compress: 1,            // melody: the loudness's range divided by this (2: 2 to 1)
+        fine: 'auto'            // finer pitch (the player's KF kernel): a tonal frame's AUDF gets a fraction, in
+                                // eighths, that aims its mean period at the pitch. 'auto': when the updates come
+                                // every 8 pairs or more, which KF needs
     };
+
+    // A tonal setting's fundamental: the audio clock over the waveform's length in divider periods, times
+    // AUDF + 1 (plan section 3). AUDC 2, 3 and 8 repeat too slowly to be heard as a pitch: they are the noise
+    // a tonal frame may add on channel 1. 0 and 11 hold a level.
+    var PERIODS = [0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93];
+    var NOISE = { 2: true, 3: true, 8: true };
+    // The modes that take KF's fraction cleanly: the square and pulse waves (93-98% of the power stays on the
+    // mean pitch's harmonics). In the poly modes (1, 7, 9, 15) a hold of 4 divider periods cuts the bit
+    // pattern at other points each time, and 15-30% of the power goes between the harmonics: a rough sound,
+    // which the pitch tracker reads an octave low. Those keep their AUDF.
+    var FRACTIONS = { 4: true, 5: true, 6: true, 10: true, 12: true, 13: true, 14: true };
+    // the harmonics of a tonal frame's pitch channel 1 may play: not an octave under (the note read lower), and
+    // not the pitch itself (two equal tones, at whatever phase their dividers have, can cancel)
+    var HARMONICS = [2, 3, 4];
 
     // ------------------------------------------------------------------ spectra
 
@@ -133,6 +170,7 @@
     function normalize(p) {
         var out = {};
         for (var k in DEFAULTS) out[k] = p && p[k] !== undefined ? p[k] : DEFAULTS[k];
+        out.fine = out.fine === 'auto' ? out.units >= 8 : !!out.fine;
         S.synthParams(out);
         if (out.channels !== 1 && out.channels !== 2) throw new Error('channels must be 1 or 2');
         return out;
@@ -170,7 +208,9 @@
                     var bp = bandPower(bits, 4096 + w * a.size, a, mean);
                     for (var b = 0; b < power.length; b++) { power[b] += bp[b] / 4; total += bp[b] / 4; }
                 }
-                entries.push({ audc: c, audf: f, power: power, total: total });
+                var tonal = PERIODS[c] && !NOISE[c];
+                entries.push({ audc: c, audf: f, power: power, total: total, noise: !!NOISE[c],
+                    f0: tonal ? a.rate / (PERIODS[c] * (f + 1)) : 0 });
             }
         }
         // settings that hold a steady level (AUDC 0, past its first ticks) make no sound
@@ -181,6 +221,141 @@
         for (var v = 0; v < 16; v++) amp[v] = S.STELLERATOR_LEVELS[v];
         libraries[key] = { setup: a, bands: a.bands, entries: entries, amp: amp };
         return libraries[key];
+    }
+
+    // ------------------------------------------------------------------ pitch
+
+    // YIN (de Cheveigné and Kawahara, 2002), at the output rate: a window of 2048 samples (65 ms), lags up to
+    // 1024 (31 Hz), worked out every 512 samples (16 ms) and used by the frame nearest
+    var YIN = { window: 2048, lag: 1024, step: 512, n: 4096, highest: 4000 };
+
+    // The pitch of x around `center`: { f0 (Hz, 0 when there is none), ap (YIN's aperiodicity at the dip,
+    // 0 for a pure tone, 1 for none) }. The difference function d(τ) = Σ (x[j] - x[j + τ])² over the window
+    // comes from the energies and one FFT, which gives the cross-correlation of the window with the window
+    // and its lags (the two as the real and imaginary parts of one transform).
+    function yin(x, center, rate, threshold, w) {
+        var W = YIN.window, L = YIN.lag, N = YIN.n, s = Math.round(center - (W + L) / 2), i;
+        var re = w.re, im = w.im, e = w.e, d = w.d;
+        re.fill(0);
+        im.fill(0);
+        e[0] = 0;
+        for (i = 0; i < W + L; i++) {
+            var j = s + i, v = j >= 0 && j < x.length ? x[j] : 0;
+            if (i < W) re[i] = v;
+            im[i] = v;
+            e[i + 1] = e[i] + v * v;
+        }
+        if (e[W] < 1e-9 * W) return { f0: 0, ap: 1, at: 1, down: 1, up: 1 };
+        fft(re, im);
+        // A = FFT(window), B = FFT(window and lags), from Z = A + iB; the correlation is the inverse of
+        // conj(A)·B, worked out as the transform of its conjugate (it is real)
+        var pr = w.pr, pi = w.pi;
+        for (i = 0; i < N; i++) {
+            var m = (N - i) % N, zr = re[i], zi = im[i], mr = re[m], mi = im[m];
+            var ar = (zr + mr) / 2, ai = (zi - mi) / 2, br = (zi + mi) / 2, bi = (mr - zr) / 2;
+            pr[i] = ar * br + ai * bi;
+            pi[i] = -(ar * bi - ai * br);
+        }
+        for (i = 0; i < N; i++) { re[i] = pr[i]; im[i] = pi[i]; }
+        fft(re, im);
+        // d'(τ): d(τ) over the mean of d(1..τ)
+        var sum = 0, lo = Math.max(2, Math.floor(rate / YIN.highest));
+        d[0] = 1;
+        for (var t = 1; t < L; t++) {
+            var dt = e[W] + (e[t + W] - e[t]) - 2 * re[t] / N;
+            // and the difference against the energy, 0 for a perfect repeat and 1 for none: unlike d', it has no
+            // leaning to longer lags, so it can tell a period from twice it
+            w.r[t] = dt / (e[W] + (e[t + W] - e[t]) || 1);
+            sum += dt;
+            d[t] = sum > 0 ? dt * t / sum : 1;
+        }
+        // the first dip under the threshold, else the deepest
+        var at = -1;
+        for (t = lo; t < L - 1; t++) {
+            if (d[t] < threshold) {
+                while (t + 1 < L - 1 && d[t + 1] < d[t]) t++;
+                at = t;
+                break;
+            }
+        }
+        if (at < 0) {
+            at = lo;
+            for (t = lo; t < L - 1; t++) if (d[t] < d[at]) at = t;
+        }
+        // between the lags, by a parabola through the dip
+        var parabola = function (t) {
+            var y0 = d[t - 1], y1 = d[t], y2 = d[t + 1], den = y0 - 2 * y1 + y2;
+            return t + (den > 0 ? Math.max(-0.5, Math.min(0.5, (y0 - y2) / (2 * den))) : 0);
+        };
+        var period = parabola(at), ap = Math.max(0, Math.min(1, d[at]));
+        // a short period is placed more finely by its dip some periods on (the same dip, k times as far):
+        // the deepest lag near k periods, about 256 in
+        var k = Math.floor(256 / period);
+        if (k > 1) {
+            var c = Math.round(k * period), best = c;
+            for (t = c - 2; t <= c + 2; t++) if (t > 0 && t < L - 1 && d[t] < d[best]) best = t;
+            if (best > 0 && best < L - 1 && d[best] <= d[best - 1] && d[best] <= d[best + 1]) period = parabola(best) / k;
+        }
+        // the octave candidates, by that difference: at the period, twice it (an octave down: a pitch whose
+        // octave above is the stronger, as an organ's 4' pipe can be) and half (an octave up), the deepest
+        // within a lag or two
+        var r = w.r;
+        var dip = function (lag) {
+            if (!(lag >= 2 && lag + 2 < L)) return 1;
+            var lo2 = Math.max(1, Math.floor(lag) - 1), hi2 = Math.min(L - 2, Math.ceil(lag) + 1), j0 = lo2;
+            for (var j = lo2; j <= hi2; j++) if (r[j] < r[j0]) j0 = j;
+            // between the lags, by a parabola: a period that isn't a whole number of samples doesn't repeat
+            // cleanly at any whole lag, and at twice it may come nearer one
+            var y0 = r[j0 - 1], y1 = r[j0], y2 = r[j0 + 1], den = y0 - 2 * y1 + y2;
+            var m2 = den > 0 ? y1 - (y0 - y2) * (y0 - y2) / (8 * den) : y1;
+            return Math.max(0, Math.min(1, m2));
+        };
+        return { f0: rate / period, ap: ap, at: dip(period), down: dip(2 * period), up: period / 2 >= lo ? dip(period / 2) : 1 };
+    }
+
+    function yinScratch() {
+        var N = YIN.n;
+        return { re: new Float64Array(N), im: new Float64Array(N), pr: new Float64Array(N), pi: new Float64Array(N),
+            e: new Float64Array(YIN.window + YIN.lag + 1), d: new Float64Array(YIN.lag), r: new Float64Array(YIN.lag) };
+    }
+
+    // The pitch track of x: { f0: Float32Array, ap: Float32Array }, a value every YIN.step samples
+    function pitchTrack(x, rate, threshold) {
+        var n = Math.ceil(x.length / YIN.step) + 1, w = yinScratch();
+        var f0 = new Float32Array(n), ap = new Float32Array(n), at = new Float32Array(n), down = new Float32Array(n), up = new Float32Array(n);
+        for (var m = 0; m < n; m++) {
+            var r = yin(x, m * YIN.step, rate, threshold, w);
+            f0[m] = r.f0;
+            ap[m] = r.ap;
+            at[m] = r.at;
+            down[m] = r.down;
+            up[m] = r.up;
+        }
+        return { f0: f0, ap: ap, at: at, down: down, up: up };
+    }
+
+    function cents(a, b) { return 1200 * Math.log(a / b) / Math.LN2; }
+
+    // The tonal settings near a pitch: within `tolerance` cents, or, when none is, the nearest and those up
+    // to half the tolerance beyond it. With finer pitch (fine), a setting's error is what its mode reaches
+    // with a fraction, for the AUDF just under the pitch's period and the one over (the others keep theirs).
+    function near(lib, f, tolerance, fine) {
+        var rate = lib.setup.rate;
+        var errs = lib.entries.map(function (en) {
+            if (!en.f0) return Infinity;
+            if (fine && FRACTIONS[en.audc]) {
+                var x = rate / (PERIODS[en.audc] * f) - 1, n = Math.floor(x);
+                if (en.audf === n || en.audf === n + 1) {
+                    var got = fineAudf(en, f, 0, rate);
+                    return Math.abs(cents(rate / (PERIODS[en.audc] * ((got & 31) + 1 + (got >> 5) / 8)), f));
+                }
+            }
+            return Math.abs(cents(en.f0, f));
+        });
+        var best = Math.min.apply(null, errs), limit = Math.max(tolerance, best + tolerance / 2), out = [];
+        if (!isFinite(best)) return out;
+        errs.forEach(function (x, e) { if (x <= limit) out.push(e); });
+        return out;
     }
 
     // ------------------------------------------------------------------ the source
@@ -196,8 +371,12 @@
         for (var i = 0; i < count; i++) times[i] = i / rate;
         var x = S.resampleAt(source.data, source.rate, times, { cutoff: Math.min(source.rate, rate) * 0.45 });
         var updates = Math.ceil(count / hop);
-        var frames = [], peak = 0;
+        var frames = [], peak = 0, power = new Float64Array(updates);
         for (var k = 0; k < updates; k++) {
+            // the signal's mean power over the update's span (the bands hold averages, not sums)
+            var ms = 0, c0 = k * hop, c1 = Math.min(count, c0 + hop);
+            for (var q = c0; q < c1; q++) ms += x[q] * x[q];
+            power[k] = c1 > c0 ? ms / (c1 - c0) : 0;
             // centered on the update's span
             var fp = bandPower(x, k * hop + hop / 2 - a.size / 2, a, 0);
             var total = 0;
@@ -205,10 +384,41 @@
             if (total > peak) peak = total;
             frames.push(fp);
         }
-        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count };
+        // the pitch at each frame's center, from the track's nearest value
+        var pitch = null;
+        if (p.pitch) {
+            var track = pitchTrack(x, rate, p.voicing);
+            pitch = { f0: new Float32Array(updates), ap: new Float32Array(updates), at: new Float32Array(updates),
+                down: new Float32Array(updates), up: new Float32Array(updates) };
+            for (k = 0; k < updates; k++) {
+                var m = Math.min(track.f0.length - 1, Math.round((k * hop + hop / 2) / YIN.step));
+                pitch.f0[k] = track.f0[m];
+                pitch.ap[k] = track.ap[m];
+                pitch.at[k] = track.at[m];
+                pitch.down[k] = track.down[m];
+                pitch.up[k] = track.up[m];
+            }
+        }
+        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power };
     }
 
     // ------------------------------------------------------------------ choosing
+
+    // The power in the bands with the total after them, `weight` times: the choice compares the level too
+    function withTotal(power, weight) {
+        var n = power.length, out = new Float64Array(n + weight), t = 0;
+        for (var b = 0; b < n; b++) { out[b] = power[b]; t += power[b]; }
+        for (b = n; b < n + weight; b++) out[b] = t;
+        return out;
+    }
+
+    // The library's powers with their totals (en.powerT), for a weight; the shortlist's logs go with them
+    function useLoudness(lib, weight) {
+        if (lib.loudness === weight) return;
+        lib.entries.forEach(function (en) { en.powerT = withTotal(en.power, weight); });
+        lib.logCache = {};
+        lib.loudness = weight;
+    }
 
     // log power with a floor: what is 60 dB under the loudest frame doesn't count
     function logs(power, floor) {
@@ -235,8 +445,8 @@
     }
 
     // The settings that come closest to a frame alone, with the logs of every (setting, AUDV) worked out once
-    // for the frame's floor: the shortlist, of entry indexes, for bestFor
-    function shortlist(target, lib, floor, count) {
+    // for the frame's floor: the shortlist, of entry indexes, for bestFor; only among `allowed`, if given
+    function shortlist(target, lib, floor, count, allowed) {
         var n = target.length, best = [];
         var cache = lib.logCache || (lib.logCache = {});
         var table = cache[floor];
@@ -245,13 +455,14 @@
                 var rows = [];
                 for (var v = 1; v < 16; v++) {
                     var g = lib.amp[v] * lib.amp[v], row = new Float64Array(n);
-                    for (var b = 0; b < n; b++) row[b] = Math.log(g * en.power[b] + floor);
+                    for (var b = 0; b < n; b++) row[b] = Math.log(g * en.powerT[b] + floor);
                     rows.push(row);
                 }
                 return rows;
             });
         }
-        for (var e = 0; e < table.length; e++) {
+        for (var ai = 0, an = allowed ? allowed.length : table.length; ai < an; ai++) {
+            var e = allowed ? allowed[ai] : ai;
             // as in bestFor, a sum stops once it can't be kept
             var bestV = Infinity, atV = 0, worst = best.length < count ? Infinity : best[best.length - 1].d;
             for (var v = 0; v < 15; v++) {
@@ -277,7 +488,7 @@
         // alone, the logs are the shortlist's, worked out for this floor already
         var table = other ? null : lib.logCache[floor];
         for (var li = 0; li < list.length; li++) {
-            var e = list[li], pw = lib.entries[e].power;
+            var e = list[li], pw = lib.entries[e].powerT;
             // never the other channel's own setting: the two dividers run out of phase, so the waves partly
             // cancel instead of adding as the powers here assume
             if (e === not) continue;
@@ -321,7 +532,7 @@
         }
         best.forEach(function (c) {
             if (c.e < 0) { c.power = new Float64Array(n); return; }
-            var g = lib.amp[c.v] * lib.amp[c.v], pw = lib.entries[c.e].power, out = new Float64Array(n);
+            var g = lib.amp[c.v] * lib.amp[c.v], pw = lib.entries[c.e].powerT, out = new Float64Array(n);
             for (var b = 0; b < n; b++) out[b] = g * pw[b];
             c.power = out;
         });
@@ -344,12 +555,39 @@
         return bandPower(out, 0, a, mean / a.size);
     }
 
+    // A tonal setting's AUDF byte aimed at the pitch with KF's fraction: the mean period, AUDF + 1 + fraction/8
+    // ticks, as close to the pitch's as eighths go. Channel 0 aims at the pitch; channel 1 at the harmonic its
+    // setting was chosen near (2 to 4 times the pitch). A poly mode, a setting near no harmonic, or a period
+    // out of AUDF's range keeps its AUDF.
+    function fineAudf(en, f0, chn, rate) {
+        if (!en.f0 || !FRACTIONS[en.audc]) return en.audf;
+        var target = f0;
+        if (chn) {
+            var best = Infinity;
+            HARMONICS.forEach(function (h) {
+                var e = Math.abs(cents(en.f0, f0 * h));
+                if (e < best) { best = e; target = f0 * h; }
+            });
+            // a step of AUDF is at most an octave (1 to 0): further is a setting chosen for another reason
+            if (best > 1200) return en.audf;
+        }
+        var x = rate / (PERIODS[en.audc] * target) - 1, n = Math.floor(x), frac = Math.round(8 * (x - n));
+        if (frac === 8) { n++; frac = 0; }
+        if (n < 0 || n > 31 || (frac && n > 30)) return en.audf;
+        return frac << 5 | n;
+    }
+
     function resynthesize(source, params, progress) {
         var report = typeof progress === 'function' ? progress : function () {};
         report(0);
         var an = analyze(source, params);
         report(0.05);
+        if (an.params.style === 'melody') return melody(source, an, report);
+        if (an.params.style !== 'sound') throw new Error('style must be sound or melody');
         var p = an.params, lib = library(p);
+        useLoudness(lib, p.loudness);
+        // every setting but the rumbles (AUDC 2 and 3), for frames without a pitch
+        if (!lib.calm) lib.calm = lib.entries.map(function (en, e) { return en.audc === 2 || en.audc === 3 ? -1 : e; }).filter(function (e) { return e >= 0; });
         // the loudest frame at what one channel at full volume plays at its loudest
         var fullPower = 0;
         lib.entries.forEach(function (en) {
@@ -363,6 +601,24 @@
         var globalFloor = fullPower / nb * 1e-6;
         var maxV = 15;
 
+        // the pitch of each tonal frame (0 for the rest): voiced, no more than 40 dB under the loudest, and
+        // with its fundamental sounding
+        var centers = lib.bands.map(function (band) { return band.center; });
+        var tonal = an.frames.map(function (fp, k) {
+            var f = an.pitch ? an.pitch.f0[k] : 0;
+            if (!(f > 0) || an.pitch.ap[k] >= p.voicing) return 0;
+            var t = 0, top = 0, at = 0;
+            for (var b = 0; b < fp.length; b++) {
+                t += fp[b];
+                if (fp[b] > top) top = fp[b];
+                if (Math.abs(Math.log(centers[b] / f)) < Math.abs(Math.log(centers[at] / f))) at = b;
+            }
+            // the fundamental's band, or a neighbor (it can fall between two)
+            var here = Math.max(fp[at], fp[Math.max(0, at - 1)], fp[Math.min(fp.length - 1, at + 1)]);
+            if (here < top * Math.pow(10, -p.presence / 10)) return 0;
+            return t > an.peak * 1e-4 ? f : 0;
+        });
+
         // per frame: the kept choices of (channel 0, channel 1)
         var choices = an.frames.map(function (fp, k) {
             if (k % 64 === 63) report(0.05 + 0.85 * k / an.frames.length);
@@ -371,13 +627,27 @@
             // the frame's floor, rounded to a power of 10 so the shortlist's logs are shared between frames
             var floor = Math.max(globalFloor, top * Math.pow(10, -p.range / 10));
             floor = Math.pow(10, Math.round(Math.log10(floor) * 4) / 4);
-            var target = logs(scaled, floor);
-            var list = shortlist(target, lib, floor, p.shortlist);
+            var target = logs(withTotal(scaled, p.loudness), floor);
+            // a tonal frame: channel 0 plays its pitch, and channel 1 a harmonic of it (2 to 4 times),
+            // or noise; the spectra choose among those. Other frames choose from every setting.
+            var list = null, list1 = null, f0 = tonal[k];
+            if (f0) {
+                var tol = p.fine ? p.fineTolerance : p.tolerance;
+                var allowed0 = near(lib, f0, tol, p.fine), allowed1 = {};
+                HARMONICS.forEach(function (h) { near(lib, f0 * h, tol, p.fine).forEach(function (e) { allowed1[e] = true; }); });
+                // and white noise (AUDC 2 and 3 are rumbles, which the ear takes for a low pitch)
+                lib.entries.forEach(function (en, e) { if (en.audc === 8) allowed1[e] = true; });
+                if (allowed0.length) {
+                    list = shortlist(target, lib, floor, p.shortlist, allowed0);
+                    list1 = shortlist(target, lib, floor, p.shortlist, Object.keys(allowed1).map(Number).sort(function (x, y) { return x - y; }));
+                }
+            }
+            if (!list) list = list1 = shortlist(target, lib, floor, p.shortlist, p.rumble ? null : lib.calm);
             var first = bestFor(target, lib, null, floor, p.keep, maxV, list);
             var pairs = [], agains = {};
             first.forEach(function (c0) {
                 if (p.channels === 1) { pairs.push({ c0: c0, c1: null, d: c0.d }); return; }
-                var c1 = bestFor(target, lib, c0.power, floor, 1, maxV, list, c0.e)[0];
+                var c1 = bestFor(target, lib, c0.power, floor, 1, maxV, list1, c0.e)[0];
                 // channel 0 again, against channel 1 (which several of the first picks may have led to)
                 var key = c1.e + '/' + c1.v;
                 var again = agains[key] || (agains[key] = bestFor(target, lib, c1.power, floor, 1, maxV, list, c1.e)[0]);
@@ -394,7 +664,7 @@
             // analysis by synthesis: each pair's real distance, from its render
             pairs.forEach(function (pr) {
                 if ((!pr.c0 || pr.c0.e < 0) && (!pr.c1 || pr.c1.e < 0)) return;
-                pr.d = distance(target, renderPair(lib, pr.c0, pr.c1), null, floor);
+                pr.d = distance(target, withTotal(renderPair(lib, pr.c0, pr.c1), p.loudness), null, floor);
             });
             pairs.sort(function (x, y) { return x.d - y.d; });
             return pairs;
@@ -445,21 +715,36 @@
                 if (c && c.e >= 0) {
                     keepC[chn] = lib.entries[c.e].audc;
                     keepF[chn] = lib.entries[c.e].audf;
+                    if (p.fine && tonal[k]) keepF[chn] = fineAudf(lib.entries[c.e], tonal[k], chn, lib.setup.rate);
                     v = c.v;
                 }
                 bytes[4 * k + 2 * chn] = keepC[chn] | v << 4;
                 bytes[4 * k + 2 * chn + 1] = keepF[chn];
             });
         });
+        return finish(bytes, p, gain, source, an,
+            { gain: gain, lambda: lambda, distance: meanD, frames: an.frames.length, pitch: Float32Array.from(tonal) }, report);
+    }
+
+    // The conversion from the updates, with its preview's level, its settings, analysis and metrics
+    function finish(bytes, p, gain, source, an, analysis, report) {
         // the preview maps the output back to the source's level: output power = source power * gain, around
         // the output's mean
-        var conv = S.synthConversion(bytes, { tv: p.tv, units: p.units }, { center: 0, half: 1, scale: Math.sqrt(gain) });
+        var conv = S.synthConversion(bytes, { tv: p.tv, units: p.units, fine: p.fine }, { center: 0, half: 1, scale: Math.sqrt(gain) });
         var r = S.render(conv), mean = 0;
         for (var m = 0; m < r.data.length; m++) mean += r.data[m];
         conv.map.center = r.data.length ? mean / r.data.length : 0;
+        // the preview at the source's level, measured: the render's RMS over the source's (the gain worked out
+        // above is in the analysis's units, which the melody style's loudness isn't, and B played 28 dB quiet)
+        var rq = 0, sq = 0, sm = 0;
+        for (m = 0; m < r.data.length; m++) rq += (r.data[m] - conv.map.center) * (r.data[m] - conv.map.center);
+        for (m = 0; m < source.data.length; m++) sm += source.data[m];
+        sm /= source.data.length || 1;
+        for (m = 0; m < source.data.length; m++) sq += (source.data[m] - sm) * (source.data[m] - sm);
+        if (rq > 0 && sq > 0) conv.map.scale = Math.sqrt(rq / r.data.length) / Math.sqrt(sq / source.data.length);
         // every setting that made it, so kept conversions compare as they should
         conv.params = Object.assign({}, conv.params, p);
-        conv.analysis = { gain: gain, lambda: lambda, distance: meanD, frames: an.frames.length };
+        conv.analysis = analysis;
         var seconds = r.data.length / r.rate;
         conv.metrics = {
             writes: conv.count, seconds: seconds, rate: conv.rate, bytes: bytes.length,
@@ -468,6 +753,209 @@
         report(0.9);
         conv.metrics.lsd = compare(conv, source, p, an).lsd;
         report(1);
+        return conv;
+    }
+
+    // ------------------------------------------------------------------ the melody style
+
+    // The tune as one line of pitch: per frame, a rest or one of three candidates, YIN's pitch and the octaves
+    // under and over it, each costing how badly the sound repeats at that period (the difference against the
+    // energy; the octaves a little more, as a tone repeats at twice its period too), plus a cost for each step
+    // by its size, much more for a jump wider than a sixth, a cost for each rest, and one for straying more
+    // than an octave from the tune's register (a second pass, around the first's median: an organ's pedal
+    // voice). The cheapest path over the frames. Read frame by frame, an organ's octave pipe made the pitch
+    // jump an octave 40 times in 12 s of a fugue; on the path the octave holds where the sound repeats at it.
+    // A real octave leap shorter than about 0.3 s plays in the octave before it.
+    var MELODY = { octaveBias: 0.07, step: 0.02, octaveJump: 0.3, rest: 0.1, loudRest: 0.5, gate: -35, quietNote: 1, hold: 0.06,
+        register: 1 };
+
+    function melodyLine(an, quiet, register) {
+        var n = an.frames.length, pt = an.pitch, states = [], cost = [], back = [];
+        // a frame's costs count by its length (as a 60th of a second's), so a note needs the same time to win
+        // at any update rate
+        var w = an.hop / an.rate * 60;
+        for (var k = 0; k < n; k++) {
+            var f = pt.f0[k], st = [{ f: 0, c: w * (quiet[k] ? 0 : MELODY.loudRest) }];
+            if (f > 0) {
+                var extra = quiet[k] ? MELODY.quietNote : 0;
+                // away from the tune's register by more than an octave (another voice: an organ's pedal), a cost
+                // that grows with the distance
+                var away = function (g) {
+                    if (!register) return 0;
+                    var o = Math.abs(Math.log(g / register) / Math.LN2) - 1;
+                    return o > 0 ? MELODY.register * o * o : 0;
+                };
+                st.push({ f: f / 2, c: w * (pt.down[k] + MELODY.octaveBias + extra + away(f / 2)) },
+                    { f: f, c: w * (pt.at[k] + extra + away(f)) },
+                    { f: f * 2, c: w * (pt.up[k] + MELODY.octaveBias + extra + away(f * 2)) });
+            }
+            states.push(st);
+        }
+        var trans = function (a, b) {
+            if (!a.f && !b.f) return 0;
+            if (!a.f || !b.f) return MELODY.rest;
+            // a step costs a little by its size (semitones, to an octave); a jump wider than a major sixth, which
+            // a tune seldom makes and an octave pipe does (an octave, or an octave and a step), much more
+            var d = Math.abs(cents(b.f, a.f));
+            return MELODY.step * Math.min(d / 100, 12) + (d > 950 ? MELODY.octaveJump : 0);
+        };
+        for (k = 0; k < n; k++) {
+            cost.push(new Float64Array(states[k].length));
+            back.push(new Int32Array(states[k].length));
+            for (var j = 0; j < states[k].length; j++) {
+                if (!k) { cost[k][j] = states[k][j].c; continue; }
+                var best = Infinity, from = 0;
+                for (var i = 0; i < states[k - 1].length; i++) {
+                    var t = cost[k - 1][i] + trans(states[k - 1][i], states[k][j]);
+                    if (t < best) { best = t; from = i; }
+                }
+                cost[k][j] = best + states[k][j].c;
+                back[k][j] = from;
+            }
+        }
+        var line = new Float32Array(n);
+        if (n) {
+            var at = 0;
+            for (j = 1; j < cost[n - 1].length; j++) if (cost[n - 1][j] < cost[n - 1][at]) at = j;
+            for (k = n - 1; k >= 0; k--) { line[k] = states[k][at].f; at = back[k][at]; }
+        }
+        return line;
+    }
+
+    // The setting of a waveform's modes that plays f closest (with a fraction, if fine and the mode takes one),
+    // keeping the previous frame's mode while it is within 15 cents: { audc, audf (the byte), err (cents) }
+    var WAVES = { square: [4, 12], pulse: [6, 14], buzz: [1] };
+
+    function melodySetting(f, wave, fine, rate, previous) {
+        var options = [];
+        WAVES[wave].forEach(function (c) {
+            var x = rate / (PERIODS[c] * f) - 1, byte, period;
+            if (fine && FRACTIONS[c]) {
+                var n = Math.floor(x), frac = Math.round(8 * (x - n));
+                if (frac === 8) { n++; frac = 0; }
+                if (n < 0 || n > 31 || (frac && n > 30)) return;
+                byte = frac << 5 | n;
+                period = n + 1 + frac / 8;
+            } else {
+                byte = Math.round(x);
+                if (byte < 0 || byte > 31) return;
+                period = byte + 1;
+            }
+            options.push({ audc: c, audf: byte, err: Math.abs(cents(rate / (PERIODS[c] * period), f)) });
+        });
+        var kept = options.filter(function (o) { return o.audc === previous && o.err <= 15; })[0];
+        if (kept) return kept;
+        options.sort(function (a, b) { return a.err - b.err; });
+        return options[0] || null;
+    }
+
+    // The range a waveform's modes play: [lowest, highest] Hz
+    function waveRange(wave, fine, rate) {
+        var lo = Infinity, hi = 0;
+        WAVES[wave].forEach(function (c) {
+            var top = fine && FRACTIONS[c] ? 32 - 1 / 8 : 32;      // AUDF 30 + 7/8, or 31
+            lo = Math.min(lo, rate / (PERIODS[c] * top));
+            hi = Math.max(hi, rate / PERIODS[c]);
+        });
+        return [lo, hi];
+    }
+
+    // The AUDV whose level, one channel against full, is nearest a level in dB (0: full); 0 under AUDV 1's by
+    // more than half its step
+    function audvFor(db, amp) {
+        var best = 0, bestErr = Infinity;
+        for (var v = 1; v < 16; v++) {
+            var e = Math.abs(20 * Math.log10(amp[v] / amp[15]) - db);
+            if (e < bestErr) { bestErr = e; best = v; }
+        }
+        var step = 20 * Math.log10(amp[2] / amp[1]);
+        return db < 20 * Math.log10(amp[1] / amp[15]) - step / 2 ? 0 : best;
+    }
+
+    function melody(source, an, report) {
+        var p = an.params, lib = library(p), rate = lib.setup.rate, n = an.frames.length;
+        if (!WAVES[p.wave]) throw new Error('wave must be square, pulse or buzz');
+        if (['off', 'up', 'down'].indexOf(p.second) < 0) throw new Error('second must be off, up or down');
+        if (!an.pitch) throw new Error('the melody style needs the pitch tracked');
+        // the loudness of each frame, in dB against the loudest but the top 2% (a click doesn't set the scale)
+        var totals = Array.from(an.power);
+        var sorted = totals.slice().sort(function (x, y) { return x - y; });
+        var ref = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(0.98 * sorted.length))] : 0;
+        var level = totals.map(function (t) { return ref > 0 && t > 0 ? 10 * Math.log10(t / ref) : -200; });
+        var quiet = level.map(function (db) { return db < MELODY.gate; });
+        // twice: the second time with the first line's median as the tune's register
+        var line = melodyLine(an, quiet, 0);
+        var heard = Array.from(line).filter(function (f) { return f > 0; }).sort(function (a, b) { return a - b; });
+        if (heard.length) line = melodyLine(an, quiet, heard[heard.length >> 1]);
+        // a rest shorter than MELODY.hold s where the sound isn't quiet (a frame the reverb or another voice
+        // muddied) holds the note before it: a dropout of a frame is a click
+        var hold = Math.max(1, Math.round(MELODY.hold * an.rate / an.hop));
+        for (var k = 1; k < n; k++) {
+            if (line[k] || !line[k - 1]) continue;
+            var e = k;
+            while (e < n && !line[e] && !quiet[e]) e++;
+            if (e < n && line[e] && e - k <= hold) for (var j = k; j < e; j++) line[j] = line[k - 1];
+            k = e;
+        }
+        report(0.5);
+        // the tune moved by whole octaves so most of its notes fit the waveform (the square's lowest is 164 Hz:
+        // a fugue's lower voice wouldn't play), then by the octave setting; a note still outside is folded in
+        var range = waveRange(p.wave, p.fine, rate), fits = function (f) { return f >= range[0] && f <= range[1]; };
+        // (the least move that fits 90% of the notes the best move fits)
+        var counts = {}, most = 0, auto = 0;
+        [0, 1, -1, 2, -2].forEach(function (o) {
+            var count = 0;
+            for (var j = 0; j < n; j++) if (line[j] > 0 && fits(line[j] * Math.pow(2, o))) count++;
+            counts[o] = count;
+            most = Math.max(most, count);
+        });
+        for (var o = 0; o <= 2; o++) {
+            if (counts[o] >= 0.9 * most) { auto = o; break; }
+            if (counts[-o] >= 0.9 * most) { auto = -o; break; }
+        }
+        var shift = Math.pow(2, auto + Math.max(-1, Math.min(1, Math.round(p.octave))));
+        var fold = function (f) {
+            while (f > 0 && f < range[0]) f *= 2;
+            while (f > range[1]) f /= 2;
+            return f;
+        };
+        var bytes = new Uint8Array(4 * n), keepC = [0, 0], keepF = [0, 0], previous = [null, null];
+        var played = new Float32Array(n);
+        for (k = 0; k < n; k++) {
+            var f = fold(line[k] * shift), v0 = 0;
+            if (f > 0) {
+                // the level, compressed, and never under AUDV 1 for a note
+                v0 = Math.max(1, audvFor(Math.min(0, level[k]) / p.compress, lib.amp));
+                var s0 = melodySetting(f, p.wave, p.fine, rate, previous[0]);
+                if (s0) {
+                    keepC[0] = s0.audc; keepF[0] = s0.audf; previous[0] = s0.audc;
+                    played[k] = f;
+                } else v0 = 0;
+            }
+            var v1 = 0;
+            if (f > 0 && v0 && p.second !== 'off') {
+                var s1 = melodySetting(fold(p.second === 'up' ? 2 * f : f / 2), p.wave, p.fine, rate, previous[1]);
+                if (s1) {
+                    keepC[1] = s1.audc; keepF[1] = s1.audf; previous[1] = s1.audc;
+                    // 6 dB under the tune
+                    v1 = audvFor(20 * Math.log10(lib.amp[v0] / lib.amp[15]) - 6, lib.amp);
+                }
+            }
+            bytes[4 * k] = keepC[0] | v0 << 4;
+            bytes[4 * k + 1] = keepF[0];
+            bytes[4 * k + 2] = keepC[1] | v1 << 4;
+            bytes[4 * k + 3] = keepF[1];
+        }
+        // the preview's level: a full-volume square against the loudness's reference
+        var full = 0;
+        lib.entries.forEach(function (en) { if (en.total > full) full = en.total; });
+        var gain = ref > 0 ? full * lib.amp[15] * lib.amp[15] / ref : 1;
+        var conv = finish(bytes, p, gain, source, an, { gain: gain, frames: n, pitch: played, line: line, octaves: auto }, report);
+        // the notes: each start of a sounding pitch, after a rest or a change of more than half a semitone
+        var notes = 0;
+        for (k = 0; k < n; k++) if (played[k] && (!k || !played[k - 1] || Math.abs(cents(played[k], played[k - 1])) > 50)) notes++;
+        conv.metrics.notes = notes;
+        conv.metrics.octaves = auto + Math.max(-1, Math.min(1, Math.round(p.octave)));
         return conv;
     }
 
@@ -496,7 +984,7 @@
             // frames 60 dB under the loudest are left out; in the rest, what is `range` dB under the frame's
             // loudest band doesn't count, as in the choice
             if (tw < an.peak * 1e-6) continue;
-            var floor = top * g * Math.pow(10, -p.range / 10);
+            var floor = top * g * Math.pow(10, -p.judgeRange / 10);
             var d = new Float64Array(want.length);
             for (b = 0; b < want.length; b++) {
                 d[b] = 10 * Math.log10(got[b] + floor) - 10 * Math.log10(want[b] * g + floor);
