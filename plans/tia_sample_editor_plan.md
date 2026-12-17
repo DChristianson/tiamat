@@ -642,9 +642,9 @@ comparison draws instantly before any emulator runs.
     and the page's Project and Clip bars; section 13, "Built".
 11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
     by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
-    Machine-learned separation is a later, optional step, whose model would be loaded on demand. HPSS done:
-    `site/js/tia-separate.js`, run in `tia-separate-worker.js`, and the Separate button; section 13, "Built
-    (step 11)". REPET and a model are still to do.
+    Machine-learned separation is a later, optional step, whose model would be loaded on demand. HPSS and REPET
+    done: `site/js/tia-separate.js`, run in `tia-separate-worker.js`, and the Separate button with its method;
+    section 13, "Built (step 11)". A model is still to do.
 
 ## 9. Open questions
 
@@ -1251,6 +1251,22 @@ a machine-learned model.
   what hits, and the parts add back; a sound shorter than the window, silence, another rate; the worker gives
   the same parts) and in Chrome on the beat-over-synth file: separate, open the hits clip and convert it, export
   (5.8 MB, the two parts as 32-bit WAVs) and import, delete a part's clip (its source goes), without errors.
+
+### Built (step 11): REPET
+- **`TiaSeparate.repet`** shares HPSS's spectrogram and its inverse (`stft`, `split`, which hands one part a mask and
+  the other the rest, so they add back exactly). The model of what repeats is each bin's median across the
+  periods; a bin's share of it is min(model, bin) / bin.
+- **The period** is a selection's length, when the page has one (select one repeat, a bar), else the beat
+  spectrum's: each bin's power correlated with itself at each lag (bins up to 8 kHz), averaged and normalized
+  at lag 0, and the lag of its highest peak between 0.8 s (a bar rather than a beat) and a third of the sound
+  (three repeats at least, for a median). With no peak, it says so and asks for a selection.
+- **The page's Separate** has a method: Holds / hits (HPSS) or Repeats / rest (REPET), whose parts are
+  "<clip>: repeats" and "<clip>: rest", and whose message gives the period used.
+- **Measured** on a drum loop repeating every 0.5 s (a 60 Hz thump and a noise burst) under a tune that changes
+  every 0.37 s: with the period given, 96% of the loop goes to what repeats (2% of the tune), and 98% of the tune
+  to the rest; found, the period was 1.0 s (two loops), with the same split. HPSS on the same mix keeps 87% of
+  the loop, its thumps, with what holds. On the beat-over-synth file it found 3.40 s (two bars of 1.68 s) and
+  split it into repeats at -18.5 dB and the rest at -30.2, in 0.3 s; the parts add back to -170 dB.
 
 ## Sources
 

@@ -296,9 +296,9 @@ They live in IndexedDB `tiamat-samples`, version 2 (`projects`, `clips` indexed 
 `<project>/pcm` and `<project>/<source>/pcm`, `conversions`: the kept ones with their bytes, indexed by clip); version
 1's workspaces migrate on open, each to a project and clip with its id. The last clip open is in localStorage
 `tiamat-samples-last`; a project exports to and imports from a zip (`project.json`), and a version 1 workspace zip
-still imports. Its Separate button splits a clip's edited sound by harmonic-percussive separation (`site/js/tia-separate.js`,
-`TiaSeparate.hpss`, run in `tia-separate-worker.js`) into what holds and what hits, two new sources of the project
-with a clip on each. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest, lowest or smoothest voice): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
+still imports. Its Separate button splits a clip's edited sound (`site/js/tia-separate.js`, run in `tia-separate-worker.js`) by
+harmonic-percussive separation into what holds and what hits, or by REPET into what repeats (a loop; a selection
+sets the period) and the rest: two new sources of the project with a clip on each. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest, lowest or smoothest voice): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
 both channels a few hundred times a second at most, keeping tonal frames on the pitch YIN tracks and choosing the rest by spectra against a library rendered with the exact tone model,
 and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into

@@ -968,8 +968,34 @@ function melodyChecks() {
     ctx.onmessage({ data: { id: 4, source: small, params: {} } });
     const done = posted[posted.length - 1], direct = T.hpss(small, {});
     check('separate worker: progress, then the same parts as here', posted[0].progress === 0 && done.id === 4 &&
-        done.sustained.data.every((v, i) => v === direct.sustained.data[i]) && done.hits.data.every((v, i) => v === direct.hits.data[i]),
-        posted.length + ' messages');
+        done.parts[0][0] === 'sustained' && done.parts[0][1].data.every((v, i) => v === direct.sustained.data[i]) &&
+        done.parts[1][1].data.every((v, i) => v === direct.hits.data[i]), posted.length + ' messages');
+
+    // REPET: a drum loop repeating every half second (a low thump and noise bursts) under a tune that changes:
+    // the loop goes to what repeats and the tune to the rest; the period is found when not given
+    const loop = new Float32Array(n * 3), tuneOver = new Float32Array(n * 3);
+    for (let i = 0; i < loop.length; i++) {
+        const t = i / rate, inLoop = t % 0.5, beat = Math.floor(t / 0.125) % 4;
+        loop[i] = (beat === 0 ? 0.6 * Math.sin(2 * Math.PI * 60 * inLoop) * Math.exp(-inLoop * 25) : 0) +
+            (beat === 2 ? 0.4 * rnd() * Math.exp(-(inLoop - 0.25) * 60) * (inLoop >= 0.25) : 0);
+        const notes = [523.25, 587.33, 659.26, 698.46, 783.99, 880, 987.77, 1046.5, 880, 783.99, 698.46, 659.26];
+        tuneOver[i] = 0.15 * Math.sin(2 * Math.PI * notes[Math.floor(t / 0.37) % notes.length] * t);
+    }
+    const loopMix = Float32Array.from(loop, (v, i) => v + tuneOver[i]);
+    const given = T.repet({ rate, data: loopMix }, { period: 0.5 }), found = T.repet({ rate, data: loopMix }, {});
+    let loopErr = 0;
+    for (let i = 0; i < loopMix.length; i++) loopErr += (loopMix[i] - given.repeats.data[i] - given.rest.data[i]) ** 2;
+    const lp = dot(given.repeats.data, loop) / pow(loop), lt = dot(given.repeats.data, tuneOver) / pow(tuneOver);
+    const rt = dot(given.rest.data, tuneOver) / pow(tuneOver);
+    check('separate: REPET puts a loop in what repeats and a changing tune in the rest, adding back',
+        10 * Math.log10(loopErr / pow(loopMix)) < -80 && lp > 0.8 && lt < 0.3 && rt > 0.7,
+        'repeats: ' + (100 * lp).toFixed(0) + '% of the loop, ' + (100 * lt).toFixed(0) + '% of the tune; rest: ' + (100 * rt).toFixed(0) + '% of the tune');
+    const multiple = found.params.period / 0.5;
+    check('separate: REPET finds the loop\'s period (or a whole number of them)', Math.abs(multiple - Math.round(multiple)) < 0.05 && multiple >= 1,
+        found.params.period.toFixed(3) + ' s');
+    let none = '';
+    try { T.repet({ rate, data: new Float32Array(rate) }, {}); } catch (e) { none = e.message; }
+    check('separate: REPET says so when nothing repeats', /no repeating period/.test(none), none);
 }
 
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;

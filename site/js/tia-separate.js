@@ -15,6 +15,8 @@
 //   DEFAULTS                          the settings
 //   hpss(source, params[, progress])  { sustained: { rate, data }, hits: { rate, data }, params } from a source
 //                                     { rate, data: Float32Array }; progress(fraction), if given, as it goes
+//   repet(source, params[, progress]) { repeats, rest, params (with the period used) }
+//   separate(source, params[, ...])   either, by params.method: { parts: [[name, part], ...], params }
 
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -26,7 +28,9 @@
         window: 0.046,      // s: the analysis window, rounded to a power of two in samples (2048 at 44.1 kHz)
         time: 0.2,          // s: the median along time (what holds longer than half of this is sustained)
         freq: 370,          // Hz: the median along frequency (what spreads wider than half of this is a hit)
-        power: 2            // the masks' exponent: higher splits harder, with more artifacts
+        power: 2,           // HPSS: the masks' exponent: higher splits harder, with more artifacts
+        period: 0,          // REPET: the repeating period, s (0: found from the beat spectrum)
+        shortest: 0.8       // REPET: the shortest period it looks for, s (a bar rather than a beat)
     };
 
     function fft(re, im, inverse) {
@@ -62,6 +66,7 @@
         for (var k in DEFAULTS) p[k] = params && params[k] !== undefined ? params[k] : DEFAULTS[k];
         if (!(p.window > 0.005 && p.window < 1)) throw new Error('window must be between 5 ms and 1 s');
         if (!(p.time > 0 && p.freq > 0 && p.power > 0)) throw new Error('time, freq and power must be positive');
+        if (!(p.period >= 0)) throw new Error('period must be 0 (found) or positive');
         return p;
     }
 
@@ -76,18 +81,15 @@
         return a[n >> 1];
     }
 
-    function hpss(source, params, progress) {
-        var report = typeof progress === 'function' ? progress : function () {};
-        var p = normalize(params), x = source.data, rate = source.rate;
-        var N = Math.pow(2, Math.round(Math.log(p.window * rate) / Math.LN2)), H = N / 4, bins = N / 2 + 1;
-        var T = 2 * Math.round(p.time * rate / H / 2) + 1, F = 2 * Math.round(p.freq / (rate / N) / 2) + 1;
+    // The spectrogram of x: a square-root Hann window of `seconds` (a power of two in samples) at a quarter-window hop,
+    // frames from a window less a hop before the sound to past its end, so every sample is under four (with fewer, at
+    // the ends, the parts don't add back: a sound that starts loud showed it)
+    function stft(x, rate, seconds, report) {
+        var N = Math.pow(2, Math.round(Math.log(seconds * rate) / Math.LN2)), H = N / 4, bins = N / 2 + 1, i;
         var win = new Float64Array(N);
-        for (var i = 0; i < N; i++) win[i] = Math.sqrt(0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / N));
-        // frames start a window less a hop before the sound and run to past its end, so every sample is under four
-        // (with fewer, at the ends, the parts don't add back: a sound that starts loud showed it)
+        for (i = 0; i < N; i++) win[i] = Math.sqrt(0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / N));
         var first = -(N - H), frames = Math.ceil((x.length - first) / H);
         var RE = [], IM = [], MAG = [];
-        report(0);
         for (var t = 0; t < frames; t++) {
             var re = new Float64Array(N), im = new Float64Array(N), s = first + t * H;
             for (i = 0; i < N; i++) { var q = s + i; re[i] = (q >= 0 && q < x.length ? x[q] : 0) * win[i]; }
@@ -97,12 +99,46 @@
             RE.push(re); IM.push(im); MAG.push(m);
         }
         report(0.2);
+        return { N: N, H: H, bins: bins, win: win, first: first, frames: frames, RE: RE, IM: IM, MAG: MAG, length: x.length, rate: rate };
+    }
+
+    // Two signals from a spectrogram: the first by mask(t, k) (0 to 1) on each bin, the second by the rest, so they add
+    // back to the source
+    function split(st, mask, report) {
+        var N = st.N, outA = new Float64Array(st.length), outB = new Float64Array(st.length), gain = 1 / (N * (N / (2 * st.H)));
+        var ra = new Float64Array(N), ia = new Float64Array(N), rb = new Float64Array(N), ib = new Float64Array(N);
+        for (var t = 0; t < st.frames; t++) {
+            ra.fill(0); ia.fill(0); rb.fill(0); ib.fill(0);
+            for (var b = 0; b < st.bins; b++) {
+                var m = mask(t, b);
+                ra[b] = st.RE[t][b] * m; ia[b] = st.IM[t][b] * m;
+                rb[b] = st.RE[t][b] - ra[b]; ib[b] = st.IM[t][b] - ia[b];
+                if (b && b < N / 2) { ra[N - b] = ra[b]; ia[N - b] = -ia[b]; rb[N - b] = rb[b]; ib[N - b] = -ib[b]; }
+            }
+            fft(ra, ia, true);
+            fft(rb, ib, true);
+            var s = st.first + t * st.H;
+            for (var j = 0; j < N; j++) {
+                var at = s + j;
+                if (at >= 0 && at < st.length) { outA[at] += ra[j] * st.win[j] * gain; outB[at] += rb[j] * st.win[j] * gain; }
+            }
+            if (t % 64 === 0) report(0.8 + 0.2 * t / st.frames);
+        }
+        return [Float32Array.from(outA), Float32Array.from(outB)];
+    }
+
+    function hpss(source, params, progress) {
+        var report = typeof progress === 'function' ? progress : function () {};
+        var p = normalize(params);
+        report(0);
+        var st = stft(source.data, source.rate, p.window, report), frames = st.frames, bins = st.bins, MAG = st.MAG;
+        var T = 2 * Math.round(p.time * source.rate / st.H / 2) + 1, F = 2 * Math.round(p.freq / (source.rate / st.N) / 2) + 1;
         // the medians: along time per bin (what holds), along frequency per frame (what hits)
-        var hold = [], hit = [], scratch = new Float64Array(Math.max(T, F)), ht = T >> 1, hf = F >> 1;
+        var hold = [], hit = [], scratch = new Float64Array(Math.max(T, F)), ht = T >> 1, hf = F >> 1, t, k, u;
         for (t = 0; t < frames; t++) { hold.push(new Float32Array(bins)); hit.push(new Float32Array(bins)); }
         for (k = 0; k < bins; k++) {
             for (t = 0; t < frames; t++) {
-                for (var u = 0; u < T; u++) { var tt = t - ht + u; scratch[u] = tt >= 0 && tt < frames ? MAG[tt][k] : 0; }
+                for (u = 0; u < T; u++) { var tt = t - ht + u; scratch[u] = tt >= 0 && tt < frames ? MAG[tt][k] : 0; }
                 hold[t][k] = median(scratch, T);
             }
             if (k % 64 === 0) report(0.2 + 0.4 * k / bins);
@@ -114,33 +150,84 @@
             }
             if (t % 64 === 0) report(0.6 + 0.2 * t / frames);
         }
-        // soft masks, and back to two signals
-        var outS = new Float64Array(x.length), outH = new Float64Array(x.length), gain = 1 / (N * (N / (2 * H)));
-        for (t = 0; t < frames; t++) {
-            [[outS, 0], [outH, 1]].forEach(function (pair) {
-                var dst = pair[0], which = pair[1], r2 = new Float64Array(N), i2 = new Float64Array(N);
-                for (var b = 0; b < bins; b++) {
-                    var a = Math.pow(hold[t][b], p.power), c = Math.pow(hit[t][b], p.power);
-                    var mask = a + c > 0 ? (which ? c : a) / (a + c) : 0.5;
-                    r2[b] = RE[t][b] * mask; i2[b] = IM[t][b] * mask;
-                    if (b && b < N / 2) { r2[N - b] = r2[b]; i2[N - b] = -i2[b]; }
-                }
-                fft(r2, i2, true);
-                var s2 = first + t * H;
-                for (var j2 = 0; j2 < N; j2++) {
-                    var at = s2 + j2;
-                    if (at >= 0 && at < x.length) dst[at] += r2[j2] * win[j2] * gain;
-                }
-            });
-            if (t % 64 === 0) report(0.8 + 0.2 * t / frames);
-        }
+        // soft masks: each estimate to the power, over the sum of both
+        var parts = split(st, function (t2, b) {
+            var a = Math.pow(hold[t2][b], p.power), c = Math.pow(hit[t2][b], p.power);
+            return a + c > 0 ? a / (a + c) : 0.5;
+        }, report);
         report(1);
-        return {
-            sustained: { rate: rate, data: Float32Array.from(outS) },
-            hits: { rate: rate, data: Float32Array.from(outH) },
-            params: p
-        };
+        return { sustained: { rate: source.rate, data: parts[0] }, hits: { rate: source.rate, data: parts[1] }, params: p };
     }
 
-    return { DEFAULTS: DEFAULTS, hpss: hpss };
+    // The repeating period of a spectrogram (in frames), from its beat spectrum: the correlation of each bin's power
+    // with itself at each lag, averaged over the bins and normalized at lag 0; the lag of its highest peak between
+    // `shortest` seconds and a third of the sound (a loop needs three repeats for a median to find it)
+    function beatPeriod(st, shortest) {
+        var frames = st.frames, bins = Math.min(st.bins, Math.round(8000 / (st.rate / st.N))), lo = Math.max(2, Math.round(shortest * st.rate / st.H));
+        var hi = Math.floor(frames / 3), acf = new Float64Array(hi + 2);
+        if (hi <= lo) return 0;
+        for (var k = 1; k < bins; k++) {
+            var v = new Float64Array(frames), mean = 0;
+            for (var t = 0; t < frames; t++) { v[t] = st.MAG[t][k] * st.MAG[t][k]; mean += v[t]; }
+            mean /= frames;
+            for (t = 0; t < frames; t++) v[t] -= mean;
+            var zero = 0;
+            for (t = 0; t < frames; t++) zero += v[t] * v[t];
+            if (!zero) continue;
+            for (var L = lo - 1; L <= hi + 1; L++) {
+                var c = 0;
+                for (t = 0; t + L < frames; t++) c += v[t] * v[t + L];
+                acf[L] += c / zero * frames / (frames - L);
+            }
+        }
+        var best = 0, at = 0;
+        for (L = lo; L <= hi; L++) if (acf[L] > acf[L - 1] && acf[L] >= acf[L + 1] && acf[L] > best) { best = acf[L]; at = L; }
+        return at;
+    }
+
+    // REPET (Z. Rafii and B. Pardo, "REpeating Pattern Extraction Technique", 2013): a loop at a steady tempo repeats
+    // exactly, so the median of each bin across the periods is the loop, and each bin's share of it,
+    // min(model, bin) / bin, splits it from what changes. params.period (s) sets the period, else the beat spectrum's.
+    function repet(source, params, progress) {
+        var report = typeof progress === 'function' ? progress : function () {};
+        var p = normalize(params);
+        report(0);
+        var st = stft(source.data, source.rate, p.window, report), frames = st.frames, bins = st.bins, MAG = st.MAG;
+        var per = p.period > 0 ? Math.round(p.period * source.rate / st.H) : beatPeriod(st, p.shortest);
+        if (!(per >= 2) || per * 2 > frames) throw new Error('no repeating period found: select one repeat (a bar) and try again');
+        var model = [], scratch = new Float64Array(Math.ceil(frames / per) + 1);
+        for (var t = 0; t < frames; t++) model.push(new Float32Array(bins));
+        for (var r = 0; r < per; r++) {
+            for (var k = 0; k < bins; k++) {
+                var n = 0;
+                for (t = r; t < frames; t += per) scratch[n++] = MAG[t][k];
+                var med = median(scratch, n);
+                for (t = r; t < frames; t += per) model[t][k] = med;
+            }
+            if (r % 8 === 0) report(0.2 + 0.6 * r / per);
+        }
+        var parts = split(st, function (t2, b) {
+            var v = MAG[t2][b];
+            return v > 0 ? Math.min(model[t2][b], v) / v : 1;
+        }, report);
+        report(1);
+        return { repeats: { rate: source.rate, data: parts[0] }, rest: { rate: source.rate, data: parts[1] },
+            params: Object.assign({}, p, { period: per * st.H / source.rate }) };
+    }
+
+    // Either method, by params.method ('hpss' or 'repet'): { parts: [[name, { rate, data }], [name, ...]], params }
+    function separate(source, params, progress) {
+        var method = (params && params.method) || 'hpss';
+        if (method === 'hpss') {
+            var h = hpss(source, params, progress);
+            return { parts: [['sustained', h.sustained], ['hits', h.hits]], params: Object.assign({ method: method }, h.params) };
+        }
+        if (method === 'repet') {
+            var r = repet(source, params, progress);
+            return { parts: [['repeats', r.repeats], ['rest', r.rest]], params: Object.assign({ method: method }, r.params) };
+        }
+        throw new Error('method must be hpss or repet');
+    }
+
+    return { DEFAULTS: DEFAULTS, hpss: hpss, repet: repet, separate: separate, beatPeriod: beatPeriod, stft: stft };
 }));

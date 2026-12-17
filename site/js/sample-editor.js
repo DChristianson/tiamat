@@ -389,16 +389,19 @@
 
     // ------------------------------------------------------------------ separation
 
-    // Splits the clip's edited sound into what holds and what hits (TiaSeparate.hpss), each a new source of the
-    // project with a clip on it; the clip it came from stays as it is
+    // Splits the clip's edited sound (TiaSeparate.separate: what holds and what hits, or what repeats and the rest),
+    // each part a new source of the project with a clip on it; the clip it came from stays as it is
     function separate() {
         if (!clip || !edited || !edited.data.length) { toast('Open some audio first.'); return; }
         if (separating) return;
         var c = clip, p = project, edits = JSON.parse(editsKey(c.edits)), btn = $('se-separate');
+        var params = { method: $('se-separate-method').value }, r0 = selection();
+        // REPET: a selection is one repeat, its period
+        if (params.method === 'repet' && r0 && r0.end - r0.start > 0.2 * edited.rate) params.period = (r0.end - r0.start) / edited.rate;
         separating = true;
         btn.disabled = true;
         btn.textContent = 'Separating…';
-        runSeparation({ rate: edited.rate, data: edited.data.slice() }, function (f) {
+        runSeparation({ rate: edited.rate, data: edited.data.slice() }, params, function (f) {
             btn.textContent = 'Separating… ' + Math.round(f * 100) + '%';
         }).then(function (r) {
             return addParts(p, c, edits, r);
@@ -413,12 +416,12 @@
         });
     }
 
-    function runSeparation(source, progress) {
+    function runSeparation(source, params, progress) {
         return new Promise(function (resolve, reject) {
             var inline = function () {
                 if (!window.TiaSeparate) { reject(new Error('tia-separate.js did not load')); return; }
                 setTimeout(function () {
-                    try { resolve(window.TiaSeparate.hpss(source, {})); } catch (e) { reject(e); }
+                    try { resolve(window.TiaSeparate.separate(source, params)); } catch (e) { reject(e); }
                 }, 50);
             };
             var w;
@@ -437,7 +440,7 @@
                 w.terminate();
                 inline();
             };
-            w.postMessage({ id: 1, source: source, params: {} });
+            w.postMessage({ id: 1, source: source, params: params });
         });
     }
 
@@ -445,12 +448,12 @@
     // with the settings of the clip they came from
     function addParts(p, c, edits, r) {
         var now = Date.now(), made = [];
-        [['sustained', r.sustained], ['hits', r.hits]].forEach(function (part) {
+        r.parts.forEach(function (part) {
             var sid = part[0] + '-' + newId();
             var src = {
                 id: sid, name: c.name + ': ' + part[0], kind: 'separated', rate: part[1].rate, length: part[1].data.length,
                 pcm: P.pcmKey(p.id, sid),
-                from: { clip: c.id, clipName: c.name, source: c.source, edits: edits, method: 'hpss', part: part[0], params: r.params }
+                from: { clip: c.id, clipName: c.name, source: c.source, edits: edits, method: r.params.method, part: part[0], params: r.params }
             };
             // (a millisecond apart, so the picker lists them in this order)
             made.push({ src: src, clip: P.newClip(newId(), p, sid, src.name, now + made.length, [], c.params), data: part[1].data });
@@ -468,7 +471,10 @@
             .then(function () {
                 askPersist();
                 showStorage();
-                return made.map(function (m) { return m.clip.name; });
+                var names = made.map(function (m) { return m.clip.name; });
+                // REPET: the period it used, as a hint for the next try
+                if (r.params.method === 'repet') names[names.length - 1] += ' (repeating every ' + r.params.period.toFixed(2) + ' s)';
+                return names;
             });
     }
 
