@@ -21,7 +21,12 @@
     "tolerance": 50,
     "presence": 20,
     "loudness": 4,
-    "fineTolerance": 10
+    "fineTolerance": 10,
+    "style": "sound",
+    "wave": "square",
+    "second": "off",
+    "octave": 0,
+    "compress": 1
   },
   "updates": 246,
   "rate": 245.625,

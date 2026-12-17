@@ -110,7 +110,9 @@ The resynthesis checks (`site/js/tia-resynth.js`) find a square wave's own setti
 and make fewer tone changes when they cost more; two goldens keep its output. Its pitch tracker reads steady
 tones within a cent and noise as aperiodic, a sawtooth scale plays every note on its pitch with one setting
 a note (within 8 cents at the median with finer pitch), a chord's common period isn't taken for a pitch, and a
-melody's volume follows its loudness. The page's worker,
+melody's volume follows its loudness. The melody style holds an organ-like tune in one octave, plays a
+half-second octave leap, follows loudness, and plays in Stellerator as modeled (`resynth_melody_organ` keeps
+its output). The page's worker,
 `site/js/tia-resynth-worker.js`, runs in a `vm` context and must give the same bytes, with progress first. The synth player plays random
 register updates in every AUDC mode, and a resynthesized tune, which checks `ToneChannel`, the model
 of the tone generator, against Stellerator's.

@@ -1003,6 +1003,45 @@ the old choice did. It can't tell a louder, buzzier kick from a worse one: liste
 loudness weight (1 or 2) doesn't win the drums back (15.9 to 16.9). The chirp's first updates, whose frames
 have no pitch yet, play AUDC 2 at full volume, a short click.
 
+### Follow the melody
+On a recording of the Toccata and Fugue in D minor (organ, 11.8 s), matching the sound sounded glitchy: channel
+1 played white noise in 58% of the updates (filling the reverb's and the other voices' spectrum), channel 0
+was silent while only that noise played in 218 of 706, the tracked pitch jumped an octave 40 times (the
+organ's octave pipe: A3, then A4, then A3), each jump changing the mode too, and 30% of the updates had no
+pitch (reverb, voices) and took rumble and buzz modes. What was wanted was a square lead that follows the
+tune: a different aim, not a better spectral match. So resynthesis has two styles (`style`):
+- **Match the sound** (`sound`): all of the above.
+- **Follow the melody** (`melody`): the tune's pitch and loudness on one waveform; the timbre is left behind.
+
+The melody style:
+- **One line of pitch.** Per frame, a rest or one of three candidates (YIN's pitch, an octave under, an octave
+  over), each costing how badly the sound repeats at that period: the difference against the window's energy,
+  not d', which leans to longer lags (a plain square at A4 read better at twice its period), and between the
+  lags by a parabola (a period that isn't a whole number of samples repeats at no whole lag). The octaves
+  cost a little more (`octaveBias`, 0.07), as a tone repeats at twice its period too: a plain square's
+  octave under is 0.013 worse than its own period, an organ's own period 0.05-0.1 worse than its octave under.
+  A path over the frames adds a cost for each step by its size, much more for a jump wider than a major
+  sixth (an octave pipe makes an octave, or an octave and a step), and for each rest; a second pass also
+  charges for straying more than an octave from the first's median (an organ's pedal voice). Costs scale with
+  the frame's length, so the same holds at any update rate. A rest under 60 ms where the sound isn't quiet
+  holds the note (a dropout of a frame is a click).
+- **One waveform**: square (AUDC 4 and 12), pulse (6, 14) or buzz (1), finer pitch on the first two. A note
+  keeps its mode while it plays within 15 cents. The tune is moved by the fewest octaves that fit 90% of
+  its notes into the waveform's range (the square's lowest is 164 Hz), then by the Octave setting; a note still
+  outside is folded in.
+- **Volume from loudness**: the signal's power over each update (the bands hold averages, which made higher
+  notes read 3 dB quieter), in dB against the loudest but the top 2%, divided by `compress` (the page's
+  Loudness range, half by default), mapped to the nearest AUDV level of the real mix; a note never under AUDV 1.
+- **Channel 1**: silent, or the tune an octave above or below, 6 dB under.
+
+On synthetic tunes: an organ-like tone (its octave twice as loud as the note) holds one octave on every note;
+a half-second octave leap plays (one shorter than about 0.3 s plays in the octave before); notes 6 dB apart
+play within 3.5 dB of that (AUDV's steps are up to 6 dB at the bottom). On the fugue: the opening reads A-G-A,
+G-F-E-D-C#-D, 26 notes in 11.8 s, moved up two octaves, in 0.5 s. Its spectral distance is high (14.6 dB) and
+isn't the aim. A fugue has several voices: the line follows the strongest periodic one, and still changes
+octave where the recording's register does (the sound repeats only at the lower period there). Choosing a
+voice would be the next step.
+
 ## Sources
 
 - Stella TIA audio: github.com/stella-emu/stella, src/emucore/tia/Audio.cxx, AudioChannel.cxx

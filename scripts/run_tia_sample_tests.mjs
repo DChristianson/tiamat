@@ -607,6 +607,7 @@ const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4
         marks.every((f, i) => !i || f >= marks[i - 1]), marks.length + ' calls');
     await workerCheck(sq);
     pitchChecks();
+    melodyChecks();
 }
 
 // Pitch tracking (YIN) and the choice it steers: steady tones within a few cents, noise aperiodic; a scale
@@ -729,6 +730,85 @@ async function workerCheck(source) {
         JSON.stringify(last));
 }
 
+// ------------------------------------------------------------------ the melody style
+
+// A tune of notes [midi, seconds, amplitude], at the output rate: square waves, or with organ true an organ-like
+// tone, its octave above twice as loud as the note and a little noise (an organ's 4' pipe made the pitch read
+// jump an octave frame by frame)
+function notesTune(notes, organ) {
+    const rate = 31440, total = notes.reduce((a, n) => a + n[1], 0), d = new Float32Array(Math.round(rate * total));
+    let i0 = 0, seed = 9;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5);
+    for (const [m, dur, amp] of notes) {
+        const f = 440 * 2 ** ((m - 69) / 12), len = Math.round(dur * rate);
+        for (let i = 0; i < len; i++) {
+            const t = i / rate, env = Math.min(1, t * 80, (dur - t) * 80);
+            let x = Math.sign(Math.sin(2 * Math.PI * f * t));
+            if (organ) x = 0.5 * x + Math.sign(Math.sin(4 * Math.PI * f * t)) + 0.2 * rnd();
+            d[i0 + i] = (amp || 1) * env * x * 0.4;
+        }
+        i0 += len;
+    }
+    return { rate, data: d, notes };
+}
+// the Toccata's opening phrase
+function organTune() {
+    return notesTune([[57, 0.4], [55, 0.2], [57, 0.6], [55, 0.15], [53, 0.15], [52, 0.15], [50, 0.15], [49, 0.4], [50, 0.8]], true);
+}
+
+// For each note of a tune, the semitones its played pitch is from the note (median, inside the note), its median
+// AUDV and the modes it used
+function notesPlayed(src, conv) {
+    let t0 = 0;
+    return src.notes.map(([m, dur]) => {
+        const ks = [];
+        for (let k = 0; k < conv.count; k++) { const t = (k + 0.5) / conv.rate; if (t > t0 + 0.05 && t < t0 + dur - 0.05) ks.push(k); }
+        t0 += dur;
+        const ps = ks.map((k) => conv.analysis.pitch[k]).filter((x) => x > 0).sort((a, b) => a - b);
+        const med = ps[ps.length >> 1];
+        return { m, semis: med ? 12 * Math.log2(med / (440 * 2 ** ((m - 69) / 12))) : null,
+            v: ks.map((k) => conv.bytes[4 * k] >> 4).sort((a, b) => a - b)[ks.length >> 1],
+            modes: [...new Set(ks.map((k) => conv.bytes[4 * k] & 15))] };
+    });
+}
+
+function melodyChecks() {
+    // the organ-like tune: every note on its pitch class, all in one octave, on the square modes
+    const organ = organTune(), oc = R.resynthesize(organ, { style: 'melody', units: 131 }), on = notesPlayed(organ, oc);
+    const shifts = on.map((x) => x.semis === null ? null : Math.round(x.semis));
+    check('melody: an organ-like tune holds one octave, every note on its pitch',
+        shifts.every((x) => x !== null && x === shifts[0] && x % 12 === 0) && on.every((x) => Math.abs(x.semis - shifts[0]) < 0.25),
+        shifts.join(' ') + ' semitones');
+    check('melody: a square plays on the square modes', on.every((x) => x.modes.every((c) => c === 4 || c === 12)), on.map((x) => x.modes.join('/')).join(' '));
+    // a real octave leap of half a second plays (the path holds octaves, but not against a note that long)
+    const leap = notesTune([[57, 0.5], [69, 0.5], [57, 0.5]]), ln = notesPlayed(leap, R.resynthesize(leap, { style: 'melody', units: 131 }));
+    check('melody: a half-second octave leap plays', ln.every((x) => x.semis !== null && Math.abs(x.semis - Math.round(ln[0].semis)) < 0.25),
+        ln.map((x) => x.semis && x.semis.toFixed(1)).join(' '));
+    // the volume follows the loudness: notes 6 dB apart play about 6 dB apart (AUDV's steps are up to 6 dB at the bottom)
+    const dyn = notesTune([[64, 0.4, 0.2], [64, 0.4, 0.4], [64, 0.4, 0.8], [64, 0.4, 0.4], [64, 0.4, 0.2]]);
+    const dc = R.resynthesize(dyn, { style: 'melody', units: 131 }), dn = notesPlayed(dyn, dc);
+    const lv = dn.map((x) => 20 * Math.log10(R.library({}).amp[x.v] / R.library({}).amp[15]));
+    const errs = lv.map((x, j) => x - lv[2] - 20 * Math.log10(dyn.notes[j][2] / 0.8));
+    check('melody: the volume follows the loudness, within 3.5 dB', errs.every((e) => Math.abs(e) <= 3.5) && dn[2].v === 15,
+        errs.map((e) => e.toFixed(1)).join(' ') + ', AUDV ' + dn.map((x) => x.v).join(' '));
+    const half = dn.map((x) => x.v), hc = notesPlayed(dyn, R.resynthesize(dyn, { style: 'melody', units: 131, compress: 2 })).map((x) => x.v);
+    check('melody: halving the loudness range lifts the quiet notes', hc[0] > half[0] && hc[2] === 15, half.join(' ') + ' -> ' + hc.join(' '));
+    // channel 1 an octave above, 6 dB under
+    const up = R.resynthesize(organ, { style: 'melody', units: 131, second: 'up' });
+    let octaveAbove = 0, sounding = 0;
+    for (let k = 0; k < up.count; k++) {
+        const b = up.bytes.subarray(4 * k, 4 * k + 4);
+        if (!(b[0] >> 4) || !(b[2] >> 4)) continue;
+        sounding++;
+        const f = (c, x) => 2 * S.LINE_RATE.ntsc.stellerator / ([0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93][c] * ((x & 31) + 1 + (x >> 5) / 8));
+        if (Math.abs(1200 * Math.log2(f(b[2] & 15, b[3]) / f(b[0] & 15, b[1])) - 1200) < 20 && (b[2] >> 4) < (b[0] >> 4)) octaveAbove++;
+    }
+    check('melody: channel 1 an octave above, quieter', sounding > 50 && octaveAbove === sounding, octaveAbove + ' of ' + sounding);
+    let threw = '';
+    try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
+    check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);
+}
+
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;
 if (!synthPlayer) console.log('WARN ' + path.relative(ROOT, args.synthPlayer) + ' is missing (make build-a26-demos): skipping the synth player tests');
 
@@ -766,6 +846,7 @@ if (synthPlayer) {
     await synthTrip('KS, instruction CPU', S.synthConversion(randomUpdates(300, 6), { units: 3 }), { cpu: 'instruction' });
     await synthTrip('KS, a resynthesized tune', R.resynthesize(tune(), { units: 32, fine: false }));
     await synthTrip('KF, a resynthesized tune', R.resynthesize(tune(), { units: 32 }));
+    await synthTrip('KF, a melody with its octave above', R.resynthesize(organTune(), { style: 'melody', units: 32, second: 'up' }));
     for (const [fu, extra] of [[1, 0], [1, 37], [2, 1], [3, 64]]) {
         await synthTrip('stress synth, ' + fu + '-pair frames, +' + extra,
             S.synthConversion(randomUpdates(768 + 64 + extra, 7 + fu), { units: 2 }), { cart: 'F6', frameUnits: fu });
@@ -892,7 +973,8 @@ const CASES = [
 
 const SYNTH_CASES = [
     { name: 'resynth_tune_frame', source: tune, params: { units: 131 } },
-    { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } }
+    { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } },
+    { name: 'resynth_melody_organ', source: organTune, params: { style: 'melody', units: 131, second: 'down', compress: 2 } }
 ];
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
