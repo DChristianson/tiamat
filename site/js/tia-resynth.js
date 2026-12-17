@@ -6,10 +6,11 @@
 //   1. a library: the power spectrum of every (AUDC, AUDF) setting, rendered by TiaSample.ToneChannel, the
 //      exact model of the tone generator, in log-spaced bands
 //   2. the source, cut into frames at the update rate, each measured the same way (a Hann window two
-//      frames long)
+//      frames long), and its pitch tracked (YIN)
 //   3. per frame, the settings and volumes for both channels whose summed spectrum comes closest to the
 //      frame's in log power (channel 0 alone, then channel 1 against the frame, then channel 0 again), keeping
-//      the best few pairs
+//      the best few pairs; on a tonal frame channel 0 only from the settings at its pitch, and channel 1 from
+//      those at its harmonics and the noise modes, so the spectra choose the timbre and not the note
 //   4. dynamic programming over the frames: the path through those choices with the least distance plus a
 //      cost for every change of AUDC or AUDF (a change can glitch the divider, and sounds like a click)
 //
@@ -45,8 +46,20 @@
         headroom: 0,            // dB below the loudest a channel can play
         lowest: 40,             // Hz: the bands' range
         highest: 12000,
-        perOctave: 6
+        perOctave: 6,
+        pitch: true,            // track the pitch, and keep a tonal frame's channels on it (section 12)
+        voicing: 0.2,           // YIN's aperiodicity under which a frame is tonal
+        tolerance: 50,          // cents: how far from the pitch channel 0 may play (further when no setting is
+                                // that close: the nearest, and up to half this beyond it)
+        presence: 20            // dB: a pitch whose band is further under the frame's loudest isn't sounding (the
+                                // common period of a chord's notes, for one): the frame isn't tonal
     };
+
+    // A tonal setting's fundamental: the audio clock over the waveform's length in divider periods, times
+    // AUDF + 1 (plan section 3). AUDC 2, 3 and 8 repeat too slowly to be heard as a pitch: they are the noise
+    // a tonal frame may add on channel 1. 0 and 11 hold a level.
+    var PERIODS = [0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93];
+    var NOISE = { 2: true, 3: true, 8: true };
 
     // ------------------------------------------------------------------ spectra
 
@@ -170,7 +183,9 @@
                     var bp = bandPower(bits, 4096 + w * a.size, a, mean);
                     for (var b = 0; b < power.length; b++) { power[b] += bp[b] / 4; total += bp[b] / 4; }
                 }
-                entries.push({ audc: c, audf: f, power: power, total: total });
+                var tonal = PERIODS[c] && !NOISE[c];
+                entries.push({ audc: c, audf: f, power: power, total: total, noise: !!NOISE[c],
+                    f0: tonal ? a.rate / (PERIODS[c] * (f + 1)) : 0 });
             }
         }
         // settings that hold a steady level (AUDC 0, past its first ticks) make no sound
@@ -181,6 +196,108 @@
         for (var v = 0; v < 16; v++) amp[v] = S.STELLERATOR_LEVELS[v];
         libraries[key] = { setup: a, bands: a.bands, entries: entries, amp: amp };
         return libraries[key];
+    }
+
+    // ------------------------------------------------------------------ pitch
+
+    // YIN (de Cheveigné and Kawahara, 2002), at the output rate: a window of 2048 samples (65 ms), lags up to
+    // 1024 (31 Hz), worked out every 512 samples (16 ms) and used by the frame nearest
+    var YIN = { window: 2048, lag: 1024, step: 512, n: 4096, highest: 4000 };
+
+    // The pitch of x around `center`: { f0 (Hz, 0 when there is none), ap (YIN's aperiodicity at the dip,
+    // 0 for a pure tone, 1 for none) }. The difference function d(τ) = Σ (x[j] - x[j + τ])² over the window
+    // comes from the energies and one FFT, which gives the cross-correlation of the window with the window
+    // and its lags (the two as the real and imaginary parts of one transform).
+    function yin(x, center, rate, threshold, w) {
+        var W = YIN.window, L = YIN.lag, N = YIN.n, s = Math.round(center - (W + L) / 2), i;
+        var re = w.re, im = w.im, e = w.e, d = w.d;
+        re.fill(0);
+        im.fill(0);
+        e[0] = 0;
+        for (i = 0; i < W + L; i++) {
+            var j = s + i, v = j >= 0 && j < x.length ? x[j] : 0;
+            if (i < W) re[i] = v;
+            im[i] = v;
+            e[i + 1] = e[i] + v * v;
+        }
+        if (e[W] < 1e-9 * W) return { f0: 0, ap: 1 };
+        fft(re, im);
+        // A = FFT(window), B = FFT(window and lags), from Z = A + iB; the correlation is the inverse of
+        // conj(A)·B, worked out as the transform of its conjugate (it is real)
+        var pr = w.pr, pi = w.pi;
+        for (i = 0; i < N; i++) {
+            var m = (N - i) % N, zr = re[i], zi = im[i], mr = re[m], mi = im[m];
+            var ar = (zr + mr) / 2, ai = (zi - mi) / 2, br = (zi + mi) / 2, bi = (mr - zr) / 2;
+            pr[i] = ar * br + ai * bi;
+            pi[i] = -(ar * bi - ai * br);
+        }
+        for (i = 0; i < N; i++) { re[i] = pr[i]; im[i] = pi[i]; }
+        fft(re, im);
+        // d'(τ): d(τ) over the mean of d(1..τ)
+        var sum = 0, lo = Math.max(2, Math.floor(rate / YIN.highest));
+        d[0] = 1;
+        for (var t = 1; t < L; t++) {
+            var dt = e[W] + (e[t + W] - e[t]) - 2 * re[t] / N;
+            sum += dt;
+            d[t] = sum > 0 ? dt * t / sum : 1;
+        }
+        // the first dip under the threshold, else the deepest
+        var at = -1;
+        for (t = lo; t < L - 1; t++) {
+            if (d[t] < threshold) {
+                while (t + 1 < L - 1 && d[t + 1] < d[t]) t++;
+                at = t;
+                break;
+            }
+        }
+        if (at < 0) {
+            at = lo;
+            for (t = lo; t < L - 1; t++) if (d[t] < d[at]) at = t;
+        }
+        // between the lags, by a parabola through the dip
+        var parabola = function (t) {
+            var y0 = d[t - 1], y1 = d[t], y2 = d[t + 1], den = y0 - 2 * y1 + y2;
+            return t + (den > 0 ? Math.max(-0.5, Math.min(0.5, (y0 - y2) / (2 * den))) : 0);
+        };
+        var period = parabola(at), ap = Math.max(0, Math.min(1, d[at]));
+        // a short period is placed more finely by its dip some periods on (the same dip, k times as far):
+        // the deepest lag near k periods, about 256 in
+        var k = Math.floor(256 / period);
+        if (k > 1) {
+            var c = Math.round(k * period), best = c;
+            for (t = c - 2; t <= c + 2; t++) if (t > 0 && t < L - 1 && d[t] < d[best]) best = t;
+            if (best > 0 && best < L - 1 && d[best] <= d[best - 1] && d[best] <= d[best + 1]) period = parabola(best) / k;
+        }
+        return { f0: rate / period, ap: ap };
+    }
+
+    function yinScratch() {
+        var N = YIN.n;
+        return { re: new Float64Array(N), im: new Float64Array(N), pr: new Float64Array(N), pi: new Float64Array(N),
+            e: new Float64Array(YIN.window + YIN.lag + 1), d: new Float64Array(YIN.lag) };
+    }
+
+    // The pitch track of x: { f0: Float32Array, ap: Float32Array }, a value every YIN.step samples
+    function pitchTrack(x, rate, threshold) {
+        var n = Math.ceil(x.length / YIN.step) + 1, f0 = new Float32Array(n), ap = new Float32Array(n), w = yinScratch();
+        for (var m = 0; m < n; m++) {
+            var r = yin(x, m * YIN.step, rate, threshold, w);
+            f0[m] = r.f0;
+            ap[m] = r.ap;
+        }
+        return { f0: f0, ap: ap };
+    }
+
+    function cents(a, b) { return 1200 * Math.log(a / b) / Math.LN2; }
+
+    // The tonal settings near a pitch: within `tolerance` cents, or, when none is, the nearest and those up
+    // to half the tolerance beyond it
+    function near(lib, f, tolerance) {
+        var errs = lib.entries.map(function (en) { return en.f0 ? Math.abs(cents(en.f0, f)) : Infinity; });
+        var best = Math.min.apply(null, errs), limit = Math.max(tolerance, best + tolerance / 2), out = [];
+        if (!isFinite(best)) return out;
+        errs.forEach(function (x, e) { if (x <= limit) out.push(e); });
+        return out;
     }
 
     // ------------------------------------------------------------------ the source
@@ -205,7 +322,18 @@
             if (total > peak) peak = total;
             frames.push(fp);
         }
-        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count };
+        // the pitch at each frame's center, from the track's nearest value
+        var pitch = null;
+        if (p.pitch) {
+            var track = pitchTrack(x, rate, p.voicing);
+            pitch = { f0: new Float32Array(updates), ap: new Float32Array(updates) };
+            for (k = 0; k < updates; k++) {
+                var m = Math.min(track.f0.length - 1, Math.round((k * hop + hop / 2) / YIN.step));
+                pitch.f0[k] = track.f0[m];
+                pitch.ap[k] = track.ap[m];
+            }
+        }
+        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch };
     }
 
     // ------------------------------------------------------------------ choosing
@@ -235,8 +363,8 @@
     }
 
     // The settings that come closest to a frame alone, with the logs of every (setting, AUDV) worked out once
-    // for the frame's floor: the shortlist, of entry indexes, for bestFor
-    function shortlist(target, lib, floor, count) {
+    // for the frame's floor: the shortlist, of entry indexes, for bestFor; only among `allowed`, if given
+    function shortlist(target, lib, floor, count, allowed) {
         var n = target.length, best = [];
         var cache = lib.logCache || (lib.logCache = {});
         var table = cache[floor];
@@ -251,7 +379,8 @@
                 return rows;
             });
         }
-        for (var e = 0; e < table.length; e++) {
+        for (var ai = 0, an = allowed ? allowed.length : table.length; ai < an; ai++) {
+            var e = allowed ? allowed[ai] : ai;
             // as in bestFor, a sum stops once it can't be kept
             var bestV = Infinity, atV = 0, worst = best.length < count ? Infinity : best[best.length - 1].d;
             for (var v = 0; v < 15; v++) {
@@ -363,6 +492,24 @@
         var globalFloor = fullPower / nb * 1e-6;
         var maxV = 15;
 
+        // the pitch of each tonal frame (0 for the rest): voiced, no more than 40 dB under the loudest, and
+        // with its fundamental sounding
+        var centers = lib.bands.map(function (band) { return band.center; });
+        var tonal = an.frames.map(function (fp, k) {
+            var f = an.pitch ? an.pitch.f0[k] : 0;
+            if (!(f > 0) || an.pitch.ap[k] >= p.voicing) return 0;
+            var t = 0, top = 0, at = 0;
+            for (var b = 0; b < fp.length; b++) {
+                t += fp[b];
+                if (fp[b] > top) top = fp[b];
+                if (Math.abs(Math.log(centers[b] / f)) < Math.abs(Math.log(centers[at] / f))) at = b;
+            }
+            // the fundamental's band, or a neighbor (it can fall between two)
+            var here = Math.max(fp[at], fp[Math.max(0, at - 1)], fp[Math.min(fp.length - 1, at + 1)]);
+            if (here < top * Math.pow(10, -p.presence / 10)) return 0;
+            return t > an.peak * 1e-4 ? f : 0;
+        });
+
         // per frame: the kept choices of (channel 0, channel 1)
         var choices = an.frames.map(function (fp, k) {
             if (k % 64 === 63) report(0.05 + 0.85 * k / an.frames.length);
@@ -372,12 +519,24 @@
             var floor = Math.max(globalFloor, top * Math.pow(10, -p.range / 10));
             floor = Math.pow(10, Math.round(Math.log10(floor) * 4) / 4);
             var target = logs(scaled, floor);
-            var list = shortlist(target, lib, floor, p.shortlist);
+            // a tonal frame: channel 0 plays its pitch, and channel 1 a harmonic of it (or the octave under),
+            // or noise; the spectra choose among those. Other frames choose from every setting.
+            var list = null, list1 = null, f0 = tonal[k];
+            if (f0) {
+                var allowed0 = near(lib, f0, p.tolerance), allowed1 = {};
+                [0.5, 1, 2, 3, 4].forEach(function (h) { near(lib, f0 * h, p.tolerance).forEach(function (e) { allowed1[e] = true; }); });
+                lib.entries.forEach(function (en, e) { if (en.noise) allowed1[e] = true; });
+                if (allowed0.length) {
+                    list = shortlist(target, lib, floor, p.shortlist, allowed0);
+                    list1 = shortlist(target, lib, floor, p.shortlist, Object.keys(allowed1).map(Number).sort(function (x, y) { return x - y; }));
+                }
+            }
+            if (!list) list = list1 = shortlist(target, lib, floor, p.shortlist);
             var first = bestFor(target, lib, null, floor, p.keep, maxV, list);
             var pairs = [], agains = {};
             first.forEach(function (c0) {
                 if (p.channels === 1) { pairs.push({ c0: c0, c1: null, d: c0.d }); return; }
-                var c1 = bestFor(target, lib, c0.power, floor, 1, maxV, list, c0.e)[0];
+                var c1 = bestFor(target, lib, c0.power, floor, 1, maxV, list1, c0.e)[0];
                 // channel 0 again, against channel 1 (which several of the first picks may have led to)
                 var key = c1.e + '/' + c1.v;
                 var again = agains[key] || (agains[key] = bestFor(target, lib, c1.power, floor, 1, maxV, list, c1.e)[0]);
@@ -459,7 +618,7 @@
         conv.map.center = r.data.length ? mean / r.data.length : 0;
         // every setting that made it, so kept conversions compare as they should
         conv.params = Object.assign({}, conv.params, p);
-        conv.analysis = { gain: gain, lambda: lambda, distance: meanD, frames: an.frames.length };
+        conv.analysis = { gain: gain, lambda: lambda, distance: meanD, frames: an.frames.length, pitch: Float32Array.from(tonal) };
         var seconds = r.data.length / r.rate;
         conv.metrics = {
             writes: conv.count, seconds: seconds, rate: conv.rate, bytes: bytes.length,

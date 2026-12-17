@@ -621,7 +621,11 @@ comparison draws instantly before any emulator runs.
    4. In the page: a Method setting (PCM or resynthesis) and its settings. Done: Method, Updates,
       Channels and Tone changes; the metrics show the spectral distance, and the Stellerator panel runs
       `samsynth`.
-   5. Finer pitch: TIunA's switching between AUDF N and N + 1, and the measurements here.
+   5. Pitch tracking, so it plays the notes: the first version matched spectra alone, in bands two
+      semitones wide, and let a note's timbre outweigh its pitch. Done: YIN, and a tonal frame's channel
+      0 kept on its pitch; section 12, "Pitch".
+   6. Finer pitch: TIunA's switching between AUDF N and N + 1, aimed at the tracked pitch, and the
+      measurements here.
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
@@ -885,13 +889,50 @@ distance". Lower is closer. On the test signals, in dB:
 - **Drums are hard:** a kick is nearly a sine at 40–100 Hz, and a channel's volume spans only about 24 dB
   (AUDV 1 against 15), so decays fall to silence. Faster updates follow the decay but not the pitch.
 
+### Pitch
+Matching spectra alone wasn't musical. Its bands are a sixth of an octave wide, about two semitones, so a
+tone a semitone off cost it next to nothing, and a source whose timbre looks like a buzzy or noise mode
+went to that mode at whatever pitch. On a scale from A3 to A5 (notes of 0.4 s, the louder channel's
+setting against the note), in cents:
+
+| Source | Median | Worst notes |
+|---|--:|---|
+| Squares | 15 | 46 |
+| Sines | 15–16 | 82, 111, and 218 with two channels |
+| Sawtooths | 43–57 | a semitone off, and the top notes as noise (thousands) |
+
+The nearest a plain AUDF can play these notes is 13 cents, at the median.
+
+So the analysis now tracks pitch first, as section 5 proposed:
+- **YIN** on the source at the output rate: a window of 2048 samples (65 ms), lags to 1024 (31 Hz), every
+  512 samples, the frame using the nearest. The difference function comes from one FFT (the window and
+  its lags as the two halves of one complex transform). A short period is placed again at its dip about
+  256 lags in (k periods on, divided by k), so steady tones read within 1 cent from 55 Hz to 2 kHz.
+- **A tonal frame** is one whose aperiodicity is under 0.2 (`voicing`), no more than 40 dB under the
+  loudest frame, and whose fundamental is sounding: its band no more than 20 dB under the frame's
+  loudest (`presence`). Without that check, two notes a sixth apart (330 and 523 Hz) read as their common
+  period, 65 Hz, which no note plays; chords then fell 0.6–2.7 dB behind, and now match or beat the
+  spectral choice, which they get.
+- **On a tonal frame,** channel 0 chooses among the tonal settings within 50 cents of the pitch
+  (`tolerance`; when none is, the nearest and up to 25 cents beyond it), and the spectra choose the mode
+  among them: the timbre. Channel 1 chooses among the settings near half, 1, 2, 3 and 4 times the pitch,
+  and the noise modes (AUDC 2, 3 and 8). Other frames choose from everything, as before.
+  A free channel 1, no louder than channel 0, did no better on chords and was slower.
+
+On the scale every note now plays within the tolerance on channel 0, sawtooths included: the median is
+the grid's 15 cents and the worst 46 (a note AUDF can't come closer to), with one setting a note. The
+spectral distance moved both ways, as the pitch now outranks the shape: squares 0.4–0.7 dB closer, a
+sawtooth on one channel 1.2 dB further, drums at every 32 pairs 1.3 dB closer; the tune golden 4.29 to
+4.41. It costs about a tenth more time. The tests keep the tracker within a cent, the sawtooth scale on
+its notes with one setting each, and the chord's common period out.
+
 Not done yet: listening on real material, compressing the dynamics before the analysis (as drive does for
-PCM), and smarter choices for drums (8bitsound's gating, section 6).
+PCM), smarter choices for drums (8bitsound's gating, section 6), and a second pitch for chords.
 
 ### Later in the step
 - **Finer pitch:** AUDF gives only 32 periods a mode. TIunA switches between N and N + 1 at period
-  boundaries to reach the pitches between; that needs a kernel that services the channels every few
-  lines.
+  boundaries to reach the pitches between, aimed now at the tracked pitch; that needs a kernel that
+  services the channels every second line, and a fraction byte a channel in each update.
 
 ## Sources
 

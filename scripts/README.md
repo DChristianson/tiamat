@@ -107,7 +107,9 @@ They fail when a single cycle is added to K2N's worst line, which ends at cycle 
 to KC2's decoding line.
 
 The resynthesis checks (`site/js/tia-resynth.js`) find a square wave's own setting and white noise's mode,
-and make fewer tone changes when they cost more; two goldens keep its output. The page's worker,
+and make fewer tone changes when they cost more; two goldens keep its output. Its pitch tracker reads steady
+tones within a cent and noise as aperiodic, a sawtooth scale plays every note on its pitch with one setting
+a note, and a chord's common period isn't taken for a pitch. The page's worker,
 `site/js/tia-resynth-worker.js`, runs in a `vm` context and must give the same bytes, with progress first. The synth player plays random
 register updates in every AUDC mode, and a resynthesized tune, which checks `ToneChannel`, the model
 of the tone generator, against Stellerator's.

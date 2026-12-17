@@ -13,13 +13,17 @@
     "headroom": 0,
     "lowest": 40,
     "highest": 12000,
-    "perOctave": 6
+    "perOctave": 6,
+    "pitch": true,
+    "voicing": 0.2,
+    "tolerance": 50,
+    "presence": 20
   },
   "updates": 246,
   "rate": 245.625,
   "bytes": 984,
   "seconds": 1.002,
-  "distance": 9.658,
-  "sha256": "167b824fdba995a0af948f788e4f849da5f19bea0f7f1adc4fe09e716525103d",
+  "distance": 9.931,
+  "sha256": "d502a0cea19104a1cd80fae8ea700846f8eb90657262ef985cf9d4df792439c2",
   "head": "52120000321200003212000032120000321200001f180000"
 }

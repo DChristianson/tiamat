@@ -605,6 +605,69 @@ const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4
     check('resynth: progress goes from 0 to 1, never back', marks[0] === 0 && marks[marks.length - 1] === 1 &&
         marks.every((f, i) => !i || f >= marks[i - 1]), marks.length + ' calls');
     await workerCheck(sq);
+    pitchChecks();
+}
+
+// Pitch tracking (YIN) and the choice it steers: steady tones within a few cents, noise aperiodic; a scale
+// played as a sawtooth (whose spectrum looks like the buzzy and noise modes, and once lost its pitch to
+// them) lands every note on its own pitch, or the nearest the TIA has, with one setting a note; a chord's
+// common period, which no note plays, isn't taken for a pitch.
+function pitchChecks() {
+    const rate = 31440, D = [0, 15, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93], noisy = [2, 3, 8];
+    const fOf = (c, f) => (D[c] && !noisy.includes(c) ? 2 * S.LINE_RATE.ntsc.stellerator / (D[c] * (f + 1)) : 0);
+    const cents = (a, b) => 1200 * Math.log2(a / b);
+    const tone = (f, wave, seconds) => {
+        const d = new Float32Array(Math.round(rate * seconds));
+        let ph = 0;
+        for (let i = 0; i < d.length; i++) {
+            ph += f / rate;
+            d[i] = 0.5 * (wave === 'sine' ? Math.sin(2 * Math.PI * ph) : 2 * (ph % 1) - 1);
+        }
+        return d;
+    };
+    const worst = [];
+    for (const wave of ['sine', 'saw']) {
+        for (const f of [55, 220, 880, 2000]) {
+            const an = R.analyze({ rate, data: tone(f, wave, 0.5) }, {}), k = an.frames.length >> 1;
+            worst.push(Math.abs(cents(an.pitch.f0[k], f)));
+        }
+    }
+    check('pitch: steady sines and saws within 1 cent, 55 Hz to 2 kHz', Math.max(...worst) < 1, worst.map((x) => x.toFixed(1)).join(' '));
+    const n = new Float32Array(rate / 2);
+    let seed = 5;
+    for (let i = 0; i < n.length; i++) n[i] = ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5);
+    const na = R.analyze({ rate, data: n }, {});
+    check('pitch: noise is aperiodic', na.pitch.ap[na.frames.length >> 1] > 0.5, na.pitch.ap[na.frames.length >> 1]);
+
+    // the scale: A3 to A5 in sawtooth notes of 0.3 s
+    const notes = [57, 60, 62, 64, 67, 69, 72, 76, 81].map((m) => 440 * Math.pow(2, (m - 69) / 12)), dur = 0.3;
+    const data = new Float32Array(Math.round(rate * dur * notes.length));
+    notes.forEach((f, j) => data.set(tone(f, 'saw', dur), Math.round(j * dur * rate)));
+    const conv = R.resynthesize({ rate, data }, { units: 131 });
+    const lib = R.library({});
+    const tonalF = lib.entries.map((en) => fOf(en.audc, en.audf)).filter((x) => x);
+    let out = [], settings = [];
+    notes.forEach((f, j) => {
+        const nearest = Math.min(...tonalF.map((g) => Math.abs(cents(g, f))));
+        const seen = new Set();
+        for (let k = 0; k < conv.count; k++) {
+            const t = (k + 0.5) / conv.rate;
+            if (t < j * dur + 0.06 || t > (j + 1) * dur - 0.04) continue;
+            const c = conv.bytes[4 * k] & 15, af = conv.bytes[4 * k + 1];
+            seen.add(c + '/' + af);
+            const e = Math.abs(cents(fOf(c, af) || 1, f));
+            if (e > Math.max(50, nearest + 25)) out.push(Math.round(f) + ' Hz: ' + c + '/' + af + ' ' + Math.round(e) + 'c');
+        }
+        settings.push(seen.size);
+    });
+    check('resynth: a sawtooth scale plays every note on its pitch, on channel 0', !out.length, out.slice(0, 4).join(', '));
+    check('resynth: one setting a note', settings.every((x) => x === 1), settings.join(' '));
+
+    // a chord whose notes share only a period no note plays (330 and 523 Hz: 65 Hz)
+    const chord = new Float32Array(rate / 2), a = tone(330, 'saw', 0.5), b = tone(523.25, 'saw', 0.5);
+    for (let i = 0; i < chord.length; i++) chord[i] = (a[i] + b[i]) / 2;
+    const cc = R.resynthesize({ rate, data: chord }, { units: 131 }), pitched = Array.from(cc.analysis.pitch).filter((x) => x > 0 && x < 200);
+    check('resynth: a chord\'s common period is not taken for a pitch', pitched.length === 0, pitched.slice(0, 4).join(' '));
 }
 
 // The page's worker, tia-resynth-worker.js, in a vm context with importScripts and postMessage: the same bytes as
