@@ -1102,6 +1102,15 @@ sixth in 11.8 s (Strongest: 12, but between voices); the denser part after it st
 cross. Lowest follows the lower voices but changes octave where the pedal and manuals double each other. It
 takes 0.8 s for the fugue, against 0.44 for Strongest.
 
+**Smoothest** (`smooth`) prefers neither end: a voice costs only how much less it scores than the strongest, at
+half the weight (0.25), so the path's step costs decide more, and the line stays on the voice it is on. A
+tune that dips below a quieter held note (G4 down to G3 and back, over C4) plays note for note, where Highest
+takes the held C4 while the tune is under it. Following it showed the held note through for 50 ms at each of
+the tune's attacks, so the shortest note became 60 ms. Where two voices move together it may drift between
+them; and a held drone is the smoothest line of all, so it wins where it is as strong as the tune. On the
+fugue it reads the opening in the middle register (A4 G4 A4, F4 E4 D4 C#4 D4), 26 notes with 9 wide jumps
+(Highest: 41 and 14), smoother but missing some notes (the second G).
+
 ## 13. Projects, clips and separation (steps 10 and 11)
 
 A workspace holds one recording and one way of using it: its own copy of the audio, one edit list, one set of

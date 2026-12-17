@@ -853,6 +853,36 @@ function melodyChecks() {
         check('melody: Highest follows the tune over a bass line', !top.length, top.join(', '));
         check('melody: Lowest follows the bass under a tune', !bottom.length, bottom.join(', '));
     }
+    // a tune that dips below a quieter held note: Smoothest stays with the tune, where Highest takes the held note
+    {
+        const rate = 31440, tuneNotes = [[67, 0.3], [65, 0.3], [64, 0.3], [62, 0.3], [59, 0.3], [57, 0.3], [55, 0.6], [57, 0.3], [59, 0.3], [62, 0.3], [64, 0.6]];
+        const d = new Float32Array(Math.round(rate * 4.2));
+        [[tuneNotes, 0.3], [[[60, 4.2]], 0.2]].forEach(([notes, amp]) => {
+            let i0 = 0, ph = 0;
+            for (const [m, dur] of notes) {
+                const f = 440 * 2 ** ((m - 69) / 12), len = Math.round(dur * rate);
+                for (let i = 0; i < len && i0 + i < d.length; i++) {
+                    ph += f / rate;
+                    const t = i / rate;
+                    d[i0 + i] += amp * Math.min(1, t * 80, (dur - t) * 80) * (2 * (ph % 1) - 1);
+                }
+                i0 += len;
+            }
+        });
+        const notesOf = (voice) => {
+            const c = R.resynthesize({ rate, data: d }, { style: 'melody', units: 131, voice, octave: 0 });
+            let t0 = 0;
+            return tuneNotes.map(([m, dur]) => {
+                const ks = [];
+                for (let k = 0; k < c.count; k++) { const t = (k + 0.5) / c.rate; if (t > t0 + 0.06 && t < t0 + dur - 0.06) ks.push(k); }
+                t0 += dur;
+                return ks.every((k) => c.analysis.line[k] && Math.abs(12 * Math.log2(c.analysis.line[k] / (440 * 2 ** ((m - 69) / 12)))) < 0.3);
+            });
+        };
+        const smooth = notesOf('smooth'), top = notesOf('top');
+        check('melody: Smoothest follows a tune below a held note, Highest leaves it', smooth.every(Boolean) && !top.every(Boolean),
+            'smooth ' + smooth.map((x) => x ? 'y' : 'n').join('') + ', top ' + top.map((x) => x ? 'y' : 'n').join(''));
+    }
     let threw = '';
     try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
     check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);

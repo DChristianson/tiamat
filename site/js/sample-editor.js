@@ -931,7 +931,7 @@
     function cardTitle(c) {
         var p = c.params;
         if (p.synth && p.style === 'melody') {
-            return hz(c.rate) + ' updates, melody, ' + (p.voice && p.voice !== 'strongest' ? (p.voice === 'top' ? 'highest' : 'lowest') + ' voice, ' : '') + p.wave + (p.second === 'up' ? ', octave above' : p.second === 'down' ? ', octave below' : '') +
+            return hz(c.rate) + ' updates, melody, ' + (p.voice && p.voice !== 'strongest' ? ({ top: 'highest', bottom: 'lowest', smooth: 'smoothest' }[p.voice] || p.voice) + ' voice, ' : '') + p.wave + (p.second === 'up' ? ', octave above' : p.second === 'down' ? ', octave below' : '') +
                 (p.octave ? (p.octave > 0 ? ', higher' : ', lower') : '') + (p.compress !== 1 ? ', range \u00f7' + p.compress : '');
         }
         if (p.synth) {

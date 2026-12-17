@@ -67,7 +67,8 @@
         octave: 0,              // melody: octaves to move the tune by, -1 to 1
         compress: 1,            // melody: the loudness's range divided by this (2: 2 to 1)
         voice: 'strongest',     // melody: the voice to follow where several sound: 'strongest' (the pitch tracker's),
-                                // 'top' (the highest) or 'bottom' (the lowest)
+                                // 'top' (the highest), 'bottom' (the lowest) or 'smooth' (the one that moves least
+                                // from note to note, of the strong ones)
         fine: 'auto'            // finer pitch (the player's KF kernel): a tonal frame's AUDF gets a fraction, in
                                 // eighths, that aims its mean period at the pitch. 'auto': when the updates come
                                 // every 8 pairs or more, which KF needs
@@ -875,8 +876,9 @@
     // voice). The cheapest path over the frames. Read frame by frame, an organ's octave pipe made the pitch
     // jump an octave 40 times in 12 s of a fugue; on the path the octave holds where the sound repeats at it.
     // A real octave leap shorter than about 0.3 s plays in the octave before it.
-    var MELODY = { octaveBias: 0.07, step: 0.02, octaveJump: 0.3, rest: 0.1, loudRest: 0.5, gate: -35, quietNote: 1, hold: 0.06, shortest: 0.05,
-        register: 1, weaker: 0.5, otherVoice: 1, twin: 0.15 };
+    var MELODY = { octaveBias: 0.07, step: 0.02, octaveJump: 0.3, rest: 0.1, loudRest: 0.5, gate: -35, quietNote: 1, hold: 0.06, shortest: 0.06,
+        register: 1, weaker: 0.5, otherVoice: 1, twin: 0.15,
+        smoothWeaker: 0.25 };
 
     function melodyLine(an, quiet, register) {
         var n = an.frames.length, pt = an.pitch, states = [], cost = [], back = [];
@@ -905,8 +907,10 @@
                         // some frames and not others, and the line can hold its octave through them
                         [[1, 0], [2, MELODY.twin], [0.5, MELODY.twin]].forEach(function (o) {
                             var g = x.f * o[0];
-                            var off = Math.max(0, voice === 'top' ? Math.log(hi / g) / Math.LN2 : Math.log(g / lo) / Math.LN2);
-                            st.push({ f: g, c: w * (MELODY.weaker * (1 - x.s / best) + o[1] + MELODY.otherVoice * off + extra + away(g)) });
+                            // ('smooth': no end preferred; a weaker voice costs less, so the path's step costs decide more)
+                            var off = voice === 'smooth' ? 0 : Math.max(0, voice === 'top' ? Math.log(hi / g) / Math.LN2 : Math.log(g / lo) / Math.LN2);
+                            var weaker = voice === 'smooth' ? MELODY.smoothWeaker : MELODY.weaker;
+                            st.push({ f: g, c: w * (weaker * (1 - x.s / best) + o[1] + MELODY.otherVoice * off + extra + away(g)) });
                         });
                     });
                 }
@@ -1002,7 +1006,7 @@
         var p = an.params, lib = library(p), rate = lib.setup.rate, n = an.frames.length;
         if (!WAVES[p.wave]) throw new Error('wave must be square, pulse or buzz');
         if (['off', 'up', 'down'].indexOf(p.second) < 0) throw new Error('second must be off, up or down');
-        if (['strongest', 'top', 'bottom'].indexOf(p.voice) < 0) throw new Error('voice must be strongest, top or bottom');
+        if (['strongest', 'top', 'bottom', 'smooth'].indexOf(p.voice) < 0) throw new Error('voice must be strongest, top, bottom or smooth');
         if (!an.pitch) throw new Error('the melody style needs the pitch tracked');
         // the loudness of each frame, in dB against the loudest but the top 2% (a click doesn't set the scale)
         var totals = Array.from(an.power);
@@ -1024,7 +1028,8 @@
             if (e < n && line[e] && e - k <= hold) for (var j = k; j < e; j++) line[j] = line[k - 1];
             k = e;
         }
-        // a note shorter than MELODY.shortest s (a blip where two voices change at once) continues the note before
+        // a note shorter than MELODY.shortest s (a blip where two voices change at once, or where a held voice shows
+        // through as another starts) continues the note before
         var shortest = Math.max(1, Math.round(MELODY.shortest * an.rate / an.hop));
         for (k = 1; k < n; k++) {
             if (!line[k] || !line[k - 1] || Math.abs(cents(line[k], line[k - 1])) < 50) continue;
