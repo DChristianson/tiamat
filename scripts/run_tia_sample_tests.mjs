@@ -675,6 +675,28 @@ function pitchChecks() {
         }
     }
 
+    // the volume follows the loudness: a sine melody rising and falling 18 dB plays each note within 3 dB of its
+    // level, its loudest at full volume (it once played at AUDV 2: the pulse's harmonics outweighed the level)
+    {
+        const amps = [0.1, 0.2, 0.4, 0.8, 0.8, 0.4, 0.2, 0.1], fs = [220, 262, 330, 392, 440, 392, 330, 262], nd = 0.4;
+        const m = new Float32Array(Math.round(rate * nd * amps.length));
+        let ph = 0;
+        for (let i = 0; i < m.length; i++) { const j = Math.floor(i / (rate * nd)); ph += fs[j] / rate; m[i] = amps[j] * Math.sin(2 * Math.PI * ph); }
+        const c = R.resynthesize({ rate, data: m }, { units: 131 }), r = S.render(c);
+        const level = (j) => {
+            const a = Math.round((j * nd + 0.1) * r.rate), b = Math.round((j * nd + 0.3) * r.rate);
+            let mean = 0, q = 0;
+            for (let i = a; i < b; i++) mean += r.data[i];
+            mean /= b - a;
+            for (let i = a; i < b; i++) q += (r.data[i] - mean) ** 2;
+            return 10 * Math.log10(q / (b - a));
+        };
+        const errs = amps.map((x, j) => level(j) - level(3) - 20 * Math.log10(x / 0.8));
+        const loudest = c.bytes[4 * Math.round((3 * nd + 0.2) * c.rate)] >> 4;
+        check('resynth: the volume follows the loudness, within 3 dB, the loudest note at full volume',
+            errs.every((e) => Math.abs(e) <= 3) && loudest === 15, errs.map((e) => e.toFixed(1)).join(' ') + ', AUDV ' + loudest);
+    }
+
     // a chord whose notes share only a period no note plays (330 and 523 Hz: 65 Hz)
     const chord = new Float32Array(rate / 2), a = tone(330, 'saw', 0.5), b = tone(523.25, 'saw', 0.5);
     for (let i = 0; i < chord.length; i++) chord[i] = (a[i] + b[i]) / 2;

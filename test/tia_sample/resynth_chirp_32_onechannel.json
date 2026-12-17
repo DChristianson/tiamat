@@ -10,7 +10,8 @@
     "change": 0.5,
     "keep": 8,
     "shortlist": 48,
-    "range": 50,
+    "range": 30,
+    "judgeRange": 50,
     "headroom": 0,
     "lowest": 40,
     "highest": 12000,
@@ -19,13 +20,14 @@
     "voicing": 0.2,
     "tolerance": 50,
     "presence": 20,
+    "loudness": 4,
     "fineTolerance": 10
   },
   "updates": 246,
   "rate": 245.625,
   "bytes": 984,
   "seconds": 1.002,
-  "distance": 9.805,
-  "sha256": "2bf63c5c2aa5ecb38606c37f9c22cb1c7f737103d23c4e16aca42f0c920dc6db",
-  "head": "52120000321200003212000032120000321200001f180000"
+  "distance": 10.421,
+  "sha256": "cd69fb612730b0441bddccd2b6337a5fa8f60d3eacc8984333a2dc50936dbdb5",
+  "head": "f2140000f2140000f2140000f21400006e0100006e010000"
 }

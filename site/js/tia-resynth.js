@@ -41,8 +41,10 @@
         change: 1,              // the cost of changing AUDC or AUDF on a channel, in units of the mean distance
         keep: 8,                // choices kept a frame for the smoothing
         shortlist: 48,          // settings tried against a frame with the other channel beside them
-        range: 50,              // dB: what is further under the frame's loudest band doesn't count, in the
-                                // choice and in compare()
+        range: 30,              // dB: what is further under the frame's loudest band doesn't count in the choice.
+                                // Deeper, the harmonics a pulse wave has and a sine doesn't outweighed the level,
+                                // and a steady sine played at AUDV 2
+        judgeRange: 50,         // dB: the same in compare(), the spectral distance the page shows
         headroom: 0,            // dB below the loudest a channel can play
         lowest: 40,             // Hz: the bands' range
         highest: 12000,
@@ -53,6 +55,8 @@
                                 // that close: the nearest, and up to half this beyond it)
         presence: 20,           // dB: a pitch whose band is further under the frame's loudest isn't sounding (the
                                 // common period of a chord's notes, for one): the frame isn't tonal
+        loudness: 4,            // the weight, in bands, of the total power in the choice: so the level follows the
+                                // source's too, and not the spectrum's shape alone
         fineTolerance: 10,      // cents: the same with finer pitch, where the error is what a fraction reaches
         fine: 'auto'            // finer pitch (the player's KF kernel): a tonal frame's AUDF gets a fraction, in
                                 // eighths, that aims its mean period at the pitch. 'auto': when the updates come
@@ -363,6 +367,22 @@
 
     // ------------------------------------------------------------------ choosing
 
+    // The power in the bands with the total after them, `weight` times: the choice compares the level too
+    function withTotal(power, weight) {
+        var n = power.length, out = new Float64Array(n + weight), t = 0;
+        for (var b = 0; b < n; b++) { out[b] = power[b]; t += power[b]; }
+        for (b = n; b < n + weight; b++) out[b] = t;
+        return out;
+    }
+
+    // The library's powers with their totals (en.powerT), for a weight; the shortlist's logs go with them
+    function useLoudness(lib, weight) {
+        if (lib.loudness === weight) return;
+        lib.entries.forEach(function (en) { en.powerT = withTotal(en.power, weight); });
+        lib.logCache = {};
+        lib.loudness = weight;
+    }
+
     // log power with a floor: what is 60 dB under the loudest frame doesn't count
     function logs(power, floor) {
         var out = new Float64Array(power.length);
@@ -398,7 +418,7 @@
                 var rows = [];
                 for (var v = 1; v < 16; v++) {
                     var g = lib.amp[v] * lib.amp[v], row = new Float64Array(n);
-                    for (var b = 0; b < n; b++) row[b] = Math.log(g * en.power[b] + floor);
+                    for (var b = 0; b < n; b++) row[b] = Math.log(g * en.powerT[b] + floor);
                     rows.push(row);
                 }
                 return rows;
@@ -431,7 +451,7 @@
         // alone, the logs are the shortlist's, worked out for this floor already
         var table = other ? null : lib.logCache[floor];
         for (var li = 0; li < list.length; li++) {
-            var e = list[li], pw = lib.entries[e].power;
+            var e = list[li], pw = lib.entries[e].powerT;
             // never the other channel's own setting: the two dividers run out of phase, so the waves partly
             // cancel instead of adding as the powers here assume
             if (e === not) continue;
@@ -475,7 +495,7 @@
         }
         best.forEach(function (c) {
             if (c.e < 0) { c.power = new Float64Array(n); return; }
-            var g = lib.amp[c.v] * lib.amp[c.v], pw = lib.entries[c.e].power, out = new Float64Array(n);
+            var g = lib.amp[c.v] * lib.amp[c.v], pw = lib.entries[c.e].powerT, out = new Float64Array(n);
             for (var b = 0; b < n; b++) out[b] = g * pw[b];
             c.power = out;
         });
@@ -526,6 +546,7 @@
         var an = analyze(source, params);
         report(0.05);
         var p = an.params, lib = library(p);
+        useLoudness(lib, p.loudness);
         // the loudest frame at what one channel at full volume plays at its loudest
         var fullPower = 0;
         lib.entries.forEach(function (en) {
@@ -565,7 +586,7 @@
             // the frame's floor, rounded to a power of 10 so the shortlist's logs are shared between frames
             var floor = Math.max(globalFloor, top * Math.pow(10, -p.range / 10));
             floor = Math.pow(10, Math.round(Math.log10(floor) * 4) / 4);
-            var target = logs(scaled, floor);
+            var target = logs(withTotal(scaled, p.loudness), floor);
             // a tonal frame: channel 0 plays its pitch, and channel 1 a harmonic of it (2 to 4 times),
             // or noise; the spectra choose among those. Other frames choose from every setting.
             var list = null, list1 = null, f0 = tonal[k];
@@ -602,7 +623,7 @@
             // analysis by synthesis: each pair's real distance, from its render
             pairs.forEach(function (pr) {
                 if ((!pr.c0 || pr.c0.e < 0) && (!pr.c1 || pr.c1.e < 0)) return;
-                pr.d = distance(target, renderPair(lib, pr.c0, pr.c1), null, floor);
+                pr.d = distance(target, withTotal(renderPair(lib, pr.c0, pr.c1), p.loudness), null, floor);
             });
             pairs.sort(function (x, y) { return x.d - y.d; });
             return pairs;
@@ -705,7 +726,7 @@
             // frames 60 dB under the loudest are left out; in the rest, what is `range` dB under the frame's
             // loudest band doesn't count, as in the choice
             if (tw < an.peak * 1e-6) continue;
-            var floor = top * g * Math.pow(10, -p.range / 10);
+            var floor = top * g * Math.pow(10, -p.judgeRange / 10);
             var d = new Float64Array(want.length);
             for (b = 0; b < want.length; b++) {
                 d[b] = 10 * Math.log10(got[b] + floor) - 10 * Math.log10(want[b] * g + floor);

@@ -626,7 +626,7 @@ comparison draws instantly before any emulator runs.
       0 kept on its pitch; section 12, "Pitch".
    6. Finer pitch: TIunA's switching between AUDF N and N + 1, aimed at the tracked pitch. Done, a first
       version: the KF kernel and its model, the fraction aimed at the pitch on the modes that take it
-      cleanly; section 12, "Finer pitch". Next: volume from loudness.
+      cleanly; section 12, "Finer pitch". Then the volume from loudness: section 12, "Volume".
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
@@ -974,9 +974,34 @@ lower) or the pitch itself (two equal tones at whatever phase their dividers hav
 noise modes only white noise (AUDC 8), not AUDC 2 and 3, whose rumble the ear takes for a low pitch. The
 tune golden went from 4.41 to 4.92 dB, as channel 1 no longer doubles the notes.
 
-Next: the volume. The spectral distance hardly constrains it: a pulse wave can't match a sine's shape at
-any volume, and with the floor a quiet one comes closest, so a steady sine at half scale played at AUDV 1.
-A loudness term in the choice should keep AUDV with the source's level.
+### Volume
+The spectral distance hardly constrained the volume: a pulse wave can't match a sine's shape at any volume,
+and against a floor 50 dB under the frame's loudest band, the harmonics a pulse has and a sine doesn't cost
+far more than a quiet fundamental. A steady sine at half scale played at AUDV 1 or 2; a melody whose notes
+rise and fall by 18 dB played its loudest note at AUDV 2 to 4. Two changes:
+- **The choice's floor is 30 dB** (`range`), roughly what decides a tone's color; the spectral distance the
+  page shows keeps 50 (`judgeRange`), so the measurements stay comparable.
+- **A loudness term:** the frame's total power counts as 4 more bands (`loudness`), so the level must match
+  as well as the shape.
+
+On that melody each note now plays within 2 dB of the source's level (sines, loudest at AUDV 15), and squares
+and sawtooths within 5 (the quiet notes a volume step loud: AUDV 1 and 2 are 6 dB apart). Every note of the
+scales above still lands within 14 cents. Measured as before (50 dB), the spectral distance moved:
+
+| Source | Before | After |
+|---|--:|--:|
+| Tune of squares (golden) | 4.92 | 3.61 |
+| Chords, two channels, once a frame / every 32 pairs | 9.35 / 8.95 | 6.82 / 8.05 |
+| Melody of squares / sines | 7.30 / 8.86 | 6.95 / 9.44 |
+| Wobbling tone, once a frame | 8.0 | 8.6 |
+| Drums, one channel, every 32 pairs | 13.2 | 17.7 |
+| Chirp (golden, a sine sweep) | 9.81 | 10.42 |
+
+The losses are all on sines and kicks (a 60 Hz decaying sine, which is tonal, so it plays a 60 Hz pulse),
+where a louder pulse wave brings harmonics the source doesn't have, and the 50 dB measure counts each as
+the old choice did. It can't tell a louder, buzzier kick from a worse one: listening has to. A lighter
+loudness weight (1 or 2) doesn't win the drums back (15.9 to 16.9). The chirp's first updates, whose frames
+have no pitch yet, play AUDC 2 at full volume, a short click.
 
 ## Sources
 
