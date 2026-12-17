@@ -51,6 +51,9 @@
         }
         .hero .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin-top: 20px; font-size: 15px; }
         .hero .more a { color: var(--accent-text); min-height: 44px; display: inline-flex; align-items: center; }
+        .site-footer .privacy { flex-basis: 100%; max-width: 760px; }
+        .site-footer .privacy h2 { margin: 12px 0 6px; font-size: 14px; color: var(--ink); }
+        .site-footer .privacy p + p { margin-top: 8px; }
     </style>
 </head>
 <body>
@@ -94,6 +97,12 @@
 
     <footer class="site-footer">
         <p>Thanks to the AtariAge community, the authors of TIATracker and TIUNA, and the writers of the TIA sound documentation this project builds on.</p>
+        <section class="privacy" id="privacy" aria-labelledby="privacy-heading">
+            <h2 id="privacy-heading">Privacy</h2>
+            <p>These pages count visits with Google Analytics. When you open a page here, your browser loads Google's tag, which sends Google the page's address (without any query or hash), its title, the page you came from, and what the tag collects about any visit: browser, device, screen size, language, and a rough location that Google works out from your IP address. Google sets two first-party cookies, <code>_ga</code> and <code>_ga_&lt;id&gt;</code>, which hold a random ID that tells repeat visits apart and last up to two years.</p>
+            <p>Advertising is turned off: the tag's ad storage, ad user data and ad personalization settings are denied, and Google signals are off. The pages load their fonts from Google Fonts, which sees your IP address as any server does; there are no other trackers. What you type, the tunes you keep, your settings and the sample editor's workspaces stay in this browser's storage and are never sent anywhere (audio you open from a URL in the sample editor is fetched from that address, as any link would be). The tag is in <a href="https://github.com/DChristianson/tiamat/blob/main/site/js/analytics.js"><code>js/analytics.js</code></a>, and Google's own policy covers what Google does with a visit: <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
+            <p>To opt out, block <code>googletagmanager.com</code> or <code>google-analytics.com</code> (most content blockers do), or use <a href="https://tools.google.com/dlpage/gaoptout">Google's opt-out add-on</a>. The pages work the same without it.</p>
+        </section>
     </footer>
 </body>
 </html>

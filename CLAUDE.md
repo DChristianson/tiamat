@@ -267,7 +267,8 @@ own three instead, Cartridge, Multicart and Manual from the Enkidu design canvas
 variables and `data-ek` on `<html>`, on which `site/css/enkidu.css` keys the header (an ENKIDU wordmark per theme),
 buttons, bezel and footer, with the two original 8x8 fonts Enkidu Bold and Thin in `site/fonts/`; it has no TIA stripe,
 as there is no TIA chip on the NES. `TiamatTheme.enkidu(element)` styles any element that way; `site/js/analytics.js` adds Google Analytics on
-github.io only;
+dchristianson.github.io only, with the ad consent settings denied, signals off and the query and hash dropped;
+the privacy notice in `index.html` (`#privacy`) describes it, so change the two together;
 `site/js/gate.js` (in every page's `<head>`, after `theme.js`) hides the Enkidu page behind a challenge dialog (ENKIDU, in an Enkidu
 theme via `TiamatTheme.enkidu` and `css/enkidu.css`) until the visitor gives the word; until then the other pages
 hide their links to `enkidu.html` (`html.enkidu-hidden`) and the translator its Enkidu target. The word is kept in localStorage as `tiamat-hanapai` (`?lock` forgets it); it exposes
