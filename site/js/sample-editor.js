@@ -42,6 +42,9 @@
     // resynthesis runs in a worker (tia-resynth-worker.js, beside this script), or here if workers fail
     var WORKER_URL = document.currentScript ? new URL('tia-resynth-worker.js', document.currentScript.src).href : 'js/tia-resynth-worker.js';
     var resynth = { worker: null, broken: false, job: null, next: 0 };   // job: { id, force, progress }
+    // separation runs in its own worker (tia-separate-worker.js), or here (tia-separate.js) if workers fail
+    var SEPARATE_URL = document.currentScript ? new URL('tia-separate-worker.js', document.currentScript.src).href : 'js/tia-separate-worker.js';
+    var separating = false;
 
     var canvas = $('se-canvas');
     var store = null;
@@ -369,11 +372,104 @@
 
     function deleteClip() {
         if (!clip) return;
-        if (!confirm('Delete the clip "' + clip.name + '" and its ' + kept.length + ' kept conversions? The project\'s audio stays.')) return;
-        var id = clip.id, pid = project.id;
+        if (!confirm('Delete the clip "' + clip.name + '" and its ' + kept.length + ' kept conversions? The project\'s recording stays.')) return;
+        var id = clip.id, p = project, sid = clip.source;
         Promise.all([store.del('clips', id)].concat(kept.map(function (c) { return store.del('conversions', c.id); })))
-            .then(function () { return openProject(pid); })
+            .then(function () { return store.byIndex('clips', 'project', p.id); })
+            .then(function (left) {
+                // a separated part no clip uses any more goes too (the original always stays)
+                if (sid === 'original' || left.some(function (c) { return c.source === sid; })) return null;
+                var src = P.sourceOf(p, sid);
+                p.sources = p.sources.filter(function (x) { return x.id !== sid; });
+                return Promise.all([store.put('projects', p), src ? store.del('blobs', src.pcm) : null]);
+            })
+            .then(function () { return openProject(p.id); })
             .then(function () { showStorage(); });
+    }
+
+    // ------------------------------------------------------------------ separation
+
+    // Splits the clip's edited sound into what holds and what hits (TiaSeparate.hpss), each a new source of the
+    // project with a clip on it; the clip it came from stays as it is
+    function separate() {
+        if (!clip || !edited || !edited.data.length) { toast('Open some audio first.'); return; }
+        if (separating) return;
+        var c = clip, p = project, edits = JSON.parse(editsKey(c.edits)), btn = $('se-separate');
+        separating = true;
+        btn.disabled = true;
+        btn.textContent = 'Separating…';
+        runSeparation({ rate: edited.rate, data: edited.data.slice() }, function (f) {
+            btn.textContent = 'Separating… ' + Math.round(f * 100) + '%';
+        }).then(function (r) {
+            return addParts(p, c, edits, r);
+        }).then(function (names) {
+            toast('Made two clips: ' + names.join(' and ') + '. The clip picker has them.');
+        }).catch(function (e) {
+            toast('Could not separate it: ' + e.message + '.');
+        }).then(function () {
+            separating = false;
+            btn.disabled = false;
+            btn.textContent = 'Separate';
+        });
+    }
+
+    function runSeparation(source, progress) {
+        return new Promise(function (resolve, reject) {
+            var inline = function () {
+                if (!window.TiaSeparate) { reject(new Error('tia-separate.js did not load')); return; }
+                setTimeout(function () {
+                    try { resolve(window.TiaSeparate.hpss(source, {})); } catch (e) { reject(e); }
+                }, 50);
+            };
+            var w;
+            try { w = typeof Worker !== 'undefined' ? new Worker(SEPARATE_URL) : null; } catch (e) { w = null; }
+            if (!w) { inline(); return; }
+            w.onmessage = function (ev) {
+                var m = ev.data;
+                if (m.progress !== undefined) { progress(m.progress); return; }
+                w.terminate();
+                if (m.error) reject(new Error(m.error));
+                else resolve(m);
+            };
+            // the worker didn't load (a page opened from a file): here instead
+            w.onerror = function (ev) {
+                if (ev.preventDefault) ev.preventDefault();
+                w.terminate();
+                inline();
+            };
+            w.postMessage({ id: 1, source: source, params: {} });
+        });
+    }
+
+    // The parts as sources of the project (their samples stored, how they were made recorded) and a clip on each,
+    // with the settings of the clip they came from
+    function addParts(p, c, edits, r) {
+        var now = Date.now(), made = [];
+        [['sustained', r.sustained], ['hits', r.hits]].forEach(function (part) {
+            var sid = part[0] + '-' + newId();
+            var src = {
+                id: sid, name: c.name + ': ' + part[0], kind: 'separated', rate: part[1].rate, length: part[1].data.length,
+                pcm: P.pcmKey(p.id, sid),
+                from: { clip: c.id, clipName: c.name, source: c.source, edits: edits, method: 'hpss', part: part[0], params: r.params }
+            };
+            // (a millisecond apart, so the picker lists them in this order)
+            made.push({ src: src, clip: P.newClip(newId(), p, sid, src.name, now + made.length, [], c.params), data: part[1].data });
+        });
+        return Promise.all(made.map(function (m) { return store.put('blobs', m.data.buffer, m.src.pcm); }))
+            .then(function () { return store.get('projects', p.id); })
+            .then(function (fresh) {
+                if (!fresh) throw new Error('its project is gone');
+                made.forEach(function (m) { fresh.sources.push(m.src); });
+                fresh.modified = now;
+                if (project && project.id === fresh.id) project.sources = fresh.sources;
+                return Promise.all([store.put('projects', fresh)].concat(made.map(function (m) { return store.put('clips', m.clip); })));
+            })
+            .then(refreshList)
+            .then(function () {
+                askPersist();
+                showStorage();
+                return made.map(function (m) { return m.clip.name; });
+            });
     }
 
     function deleteProject() {
@@ -1779,6 +1875,7 @@
             b.addEventListener('click', function () { doEdit(b.getAttribute('data-edit')); });
         });
         $('se-undo').addEventListener('click', undo);
+        $('se-separate').addEventListener('click', separate);
         $('se-clear-edits').addEventListener('click', clearEdits);
         $('se-dl-source').addEventListener('click', function () {
             if (!edited) { toast('Open some audio first.'); return; }

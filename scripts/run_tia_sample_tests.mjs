@@ -36,6 +36,7 @@ const S = require(path.join(ROOT, 'site/js/tia-sample.js'));
 const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
 const R = require(path.join(ROOT, 'site/js/tia-resynth.js'));
 const P = require(path.join(ROOT, 'site/js/sample-projects.js'));
+const T = require(path.join(ROOT, 'site/js/tia-separate.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
 const args = {
@@ -925,6 +926,50 @@ function melodyChecks() {
     let threw = '';
     try { P.importMeta({ format: 'something else' }); } catch (e) { threw = e.message; }
     check('projects: refuses a zip that isn\'t one', /not a sample editor project/.test(threw), threw);
+}
+
+// ------------------------------------------------------------------ separation (tia-separate.js)
+
+{
+    // a held tone with clicks every quarter second (short bursts of noise): the tone must go to what holds and the
+    // clicks to what hits, and the two add back to the mix
+    const rate = 44100, n = rate * 2, tone = new Float32Array(n), clicks = new Float32Array(n);
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5);
+    for (let i = 0; i < n; i++) tone[i] = 0.3 * Math.sin(2 * Math.PI * 440 * i / rate);
+    for (let c = 0.1; c < 2; c += 0.25) for (let i = 0; i < 0.004 * rate; i++) clicks[Math.round(c * rate) + i] = 0.8 * rnd() * Math.exp(-i / (0.001 * rate));
+    const mix = Float32Array.from(tone, (v, i) => v + clicks[i]);
+    const r = T.hpss({ rate, data: mix });
+    const pow = (a) => a.reduce((q, v) => q + v * v, 0);
+    let sumErr = 0;
+    for (let i = 0; i < n; i++) sumErr += (mix[i] - r.sustained.data[i] - r.hits.data[i]) ** 2;
+    check('separate: the parts add back to the source', 10 * Math.log10(sumErr / pow(mix)) < -80, (10 * Math.log10(sumErr / pow(mix))).toFixed(1) + ' dB');
+    // how much of each part is the tone and how much the clicks (by projecting on each)
+    const dot = (a, b) => a.reduce((q, v, i) => q + v * b[i], 0);
+    const toneIn = (part) => dot(part, tone) / pow(tone), clickIn = (part) => dot(part, clicks) / pow(clicks);
+    const st = toneIn(r.sustained.data), sc = clickIn(r.sustained.data), ht = toneIn(r.hits.data), hc = clickIn(r.hits.data);
+    check('separate: the held tone goes to what holds, the clicks to what hits', st > 0.9 && hc > 0.6 && ht < 0.1 && sc < 0.4,
+        'sustained: ' + (100 * st).toFixed(0) + '% of the tone, ' + (100 * sc).toFixed(0) + '% of the clicks; hits: ' +
+        (100 * ht).toFixed(0) + '% of the tone, ' + (100 * hc).toFixed(0) + '% of the clicks');
+    // short, silent and at another rate
+    const short = T.hpss({ rate: 22050, data: Float32Array.from({ length: 300 }, (_, i) => Math.sin(i / 5)) });
+    const silent = T.hpss({ rate: 31440, data: new Float32Array(5000) });
+    check('separate: a sound shorter than the window, silence and another rate', short.sustained.data.length === 300 &&
+        short.hits.data.length === 300 && silent.sustained.data.every((v) => v === 0) && silent.hits.data.every((v) => v === 0));
+    // the worker, as the page runs it: progress, then the same parts
+    const vm = await import('node:vm');
+    const posted = [], ctx = { console };
+    ctx.self = ctx;
+    ctx.postMessage = (m) => posted.push(m);
+    ctx.importScripts = (...files) => files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, 'site/js', f), 'utf8'), ctx, { filename: f }));
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'site/js/tia-separate-worker.js'), 'utf8'), ctx, { filename: 'tia-separate-worker.js' });
+    const small = { rate, data: mix.slice(0, rate / 2) };
+    ctx.onmessage({ data: { id: 4, source: small, params: {} } });
+    const done = posted[posted.length - 1], direct = T.hpss(small, {});
+    check('separate worker: progress, then the same parts as here', posted[0].progress === 0 && done.id === 4 &&
+        done.sustained.data.every((v, i) => v === direct.sustained.data[i]) && done.hits.data.every((v, i) => v === direct.hits.data[i]),
+        posted.length + ' messages');
 }
 
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;

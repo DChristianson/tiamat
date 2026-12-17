@@ -642,7 +642,9 @@ comparison draws instantly before any emulator runs.
     and the page's Project and Clip bars; section 13, "Built".
 11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
     by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
-    Machine-learned separation is a later, optional step, whose model would be loaded on demand.
+    Machine-learned separation is a later, optional step, whose model would be loaded on demand. HPSS done:
+    `site/js/tia-separate.js`, run in `tia-separate-worker.js`, and the Separate button; section 13, "Built
+    (step 11)". REPET and a model are still to do.
 
 ## 9. Open questions
 
@@ -1230,6 +1232,25 @@ a machine-learned model.
   previous build's zip, deleting a clip and a project all worked, without errors. (Serving two builds at one
   address, Chrome's cache gave the old page to the new run until the cache was turned off: a reminder that a
   real visitor's first load after a deploy may mix old and new files.)
+
+### Built (step 11): HPSS
+- **`site/js/tia-separate.js`** (`TiaSeparate.hpss`, browser, worker and node): the measured method above, its
+  sizes in seconds and hertz so it holds at any rate (a window of 46 ms, a power of two in samples: 2048 at 44.1
+  kHz; medians of 0.2 s and 370 Hz). Insertion-sorted medians: 0.8 s for the 13 s beat-over-synth file in node,
+  0.9 s in the page, against 1.8 s for the prototype.
+- **The parts add back exactly** (to rounding, -170 dB). The prototype's frames left the first and last few
+  hundred samples under fewer than four windows, so the parts added back only within -41 dB where a sound starts
+  loud; the frames now start a window less a hop before the sound and run past its end.
+- **The page's Separate button** works on the clip's edited sound in `tia-separate-worker.js` (or on the page if
+  workers fail), with its progress on the button, and adds two sources to the project (`<part>-<id>`, kind
+  `separated`, with `from`: the clip, its source and edits, the method and settings, the part) and a clip on
+  each, named "<clip>: sustained" and "<clip>: hits", with the clip's settings. The clip it came from stays.
+  Deleting a separated source's last clip deletes the source and its samples; the original always stays. Export
+  writes each source as `sources/<id>.wav` (32-bit), import reads it back.
+- **Tested** in node (a held tone with clicks every quarter second: the tone goes to what holds, the clicks to
+  what hits, and the parts add back; a sound shorter than the window, silence, another rate; the worker gives
+  the same parts) and in Chrome on the beat-over-synth file: separate, open the hits clip and convert it, export
+  (5.8 MB, the two parts as 32-bit WAVs) and import, delete a part's clip (its source goes), without errors.
 
 ## Sources
 
