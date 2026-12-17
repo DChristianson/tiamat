@@ -26,6 +26,7 @@
     var LAST_KEY = 'tiamat-samples-last';
     var DECODE_RATE = 48000;          // the rate the browser decodes compressed files to
     var AUTO_CONVERT_SECONDS = 30;    // longer sources convert on request
+    var AUTO_RESYNTH_SECONDS = 10;    // and longer ones resynthesize on request, as that is slower
     var PEAK_BLOCK = 64;
     var RULER = 18;
 
@@ -36,6 +37,9 @@
         method: 'sample', units: 131, synthChannels: 2, change: 1
     };
     var R = window.TiaResynth;
+    // resynthesis runs in a worker (tia-resynth-worker.js, beside this script), or here if workers fail
+    var WORKER_URL = document.currentScript ? new URL('tia-resynth-worker.js', document.currentScript.src).href : 'js/tia-resynth-worker.js';
+    var resynth = { worker: null, broken: false, job: null, next: 0 };   // job: { id, force, progress }
 
     var canvas = $('se-canvas');
     var store = null;
@@ -270,6 +274,7 @@
 
     function closeWorkspace() {
         stop();
+        cancelResynth();
         ws = pcm = edited = conv = tia = diff = null;
         kept = [];
         sel = null;
@@ -666,21 +671,108 @@
     }
 
     function convertNow(force) {
+        cancelResynth();
         conv = tia = diff = cap = capRaw = null;
         $('se-show-c-label').hidden = true;
         emuReport('');
         if (!edited || !edited.data.length) { renderMetrics(); return; }
-        var seconds = edited.data.length / edited.rate;
-        if (seconds > AUTO_CONVERT_SECONDS && !force) { renderMetrics('long'); return; }
+        var seconds = edited.data.length / edited.rate, params;
         try {
-            var params = converterParams(readUi());
+            params = converterParams(readUi());
             if (params.synth && !R) throw new Error('tia-resynth.js did not load');
-            conv = params.synth ? R.resynthesize(edited, params) : S.convert(edited, params);
         } catch (e) {
             renderMetrics();
             toast('Could not convert: ' + e.message);
             return;
         }
+        if (seconds > (params.synth ? AUTO_RESYNTH_SECONDS : AUTO_CONVERT_SECONDS) && !force) { renderMetrics('long'); return; }
+        if (params.synth) { startResynth(params, force); return; }
+        try {
+            conv = S.convert(edited, params);
+        } catch (e) {
+            renderMetrics();
+            toast('Could not convert: ' + e.message);
+            return;
+        }
+        finishConversion();
+    }
+
+    // ------------------------------------------------------------------ resynthesis, in the background
+
+    // Starts a resynthesis of `edited` in the worker; the page carries on, and the metrics show its progress
+    function startResynth(params, force) {
+        var job = resynth.job = { id: ++resynth.next, force: force, progress: 0 };
+        renderMetrics('busy');
+        var w = resynthWorker();
+        if (w) {
+            w.postMessage({ id: job.id, source: { rate: edited.rate, data: edited.data }, params: params });
+            return;
+        }
+        // no worker: here, after the page has shown that it is busy
+        setTimeout(function () {
+            if (resynth.job !== job) return;
+            var c, error = null;
+            try { c = R.resynthesize(edited, params); } catch (e) { error = e.message; }
+            resynthDone(job.id, c, error);
+        }, 50);
+    }
+
+    function resynthWorker() {
+        if (resynth.worker) return resynth.worker;
+        if (resynth.broken || typeof Worker === 'undefined') return null;
+        var w;
+        try { w = new Worker(WORKER_URL); } catch (e) { resynth.broken = true; return null; }
+        w.onmessage = function (ev) {
+            var m = ev.data, job = resynth.job;
+            if (!job || m.id !== job.id) return;
+            if (m.progress !== undefined) { job.progress = m.progress; showResynthProgress(); return; }
+            resynthDone(m.id, m.conv, m.error);
+        };
+        // the worker didn't load (a page opened from a file, for one): do it here from now on
+        w.onerror = function (ev) {
+            if (ev.preventDefault) ev.preventDefault();
+            w.terminate();
+            if (resynth.worker === w) resynth.worker = null;
+            resynth.broken = true;
+            var job = resynth.job;
+            if (job) { resynth.job = null; convertNow(job.force); renderCards(); draw(); }
+        };
+        resynth.worker = w;
+        return w;
+    }
+
+    function resynthDone(id, c, error) {
+        if (!resynth.job || resynth.job.id !== id) return;
+        resynth.job = null;
+        if (error || !c) {
+            renderMetrics();
+            toast('Could not resynthesize: ' + (error || 'no result'));
+            return;
+        }
+        conv = c;
+        finishConversion();
+        renderCards();
+        draw();
+    }
+
+    // Stops the resynthesis running, if one is: the worker is ended, and a new one starts with the next
+    function cancelResynth() {
+        if (!resynth.job) return;
+        resynth.job = null;
+        if (resynth.worker) { resynth.worker.terminate(); resynth.worker = null; }
+    }
+
+    function showResynthProgress() {
+        var el = $('se-resynth-progress');
+        if (!el || !resynth.job) return;
+        var pct = Math.round(resynth.job.progress * 100);
+        el.value = pct;
+        el.textContent = pct + '%';
+    }
+
+    // ------------------------------------------------------------------ metrics
+
+    function finishConversion() {
         tia = S.preview(conv);
         diff = { rate: tia.rate, data: new Float32Array(tia.data.length) };
         for (var i = 0; i < tia.data.length; i++) {
@@ -723,22 +815,41 @@
         rom.textContent = '';
         $('se-conv-version').textContent = 'converter ' + S.VERSION;
         ['se-keep', 'se-dl-bin', 'se-dl-inc', 'se-dl-tia'].forEach(function (id) { $(id).disabled = !conv; });
+        if (!conv && !why && resynth.job) why = 'busy';
         if (!conv) {
             var p = document.createElement('p');
             p.className = 'muted';
             p.style.margin = '0';
             p.style.gridColumn = '1 / -1';
-            if (why === 'long') {
-                p.textContent = 'This is over ' + AUTO_CONVERT_SECONDS + ' s, so it converts on request (crop it to keep it quick). ';
-                var b = document.createElement('button');
+            var synth = readUi().method === 'synth', b;
+            if (why === 'long' || why === 'cancelled') {
+                p.textContent = why === 'cancelled' ? 'Cancelled. ' : synth
+                    ? 'This is over ' + AUTO_RESYNTH_SECONDS + ' s, so it resynthesizes on request (crop it to keep it quick). '
+                    : 'This is over ' + AUTO_CONVERT_SECONDS + ' s, so it converts on request (crop it to keep it quick). ';
+                b = document.createElement('button');
                 b.className = 'btn';
-                b.textContent = 'Convert';
+                b.textContent = synth ? 'Resynthesize' : 'Convert';
                 b.addEventListener('click', function () { convertNow(true); renderCards(); draw(); });
+                p.appendChild(b);
+            } else if (why === 'busy') {
+                p.textContent = 'Resynthesizing… ';
+                var bar = document.createElement('progress');
+                bar.id = 'se-resynth-progress';
+                bar.max = 100;
+                bar.value = 0;
+                bar.style.verticalAlign = 'middle';
+                p.appendChild(bar);
+                p.appendChild(document.createTextNode(' '));
+                b = document.createElement('button');
+                b.className = 'btn';
+                b.textContent = 'Cancel';
+                b.addEventListener('click', function () { cancelResynth(); renderMetrics('cancelled'); });
                 p.appendChild(b);
             } else {
                 p.textContent = ws ? 'Nothing to convert.' : 'Open some audio to convert it.';
             }
             dl.appendChild(p);
+            showResynthProgress();
             return;
         }
         var m = conv.metrics;

@@ -851,7 +851,23 @@ As section 5 sets out, with what the first trials taught:
   AUDC or AUDF on a sounding channel (`change`, in units of the mean distance): changes glitch the
   divider and sound like clicks. Volume changes and silence are free.
 - **The level:** the loudest frame plays at what one channel at full volume plays at its loudest.
-- **Speed:** about 6 ms a frame: 0.35 s per second of audio at once a frame, 1 s at every 32 pairs.
+- **Speed:** on a 5 s wobbling tone, chords of squares and drums, per second of audio in node: with
+  two channels 40–70 ms at once a frame and 80–140 ms at every 32 pairs; with one, 50–90 ms. With two
+  channels it was 5 to 7 times that (0.3 s and 0.9 s) before these, which change no choice:
+  - a distance stops summing once it passes the worst choice kept (its terms are all positive), a hair
+    beyond, so rounding never drops one that would have been kept;
+  - channel 0 alone reuses the shortlist's logs;
+  - "channel 0 again" is worked out once for each channel 1 several first picks lead to, and a pair is
+    rendered once.
+
+  One does change choices, by noise: beside the other channel, AUDV is searched from the setting's best
+  AUDV alone, down then up while it gets closer, instead of all 15. Its distances moved by -0.1 to +0.2 dB
+  (+0.1 on the two-channel tune golden), and a version that went a step further moved them as much the
+  other way.
+- **In the page** it runs in a worker, `site/js/tia-resynth-worker.js` (the page's thread is held for
+  at most a few ms), with progress and a Cancel button, which ends the worker; a setting changed while it
+  runs starts it again. If the worker doesn't load, it runs on the page. Sources over 10 s resynthesize
+  only on request (30 s for sample conversion).
 
 ### Judging it
 A resynthesis keeps none of the source's phases, so the waveform comparison used for PCM says nothing.

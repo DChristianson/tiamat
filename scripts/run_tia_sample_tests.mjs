@@ -596,6 +596,40 @@ const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4
     check('resynth: a cost on tone changes makes fewer', changes(held) < changes(free), changes(free) + ' -> ' + changes(held));
     check('resynth: the preview is centered and at the source\'s scale', Math.abs(S.preview(conv).data.reduce((a, x) => a + x, 0) /
         S.preview(conv).data.length) < 0.02 && conv.map.scale > 0);
+    // updates faster than the library's window still get a frame each (the window is shared, not its hop)
+    const fast = R.resynthesize(sq, { units: 8 }), slow = R.resynthesize(sq, { units: 32 });
+    check('resynth: an update every 8 pairs makes 4 times the updates of 32', fast.count === 4 * slow.count ||
+        Math.abs(fast.count - 4 * slow.count) <= 3, fast.count + ' and ' + slow.count);
+    const marks = [];
+    R.resynthesize(sq, { units: 131 }, (f) => marks.push(f));
+    check('resynth: progress goes from 0 to 1, never back', marks[0] === 0 && marks[marks.length - 1] === 1 &&
+        marks.every((f, i) => !i || f >= marks[i - 1]), marks.length + ' calls');
+    await workerCheck(sq);
+}
+
+// The page's worker, tia-resynth-worker.js, in a vm context with importScripts and postMessage: the same bytes as
+// resynthesize here, with progress before them, and an error message for bad params
+async function workerCheck(source) {
+    const vm = await import('node:vm');
+    const posted = [];
+    const ctx = { console };
+    ctx.self = ctx;
+    ctx.postMessage = (m) => posted.push(m);
+    ctx.importScripts = (...files) => files.forEach((f) =>
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'site/js', f), 'utf8'), ctx, { filename: f }));
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'site/js/tia-resynth-worker.js'), 'utf8'), ctx, { filename: 'tia-resynth-worker.js' });
+    const params = { units: 32, channels: 2 };
+    ctx.onmessage({ data: { id: 7, source, params } });
+    const done = posted[posted.length - 1], direct = R.resynthesize(source, params);
+    check('resynth worker: progress, then the same bytes as here', posted.length > 2 && posted[0].progress === 0 &&
+        done.id === 7 && done.conv && Buffer.from(done.conv.bytes).equals(Buffer.from(direct.bytes)) &&
+        done.conv.metrics.lsd === direct.metrics.lsd, posted.length + ' messages');
+    posted.length = 0;
+    ctx.onmessage({ data: { id: 8, source, params: { units: 1 } } });
+    const last = posted[posted.length - 1];
+    check('resynth worker: an error comes back as its last message', last.id === 8 && /pairs of lines/.test(last.error) && !last.conv,
+        JSON.stringify(last));
 }
 
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;

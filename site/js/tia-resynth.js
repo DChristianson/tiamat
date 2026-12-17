@@ -22,7 +22,9 @@
 //   DEFAULTS                       the settings
 //   library(params)                the rendered settings: { bands, entries: [{ audc, audf, power: Float64Array }] }
 //   analyze(source, params)        the source's frames: { frames: [Float64Array power per band], ... }
-//   resynthesize(source, params)   a synth conversion (TiaSample.synthConversion) with .analysis
+//   resynthesize(source, params[, progress])
+//                                  a synth conversion (TiaSample.synthConversion) with .analysis; progress(fraction),
+//                                  if given, is called as it goes (for tia-resynth-worker.js)
 //   compare(conv, source)          { lsd (dB), frames } from the exact render against the source
 
 (function (root, factory) {
@@ -79,8 +81,7 @@
     // The analysis frame: a Hann window of `size` samples (at least two updates, at least 512) in an FFT of
     // `n`, and the bands: triangles on a log scale, each at least a bin wide
     function setup(p, rate) {
-        var hop = 4 * p.units;                 // samples (two a line) an update
-        var size = Math.max(2 * hop, 512);
+        var size = Math.max(8 * p.units, 512);  // two updates of 4 samples (two a line) a pair of lines
         var n = 1;
         while (n < size) n <<= 1;
         var win = new Float64Array(size), wsum = 0;
@@ -105,7 +106,7 @@
             var total = w.reduce(function (s, x) { return s + x[1]; }, 0);
             return { center: c, weights: w.map(function (x) { return [x[0], x[1] / total]; }) };
         });
-        return { hop: hop, size: size, n: n, win: win, wsum: wsum, rate: rate, binHz: binHz, bands: bands };
+        return { size: size, n: n, win: win, wsum: wsum, rate: rate, binHz: binHz, bands: bands };
     }
 
     // Power in each band of data[from, from + size), windowed (zeros past the ends), DC removed
@@ -187,24 +188,24 @@
     function analyze(source, params) {
         var p = normalize(params);
         var lib = library(p);
-        var a = lib.setup;
+        var a = lib.setup, hop = 4 * p.units;      // the library is shared by every units with its window: not its hop
         var rate = a.rate;
         // the source at the TIA's output rate
         var count = Math.ceil(source.data.length / source.rate * rate);
         var times = new Float64Array(count);
         for (var i = 0; i < count; i++) times[i] = i / rate;
         var x = S.resampleAt(source.data, source.rate, times, { cutoff: Math.min(source.rate, rate) * 0.45 });
-        var updates = Math.ceil(count / a.hop);
+        var updates = Math.ceil(count / hop);
         var frames = [], peak = 0;
         for (var k = 0; k < updates; k++) {
             // centered on the update's span
-            var fp = bandPower(x, k * a.hop + a.hop / 2 - a.size / 2, a, 0);
+            var fp = bandPower(x, k * hop + hop / 2 - a.size / 2, a, 0);
             var total = 0;
             for (var b = 0; b < fp.length; b++) total += fp[b];
             if (total > peak) peak = total;
             frames.push(fp);
         }
-        return { params: p, frames: frames, peak: peak, rate: rate, hop: a.hop, samples: count };
+        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count };
     }
 
     // ------------------------------------------------------------------ choosing
@@ -251,15 +252,20 @@
             });
         }
         for (var e = 0; e < table.length; e++) {
-            var bestV = Infinity;
+            // as in bestFor, a sum stops once it can't be kept
+            var bestV = Infinity, atV = 0, worst = best.length < count ? Infinity : best[best.length - 1].d;
             for (var v = 0; v < 15; v++) {
-                var row = table[e][v], d = 0;
-                for (var b = 0; b < n; b++) { var x = target[b] - row[b]; d += x * x; }
-                if (d < bestV) bestV = d;
+                var row = table[e][v], d = 0, bound = Math.min(bestV, worst) * (1 + 1e-9);
+                for (var b = 0; b < n && d <= bound; b++) { var x = target[b] - row[b]; d += x * x; }
+                if (d < bestV && b === n) { bestV = d; atV = v + 1; }
             }
-            insert(best, { e: e, d: bestV }, count);
+            insert(best, { e: e, d: bestV, v: atV }, count);
         }
-        return best.map(function (x) { return x.e; });
+        var list = best.map(function (x) { return x.e; });
+        // and each one's best AUDV alone, where bestFor starts its search beside the other channel
+        list.alone = {};
+        best.forEach(function (x) { list.alone[x.e] = x.v; });
+        return list;
     }
 
     // The best settings for one channel against a frame, with the other channel's power (or none) beside it,
@@ -268,16 +274,42 @@
         var best = [], n = target.length;
         var silent = { e: -1, v: 0, d: distance(target, new Float64Array(n), other, floor), power: null };
         best.push(silent);
-        var scaled = new Float64Array(n);
+        // alone, the logs are the shortlist's, worked out for this floor already
+        var table = other ? null : lib.logCache[floor];
         for (var li = 0; li < list.length; li++) {
             var e = list[li], pw = lib.entries[e].power;
             // never the other channel's own setting: the two dividers run out of phase, so the waves partly
             // cancel instead of adding as the powers here assume
             if (e === not) continue;
-            for (var v = 1; v <= maxV; v++) {
-                var g = lib.amp[v] * lib.amp[v];
-                for (var b = 0; b < n; b++) scaled[b] = g * pw[b];
-                var d = distance(target, scaled, other, floor);
+            // beside the other channel, AUDV from the one best alone, down and then up while it gets closer
+            // (the distance has one dip in AUDV); alone, every AUDV
+            var v0 = table ? 1 : Math.min(maxV, list.alone[e] || maxV), step = table ? 1 : -1, last = Infinity;
+            for (var v = v0; v >= 1 && v <= maxV; v += step) {
+                // the sum (as distance() works it out) stops once it is past the worst kept, as it only grows:
+                // a little beyond it, so the bound's rounding never stops one that would have been kept
+                var bound = best.length < keep ? Infinity : best[best.length - 1].d * n * (1 + 1e-9);
+                var d = 0, b, x;
+                if (table) {
+                    var row = table[e][v - 1];
+                    for (b = 0; b < n && d <= bound; b++) { x = target[b] - row[b]; d += x * x; }
+                } else {
+                    var g = lib.amp[v] * lib.amp[v];
+                    for (b = 0; b < n && d <= bound; b++) { x = target[b] - Math.log(g * pw[b] + other[b] + floor); d += x * x; }
+                }
+                if (d > bound) {
+                    if (table) continue;
+                    // past the best kept: no closer this way
+                    if (step < 0) { step = 1; v = v0; last = Infinity; continue; }
+                    break;
+                }
+                d /= n;
+                if (!table) {
+                    if (d >= last) {
+                        if (step < 0) { step = 1; v = v0; last = Infinity; continue; }
+                        break;
+                    }
+                    last = d;
+                }
                 if (best.length < keep || d < best[best.length - 1].d) {
                     var item = { e: e, v: v, d: d, power: null };
                     var at = best.length;
@@ -312,8 +344,11 @@
         return bandPower(out, 0, a, mean / a.size);
     }
 
-    function resynthesize(source, params) {
+    function resynthesize(source, params, progress) {
+        var report = typeof progress === 'function' ? progress : function () {};
+        report(0);
         var an = analyze(source, params);
+        report(0.05);
         var p = an.params, lib = library(p);
         // the loudest frame at what one channel at full volume plays at its loudest
         var fullPower = 0;
@@ -329,7 +364,8 @@
         var maxV = 15;
 
         // per frame: the kept choices of (channel 0, channel 1)
-        var choices = an.frames.map(function (fp) {
+        var choices = an.frames.map(function (fp, k) {
+            if (k % 64 === 63) report(0.05 + 0.85 * k / an.frames.length);
             var scaled = new Float64Array(fp.length), top = 0;
             for (var b = 0; b < fp.length; b++) { scaled[b] = fp[b] * gain; if (scaled[b] > top) top = scaled[b]; }
             // the frame's floor, rounded to a power of 10 so the shortlist's logs are shared between frames
@@ -338,15 +374,22 @@
             var target = logs(scaled, floor);
             var list = shortlist(target, lib, floor, p.shortlist);
             var first = bestFor(target, lib, null, floor, p.keep, maxV, list);
-            var pairs = [];
+            var pairs = [], agains = {};
             first.forEach(function (c0) {
                 if (p.channels === 1) { pairs.push({ c0: c0, c1: null, d: c0.d }); return; }
                 var c1 = bestFor(target, lib, c0.power, floor, 1, maxV, list, c0.e)[0];
-                // channel 0 again, against channel 1
-                var again = bestFor(target, lib, c1.power, floor, 1, maxV, list, c1.e)[0];
+                // channel 0 again, against channel 1 (which several of the first picks may have led to)
+                var key = c1.e + '/' + c1.v;
+                var again = agains[key] || (agains[key] = bestFor(target, lib, c1.power, floor, 1, maxV, list, c1.e)[0]);
                 pairs.push({ c0: again, c1: c1, d: again.d });
                 // and channel 0 alone
                 if (c1.e >= 0) pairs.push({ c0: c0, c1: { e: -1, v: 0 }, d: c0.d });
+            });
+            // the same pair twice is rendered once (the copy changes no choice: it ties the first, which wins)
+            var seen = {}, id = function (c) { return c && c.e >= 0 ? c.e + '/' + c.v : '-'; };
+            pairs = pairs.filter(function (pr) {
+                var key = id(pr.c0) + ' ' + id(pr.c1);
+                return seen[key] ? false : (seen[key] = true);
             });
             // analysis by synthesis: each pair's real distance, from its render
             pairs.forEach(function (pr) {
@@ -422,7 +465,9 @@
             writes: conv.count, seconds: seconds, rate: conv.rate, bytes: bytes.length,
             bytesPerSecond: bytes.length / (seconds || 1), clipped: 0
         };
-        conv.metrics.lsd = compare(conv, source, p).lsd;
+        report(0.9);
+        conv.metrics.lsd = compare(conv, source, p, an).lsd;
+        report(1);
         return conv;
     }
 
@@ -432,9 +477,10 @@
     // frame in the same bands (what is params.range under the frame's loudest band counts as that), with the
     // level matched (the mean log difference removed); frames 60 dB under the source's loudest are left out.
     // Returns { lsd, frames, offset (dB) }.
-    function compare(conv, source, params) {
+    function compare(conv, source, params, analysis) {
         var p = normalize(Object.assign({ tv: conv.params.tv, units: conv.params.units }, params || {}));
-        var an = analyze(source, p);
+        // the source's analysis, if the caller has it (resynthesize's, made with the same settings)
+        var an = analysis || analyze(source, p);
         var lib = library(p), a = lib.setup;
         var r = S.render(conv);
         var mean = 0;
@@ -444,7 +490,7 @@
         var g = conv.map.scale * conv.map.scale;          // source power to output power
         var diffs = [], sum = 0, used = 0;
         for (var k = 0; k < n; k++) {
-            var got = bandPower(r.data, k * a.hop + a.hop / 2 - a.size / 2, a, mean);
+            var got = bandPower(r.data, k * an.hop + an.hop / 2 - a.size / 2, a, mean);
             var want = an.frames[k], tw = 0, top = 0;
             for (var b = 0; b < want.length; b++) { tw += want[b]; if (want[b] > top) top = want[b]; }
             // frames 60 dB under the loudest are left out; in the rest, what is `range` dB under the frame's
