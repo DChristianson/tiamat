@@ -66,6 +66,9 @@
         second: 'off',          // melody: channel 1, 'off', 'up' (an octave above) or 'down' (an octave below)
         octave: 0,              // melody: octaves to move the tune by, -1 to 1
         compress: 1,            // melody: the loudness's range divided by this (2: 2 to 1)
+        voice: 'strongest',     // melody: the voice to follow where several sound: 'strongest' (the pitch tracker's),
+                                // 'top' (the highest), 'bottom' (the lowest) or 'smooth' (the one that moves least
+                                // from note to note, of the strong ones)
         fine: 'auto'            // finer pitch (the player's KF kernel): a tonal frame's AUDF gets a fraction, in
                                 // eighths, that aims its mean period at the pitch. 'auto': when the updates come
                                 // every 8 pairs or more, which KF needs
@@ -336,6 +339,103 @@
 
     function cents(a, b) { return 1200 * Math.log(a / b) / Math.LN2; }
 
+    // ------------------------------------------------------------------ several pitches at once
+
+    // The notes sounding together (after Klapuri, "Multiple fundamental frequency estimation by summing harmonic
+    // amplitudes", 2006): in a spectrum of 4096 points (130 ms), each pitch on a grid of a fifth of a semitone
+    // from 55 Hz to 1.76 kHz scores the weighted peaks at its first 10 harmonics; the best is a voice. Its
+    // harmonics are then taken out, by as much as harmonics falling off from its fundamental would have (so a voice
+    // an octave up, whose harmonics it shares, keeps what is beyond that), and the next best is found, up to
+    // VOICES.most voices, while each scores at least VOICES.least of the first and its fundamental sounds. Returns [{ f (Hz, refined from the peaks), s (score) }].
+    var VOICES = { n: 4096, lowest: 55, highest: 1760, perSemitone: 5, harmonics: 10, cancel: 40, most: 3, least: 0.4, fundamental: 0.25 };
+
+    function voiceScratch(rate) {
+        var V = VOICES, grid = [];
+        for (var f = V.lowest; f <= V.highest; f *= Math.pow(2, 1 / (12 * V.perSemitone))) grid.push(f);
+        var win = new Float64Array(V.n);
+        for (var i = 0; i < V.n; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / V.n);
+        return { grid: grid, win: win, re: new Float64Array(V.n), im: new Float64Array(V.n), mag: new Float64Array(V.n / 2),
+            binHz: rate / V.n, weights: Array.from({ length: V.harmonics }, function (_, h) { return Math.pow(0.8, h); }) };
+    }
+
+    // the strongest bin within a quarter tone (or `width`, a fraction) of a frequency: { b, a }
+    function peakNear(mag, f, binHz, width) {
+        var c = f / binHz, w = Math.max(1, c * (width || 0.03)), lo = Math.max(1, Math.floor(c - w)), hi = Math.min(mag.length - 2, Math.ceil(c + w));
+        var b = lo;
+        for (var j = lo; j <= hi; j++) if (mag[j] > mag[b]) b = j;
+        return { b: b, a: hi >= lo ? mag[b] : 0 };
+    }
+
+    function voicesAt(x, center, w) {
+        var V = VOICES, n = V.n, s0 = Math.round(center - n / 2), i;
+        for (i = 0; i < n; i++) {
+            var j = s0 + i;
+            w.re[i] = (j >= 0 && j < x.length ? x[j] : 0) * w.win[i];
+            w.im[i] = 0;
+        }
+        fft(w.re, w.im);
+        var mag = w.mag;
+        for (i = 0; i < n / 2; i++) mag[i] = Math.sqrt(Math.sqrt(w.re[i] * w.re[i] + w.im[i] * w.im[i]));   // compressed
+        var out = [], first = 0, nyq = (n / 2 - 2) * w.binHz;
+        for (var v = 0; v < V.most; v++) {
+            var best = -1, bestS = 0;
+            for (var g = 0; g < w.grid.length; g++) {
+                var f = w.grid[g], sc = 0;
+                for (var h = 1; h <= V.harmonics && h * f < nyq; h++) sc += w.weights[h - 1] * peakNear(mag, h * f, w.binHz).a;
+                if (sc > bestS) { bestS = sc; best = g; }
+            }
+            if (best < 0 || (v && bestS < V.least * first)) break;
+            if (!v) first = bestS;
+            // a voice's own fundamental must sound (what is left over after taking a voice out scores a little
+            // everywhere)
+            var top = 0;
+            for (i = 1; i < mag.length; i++) if (mag[i] > top) top = mag[i];
+            var fa = peakNear(mag, w.grid[best], w.binHz).a;
+            if (v && fa < V.fundamental * top) break;
+            // and at least one more harmonic (the 2nd or 3rd, at 0.3 of it): a partial left over alone is not a voice
+            // (within an eighth of a tone of the exact multiple: wider, other voices' leftover partials pass for them)
+            var f1 = peakNear(mag, w.grid[best], w.binHz).b * w.binHz;
+            if (v && Math.max(peakNear(mag, 2 * f1, w.binHz, 0.012).a, peakNear(mag, 3 * f1, w.binHz, 0.012).a) < 0.3 * fa) break;
+            // the pitch from its first harmonics' peaks (those at 0.3 of the fundamental or more: a square's even ones
+            // are noise), each placed between bins by a parabola on the log
+            // (its harmonics are taken out up to the 40th: past the 10th that score, a square's 11th and 13th were
+            // left to pass for another voice)
+            var f0 = w.grid[best], num = 0, den = 0, amps = [];
+            for (h = 1; h <= V.cancel && h * f0 < nyq; h++) {
+                var pk = peakNear(mag, h * f0, w.binHz);
+                amps.push(pk);
+                if (h <= 4 && pk.a >= 0.3 * (amps[0] ? amps[0].a : 0)) {
+                    var y0 = Math.log(mag[pk.b - 1] + 1e-12), y1 = Math.log(mag[pk.b] + 1e-12), y2 = Math.log(mag[pk.b + 1] + 1e-12);
+                    var dd = y0 - 2 * y1 + y2, off = dd < 0 ? Math.max(-0.5, Math.min(0.5, (y0 - y2) / (2 * dd))) : 0;
+                    num += pk.a * (pk.b + off) * w.binHz / h;
+                    den += pk.a;
+                }
+            }
+            out.push({ f: den ? num / den : f0, s: bestS });
+            // take out what the voice gives its harmonics, as falling off from its fundamental (1/h in amplitude: a
+            // square's or a sawtooth's), no more than is there, over each peak's main lobe:
+            // a square's missing even harmonics cost nothing, and a voice an octave up keeps what is beyond it
+            var a1 = Math.max(amps[0] ? amps[0].a * amps[0].a : 0, 1e-12);      // linear
+            // a square has only odd harmonics: when the even ones are mostly missing (by their median, so that
+            // another voice on one of them doesn't hide it), the voice takes none of them, and a voice two octaves
+            // up (at its 4th) keeps its own
+            var med = function (hs) {
+                var v2 = hs.filter(function (q) { return q - 1 < amps.length; }).map(function (q) { return amps[q - 1].a; }).sort(function (x, y) { return x - y; });
+                return v2.length ? v2[(v2.length - 1) >> 1] : 0;      // the lower middle: one shared harmonic can't tip it
+            };
+            var oddOnly = med([2, 4, 6, 8]) < 0.3 * med([3, 5, 7, 9]);
+            // (on the linear scale, where two voices in one bin roughly add: on the compressed one, taking one
+            // voice's share out took too much of the other's)
+            for (h = 0; h < amps.length; h++) {
+                var a = amps[h].a * amps[h].a;
+                if (!a || (oddOnly && (h + 1) % 2 === 0)) continue;
+                var keep = Math.sqrt(Math.max(0, a - a1 / (h + 1)) / a);
+                for (var b = Math.max(0, amps[h].b - 2); b <= Math.min(mag.length - 1, amps[h].b + 2); b++) mag[b] *= keep;
+            }
+        }
+        return out;
+    }
+
     // The tonal settings near a pitch: within `tolerance` cents, or, when none is, the nearest and those up
     // to half the tolerance beyond it. With finer pitch (fine), a setting's error is what its mode reaches
     // with a fraction, for the AUDF just under the pitch's period and the one over (the others keep theirs).
@@ -399,7 +499,17 @@
                 pitch.up[k] = track.up[m];
             }
         }
-        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power };
+        // the voices sounding together, for the melody style's Voice setting
+        var voices = null;
+        if (p.style === 'melody' && p.voice !== 'strongest') {
+            var vw = voiceScratch(rate), cache = {};
+            voices = [];
+            for (k = 0; k < updates; k++) {
+                var vm = Math.round((k * hop + hop / 2) / YIN.step);
+                voices.push(cache[vm] || (cache[vm] = voicesAt(x, vm * YIN.step, vw)));
+            }
+        }
+        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power, voices: voices };
     }
 
     // ------------------------------------------------------------------ choosing
@@ -766,25 +876,45 @@
     // voice). The cheapest path over the frames. Read frame by frame, an organ's octave pipe made the pitch
     // jump an octave 40 times in 12 s of a fugue; on the path the octave holds where the sound repeats at it.
     // A real octave leap shorter than about 0.3 s plays in the octave before it.
-    var MELODY = { octaveBias: 0.07, step: 0.02, octaveJump: 0.3, rest: 0.1, loudRest: 0.5, gate: -35, quietNote: 1, hold: 0.06,
-        register: 1 };
+    var MELODY = { octaveBias: 0.07, step: 0.02, octaveJump: 0.3, rest: 0.1, loudRest: 0.5, gate: -35, quietNote: 1, hold: 0.06, shortest: 0.06,
+        register: 1, weaker: 0.5, otherVoice: 1, twin: 0.15,
+        smoothWeaker: 0.25 };
 
     function melodyLine(an, quiet, register) {
         var n = an.frames.length, pt = an.pitch, states = [], cost = [], back = [];
         // a frame's costs count by its length (as a 60th of a second's), so a note needs the same time to win
         // at any update rate
         var w = an.hop / an.rate * 60;
+        var voice = an.params.voice;
+        // away from the tune's register by more than an octave (another voice: an organ's pedal), a cost that grows
+        // with the distance
+        var away = function (g) {
+            if (!register) return 0;
+            var o = Math.abs(Math.log(g / register) / Math.LN2) - 1;
+            return o > 0 ? MELODY.register * o * o : 0;
+        };
         for (var k = 0; k < n; k++) {
-            var f = pt.f0[k], st = [{ f: 0, c: w * (quiet[k] ? 0 : MELODY.loudRest) }];
-            if (f > 0) {
-                var extra = quiet[k] ? MELODY.quietNote : 0;
-                // away from the tune's register by more than an octave (another voice: an organ's pedal), a cost
-                // that grows with the distance
-                var away = function (g) {
-                    if (!register) return 0;
-                    var o = Math.abs(Math.log(g / register) / Math.LN2) - 1;
-                    return o > 0 ? MELODY.register * o * o : 0;
-                };
+            var f = pt.f0[k], st = [{ f: 0, c: w * (quiet[k] ? 0 : MELODY.loudRest) }], extra = quiet[k] ? MELODY.quietNote : 0;
+            if (an.voices) {
+                // the voices sounding together: each costs how much less it scores than the strongest, and how many
+                // octaves it is under the highest ('top') or over the lowest ('bottom')
+                var vs = an.voices[k];
+                if (vs.length) {
+                    var best = Math.max.apply(null, vs.map(function (x) { return x.s; }));
+                    var hi = Math.max.apply(null, vs.map(function (x) { return x.f; })), lo = Math.min.apply(null, vs.map(function (x) { return x.f; }));
+                    vs.forEach(function (x) {
+                        // and its octaves, a little dearer: a voice doubled an octave up (an organ's 4' pipe) is found in
+                        // some frames and not others, and the line can hold its octave through them
+                        [[1, 0], [2, MELODY.twin], [0.5, MELODY.twin]].forEach(function (o) {
+                            var g = x.f * o[0];
+                            // ('smooth': no end preferred; a weaker voice costs less, so the path's step costs decide more)
+                            var off = voice === 'smooth' ? 0 : Math.max(0, voice === 'top' ? Math.log(hi / g) / Math.LN2 : Math.log(g / lo) / Math.LN2);
+                            var weaker = voice === 'smooth' ? MELODY.smoothWeaker : MELODY.weaker;
+                            st.push({ f: g, c: w * (weaker * (1 - x.s / best) + o[1] + MELODY.otherVoice * off + extra + away(g)) });
+                        });
+                    });
+                }
+            } else if (f > 0) {
                 st.push({ f: f / 2, c: w * (pt.down[k] + MELODY.octaveBias + extra + away(f / 2)) },
                     { f: f, c: w * (pt.at[k] + extra + away(f)) },
                     { f: f * 2, c: w * (pt.up[k] + MELODY.octaveBias + extra + away(f * 2)) });
@@ -876,6 +1006,7 @@
         var p = an.params, lib = library(p), rate = lib.setup.rate, n = an.frames.length;
         if (!WAVES[p.wave]) throw new Error('wave must be square, pulse or buzz');
         if (['off', 'up', 'down'].indexOf(p.second) < 0) throw new Error('second must be off, up or down');
+        if (['strongest', 'top', 'bottom', 'smooth'].indexOf(p.voice) < 0) throw new Error('voice must be strongest, top, bottom or smooth');
         if (!an.pitch) throw new Error('the melody style needs the pitch tracked');
         // the loudness of each frame, in dB against the loudest but the top 2% (a click doesn't set the scale)
         var totals = Array.from(an.power);
@@ -896,6 +1027,16 @@
             while (e < n && !line[e] && !quiet[e]) e++;
             if (e < n && line[e] && e - k <= hold) for (var j = k; j < e; j++) line[j] = line[k - 1];
             k = e;
+        }
+        // a note shorter than MELODY.shortest s (a blip where two voices change at once, or where a held voice shows
+        // through as another starts) continues the note before
+        var shortest = Math.max(1, Math.round(MELODY.shortest * an.rate / an.hop));
+        for (k = 1; k < n; k++) {
+            if (!line[k] || !line[k - 1] || Math.abs(cents(line[k], line[k - 1])) < 50) continue;
+            var e2 = k;
+            while (e2 < n && line[e2] && Math.abs(cents(line[e2], line[k])) < 50) e2++;
+            if (e2 - k < shortest && (e2 === n || line[e2])) for (var j2 = k; j2 < e2; j2++) line[j2] = line[k - 1];
+            k = e2 - 1;
         }
         report(0.5);
         // the tune moved by whole octaves so most of its notes fit the waveform (the square's lowest is 164 Hz:
