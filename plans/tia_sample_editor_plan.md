@@ -41,6 +41,9 @@ is Stellerator; the carts are plain F8 (8K) and F6 (16K).
 
 ### Workspace schema (IndexedDB `tiamat-samples`)
 
+This is the first version's schema, one recording per workspace. Section 13 replaces it with projects that
+share a recording among several clips and the parts separated from it.
+
 | Store | Key | Holds |
 |---|---|---|
 | workspaces | `id` | name, dates, source (kind, name, url or text, rate), ordered edit list, conversion ids |
@@ -633,6 +636,12 @@ comparison draws instantly before any emulator runs.
    `bankswitch_dpc_plus` and `bankswitch_cdf`), so those could be checked in the page; ELF probably not.
    A codec's JS decoder is its specification, so an ARM decoder can follow the same tables. To be decided
    when we get there.
+10. **Projects and clips** (section 13): a project holds one recording, the sources made from it and any
+    number of clips, each an edit list and settings on one source. IndexedDB version 2 migrates every
+    workspace to a project of one source and one clip; the zip format follows.
+11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
+    by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
+    Machine-learned separation is a later, optional step, whose model would be loaded on demand.
 
 ## 9. Open questions
 
@@ -641,6 +650,8 @@ with no real console, Stellerator is the reference.
 
 - Settled: 6502.ts's sample points sit where its source suggests, for a ROM that never writes RSYNC
   (section 7).
+- Machine-learned separation (section 13): which model, whether its weights' license allows serving them
+  from the site, how large a download is acceptable, and how long it takes in a browser on a CPU.
 
 ## 10. Decisions
 
@@ -1045,6 +1056,103 @@ the render against the source's, which also moved the spectral distances a littl
 octave where the recording's register does (the sound repeats only at the lower period there). Choosing a
 voice would be the next step.
 
+## 13. Projects, clips and separation (steps 10 and 11)
+
+A workspace holds one recording and one way of using it: its own copy of the audio, one edit list, one set of
+settings, its kept conversions. Two crops of one recording are two workspaces with two copies and nothing
+between them, and a part separated from a mix would be a third. The edit list is already what makes a crop,
+so the recording should be stored once and the edit lists made many.
+
+### The model
+- **A project** is one recording, stored once, with a name. It holds sources and clips.
+- **A source** is audio: the original, or a part made from it. A separated part is new audio, computed once
+  and stored, with how it was made (the clip and its edit list it came from, the method and its settings), so
+  it can be made again or explained.
+- **A clip** is what a workspace is now, less the audio: a name, its source, an edit list, conversion
+  settings, kept conversions. Two crops of the beat are two clips on one source; the synth as a melody and
+  the beat as samples are clips on the two separated sources.
+
+| Store | Key | Holds |
+|---|---|---|
+| projects | `id` | name, dates, the original's description (kind, name, url, rate, length), sources: [{ id, name, kind 'original' or 'separated', rate, length, from: { clip, edits, method, params } }] |
+| clips | `id`, index `project` | project, source, name, dates, edit list, settings |
+| blobs | `<project>/original`, `<project>/<source>/pcm` | the file as loaded; each source's mono samples |
+| conversions | `id`, index `clip` | as now, keyed to a clip |
+
+localStorage keeps the last project and clip.
+
+### Migration (IndexedDB version 2)
+Every workspace becomes a project of one source (the original) and one clip, and the clip takes the
+workspace's id, so its kept conversions stay keyed as they are (the index is renamed `clip`). The blobs move
+to the project's keys. Nothing is lost and nothing is recomputed. The migration is a pure function of the
+old records, so node can test it; the IndexedDB upgrade only applies it.
+
+### The page
+A project picker, then the project's clips. New clip starts from the current clip's edits (so a second crop
+is a new clip and a different selection); rename and delete as now, and deleting a project deletes its
+sources, clips and conversions. Each clip shows its source. Separate, in the edits panel, adds the parts as
+sources of the project and a clip on each, named after the clip they came from ("bass line: sustained").
+Export and import move a project as one zip (`project.json`, `original/<name>`, `sources/<id>.wav` as 32-bit
+float, `conv/*.bin`); a version 1 workspace zip still imports, as a project of one clip.
+
+A separated part takes about 2.3 MB per 13 s (mono, 44.1 kHz, 32-bit). Storing it, rather than separating
+again on every open (about 2 s), keeps switching clips instant; the storage line already shows the total.
+
+### Separating
+Separation works on the clip's edited sound, not the whole original: crop first and it stays quick, and the
+parts line up with the clip.
+
+**Harmonic-percussive separation (HPSS, Fitzgerald 2010).** In a spectrogram, what holds is smooth along time
+and what hits is smooth along frequency. A median filter along time estimates the first and one along
+frequency the second; soft masks (each estimate squared, over the sum of both squared) split every bin
+between them, and the inverse transform gives two signals that add back to the source exactly. Plain JS:
+an STFT of 2048 with a hop of 512 and a square-root Hann window both ways, medians of 17 frames (0.2 s) and
+17 bins (370 Hz). On `RP_edited.wav`, a loud beat over a synth (13.1 s, mono 44.1 kHz), in node:
+- 1.8 s; the parts add back to the source within 90 dB.
+- Sustained -19.6 dB, hits -24.8 dB, the source -17.7.
+- The hits take the beat's attacks, hats and snares. A kick's body is a low tone decaying over a fifth of a
+  second, smooth along time and narrow in frequency, so it stays with the sustained part: under 150 Hz that
+  part is -20.7 dB against -29.2, and its low band still pulses with the beat (every 0.42 s, correlation
+  0.76). Longer time medians (0.36 and 0.48 s) moved nothing; it is the frequency median that doesn't see
+  a narrow low tone as a hit.
+- By ear (the owner's), HPSS sounded better than REPET on this file.
+
+**Repeating pattern (REPET, Rafii and Pardo 2013).** A loop at a steady tempo repeats exactly: the median of
+each spectrogram bin across the periods is the loop, and the rest is what changes. At a bar (1.68 s, four
+beats of 0.42 s) it moved the kick's body to the beat (under 150 Hz: -23.3 dB against the rest's -25.8), but
+some still pulsed in the rest (correlation 0.68), and it needs the period: detected from the beat's
+self-similarity, or from a selected bar. A second method, after HPSS.
+
+Both run in a worker, like resynthesis, as a dependency-free `site/js/tia-separate.js` that node can test:
+synthetic mixes (a held tone with clicks; a loop of noise bursts under a changing tone) must split as they
+were made, and the parts must add back to the source.
+
+### Later: machine-learned separation
+Trained models separate far better than either: drums, bass, vocals and the rest as separate stems, kick
+bodies included. The candidates, all with code under the MIT license (to check, with their weights):
+- **Spleeter** (Deezer, 2019): a U-Net on spectrograms, 2, 4 or 5 stems; TensorFlow.
+- **Open-Unmix** (2019): an LSTM on spectrograms, 4 stems; PyTorch.
+- **Demucs** (Meta; v4 is Hybrid Transformer Demucs): waveform and spectrogram together, the best of the
+  three in published comparisons; PyTorch.
+
+In the page they would run through a runtime for converted models (ONNX Runtime Web on WebAssembly or
+WebGPU, or TensorFlow.js), in a worker, on the clip's edited sound, giving one source per stem.
+
+What that costs, and why it is a separate step:
+- **A download of tens to hundreds of MB** of weights, and a runtime of several MB: far more than the page
+  is. It would load only when asked for, the first time, like Stellerator, and be cached by the browser.
+- **The editor's rule so far is no dependencies.** The model and runtime would be pinned by URL and SHA-256 and
+  checked, as `emulatorjs.mk` pins EmulatorJS, and fetched only with the owner's agreement; nothing would be
+  downloaded or vendored before that.
+- **The weights' license**, separate from the code's: models trained on research datasets may carry their
+  terms. To check before serving them from the site.
+- **Speed is unknown:** Demucs on a CPU in WebAssembly may take longer than the clip. To measure.
+- **Tests:** the plumbing (stems in, sources out) can be tested with a stub; the model itself only by
+  listening and by measuring on known mixes.
+
+Order: projects and clips first (the migration is the risky part), then HPSS, then REPET, then, if wanted,
+a machine-learned model.
+
 ## Sources
 
 - Stella TIA audio: github.com/stella-emu/stella, src/emucore/tia/Audio.cxx, AudioChannel.cxx
@@ -1059,6 +1167,9 @@ voice would be the next step.
 - TIAtune: github.com/utz82/tiatune; audio2fourbits: little-scale.blogspot.com/2009/06/audio2fourbits.html
 - AtariAge threads: 256280 (4-bit PCM), 298816 (when is AUDV read), 370460 (8-bit audio), 298498
   (WaveTari), blog 138 entry 5907 (wav2ataripl)
+- Separation: D. Fitzgerald, "Harmonic/percussive separation using median filtering", DAFx 2010; Z. Rafii and
+  B. Pardo, "REpeating Pattern Extraction Technique (REPET)", IEEE TASLP 2013; Spleeter (Deezer), Open-Unmix,
+  Demucs (Meta): their repositories on GitHub
 - Web: MDN audio codecs guide, Using AudioWorklet, storage quotas and eviction; web.dev
   storage-for-the-web; WebKit bug 226922; Mozilla bugs 865553, 1377893
 - Libraries: github.com/katspaugh/wavesurfer.js, github.com/bbc/peaks.js, github.com/discordier/sam,
