@@ -20,7 +20,7 @@
 
     var S = window.TiaSample;
     var $ = function (id) { return document.getElementById(id); };
-    if (!S || !$('sample-editor')) return;
+    if (!S || !window.TiaProjects || !$('sample-editor')) return;
 
     var DB_NAME = 'tiamat-samples';
     var LAST_KEY = 'tiamat-samples-last';
@@ -38,13 +38,15 @@
         style: 'sound', wave: 'square', second: 'off', octave: 0, compress: 2, voice: 'strongest'
     };
     var R = window.TiaResynth;
+    var P = window.TiaProjects;
     // resynthesis runs in a worker (tia-resynth-worker.js, beside this script), or here if workers fail
     var WORKER_URL = document.currentScript ? new URL('tia-resynth-worker.js', document.currentScript.src).href : 'js/tia-resynth-worker.js';
     var resynth = { worker: null, broken: false, job: null, next: 0 };   // job: { id, force, progress }
 
     var canvas = $('se-canvas');
     var store = null;
-    var ws = null;          // the open workspace's record
+    var project = null;     // the open project's record: its recording, sources and name
+    var clip = null;        // the open clip's record: its source, edit list and settings
     var pcm = null;         // its decoded source, { rate, data }
     var edited = null;      // pcm with the edit list applied
     var conv = null;        // the current conversion
@@ -71,15 +73,35 @@
         });
     }
 
+    // Version 2: projects, clips (index project), blobs, conversions (index clip). Version 1 had a workspace per
+    // recording: the upgrade turns each into a project of one source and one clip (TiaProjects.migrate), in the
+    // upgrade's own transaction, and drops the old store.
     function openIdb() {
         return new Promise(function (resolve, reject) {
             if (!window.indexedDB) { reject(new Error('no IndexedDB')); return; }
-            var open = indexedDB.open(DB_NAME, 1);
-            open.onupgradeneeded = function () {
-                var db = open.result;
-                db.createObjectStore('workspaces', { keyPath: 'id' });
-                db.createObjectStore('blobs');
-                db.createObjectStore('conversions', { keyPath: 'id' }).createIndex('ws', 'ws');
+            var open = indexedDB.open(DB_NAME, 2);
+            open.onupgradeneeded = function (ev) {
+                var db = open.result, tx = open.transaction;
+                if (ev.oldVersion < 1) {
+                    db.createObjectStore('blobs');
+                    db.createObjectStore('conversions', { keyPath: 'id' });
+                }
+                db.createObjectStore('projects', { keyPath: 'id' });
+                db.createObjectStore('clips', { keyPath: 'id' }).createIndex('project', 'project');
+                var convs = tx.objectStore('conversions');
+                if (convs.indexNames.contains('ws')) convs.deleteIndex('ws');
+                convs.createIndex('clip', 'clip');
+                if (ev.oldVersion !== 1) return;
+                var old = tx.objectStore('workspaces');
+                old.getAll().onsuccess = function (a) {
+                    convs.getAll().onsuccess = function (b) {
+                        var m = P.migrate(a.target.result, b.target.result);
+                        m.projects.forEach(function (x) { tx.objectStore('projects').put(x); });
+                        m.clips.forEach(function (x) { tx.objectStore('clips').put(x); });
+                        m.conversions.forEach(function (x) { convs.put(x); });
+                        db.deleteObjectStore('workspaces');
+                    };
+                };
             };
             open.onsuccess = function () { resolve(open.result); };
             open.onerror = function () { reject(open.error); };
@@ -94,13 +116,13 @@
             put: function (name, value, key) { return req(key === undefined ? tx(name, 'readwrite').put(value) : tx(name, 'readwrite').put(value, key)); },
             del: function (name, key) { return req(tx(name, 'readwrite').delete(key)); },
             all: function (name) { return req(tx(name, 'readonly').getAll()); },
-            byWs: function (id) { return req(tx('conversions', 'readonly').index('ws').getAll(id)); }
+            byIndex: function (name, index, id) { return req(tx(name, 'readonly').index(index).getAll(id)); }
         };
     }
 
     // when IndexedDB is unavailable (some private windows): the same calls, kept until the page closes
     function memoryStore() {
-        var maps = { workspaces: new Map(), blobs: new Map(), conversions: new Map() };
+        var maps = { projects: new Map(), clips: new Map(), blobs: new Map(), conversions: new Map() };
         var keyOf = function (name, value, key) { return key !== undefined ? key : value.id; };
         return {
             kept: false,
@@ -108,7 +130,9 @@
             put: function (name, value, key) { maps[name].set(keyOf(name, value, key), value); return Promise.resolve(); },
             del: function (name, key) { maps[name].delete(key); return Promise.resolve(); },
             all: function (name) { return Promise.resolve(Array.from(maps[name].values())); },
-            byWs: function (id) { return Promise.resolve(Array.from(maps.conversions.values()).filter(function (c) { return c.ws === id; })); }
+            byIndex: function (name, index, id) {
+                return Promise.resolve(Array.from(maps[name].values()).filter(function (c) { return c[index] === id; }));
+            }
         };
     }
 
@@ -170,7 +194,7 @@
     }
 
     function stem() {
-        return (ws ? ws.name : 'sample').replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_') || 'sample';
+        return (clip ? clip.name : 'sample').replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_') || 'sample';
     }
 
     // ------------------------------------------------------------------ decoding
@@ -203,52 +227,63 @@
         });
     }
 
-    // ------------------------------------------------------------------ workspaces
+    // ------------------------------------------------------------------ projects and clips
 
+    // The project picker (most recent first) and the open project's clips (oldest first)
     function refreshList() {
-        return store.all('workspaces').then(function (list) {
-            list.sort(function (a, b) { return b.modified - a.modified; });
-            var select = $('se-ws');
-            select.textContent = '';
-            if (!list.length) {
-                select.appendChild(new Option('None yet: open some audio', ''));
-            }
-            list.forEach(function (w) { select.appendChild(new Option(w.name, w.id)); });
-            select.value = ws ? ws.id : '';
-            return list;
-        });
+        return Promise.all([store.all('projects'), project ? store.byIndex('clips', 'project', project.id) : Promise.resolve([])])
+            .then(function (r) {
+                var list = r[0].sort(function (a, b) { return b.modified - a.modified; });
+                var select = $('se-project');
+                select.textContent = '';
+                if (!list.length) select.appendChild(new Option('None yet: open some audio', ''));
+                list.forEach(function (x) { select.appendChild(new Option(x.name, x.id)); });
+                select.value = project ? project.id : '';
+                var clips = r[1].sort(function (a, b) { return a.created - b.created; });
+                var cs = $('se-clip');
+                cs.textContent = '';
+                if (!clips.length) cs.appendChild(new Option('—', ''));
+                clips.forEach(function (c) { cs.appendChild(new Option(c.name, c.id)); });
+                cs.value = clip ? clip.id : '';
+                ['se-project-rename', 'se-project-delete', 'se-export', 'se-clip', 'se-clip-new', 'se-clip-rename'].forEach(function (id) {
+                    $(id).disabled = !project;
+                });
+                // a project keeps at least one clip: delete the project instead
+                $('se-clip-delete').disabled = !project || clips.length < 2;
+                return list;
+            });
     }
 
-    function saveWs() {
-        if (!ws) return Promise.resolve();
-        ws.modified = Date.now();
-        return store.put('workspaces', ws).catch(function (e) { toast('Could not save the workspace: ' + e.message); });
-    }
-
-    function createWorkspace(bytes, name, source, decoded) {
-        var id = newId();
+    function saveClip() {
+        if (!clip) return Promise.resolve();
         var now = Date.now();
-        var rec = {
-            id: id, name: name, created: now, modified: now,
-            source: { kind: source.kind, name: name, url: source.url || null, rate: decoded.rate,
-                length: decoded.data.length, bytes: bytes.length, how: decoded.how },
-            edits: source.edits || [],
-            params: source.params || readUi()
-        };
+        clip.modified = project.modified = now;
+        project.lastClip = clip.id;
+        return Promise.all([store.put('clips', clip), store.put('projects', project)])
+            .catch(function (e) { toast('Could not save the clip: ' + e.message); });
+    }
+
+    // A new project from loaded audio: the file and its samples stored once, and a first clip on it
+    function createProject(bytes, name, source, decoded) {
+        var id = newId(), now = Date.now();
+        var p = P.newProject(id, name, now, { kind: source.kind, name: name, url: source.url, bytes: bytes.length, how: decoded.how },
+            decoded.rate, decoded.data.length);
+        var c = P.newClip(newId(), p, 'original', name, now, source.edits || [], source.params || readUi());
+        p.lastClip = c.id;
         return Promise.all([
-            store.put('blobs', bytes.slice().buffer, id + '/original'),
-            store.put('blobs', decoded.data.slice().buffer, id + '/pcm')
-        ]).then(function () { return store.put('workspaces', rec); })
-            .then(function () { askPersist(); return rec; });
+            store.put('blobs', bytes.slice().buffer, P.originalKey(id)),
+            store.put('blobs', decoded.data.slice().buffer, P.pcmKey(id, 'original'))
+        ]).then(function () { return Promise.all([store.put('projects', p), store.put('clips', c)]); })
+            .then(function () { askPersist(); return c; });
     }
 
     function loadAudio(bytes, name, source) {
         stop();
         return decodeAudio(bytes).then(function (decoded) {
             if (!decoded.data.length) throw new Error('it holds no audio');
-            return createWorkspace(bytes, name, source, decoded);
-        }).then(function (rec) {
-            return openWorkspace(rec.id);
+            return createProject(bytes, name, source, decoded);
+        }).then(function (c) {
+            return openClip(c.id);
         }).then(function () {
             toast('Loaded ' + name + ': ' + sec(pcm.data.length / pcm.rate) + ' s at ' + hz(pcm.rate) + '.');
         }).catch(function (e) {
@@ -256,27 +291,47 @@
         });
     }
 
-    function openWorkspace(id) {
+    function openClip(id) {
         stop();
-        return Promise.all([store.get('workspaces', id), store.get('blobs', id + '/pcm'), store.byWs(id)])
-            .then(function (r) {
-                if (!r[0] || !r[1]) throw new Error('the workspace is gone');
-                ws = r[0];
-                pcm = { rate: ws.source.rate, data: new Float32Array(r[1]) };
-                kept = r[2].sort(function (a, b) { return a.created - b.created; });
-                writeUi(Object.assign({}, UI_DEFAULTS, ws.params));
-                sel = null;
-                try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* not kept */ }
-                recompute(true);
-                fit();
-                return refreshList();
-            }).then(function () { showStorage(); });
+        return store.get('clips', id).then(function (c) {
+            if (!c) throw new Error('the clip is gone');
+            return Promise.all([store.get('projects', c.project), store.byIndex('conversions', 'clip', id)]).then(function (r) {
+                var p = r[0], src = p && P.sourceOf(p, c.source);
+                if (!src) throw new Error('its project or source is gone');
+                return store.get('blobs', src.pcm).then(function (data) {
+                    if (!data) throw new Error('its audio is gone');
+                    project = p;
+                    clip = c;
+                    pcm = { rate: src.rate, data: new Float32Array(data) };
+                    kept = r[1].sort(function (a, b) { return a.created - b.created; });
+                    writeUi(Object.assign({}, UI_DEFAULTS, clip.params));
+                    sel = null;
+                    try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* not kept */ }
+                    if (project.lastClip !== id) {
+                        project.lastClip = id;
+                        store.put('projects', project);
+                    }
+                    recompute(true);
+                    fit();
+                    return refreshList();
+                });
+            });
+        }).then(function () { showStorage(); });
     }
 
-    function closeWorkspace() {
+    // A project at the clip last open in it (or its first)
+    function openProject(id) {
+        return Promise.all([store.get('projects', id), store.byIndex('clips', 'project', id)]).then(function (r) {
+            if (!r[0] || !r[1].length) throw new Error('the project is gone');
+            var ids = r[1].map(function (c) { return c.id; });
+            return openClip(ids.indexOf(r[0].lastClip) >= 0 ? r[0].lastClip : r[1].sort(function (a, b) { return a.created - b.created; })[0].id);
+        }).catch(function (e) { toast('Could not open it: ' + e.message + '.'); });
+    }
+
+    function closeProject() {
         stop();
         cancelResynth();
-        ws = pcm = edited = conv = tia = diff = null;
+        project = clip = pcm = edited = conv = tia = diff = null;
         kept = [];
         sel = null;
         renderEdits();
@@ -285,26 +340,61 @@
         draw();
     }
 
-    function renameWorkspace() {
-        if (!ws) return;
-        var name = prompt('Name this workspace', ws.name);
+    function renameProject() {
+        if (!project) return;
+        var name = prompt('Name this project', project.name);
         if (!name || !name.trim()) return;
-        ws.name = name.trim();
-        saveWs().then(refreshList);
+        project.name = name.trim();
+        saveClip().then(refreshList);
     }
 
-    function deleteWorkspace() {
-        if (!ws) return;
-        if (!confirm('Delete the workspace "' + ws.name + '", its audio and its ' + kept.length + ' kept conversions?')) return;
-        var id = ws.id;
-        Promise.all([
-            store.del('workspaces', id), store.del('blobs', id + '/original'), store.del('blobs', id + '/pcm')
-        ].concat(kept.map(function (c) { return store.del('conversions', c.id); }))).then(function () {
-            closeWorkspace();
-            return refreshList();
-        }).then(function (list) {
-            if (list.length) openWorkspace(list[0].id);
-            showStorage();
+    function renameClip() {
+        if (!clip) return;
+        var name = prompt('Name this clip', clip.name);
+        if (!name || !name.trim()) return;
+        clip.name = name.trim();
+        saveClip().then(refreshList);
+    }
+
+    // A new clip on the same source, starting from this one's edits and settings (a second crop is a new clip
+    // and another selection)
+    function newClip() {
+        if (!clip) return;
+        var name = prompt('Name the new clip', clip.name + ' 2');
+        if (!name || !name.trim()) return;
+        var c = P.newClip(newId(), project, clip.source, name.trim(), Date.now(), clip.edits, readUi());
+        store.put('clips', c).then(function () { return openClip(c.id); })
+            .catch(function (e) { toast('Could not make the clip: ' + e.message + '.'); });
+    }
+
+    function deleteClip() {
+        if (!clip) return;
+        if (!confirm('Delete the clip "' + clip.name + '" and its ' + kept.length + ' kept conversions? The project\'s audio stays.')) return;
+        var id = clip.id, pid = project.id;
+        Promise.all([store.del('clips', id)].concat(kept.map(function (c) { return store.del('conversions', c.id); })))
+            .then(function () { return openProject(pid); })
+            .then(function () { showStorage(); });
+    }
+
+    function deleteProject() {
+        if (!project) return;
+        var p = project;
+        store.byIndex('clips', 'project', p.id).then(function (clips) {
+            if (!confirm('Delete the project "' + p.name + '", its audio, its ' + clips.length + ' clip' + (clips.length === 1 ? '' : 's') +
+                ' and their kept conversions?')) return null;
+            return Promise.all(clips.map(function (c) { return store.byIndex('conversions', 'clip', c.id); })).then(function (lists) {
+                var dels = [store.del('projects', p.id), store.del('blobs', P.originalKey(p.id))];
+                p.sources.forEach(function (s) { dels.push(store.del('blobs', s.pcm)); });
+                clips.forEach(function (c) { dels.push(store.del('clips', c.id)); });
+                lists.forEach(function (l) { l.forEach(function (c) { dels.push(store.del('conversions', c.id)); }); });
+                return Promise.all(dels);
+            }).then(function () {
+                closeProject();
+                return refreshList();
+            }).then(function (list) {
+                if (list.length) return openProject(list[0].id);
+                showStorage();
+            });
         });
     }
 
@@ -382,51 +472,75 @@
         return Promise.all(jobs).then(function () { return out; });
     }
 
-    function exportWorkspace() {
-        if (!ws) { toast('Open some audio first.'); return; }
-        store.get('blobs', ws.id + '/original').then(function (orig) {
-            var enc = new TextEncoder();
-            var meta = {
-                format: 'tiamat-sample-workspace', formatVersion: 1, converter: S.VERSION,
-                workspace: ws,
-                conversions: kept.map(function (c) {
-                    var copy = Object.assign({}, c);
-                    delete copy.data;
-                    return copy;
-                })
-            };
-            var files = [
-                { name: 'workspace.json', data: enc.encode(JSON.stringify(meta, null, 2) + '\n') },
-                { name: 'original/' + ws.source.name, data: new Uint8Array(orig) }
-            ];
-            kept.forEach(function (c) { files.push({ name: 'conv/' + c.id + '.bin', data: new Uint8Array(c.data) }); });
-            download(zip(files), stem() + '.zip', 'application/zip');
+    // The project as one zip: project.json, the original file, each made source's samples (32-bit WAV), and every
+    // clip's kept conversions
+    function exportProject() {
+        if (!project) { toast('Open some audio first.'); return; }
+        var p = project;
+        store.byIndex('clips', 'project', p.id).then(function (clips) {
+            var made = p.sources.filter(function (x) { return x.id !== 'original'; });
+            return Promise.all([store.get('blobs', P.originalKey(p.id))]
+                .concat(made.map(function (x) { return store.get('blobs', x.pcm); }))
+                .concat(clips.map(function (c) { return store.byIndex('conversions', 'clip', c.id); })))
+                .then(function (r) {
+                    var convs = [].concat.apply([], r.slice(1 + made.length));
+                    var enc = new TextEncoder();
+                    var files = [
+                        { name: 'project.json', data: enc.encode(JSON.stringify(P.exportMeta(p, clips, convs, S.VERSION), null, 2) + '\n') },
+                        { name: 'original/' + p.original.name, data: new Uint8Array(r[0]) }
+                    ];
+                    made.forEach(function (x, i) {
+                        files.push({ name: 'sources/' + x.id + '.wav', data: S.wav(new Float32Array(r[1 + i]), x.rate, 32) });
+                    });
+                    convs.forEach(function (c) { files.push({ name: 'conv/' + c.id + '.bin', data: new Uint8Array(c.data) }); });
+                    download(zip(files), (p.name.replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_') || 'project') + '.zip',
+                        'application/zip');
+                });
         });
     }
 
-    function importWorkspace(bytes) {
-        var files;
+    // A project's zip (or a workspace's, from before projects), as a new project: every record gets a new id
+    function importProject(bytes) {
+        var files, m;
         unzip(bytes).then(function (f) {
             files = f;
-            if (!files['workspace.json']) throw new Error('it has no workspace.json');
-            var meta = JSON.parse(new TextDecoder().decode(files['workspace.json']));
-            if (meta.format !== 'tiamat-sample-workspace') throw new Error('it is not a sample editor workspace');
-            var w = meta.workspace;
-            var orig = files['original/' + w.source.name];
+            var json = files['project.json'] || files['workspace.json'];
+            if (!json) throw new Error('it has no project.json');
+            m = P.importMeta(JSON.parse(new TextDecoder().decode(json)));
+            var orig = files[m.originalFile];
             if (!orig) throw new Error('it has no original audio');
             stop();
             return decodeAudio(orig).then(function (decoded) {
-                return createWorkspace(orig, w.name, { kind: w.source.kind, url: w.source.url, edits: w.edits, params: w.params }, decoded);
-            }).then(function (rec) {
-                var adds = (meta.conversions || []).map(function (c) {
-                    var data = files['conv/' + c.id + '.bin'];
-                    if (!data) return null;
-                    var copy = Object.assign({}, c, { id: newId(), ws: rec.id, data: data.slice().buffer });
-                    return store.put('conversions', copy);
+                var pid = newId(), ids = {}, puts = [];
+                var p = Object.assign({}, m.project, { id: pid, modified: Date.now() });
+                p.sources = m.project.sources.map(function (x) {
+                    return Object.assign({}, x, x.id === 'original' ? { rate: decoded.rate, length: decoded.data.length } : {},
+                        { pcm: P.pcmKey(pid, x.id) });
                 });
-                return Promise.all(adds).then(function () { return openWorkspace(rec.id); });
+                puts.push(store.put('blobs', orig.slice().buffer, P.originalKey(pid)));
+                puts.push(store.put('blobs', decoded.data.slice().buffer, P.pcmKey(pid, 'original')));
+                p.sources.forEach(function (x) {
+                    if (x.id === 'original') return;
+                    var file = files[m.sourceFiles[x.id]];
+                    if (!file) throw new Error('it has no audio for the source ' + x.name);
+                    var w = S.parseWav(file);
+                    puts.push(store.put('blobs', S.mono(w.channels).buffer, P.pcmKey(pid, x.id)));
+                });
+                m.clips.forEach(function (c) { ids[c.id] = newId(); });
+                p.lastClip = ids[m.project.lastClip] || ids[m.clips[0] && m.clips[0].id] || null;
+                m.clips.forEach(function (c) { puts.push(store.put('clips', Object.assign({}, c, { id: ids[c.id], project: pid }))); });
+                m.conversions.forEach(function (c) {
+                    var data = files['conv/' + c.id + '.bin'];
+                    if (!data || !ids[c.clip]) return;
+                    puts.push(store.put('conversions', Object.assign({}, c, { id: newId(), clip: ids[c.clip], data: data.slice().buffer })));
+                });
+                puts.push(store.put('projects', p));
+                return Promise.all(puts).then(function () {
+                    if (!p.lastClip) throw new Error('it has no clips');
+                    return openClip(p.lastClip);
+                });
             });
-        }).then(function () { toast('Imported ' + ws.name + '.'); })
+        }).then(function () { toast('Imported ' + project.name + '.'); })
             .catch(function (e) { toast('Could not import it: ' + e.message + '.'); });
     }
 
@@ -561,9 +675,9 @@
             ui = readUi();
         }
         syncUi(ui);
-        if (!ws) return;
-        ws.params = ui;
-        saveWs();
+        if (!clip) return;
+        clip.params = ui;
+        saveClip();
         convertNow(false);
         renderCards();
         draw();
@@ -592,7 +706,7 @@
     }
 
     function doEdit(kind) {
-        if (!ws) { toast('Open some audio first.'); return; }
+        if (!clip) { toast('Open some audio first.'); return; }
         var r = selection();
         var e;
         if (kind === 'crop' || kind === 'delete') {
@@ -607,34 +721,34 @@
             if (kind === 'gain') e.db = Number($('se-gain-db').value) || 0;
             if (r) { e.start = r.start; e.end = r.end; }
         }
-        ws.edits.push(e);
+        clip.edits.push(e);
         if (kind === 'crop') sel = null;
         else if (kind === 'delete') sel = { a: r.start / edited.rate, b: r.start / edited.rate };
         else if (kind === 'speed' && sel) sel = { a: sel.a / e.factor, b: sel.b / e.factor };
         stop();
-        saveWs();
+        saveClip();
         recompute(true);
         if (kind === 'crop' || kind === 'speed') fit();
         draw();
     }
 
     function undo() {
-        if (!ws || !ws.edits.length) return;
-        ws.edits.pop();
+        if (!clip || !clip.edits.length) return;
+        clip.edits.pop();
         stop();
-        saveWs();
+        saveClip();
         recompute(true);
         clampView();
         draw();
     }
 
     function clearEdits() {
-        if (!ws || !ws.edits.length) return;
-        if (!confirm('Clear all ' + ws.edits.length + ' edits?')) return;
-        ws.edits = [];
+        if (!clip || !clip.edits.length) return;
+        if (!confirm('Clear all ' + clip.edits.length + ' edits?')) return;
+        clip.edits = [];
         sel = null;
         stop();
-        saveWs();
+        saveClip();
         recompute(true);
         fit();
     }
@@ -642,35 +756,35 @@
     function renderEdits() {
         var list = $('se-edits');
         list.textContent = '';
-        if (!ws || !ws.edits.length) {
+        if (!clip || !clip.edits.length) {
             var li = document.createElement('li');
             li.className = 'empty';
-            li.textContent = ws ? 'No edits: the source as loaded.' : 'Open some audio to edit it.';
+            li.textContent = clip ? 'No edits: the source as loaded.' : 'Open some audio to edit it.';
             list.appendChild(li);
         } else {
             // positions in each edit count samples of the audio as it was then; the rate never changes
-            ws.edits.forEach(function (e) {
+            clip.edits.forEach(function (e) {
                 var item = document.createElement('li');
                 item.textContent = editText(e, pcm.rate);
                 list.appendChild(item);
             });
             list.scrollTop = list.scrollHeight;
         }
-        $('se-undo').disabled = !ws || !ws.edits.length;
-        $('se-clear-edits').disabled = !ws || !ws.edits.length;
+        $('se-undo').disabled = !clip || !clip.edits.length;
+        $('se-clear-edits').disabled = !clip || !clip.edits.length;
         updateScope();
     }
 
     function updateScope() {
         var r = selection();
-        $('se-edit-scope').textContent = !ws ? '' : r ? 'on ' + sec(r.start / edited.rate) + '–' + sec(r.end / edited.rate) + ' s' : 'on everything';
+        $('se-edit-scope').textContent = !clip ? '' : r ? 'on ' + sec(r.start / edited.rate) + '–' + sec(r.end / edited.rate) + ' s' : 'on everything';
     }
 
     // ------------------------------------------------------------------ conversion
 
     function recompute(edits) {
         if (edits) {
-            edited = ws ? S.applyEdits(pcm, ws.edits) : null;
+            edited = clip ? S.applyEdits(pcm, clip.edits) : null;
             renderEdits();
         }
         convertNow(false);
@@ -853,7 +967,7 @@
                 b.addEventListener('click', function () { cancelResynth(); renderMetrics('cancelled'); });
                 p.appendChild(b);
             } else {
-                p.textContent = ws ? 'Nothing to convert.' : 'Open some audio to convert it.';
+                p.textContent = clip ? 'Nothing to convert.' : 'Open some audio to convert it.';
             }
             dl.appendChild(p);
             showResynthProgress();
@@ -908,11 +1022,11 @@
     function editsKey(edits) { return JSON.stringify(edits || []); }
 
     function keep() {
-        if (!conv || !ws) return;
+        if (!conv || !clip) return;
         var ui = readUi();
         var rec = {
-            id: newId(), ws: ws.id, created: Date.now(), version: conv.version,
-            params: conv.params, ui: ui, edits: JSON.parse(editsKey(ws.edits)),
+            id: newId(), clip: clip.id, created: Date.now(), version: conv.version,
+            params: conv.params, ui: ui, edits: JSON.parse(editsKey(clip.edits)),
             writes: conv.kind === 'synth' ? conv.count : conv.values.length, rate: conv.rate,
             kind: conv.kind || 'sample', map: conv.map,
             metrics: { seconds: conv.metrics.seconds, bytes: conv.metrics.bytes, snr: conv.metrics.snr,
@@ -922,7 +1036,7 @@
         store.put('conversions', rec).then(function () {
             kept.push(rec);
             renderCards();
-            saveWs();
+            saveClip();
             showStorage();
             toast('Kept: ' + cardTitle(rec) + '.');
         }, function (e) { toast('Could not keep it: ' + e.message); });
@@ -945,7 +1059,7 @@
     }
 
     function sameAsCurrent(c) {
-        return conv && c.version === S.VERSION && editsKey(c.edits) === editsKey(ws.edits) &&
+        return conv && c.version === S.VERSION && editsKey(c.edits) === editsKey(clip.edits) &&
             JSON.stringify(c.params) === JSON.stringify(conv.params);
     }
 
@@ -965,7 +1079,7 @@
         if (!kept.length) {
             var p = document.createElement('p');
             p.className = 'empty';
-            p.textContent = ws ? 'Press Keep to save a conversion with the workspace, to compare settings or download it later.'
+            p.textContent = clip ? 'Press Keep to save a conversion with the workspace, to compare settings or download it later.'
                 : 'Conversions you keep show here.';
             box.appendChild(p);
             return;
@@ -989,7 +1103,7 @@
             romBars(bars, c.metrics.bytes);
             card.appendChild(bars);
             var stale = c.version !== S.VERSION ? 'Made by converter ' + c.version + '; this is ' + S.VERSION + '.'
-                : editsKey(c.edits) !== editsKey(ws.edits) ? 'Made before the latest edits.' : '';
+                : editsKey(c.edits) !== editsKey(clip.edits) ? 'Made before the latest edits.' : '';
             if (stale) {
                 var s = document.createElement('div');
                 s.className = 'stale';
@@ -1595,7 +1709,7 @@
 
     function readFile(file) {
         if (/\.zip$/i.test(file.name)) {
-            file.arrayBuffer().then(function (b) { importWorkspace(new Uint8Array(b)); });
+            file.arrayBuffer().then(function (b) { importProject(new Uint8Array(b)); });
             return;
         }
         file.arrayBuffer().then(function (b) {
@@ -1646,15 +1760,19 @@
         });
         $('se-url-form').addEventListener('submit', function (e) { e.preventDefault(); loadUrl($('se-url').value); });
         $('se-sweep').addEventListener('click', sweep);
-        $('se-ws').addEventListener('change', function () { if (this.value) openWorkspace(this.value); });
-        $('se-rename').addEventListener('click', renameWorkspace);
-        $('se-delete').addEventListener('click', deleteWorkspace);
-        $('se-export').addEventListener('click', exportWorkspace);
+        $('se-project').addEventListener('change', function () { if (this.value) openProject(this.value); });
+        $('se-project-rename').addEventListener('click', renameProject);
+        $('se-project-delete').addEventListener('click', deleteProject);
+        $('se-export').addEventListener('click', exportProject);
+        $('se-clip').addEventListener('change', function () { if (this.value) openClip(this.value); });
+        $('se-clip-new').addEventListener('click', newClip);
+        $('se-clip-rename').addEventListener('click', renameClip);
+        $('se-clip-delete').addEventListener('click', deleteClip);
         $('se-import').addEventListener('click', function () { $('se-zip').click(); });
         $('se-zip').addEventListener('change', function () {
             var f = this.files[0];
             this.value = '';
-            if (f) f.arrayBuffer().then(function (b) { importWorkspace(new Uint8Array(b)); });
+            if (f) f.arrayBuffer().then(function (b) { importProject(new Uint8Array(b)); });
         });
 
         document.querySelectorAll('#sample-editor [data-edit]').forEach(function (b) {
@@ -1714,10 +1832,13 @@
             showStorage();
             return refreshList();
         }).then(function (list) {
+            // the clip last open (a migrated workspace's clip keeps its id), else the latest project
             var last = null;
             try { last = localStorage.getItem(LAST_KEY); } catch (e) { /* none */ }
-            var pick = list.filter(function (w) { return w.id === last; })[0] || list[0];
-            if (pick) return openWorkspace(pick.id);
+            return (last ? store.get('clips', last) : Promise.resolve(null)).then(function (c) {
+                if (c) return openClip(c.id);
+                if (list.length) return openProject(list[0].id);
+            });
         }).catch(function (e) { toast('The sample editor could not start: ' + e.message); });
     }
 
