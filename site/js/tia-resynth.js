@@ -27,6 +27,7 @@
 //                                  a synth conversion (TiaSample.synthConversion) with .analysis; progress(fraction),
 //                                  if given, is called as it goes (for tia-resynth-worker.js)
 //   compare(conv, source)          { lsd (dB), frames } from the exact render against the source
+//   leadTrack(x, rate)             the lead tracker's pitch (Hz, 0 for a rest) every 512 samples of x
 
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory(require('./tia-sample.js'));
@@ -50,6 +51,9 @@
         highest: 12000,
         perOctave: 6,
         pitch: true,            // track the pitch, and keep a tonal frame's channels on it (section 12)
+        tracker: 'notes',       // how the pitch is tracked: 'notes' (YIN: one clean period, notes that hold) or 'lead'
+                                // (the strongest line's harmonics, frame to frame: a lead that bends and glides, or
+                                // is detuned against itself, over a bass; section 12, "The lead tracker")
         voicing: 0.2,           // YIN's aperiodicity under which a frame is tonal
         tolerance: 50,          // cents: how far from the pitch channel 0 may play (further when no setting is
                                 // that close: the nearest, and up to half this beyond it)
@@ -66,7 +70,7 @@
         second: 'off',          // melody: channel 1, 'off', 'up' (an octave above) or 'down' (an octave below)
         octave: 0,              // melody: octaves to move the tune by, -1 to 1
         compress: 1,            // melody: the loudness's range divided by this (2: 2 to 1)
-        voice: 'strongest',     // melody: the voice to follow where several sound: 'strongest' (the pitch tracker's),
+        voice: 'strongest',     // melody (with the notes tracker): the voice to follow where several sound: 'strongest' (the pitch tracker's),
                                 // 'top' (the highest), 'bottom' (the lowest) or 'smooth' (the one that moves least
                                 // from note to note, of the strong ones)
         fine: 'auto'            // finer pitch (the player's KF kernel): a tonal frame's AUDF gets a fraction, in
@@ -176,6 +180,7 @@
         out.fine = out.fine === 'auto' ? out.units >= 8 : !!out.fine;
         S.synthParams(out);
         if (out.channels !== 1 && out.channels !== 2) throw new Error('channels must be 1 or 2');
+        if (out.tracker !== 'notes' && out.tracker !== 'lead') throw new Error('tracker must be notes or lead');
         return out;
     }
 
@@ -436,6 +441,124 @@
         return out;
     }
 
+    // ------------------------------------------------------------------ the lead
+
+    // The lead tracker, for a line YIN can't hold: a synth lead that bends and glides, or is detuned against itself
+    // (two oscillators a few cents apart beat, so no period repeats cleanly), over a bass and a pad. Every YIN.step,
+    // in a short spectrum (1024 samples, 33 ms, so a glide doesn't smear), the strongest peaks each propose a pitch,
+    // as the 1st to 4th harmonic of it, scored by the peaks at its first harmonics (within 3%: a detuned or bending
+    // partial is wide). Then the cheapest path over the frames: a pitch costs how much less it scores than the
+    // frame's best and how many octaves it is under the highest strong one (else a bass, rich in harmonics, outscores
+    // a lead); a move costs a little by its size, so a glide is cheap, and a jump a little more; a rest costs too
+    // (a quiet frame's nothing). On a gliding, detuned saw over a saw bass and a pad: within 50 cents 90% of the
+    // time, the rest in its changes of note.
+    var LEAD = { window: 1024, n: 4096, lowest: 100, highest: 4000, peaks: 6, divisors: 4, harmonics: 6, width: 0.03, decay: 0.7,
+        floor: -40, top: 0.6, glide: 0.002, jump: 0.25, far: 0.5, rest: 0.6, restCost: 2.5, quiet: 1e-4 };
+
+    function leadScratch() {
+        var win = new Float64Array(LEAD.window);
+        for (var i = 0; i < LEAD.window; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / LEAD.window);
+        return { win: win, re: new Float64Array(LEAD.n), im: new Float64Array(LEAD.n), mag: new Float64Array(LEAD.n / 2) };
+    }
+
+    // One step's candidates: { cands: [{ f, s }], energy }
+    function leadAt(x, center, rate, w) {
+        var N = LEAD.n, W = LEAD.window, s0 = Math.round(center - W / 2), i, k;
+        w.re.fill(0);
+        w.im.fill(0);
+        for (i = 0; i < W; i++) {
+            var j = s0 + i;
+            w.re[i] = (j >= 0 && j < x.length ? x[j] : 0) * w.win[i];
+        }
+        fft(w.re, w.im);
+        var binHz = rate / N, mag = w.mag, energy = 0;
+        for (k = 0; k < N / 2; k++) {
+            mag[k] = Math.sqrt(w.re[k] * w.re[k] + w.im[k] * w.im[k]);
+            energy += mag[k] * mag[k];
+        }
+        // the peaks, placed between bins by a parabola on the log
+        var peaks = [], hiBin = Math.min(N / 2 - 1, LEAD.highest * LEAD.harmonics / binHz);
+        for (k = Math.max(2, Math.floor(LEAD.lowest / binHz)); k < hiBin; k++) {
+            if (!(mag[k] > mag[k - 1] && mag[k] >= mag[k + 1])) continue;
+            var y0 = Math.log(mag[k - 1] + 1e-12), y1 = Math.log(mag[k] + 1e-12), y2 = Math.log(mag[k + 1] + 1e-12), d = y0 - 2 * y1 + y2;
+            peaks.push({ f: (k + (d < 0 ? Math.max(-0.5, Math.min(0.5, (y0 - y2) / (2 * d))) : 0)) * binHz, a: mag[k] });
+        }
+        peaks.sort(function (a, b) { return b.a - a.a; });
+        var cands = [], top = peaks.length ? peaks[0].a : 0, least = top * Math.pow(10, LEAD.floor / 20);
+        var at = function (f) {
+            var best = 0;
+            for (var q = 0; q < peaks.length; q++) if (Math.abs(peaks[q].f / f - 1) < LEAD.width && peaks[q].a > best) best = peaks[q].a;
+            return best;
+        };
+        for (var pi = 0; pi < Math.min(LEAD.peaks, peaks.length) && peaks[pi].a >= least; pi++) {
+            for (var h = 1; h <= LEAD.divisors; h++) {
+                var f = peaks[pi].f / h;
+                if (f < LEAD.lowest || f > LEAD.highest) continue;
+                if (cands.some(function (c) { return Math.abs(cents(c.f, f)) < 40; })) continue;
+                var sc = 0;
+                for (var g = 1; g <= LEAD.harmonics; g++) sc += Math.pow(LEAD.decay, g - 1) * at(g * f);
+                cands.push({ f: f, s: sc });
+            }
+        }
+        return { cands: cands, energy: energy };
+    }
+
+    // The lead's pitch every YIN.step samples (0 for a rest): Float32Array
+    function leadTrack(x, rate) {
+        var n = Math.ceil(x.length / YIN.step) + 1, w = leadScratch(), steps = [], m, j, i;
+        for (m = 0; m < n; m++) steps.push(leadAt(x, m * YIN.step, rate, w));
+        // quiet: under LEAD.quiet of the loudest steps (but the top 2%)
+        var es = steps.map(function (st) { return st.energy; }).sort(function (a, b) { return a - b; });
+        var loud = es.length ? es[Math.min(es.length - 1, Math.floor(0.98 * es.length))] : 0;
+        var states = steps.map(function (st) {
+            var quiet = st.energy <= loud * LEAD.quiet, best = 1e-12, hi = 0;
+            st.cands.forEach(function (c) { if (c.s > best) best = c.s; });
+            st.cands.forEach(function (c) { if (c.s > 0.5 * best && c.f > hi) hi = c.f; });
+            var out = [{ f: 0, c: quiet ? 0 : LEAD.restCost }];
+            st.cands.forEach(function (c) {
+                out.push({ f: c.f, c: -Math.log(Math.max(1e-6, c.s / best)) + LEAD.top * Math.max(0, Math.log(hi / c.f) / Math.LN2) + (quiet ? 2 : 0) });
+            });
+            return out;
+        });
+        var trans = function (a, b) {
+            if (!a.f && !b.f) return 0;
+            if (!a.f || !b.f) return LEAD.rest;
+            var d = Math.abs(cents(b.f, a.f));
+            return LEAD.glide * Math.min(d, 1200) + (d > 150 ? LEAD.jump : 0) + (d > 950 ? LEAD.far : 0);
+        };
+        var cost = [], back = [];
+        for (m = 0; m < n; m++) {
+            cost.push(new Float64Array(states[m].length));
+            back.push(new Int32Array(states[m].length));
+            for (j = 0; j < states[m].length; j++) {
+                if (!m) { cost[m][j] = states[m][j].c; continue; }
+                var best = Infinity, from = 0;
+                for (i = 0; i < states[m - 1].length; i++) {
+                    var t = cost[m - 1][i] + trans(states[m - 1][i], states[m][j]);
+                    if (t < best) { best = t; from = i; }
+                }
+                cost[m][j] = best + states[m][j].c;
+                back[m][j] = from;
+            }
+        }
+        var line = new Float32Array(n);
+        if (n) {
+            var at = 0;
+            for (j = 1; j < cost[n - 1].length; j++) if (cost[n - 1][j] < cost[n - 1][at]) at = j;
+            for (m = n - 1; m >= 0; m--) { line[m] = states[m][at].f; at = back[m][at]; }
+        }
+        return line;
+    }
+
+    // A track's value at a sample position: between its two steps, on the log of the pitch while both sound and are
+    // within 3 semitones (a glide), else the nearer
+    function trackAt(line, pos) {
+        var u = pos / YIN.step, a = Math.max(0, Math.min(line.length - 1, Math.floor(u))), b = Math.min(line.length - 1, a + 1), t = u - a;
+        var fa = line[a], fb = line[b];
+        if (fa > 0 && fb > 0 && Math.abs(cents(fb, fa)) <= 300) return fa * Math.pow(fb / fa, Math.max(0, Math.min(1, t)));
+        return t < 0.5 ? fa : fb;
+    }
+
     // The tonal settings near a pitch: within `tolerance` cents, or, when none is, the nearest and those up
     // to half the tolerance beyond it. With finer pitch (fine), a setting's error is what its mode reaches
     // with a fraction, for the AUDF just under the pitch's period and the one over (the others keep theirs).
@@ -499,9 +622,16 @@
                 pitch.up[k] = track.up[m];
             }
         }
+        // the lead's pitch per frame, for the lead tracker
+        var lead = null;
+        if (p.pitch && p.tracker === 'lead') {
+            var lt = leadTrack(x, rate);
+            lead = new Float32Array(updates);
+            for (k = 0; k < updates; k++) lead[k] = trackAt(lt, k * hop + hop / 2);
+        }
         // the voices sounding together, for the melody style's Voice setting
         var voices = null;
-        if (p.style === 'melody' && p.voice !== 'strongest') {
+        if (p.style === 'melody' && p.voice !== 'strongest' && p.tracker !== 'lead') {
             var vw = voiceScratch(rate), cache = {};
             voices = [];
             for (k = 0; k < updates; k++) {
@@ -509,7 +639,7 @@
                 voices.push(cache[vm] || (cache[vm] = voicesAt(x, vm * YIN.step, vw)));
             }
         }
-        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power, voices: voices };
+        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power, voices: voices, lead: lead };
     }
 
     // ------------------------------------------------------------------ choosing
@@ -714,9 +844,10 @@
         // the pitch of each tonal frame (0 for the rest): voiced, no more than 40 dB under the loudest, and
         // with its fundamental sounding
         var centers = lib.bands.map(function (band) { return band.center; });
+        // (the lead tracker's pitch, where it has one)
         var tonal = an.frames.map(function (fp, k) {
-            var f = an.pitch ? an.pitch.f0[k] : 0;
-            if (!(f > 0) || an.pitch.ap[k] >= p.voicing) return 0;
+            var f = an.lead ? an.lead[k] : an.pitch ? an.pitch.f0[k] : 0;
+            if (!(f > 0) || (!an.lead && an.pitch.ap[k] >= p.voicing)) return 0;
             var t = 0, top = 0, at = 0;
             for (var b = 0; b < fp.length; b++) {
                 t += fp[b];
@@ -1014,10 +1145,15 @@
         var ref = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(0.98 * sorted.length))] : 0;
         var level = totals.map(function (t) { return ref > 0 && t > 0 ? 10 * Math.log10(t / ref) : -200; });
         var quiet = level.map(function (db) { return db < MELODY.gate; });
-        // twice: the second time with the first line's median as the tune's register
-        var line = melodyLine(an, quiet, 0);
-        var heard = Array.from(line).filter(function (f) { return f > 0; }).sort(function (a, b) { return a - b; });
-        if (heard.length) line = melodyLine(an, quiet, heard[heard.length >> 1]);
+        // twice: the second time with the first line's median as the tune's register. The lead tracker's line is
+        // its own path (quiet frames rest)
+        var line;
+        if (an.lead) line = an.lead.map(function (f, k) { return quiet[k] ? 0 : f; });
+        else {
+            line = melodyLine(an, quiet, 0);
+            var heard = Array.from(line).filter(function (f) { return f > 0; }).sort(function (a, b) { return a - b; });
+            if (heard.length) line = melodyLine(an, quiet, heard[heard.length >> 1]);
+        }
         // a rest shorter than MELODY.hold s where the sound isn't quiet (a frame the reverb or another voice
         // muddied) holds the note before it: a dropout of a frame is a click
         var hold = Math.max(1, Math.round(MELODY.hold * an.rate / an.hop));
@@ -1029,9 +1165,10 @@
             k = e;
         }
         // a note shorter than MELODY.shortest s (a blip where two voices change at once, or where a held voice shows
-        // through as another starts) continues the note before
+        // through as another starts) continues the note before; not the lead's, whose glides pass through many
+        // (its path is smoothed already)
         var shortest = Math.max(1, Math.round(MELODY.shortest * an.rate / an.hop));
-        for (k = 1; k < n; k++) {
+        for (k = 1; k < n && !an.lead; k++) {
             if (!line[k] || !line[k - 1] || Math.abs(cents(line[k], line[k - 1])) < 50) continue;
             var e2 = k;
             while (e2 < n && line[e2] && Math.abs(cents(line[e2], line[k])) < 50) e2++;
@@ -1148,6 +1285,7 @@
         library: library,
         analyze: analyze,
         resynthesize: resynthesize,
-        compare: compare
+        compare: compare,
+        leadTrack: leadTrack
     };
 }));

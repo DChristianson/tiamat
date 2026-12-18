@@ -35,7 +35,7 @@
         dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false, codec: 'pcm',
         // resynthesis (tia-resynth.js): an update every `units` pairs of lines
         method: 'sample', units: 131, synthChannels: 2, change: 1,
-        style: 'sound', wave: 'square', second: 'off', octave: 0, compress: 2, voice: 'strongest'
+        style: 'sound', wave: 'square', second: 'off', octave: 0, compress: 2, voice: 'strongest', tracker: 'notes'
     };
     var R = window.TiaResynth;
     var P = window.TiaProjects;
@@ -775,6 +775,8 @@
         enable('channels', pcmCodec);
         enable('dither', pcmCodec);
         $('se-gain-label').textContent = ui.gainMode === 'fit' ? 'Headroom, dB' : 'Gain, dB';
+        // the lead tracker follows one line: no voice to choose
+        enable('voice', ui.tracker !== 'lead');
         var boost = document.querySelector('#se-params [data-param="boost"]');
         boost.disabled = !ui.filter;
         boost.closest('label').classList.toggle('disabled', !ui.filter);
@@ -784,9 +786,9 @@
         if (ui.method === 'synth') {
             if (ui.style === 'melody') {
                 return { synth: true, tv: ui.tv, units: ui.units || 131, style: 'melody', wave: ui.wave || 'square',
-                    second: ui.second || 'off', octave: ui.octave || 0, compress: ui.compress || 1, voice: ui.voice || 'strongest' };
+                    second: ui.second || 'off', octave: ui.octave || 0, compress: ui.compress || 1, voice: ui.voice || 'strongest', tracker: ui.tracker || 'notes' };
             }
-            return { synth: true, tv: ui.tv, units: ui.units || 131, channels: ui.synthChannels || 2, change: ui.change };
+            return { synth: true, tv: ui.tv, units: ui.units || 131, channels: ui.synthChannels || 2, change: ui.change, tracker: ui.tracker || 'notes' };
         }
         return {
             tv: ui.tv, clock: ui.clock, lines: ui.lines, channels: ui.channels, packing: ui.packing,
@@ -1180,11 +1182,11 @@
     function cardTitle(c) {
         var p = c.params;
         if (p.synth && p.style === 'melody') {
-            return hz(c.rate) + ' updates, melody, ' + (p.voice && p.voice !== 'strongest' ? ({ top: 'highest', bottom: 'lowest', smooth: 'smoothest' }[p.voice] || p.voice) + ' voice, ' : '') + p.wave + (p.second === 'up' ? ', octave above' : p.second === 'down' ? ', octave below' : '') +
+            return hz(c.rate) + ' updates, melody, ' + (p.tracker === 'lead' ? 'lead, ' : p.voice && p.voice !== 'strongest' ? ({ top: 'highest', bottom: 'lowest', smooth: 'smoothest' }[p.voice] || p.voice) + ' voice, ' : '') + p.wave + (p.second === 'up' ? ', octave above' : p.second === 'down' ? ', octave below' : '') +
                 (p.octave ? (p.octave > 0 ? ', higher' : ', lower') : '') + (p.compress !== 1 ? ', range \u00f7' + p.compress : '');
         }
         if (p.synth) {
-            return hz(c.rate) + ' updates, resynthesis, ' + (p.channels === 1 ? 'one channel' : 'two channels') +
+            return hz(c.rate) + ' updates, resynthesis, ' + (p.tracker === 'lead' ? 'lead, ' : '') + (p.channels === 1 ? 'one channel' : 'two channels') +
                 (p.change !== 1 ? ', tone changes ' + (p.change > 1 ? 'costly' : p.change ? 'cheap' : 'free') : '');
         }
         var codec = S.CODECS[p.codec || 'pcm'];

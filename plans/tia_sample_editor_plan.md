@@ -1114,6 +1114,39 @@ them; and a held drone is the smoothest line of all, so it wins where it is as s
 fugue it reads the opening in the middle register (A4 G4 A4, F4 E4 D4 C#4 D4), 26 notes with 9 wide jumps
 (Highest: 41 and 14), smoother but missing some notes (the second G).
 
+### The lead tracker
+The "rest" of a beat over a synth, separated by SCNet, resynthesized as hiss and buzz in Match the sound. YIN
+called 12 of its 3,224 frames pitched (aperiodicity median 0.50, against 0.2 to pass), so almost every frame was
+matched as noise. What it holds: a synth lead in quick notes (E6, G6, B6, C7 and the like, every 0.1 to 0.15 s)
+that bends between them, its partials in pairs about 25 cents apart (a detuned unison, which beats), over a bass
+on E2 about as loud and a quiet pad on E4 and G#4. No period repeats cleanly there, with the bass under the lead
+and the unison beating; with the bass filtered out (a 250 Hz high-pass) YIN still passed only 6% of frames.
+
+The Pitch setting (`tracker`) is Notes (YIN, as before) or Lead (`leadTrack`), for both styles. Every 512 samples:
+- A spectrum of 1024 samples (33 ms, Hann, zero-padded to 4096), short so a glide doesn't smear. Its peaks
+  from 100 Hz up, placed between bins by a parabola on the log.
+- The 6 strongest peaks within 40 dB of the top each propose a pitch as their 1st to 4th harmonic, from 100 Hz to
+  4 kHz. Each scores the peaks within 3% of its first 6 harmonics (wide: a detuned or bending partial is),
+  weighted 0.7 to the h - 1, on the linear scale.
+- The cheapest path over the frames. A pitch costs how much less it scores than the frame's best (the log of the
+  ratio) and 0.6 for each octave it is under the highest of those scoring half the best: without that a bass,
+  rich in harmonics, outscored the lead in every frame. A move costs 0.002 a cent (to an octave), 0.25 more past
+  1.5 semitones and 0.5 more past 950 cents, so a glide is cheap and a leap is dear; a rest costs 2.5 a frame
+  and 0.6 to enter or leave, and a frame 40 dB under the loudest rests for free.
+- Between the steps a frame's pitch is interpolated on the log while both ends sound within 3 semitones (a glide
+  played as one, not as 16 ms steps). The melody style takes the path as its line (quiet frames rest), without
+  its octave candidates, voices or shortest-note rule, which held a glide as one note and jumped at its end. Match
+  the sound treats each frame the path gives a pitch as tonal (its fundamental's band still within 20 dB of the
+  loudest), with channel 0 on it and channel 1 on its harmonics or noise.
+
+Tuned on test mixes of a lead in random notes 80 to 250 ms long with 40 ms glides and vibrato (three saws 0.7%
+apart) over a louder saw bass on E2 and a quiet pad: with a window of 2048 the steps inside changes of note went
+wrong 11% of the time, at 1024 3%; the bass cost and the rest's costs set the rest. Within 50 cents 90.5% of the
+time, 99.8% where the lead holds (half the steps; the rest are inside changes, where the pitch is moving), and
+never an octave off. On the separated rest it follows B6, G6, bending down through F#6 and F6 to E6, B5, C7
+bending 2066 to 2112 Hz, A6 rising to C7, with a pitch 99% of the time and the bass taken 2%; Match the sound's
+tonal frames went from none to 96%, and the melody's from 42% to all.
+
 ## 13. Projects, clips and separation (steps 10 and 11)
 
 A workspace holds one recording and one way of using it: its own copy of the audio, one edit list, one set of
