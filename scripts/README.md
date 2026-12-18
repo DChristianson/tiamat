@@ -106,6 +106,10 @@ paths on one line. A line that runs past its 76 cycles shifts everything after i
 They fail when a single cycle is added to K2N's worst line, which ends at cycle 73, the most allowed, or 3
 to KC2's decoding line.
 
+The separation checks (`site/js/tia-separate.js`) split a held tone with clicks into the tone and the clicks
+(HPSS) and a drum loop from a tune over it (REPET, which also finds the loop's period), whose parts add back to
+the mix, and run its worker.
+
 The projects checks (`site/js/sample-projects.js`) migrate version 1 workspaces and read a project's zip
 metadata both ways, a version 1 workspace's too.
 

@@ -642,7 +642,9 @@ comparison draws instantly before any emulator runs.
     and the page's Project and Clip bars; section 13, "Built".
 11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
     by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
-    Machine-learned separation is a later, optional step, whose model would be loaded on demand.
+    Machine-learned separation is a later, optional step, whose model would be loaded on demand. HPSS and REPET
+    done: `site/js/tia-separate.js`, run in `tia-separate-worker.js`, and the Separate button with its method;
+    section 13, "Built (step 11)". A model is still to do.
 
 ## 9. Open questions
 
@@ -1230,6 +1232,41 @@ a machine-learned model.
   previous build's zip, deleting a clip and a project all worked, without errors. (Serving two builds at one
   address, Chrome's cache gave the old page to the new run until the cache was turned off: a reminder that a
   real visitor's first load after a deploy may mix old and new files.)
+
+### Built (step 11): HPSS
+- **`site/js/tia-separate.js`** (`TiaSeparate.hpss`, browser, worker and node): the measured method above, its
+  sizes in seconds and hertz so it holds at any rate (a window of 46 ms, a power of two in samples: 2048 at 44.1
+  kHz; medians of 0.2 s and 370 Hz). Insertion-sorted medians: 0.8 s for the 13 s beat-over-synth file in node,
+  0.9 s in the page, against 1.8 s for the prototype.
+- **The parts add back exactly** (to rounding, -170 dB). The prototype's frames left the first and last few
+  hundred samples under fewer than four windows, so the parts added back only within -41 dB where a sound starts
+  loud; the frames now start a window less a hop before the sound and run past its end.
+- **The page's Separate button** works on the clip's edited sound in `tia-separate-worker.js` (or on the page if
+  workers fail), with its progress on the button, and adds two sources to the project (`<part>-<id>`, kind
+  `separated`, with `from`: the clip, its source and edits, the method and settings, the part) and a clip on
+  each, named "<clip>: sustained" and "<clip>: hits", with the clip's settings. The clip it came from stays.
+  Deleting a separated source's last clip deletes the source and its samples; the original always stays. Export
+  writes each source as `sources/<id>.wav` (32-bit), import reads it back.
+- **Tested** in node (a held tone with clicks every quarter second: the tone goes to what holds, the clicks to
+  what hits, and the parts add back; a sound shorter than the window, silence, another rate; the worker gives
+  the same parts) and in Chrome on the beat-over-synth file: separate, open the hits clip and convert it, export
+  (5.8 MB, the two parts as 32-bit WAVs) and import, delete a part's clip (its source goes), without errors.
+
+### Built (step 11): REPET
+- **`TiaSeparate.repet`** shares HPSS's spectrogram and its inverse (`stft`, `split`, which hands one part a mask and
+  the other the rest, so they add back exactly). The model of what repeats is each bin's median across the
+  periods; a bin's share of it is min(model, bin) / bin.
+- **The period** is a selection's length, when the page has one (select one repeat, a bar), else the beat
+  spectrum's: each bin's power correlated with itself at each lag (bins up to 8 kHz), averaged and normalized
+  at lag 0, and the lag of its highest peak between 0.8 s (a bar rather than a beat) and a third of the sound
+  (three repeats at least, for a median). With no peak, it says so and asks for a selection.
+- **The page's Separate** has a method: Holds / hits (HPSS) or Repeats / rest (REPET), whose parts are
+  "<clip>: repeats" and "<clip>: rest", and whose message gives the period used.
+- **Measured** on a drum loop repeating every 0.5 s (a 60 Hz thump and a noise burst) under a tune that changes
+  every 0.37 s: with the period given, 96% of the loop goes to what repeats (2% of the tune), and 98% of the tune
+  to the rest; found, the period was 1.0 s (two loops), with the same split. HPSS on the same mix keeps 87% of
+  the loop, its thumps, with what holds. On the beat-over-synth file it found 3.40 s (two bars of 1.68 s) and
+  split it into repeats at -18.5 dB and the rest at -30.2, in 0.3 s; the parts add back to -170 dB.
 
 ## Sources
 
