@@ -611,6 +611,7 @@ const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4
     await workerCheck(sq);
     pitchChecks();
     melodyChecks();
+    drumChecks();
 }
 
 // Pitch tracking (YIN) and the choice it steers: steady tones within a few cents, noise aperiodic; a scale
@@ -797,6 +798,30 @@ function leadMix(seconds, seed) {
     return { rate, data, truth };
 }
 
+// A drum loop at 120 bpm in eighths, every hit over (faded out) before the next eighth: kicks (a sine falling from 150 to 50 Hz),
+// snares (noise over a 185 Hz body) and hats (high-passed noise). { rate, data, hits: [{ t, kind: K, S or H }] }
+function drumLoop(bars) {
+    const rate = 31440, step = 0.25, pat = ['K', '', 'H', '', 'S', '', 'H', '', 'K', 'K', 'H', '', 'S', '', 'H', 'H'];
+    const n = Math.round(rate * step * pat.length * bars / 2), data = new Float32Array(n), hits = [];
+    let s = 5;
+    const rnd = () => (s = (s * 1103515245 + 12345) >>> 0) / 4294967296 * 2 - 1;
+    for (let b = 0; b < bars / 2; b++) pat.forEach((h, j) => {
+        if (!h) return;
+        const t0 = (b * pat.length + j) * step, i0 = Math.round(t0 * rate);
+        hits.push({ t: t0, kind: h });
+        let ph = 0, hp = 0, prev = 0;
+        for (let i = 0; i < Math.round(0.2 * rate) && i0 + i < n; i++) {
+            const t = i / rate;
+            let v = 0;
+            if (h === 'K') { ph += (50 + 100 * Math.exp(-t * 30)) / rate; v = 0.9 * Math.exp(-t * 18) * Math.sin(2 * Math.PI * ph); }
+            if (h === 'S') { ph += 185 / rate; v = 0.35 * Math.exp(-t * 25) * Math.sin(2 * Math.PI * ph) + 0.4 * Math.exp(-t * 20) * rnd(); }
+            if (h === 'H') { const r = rnd(); hp = 0.9 * (hp + r - prev); prev = r; v = 0.25 * Math.exp(-t * 60) * hp; }
+            data[i0 + i] += v * Math.min(1, (0.2 - t) / 0.01);      // (faded out: a cut is a click)
+        }
+    });
+    return { rate, data, hits };
+}
+
 // For each note of a tune, the semitones its played pitch is from the note (median, inside the note), its median
 // AUDV and the modes it used
 function notesPlayed(src, conv) {
@@ -958,6 +983,45 @@ function melodyChecks() {
     let threw = '';
     try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
     check('melody: refuses an unknown waveform', /wave must be/.test(threw), threw);
+}
+
+// The drums style on a drum loop: silent between hits, each hit starting its channel at once (the kick channel 0,
+// the snare and hats channel 1), the kick's falling pitch on one mode, noise on channel 1, closer than Match the sound
+function drumChecks() {
+    const loop = drumLoop(4), c = R.resynthesize(loop, { style: 'drums', units: 32, compress: 2 });
+    const v = (k, ch) => c.bytes[4 * k + 2 * ch] >> 4, frame = (t) => Math.floor(t * c.rate);
+    let loud = [], late = [];
+    for (const h of loop.hits) {
+        for (let k = frame(h.t + 0.21); k < frame(h.t + 0.249); k++) if (v(k, 0) || v(k, 1)) { loud.push(h.t.toFixed(2)); break; }
+        const ch = h.kind === 'K' ? 0 : 1, k0 = frame(h.t);
+        if (![0, 1].some((d) => v(k0 + d, ch))) late.push(h.kind + '@' + h.t.toFixed(2));
+    }
+    // (each channel counts its own onsets: a kick's click is one on channel 1, a snare's body one on channel 0, and the
+    // step a hat starts with can be one on channel 0, at AUDV 1)
+    const kinds = (x) => loop.hits.filter((h) => x.indexOf(h.kind) >= 0).length, hits = c.analysis.hits;
+    check('drums: silent between hits, each starting its channel at once', !loud.length && !late.length &&
+        hits[0] >= kinds('K') && hits[0] <= kinds('KS') + 2 && hits[1] >= kinds('SH') && hits[1] <= loop.hits.length,
+        'sounding in the gaps after ' + (loud.join(' ') || 'none') + '; late ' + (late.join(' ') || 'none') + '; hits ' + hits.join(' and '));
+    const P = [0, 0, 465, 465, 2, 2, 31, 31, 511, 31, 31, 0, 6, 6, 93, 93], hatLow = [];
+    let worst = 0, modes = new Set();
+    for (const h of loop.hits) {
+        const k0 = frame(h.t), seen = new Set();
+        for (let k = k0; k < frame(h.t + 0.2); k++) {
+            if (h.kind === 'H' && v(k, 0) > 1) hatLow.push(h.t.toFixed(2));
+            if (h.kind !== 'K' || !v(k, 0) || (k - k0) / c.rate < 0.02 || v(k, 0) < 4) continue;
+            const t = (k + 0.5) / c.rate - h.t, truth = 50 + 100 * Math.exp(-t * 30), b = c.bytes[4 * k], f = c.bytes[4 * k + 1];
+            worst = Math.max(worst, Math.abs(1200 * Math.log2(31440 / (P[b & 15] * ((f & 31) + 1)) / truth)));
+            seen.add(b & 15);
+        }
+        if (h.kind === 'K') modes.add(seen.size);
+    }
+    // (within 3 semitones: where it falls fastest, the 65 ms window behind it lags)
+    check('drums: channel 0 follows the kick\'s falling pitch on one mode, and leaves the hats', worst < 300 && [...modes].every((x) => x === 1) && !hatLow.length,
+        'worst ' + worst.toFixed(0) + ' cents; modes a kick ' + [...modes].join('/') + '; hats on channel 0 at ' + (hatLow.join(' ') || 'none'));
+    const noise = Array.from({ length: c.count }, (_, k) => k).filter((k) => v(k, 1)).every((k) => (c.bytes[4 * k + 2] & 15) === 8);
+    const sound = R.resynthesize(loop, { units: 32 });
+    check('drums: channel 1 plays noise, and the loop comes closer than Match the sound', noise && c.metrics.lsd < sound.metrics.lsd,
+        'drums ' + c.metrics.lsd.toFixed(2) + ' dB, Match the sound ' + sound.metrics.lsd.toFixed(2));
 }
 
 // ------------------------------------------------------------------ projects and clips (sample-projects.js)
@@ -1295,7 +1359,8 @@ const SYNTH_CASES = [
     { name: 'resynth_melody_organ', source: organTune, params: { style: 'melody', units: 131, second: 'down', compress: 2 } },
     { name: 'resynth_melody_organ_top', source: organTune, params: { style: 'melody', units: 32, voice: 'top' } },
     { name: 'resynth_lead_sound', source: () => leadMix(2, 11), params: { units: 32, tracker: 'lead' } },
-    { name: 'resynth_lead_melody', source: () => leadMix(2, 11), params: { style: 'melody', units: 32, tracker: 'lead' } }
+    { name: 'resynth_lead_melody', source: () => leadMix(2, 11), params: { style: 'melody', units: 32, tracker: 'lead' } },
+    { name: 'resynth_drums', source: () => drumLoop(2), params: { style: 'drums', units: 32, compress: 2 } }
 ];
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
