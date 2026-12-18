@@ -375,14 +375,15 @@
                         <label>TV
                             <select class="select" data-param="tv"><option value="ntsc">NTSC</option><option value="pal">PAL</option></select>
                         </label>
-                        <label class="se-synth" hidden title="Match the sound: the settings whose spectra come closest to the source's, for effects, noise and drums. Follow the melody: the tune's pitch and loudness on one waveform, like a lead; the source's timbre is left behind.">Style
+                        <label class="se-synth" hidden title="Match the sound: the settings whose spectra come closest to the source's, for effects, noise and drums. Follow the melody: the tune's pitch and loudness on one waveform, like a lead; the source's timbre is left behind. Drums: each hit as a 2600 plays it, the low ones (kick, toms) on channel 0 as a falling tone and the rest (snare, hats) on channel 1 as noise, silent between hits; best on a drums part, which Separate can make.">Style
                             <select class="select" data-param="style">
                                 <option value="sound">Match the sound</option>
                                 <option value="melody">Follow the melody</option>
+                                <option value="drums">Drums</option>
                             </select>
                         </label>
                         <label class="se-synth" hidden>Updates <select class="select" data-param="units"></select></label>
-                        <label class="se-synth" hidden title="How the pitch is tracked. Notes: one clean period at a time, for notes that hold (an organ, a voice, a flute). Lead: the strongest line's harmonics, frame to frame, for a synth lead that bends and glides or is detuned against itself, over a bass; it follows one line, so Voice has no say.">Pitch
+                        <label class="se-synth se-tonal" hidden title="How the pitch is tracked. Notes: one clean period at a time, for notes that hold (an organ, a voice, a flute). Lead: the strongest line's harmonics, frame to frame, for a synth lead that bends and glides or is detuned against itself, over a bass; it follows one line, so Voice has no say.">Pitch
                             <select class="select" data-param="tracker">
                                 <option value="notes">Notes</option>
                                 <option value="lead">Lead (bends)</option>
@@ -417,7 +418,7 @@
                                 <option value="1">Higher</option>
                             </select>
                         </label>
-                        <label class="se-synth se-melody" hidden title="How much of the source's loudness range the volume follows. The TIA's volume spans about 24 dB, so a quiet passage can fall below its lowest step.">Loudness range
+                        <label class="se-synth se-melody se-drums" hidden title="How much of the source's loudness range the volume follows. The TIA's volume spans about 24 dB, so a quiet passage can fall below its lowest step.">Loudness range
                             <select class="select" data-param="compress">
                                 <option value="1">All of it</option>
                                 <option value="1.5">Two thirds</option>

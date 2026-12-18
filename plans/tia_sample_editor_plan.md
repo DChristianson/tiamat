@@ -630,6 +630,8 @@ comparison draws instantly before any emulator runs.
    6. Finer pitch: TIunA's switching between AUDF N and N + 1, aimed at the tracked pitch. Done, a first
       version: the KF kernel and its model, the fraction aimed at the pitch on the modes that take it
       cleanly; section 12, "Finer pitch". Then the volume from loudness: section 12, "Volume".
+   7. Drums: the hits as a 2600 plays them, gated on onsets (section 6's method 5). Done: the Drums style;
+      section 12, "Drums".
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
@@ -1146,6 +1148,41 @@ time, 99.8% where the lead holds (half the steps; the rest are inside changes, w
 never an octave off. On the separated rest it follows B6, G6, bending down through F#6 and F6 to E6, B5, C7
 bending 2066 to 2112 Hz, A6 rising to C7, with a pitch 99% of the time and the bass taken 2%; Match the sound's
 tonal frames went from none to 96%, and the melody's from 42% to all.
+
+### Drums
+Match the sound plays a drum part poorly: on the drums SCNet separated from a beat over a synth it played the
+kicks on AUDC 14 and 6 well enough but almost never chose noise, so the hats and snares were missing, and on a
+drum loop with silences it let a tone or noise through some of the gaps. The Drums style (`style: 'drums'`) plays
+the hits the way 2600 drivers do, after 8bitsound's gating (section 6):
+- **Two parts.** Channel 0 takes the signal under 150 Hz (the kick, a tom's body), channel 1 what is over 500 Hz
+  (snare, hats, cymbals), each by a Linkwitz-Riley filter (two 2nd-order Butterworth sections). Between them,
+  a snare's 185 Hz body, neither. With one split at 150 Hz, the start of a kick (150 Hz, falling) set off full
+  noise on channel 1; and the high part can't be the signal less the low part, as first written: the filter turns
+  the phase, and that difference kept most of a low sine.
+- **Onsets and a gate, per part.** A part's level over 12 ms, 6 dB over its least in the 20 ms before, within 45 dB
+  of the loudest (either part's, but the top 2%), at least 50 ms after the last, is a hit; the channel sounds from it
+  while the part stays within 30 dB of the hit's peak. Frame by frame (4 ms at every 32 pairs) a noise's level
+  flickers by 6 dB, which counted 372 hits in 13 s; smoothed, 103.
+- **Channel 0: the kick's falling pitch.** The low part's strongest frequency from 30 to 250 Hz (a 2048-sample
+  window, 65 ms: the bands are too coarse down there), and the tonal settings within 150 cents of it, the closest
+  in shape (the mean-removed log spectrum against the part's, within `range` dB) chosen. A hit keeps its AUDC
+  while one is near (AUDC 6 and 14 alternated, two timbres in one kick), and a setting holds for 0.1 s or while
+  nearly as close. On a kick falling from 150 to 50 Hz it plays 113, 101, 72, 63, 60, 53 Hz on AUDC 6.
+- **Channel 1: noise** (AUDC 8), its AUDF by the shape, so the high part's brightness picks it: AUDF 0 and 1 for
+  hats and snares, 8 for a kick's click.
+- **Volume** from each part's level against the loudest, the range divided by the Loudness range setting.
+
+Measured in spectral distance (dB, lower closer), against Match the sound:
+
+| Source | Match the sound | Drums |
+|---|--:|--:|
+| The separated drums, every 32 pairs | 10.55 | 8.89 |
+| The same, once a frame | 10.28 | 9.68 |
+| A drum loop with gaps, every 32 pairs | 13.07 | 11.90 |
+
+On the loop, Drums is silent in every gap and each hit starts its channel within a frame. The tests check that,
+the kick's pitch on one mode (within 3 semitones, where it falls fastest the 65 ms window lags), the hats off
+channel 0, noise on channel 1 and the distance against Match the sound, and keep a golden.
 
 ## 13. Projects, clips and separation (steps 10 and 11)
 

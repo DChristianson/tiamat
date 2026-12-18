@@ -764,10 +764,12 @@
     }
 
     function syncUi(ui) {
-        var synth = ui.method === 'synth', melody = ui.style === 'melody';
+        var synth = ui.method === 'synth', style = ui.style || 'sound';
         document.querySelectorAll('#se-params .se-sample').forEach(function (el) { el.hidden = synth; });
         document.querySelectorAll('#se-params .se-synth').forEach(function (el) {
-            el.hidden = !synth || (melody && el.classList.contains('se-sound')) || (!melody && el.classList.contains('se-melody'));
+            // a setting for some styles names them (se-sound, se-melody, se-drums); se-tonal is the pitched styles'
+            var cl = el.classList, styled = cl.contains('se-sound') || cl.contains('se-melody') || cl.contains('se-drums');
+            el.hidden = !synth || (cl.contains('se-tonal') && style === 'drums') || (styled && !cl.contains('se-' + style));
         });
         var pcmCodec = (S.CODECS[ui.codec] || S.CODECS.pcm).bits === 4;
         // a compressed codec stores its own codes: one channel, no packing choice, no error feedback
@@ -788,6 +790,7 @@
                 return { synth: true, tv: ui.tv, units: ui.units || 131, style: 'melody', wave: ui.wave || 'square',
                     second: ui.second || 'off', octave: ui.octave || 0, compress: ui.compress || 1, voice: ui.voice || 'strongest', tracker: ui.tracker || 'notes' };
             }
+            if (ui.style === 'drums') return { synth: true, tv: ui.tv, units: ui.units || 131, style: 'drums', compress: ui.compress || 1 };
             return { synth: true, tv: ui.tv, units: ui.units || 131, channels: ui.synthChannels || 2, change: ui.change, tracker: ui.tracker || 'notes' };
         }
         return {
@@ -1121,6 +1124,7 @@
                 metricRow(dl, 'Moved', m.octaves ? (m.octaves > 0 ? '+' : '') + m.octaves + ' octave' + (Math.abs(m.octaves) > 1 ? 's' : '') : 'none',
                     false, 'Octaves the tune was moved by, to fit the waveform\'s range and by the Octave setting');
             }
+            if (m.hits != null) metricRow(dl, 'Hits', String(m.hits), false, 'The onsets found: in the low part (channel 0) and the rest (channel 1)');
             metricRow(dl, 'Spectral distance', dbText(m.lsd), false,
                 'How far what plays (B) is from the edited source (A), in spectra rather than waveforms (a resynthesis keeps ' +
                 'none of the source\'s phases): the mean difference in band levels, frame by frame, with the volume matched and ' +
@@ -1185,6 +1189,7 @@
             return hz(c.rate) + ' updates, melody, ' + (p.tracker === 'lead' ? 'lead, ' : p.voice && p.voice !== 'strongest' ? ({ top: 'highest', bottom: 'lowest', smooth: 'smoothest' }[p.voice] || p.voice) + ' voice, ' : '') + p.wave + (p.second === 'up' ? ', octave above' : p.second === 'down' ? ', octave below' : '') +
                 (p.octave ? (p.octave > 0 ? ', higher' : ', lower') : '') + (p.compress !== 1 ? ', range \u00f7' + p.compress : '');
         }
+        if (p.synth && p.style === 'drums') return hz(c.rate) + ' updates, drums' + (p.compress !== 1 ? ', range \u00f7' + p.compress : '');
         if (p.synth) {
             return hz(c.rate) + ' updates, resynthesis, ' + (p.tracker === 'lead' ? 'lead, ' : '') + (p.channels === 1 ? 'one channel' : 'two channels') +
                 (p.change !== 1 ? ', tone changes ' + (p.change > 1 ? 'costly' : p.change ? 'cheap' : 'free') : '');

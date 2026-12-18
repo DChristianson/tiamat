@@ -65,7 +65,9 @@
                                 // they played a sweep's start, and a fifth of an organ recording, as clicks
         fineTolerance: 10,      // cents: the same with finer pitch, where the error is what a fraction reaches
         style: 'sound',         // 'sound': match the spectra (all of the above). 'melody': follow the melody's
-                                // pitch and loudness on one waveform (the settings below)
+                                // pitch and loudness on one waveform (the settings below). 'drums': hits, the low
+                                // ones on channel 0 and the rest on channel 1 as noise, each sounding from its onset
+                                // while it lasts (section 12, "Drums")
         wave: 'square',         // melody: the waveform, 'square' (AUDC 4, 12), 'pulse' (6, 14) or 'buzz' (1)
         second: 'off',          // melody: channel 1, 'off', 'up' (an octave above) or 'down' (an octave below)
         octave: 0,              // melody: octaves to move the tune by, -1 to 1
@@ -609,7 +611,7 @@
         }
         // the pitch at each frame's center, from the track's nearest value
         var pitch = null;
-        if (p.pitch) {
+        if (p.pitch && p.style !== 'drums') {
             var track = pitchTrack(x, rate, p.voicing);
             pitch = { f0: new Float32Array(updates), ap: new Float32Array(updates), at: new Float32Array(updates),
                 down: new Float32Array(updates), up: new Float32Array(updates) };
@@ -639,7 +641,7 @@
                 voices.push(cache[vm] || (cache[vm] = voicesAt(x, vm * YIN.step, vw)));
             }
         }
-        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power, voices: voices, lead: lead };
+        return { params: p, frames: frames, peak: peak, rate: rate, hop: hop, samples: count, pitch: pitch, power: power, voices: voices, lead: lead, signal: x };
     }
 
     // ------------------------------------------------------------------ choosing
@@ -823,7 +825,8 @@
         var an = analyze(source, params);
         report(0.05);
         if (an.params.style === 'melody') return melody(source, an, report);
-        if (an.params.style !== 'sound') throw new Error('style must be sound or melody');
+        if (an.params.style === 'drums') return drums(source, an, report);
+        if (an.params.style !== 'sound') throw new Error('style must be sound, melody or drums');
         var p = an.params, lib = library(p);
         useLoudness(lib, p.loudness);
         // every setting but the rumbles (AUDC 2 and 3), for frames without a pitch
@@ -1234,6 +1237,189 @@
         for (k = 0; k < n; k++) if (played[k] && (!k || !played[k - 1] || Math.abs(cents(played[k], played[k - 1])) > 50)) notes++;
         conv.metrics.notes = notes;
         conv.metrics.octaves = auto + Math.max(-1, Math.min(1, Math.round(p.octave)));
+        return conv;
+    }
+
+    // ------------------------------------------------------------------ the drums style
+
+    // Drums, as a 2600 plays them: the low hits (kick, toms) on channel 0 and the rest (snare, hats, cymbals) on
+    // channel 1, as noise, each sounding only from an onset in its part while the hit lasts, so nothing hisses
+    // between them (8bitsound's gating, section 6). Channel 0's part is the signal under DRUMS.split, channel 1's
+    // what is over DRUMS.splitHigh (Linkwitz-Riley filters: with one split, at 150 Hz, the start of a kick set off the
+    // noise at full volume); between them (a snare's or a tom's body) neither. Each part has its own level,
+    // onsets and gate. A sounding frame takes
+    // the setting whose spectrum is closest to its part's in shape (the level is AUDV's): channel 0 among the tonal
+    // settings near the low part's strongest frequency (a kick's falling pitch), channel 1 among the noise
+    // settings. The volume follows the part's level against the loudest, its range divided by `compress`.
+    var DRUMS = { split: 150, splitHigh: 500, rise: 6, smooth: 0.012, lag: 0.02, gap: 0.05, tail: 30, floor: 45, kickWindow: 2048, kickLowest: 30, kickHighest: 250,
+        kickTolerance: 150, hold: 0.1, noise: [8] };
+
+    // a 2nd-order Butterworth low or high pass at f (RBJ), run twice: a Linkwitz-Riley filter (the signal less its
+    // low part is not its high part: the filter turns the phase, and most of a low sine was left)
+    function crossover(x, f, rate, high) {
+        var w = 2 * Math.PI * f / rate, c = Math.cos(w), al = Math.sin(w) / Math.SQRT2, a0 = 1 + al;
+        var b0 = (high ? (1 + c) : (1 - c)) / 2 / a0, b1 = (high ? -(1 + c) : (1 - c)) / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+        var y = Float64Array.from(x);
+        for (var pass = 0; pass < 2; pass++) {
+            var x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            for (var i = 0; i < y.length; i++) {
+                var v = y[i], o = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1; x1 = v; y2 = y1; y1 = o;
+                y[i] = o;
+            }
+        }
+        return y;
+    }
+
+    // the strongest frequency of x between DRUMS.kickLowest and kickHighest around a center (Hz, 0 for none)
+    function lowPeak(x, center, rate, w) {
+        var N = DRUMS.kickWindow, s0 = Math.round(center - N / 2), i;
+        for (i = 0; i < N; i++) {
+            var j = s0 + i;
+            w.re[i] = (j >= 0 && j < x.length ? x[j] : 0) * (0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / N));
+            w.im[i] = 0;
+        }
+        for (i = N; i < w.re.length; i++) { w.re[i] = 0; w.im[i] = 0; }
+        fft(w.re, w.im);
+        var binHz = rate / w.re.length, lo = Math.max(2, Math.floor(DRUMS.kickLowest / binHz)), hi = Math.ceil(DRUMS.kickHighest / binHz);
+        var m = function (k) { return w.re[k] * w.re[k] + w.im[k] * w.im[k]; }, best = lo;
+        for (i = lo; i <= hi; i++) if (m(i) > m(best)) best = i;
+        if (!(m(best) > 0)) return 0;
+        var y0 = Math.log(m(best - 1) + 1e-30), y1 = Math.log(m(best) + 1e-30), y2 = Math.log(m(best + 1) + 1e-30), d = y0 - 2 * y1 + y2;
+        return (best + (d < 0 ? Math.max(-0.5, Math.min(0.5, (y0 - y2) / (2 * d))) : 0)) * binHz;
+    }
+
+    // a part's frames: { bands: [Float64Array], level: dB per frame (its mean power over the update) }
+    function partFrames(x, an, a) {
+        var hop = an.hop, n = an.frames.length, bands = [], level = new Float64Array(n);
+        for (var k = 0; k < n; k++) {
+            bands.push(bandPower(x, k * hop + hop / 2 - a.size / 2, a, 0));
+            var ms = 0, c0 = k * hop, c1 = Math.min(x.length, c0 + hop);
+            for (var q = c0; q < c1; q++) ms += x[q] * x[q];
+            level[k] = 10 * Math.log10((c1 > c0 ? ms / (c1 - c0) : 0) + 1e-20);
+        }
+        return { bands: bands, level: level };
+    }
+
+    // when a part sounds: from an onset (its level, over DRUMS.smooth s, DRUMS.rise dB over its least in the
+    // DRUMS.lag s before, and within DRUMS.floor dB of the loudest; a noise's level, frame by frame, flickers by
+    // that much) while it stays within DRUMS.tail dB of the hit's peak. Returns { on: Uint8Array, start: Uint8Array
+    // (1 at an onset), hits }
+    function gate(level, loudest, perSecond) {
+        var n = level.length, on = new Uint8Array(n), start = new Uint8Array(n), hits = 0, last = -Infinity, peak = -Infinity, sounding = false;
+        var gap = Math.max(1, Math.round(DRUMS.gap * perSecond)), span = Math.max(1, Math.round(DRUMS.smooth * perSecond));
+        var lag = Math.max(1, Math.round(DRUMS.lag * perSecond)), smooth = new Float64Array(n), sum = 0;
+        for (var k = 0; k < n; k++) {
+            sum += Math.pow(10, level[k] / 10);
+            if (k >= span) sum -= Math.pow(10, level[k - span] / 10);
+            smooth[k] = 10 * Math.log10(Math.max(sum, 0) / Math.min(span, k + 1) + 1e-20);
+        }
+        for (k = 0; k < n; k++) {
+            var before = 200;
+            for (var j = Math.max(0, k - lag); j < k; j++) before = Math.min(before, smooth[j]);
+            if (!k) before = -200;
+            if (smooth[k] >= loudest - DRUMS.floor && smooth[k] - before >= DRUMS.rise && k - last >= gap) {
+                sounding = true;
+                peak = level[k];
+                last = k;
+                hits++;
+                start[k] = 1;
+            }
+            if (sounding) {
+                peak = Math.max(peak, level[k]);
+                if (level[k] < peak - DRUMS.tail || level[k] < loudest - DRUMS.floor) sounding = false;
+            }
+            on[k] = sounding ? 1 : 0;
+        }
+        return { on: on, start: start, hits: hits };
+    }
+
+    // how far a setting's spectrum is from a part's in shape: the mean squared difference of their logs over the
+    // bands within `range` dB of the part's loudest, less its mean (the level is AUDV's)
+    function shapeDistance(target, power, range) {
+        var top = 0, b;
+        for (b = 0; b < target.length; b++) if (target[b] > top) top = target[b];
+        var floor = top * Math.pow(10, -range / 10), ptop = 0;
+        for (b = 0; b < power.length; b++) if (power[b] > ptop) ptop = power[b];
+        var pfloor = ptop * Math.pow(10, -range / 10), d = [], mean = 0;
+        for (b = 0; b < target.length; b++) {
+            var e = Math.log(target[b] + floor) - Math.log(power[b] + pfloor);
+            d.push(e);
+            mean += e;
+        }
+        mean /= d.length || 1;
+        var s = 0;
+        for (b = 0; b < d.length; b++) s += (d[b] - mean) * (d[b] - mean);
+        return s / (d.length || 1);
+    }
+
+    function drums(source, an, report) {
+        var p = an.params, lib = library(p), a = lib.setup, rate = a.rate, n = an.frames.length, x = an.signal;
+        var perSecond = rate / an.hop;
+        var low = crossover(x, DRUMS.split, rate, false), high = crossover(x, DRUMS.splitHigh, rate, true);
+        var parts = [partFrames(low, an, a), partFrames(high, an, a)];
+        report(0.3);
+        // the loudest of either part (but the top 2%: a click doesn't set the scale), the reference for the gate
+        // and the volume
+        var all = Array.from(parts[0].level).concat(Array.from(parts[1].level)).sort(function (u, v) { return u - v; });
+        var loudest = all.length ? all[Math.min(all.length - 1, Math.floor(0.98 * all.length))] : 0;
+        var gates = parts.map(function (part) { return gate(part.level, loudest, perSecond); });
+        // the settings each channel may play
+        var tonal = [], noisy = [];
+        lib.entries.forEach(function (en, e) {
+            if (en.f0) tonal.push(e);
+            if (DRUMS.noise.indexOf(en.audc) >= 0) noisy.push(e);
+        });
+        var w = { re: new Float64Array(4 * DRUMS.kickWindow), im: new Float64Array(4 * DRUMS.kickWindow) };
+        var bytes = new Uint8Array(4 * n), keepC = [0, 0], keepF = [0, 0], previous = [-1, -1], kick = new Float32Array(n);
+        var held = Math.max(1, Math.round(DRUMS.hold * perSecond)), since = [0, 0];
+        for (var k = 0; k < n; k++) {
+            if (k % 64 === 63) report(0.3 + 0.55 * k / n);
+            for (var chn = 0; chn < 2; chn++) {
+                var part = parts[chn], v = 0;
+                if (gates[chn].on[k]) v = audvFor(Math.min(0, part.level[k] - loudest) / p.compress, lib.amp);
+                if (v) {
+                    var list = noisy;
+                    if (!chn) {
+                        // near the low part's strongest frequency
+                        var f = lowPeak(low, k * an.hop + an.hop / 2, rate, w);
+                        kick[k] = f;
+                        list = tonal.filter(function (e) { return f > 0 && Math.abs(cents(lib.entries[e].f0, f)) <= DRUMS.kickTolerance; });
+                        // a hit keeps its mode (AUDC) while one is near: another mode mid-kick is another timbre
+                        var mode = previous[0] >= 0 && !gates[0].start[k] ? lib.entries[previous[0]].audc : -1;
+                        var same = list.filter(function (e) { return lib.entries[e].audc === mode; });
+                        if (same.length) list = same;
+                        if (!list.length) list = tonal.slice().sort(function (u, z) {
+                            return Math.abs(cents(lib.entries[u].f0, f || 60)) - Math.abs(cents(lib.entries[z].f0, f || 60));
+                        }).slice(0, 4);
+                    }
+                    var best = -1, bestD = Infinity, prevD = Infinity;
+                    list.forEach(function (e) {
+                        var d = shapeDistance(part.bands[k], lib.entries[e].power, p.range);
+                        if (d < bestD) { bestD = d; best = e; }
+                        if (e === previous[chn]) prevD = d;
+                    });
+                    // the setting before holds while it is nearly as close, for DRUMS.hold s at least (a change of
+                    // setting mid-hit is a click)
+                    if (previous[chn] >= 0 && prevD < Infinity && (prevD <= bestD * 1.25 || since[chn] < held)) best = previous[chn];
+                    if (best !== previous[chn]) since[chn] = 0;
+                    since[chn]++;
+                    previous[chn] = best;
+                    keepC[chn] = lib.entries[best].audc;
+                    keepF[chn] = lib.entries[best].audf;
+                } else {
+                    since[chn] = held;
+                }
+                bytes[4 * k + 2 * chn] = keepC[chn] | v << 4;
+                bytes[4 * k + 2 * chn + 1] = keepF[chn];
+            }
+        }
+        var full = 0;
+        lib.entries.forEach(function (en) { if (en.total > full) full = en.total; });
+        var ref = Math.pow(10, loudest / 10);
+        var gain = ref > 0 ? full * lib.amp[15] * lib.amp[15] / ref : 1;
+        var conv = finish(bytes, p, gain, source, an, { gain: gain, frames: n, pitch: kick, hits: [gates[0].hits, gates[1].hits] }, report);
+        conv.metrics.hits = gates[0].hits + gates[1].hits;
         return conv;
     }
 
