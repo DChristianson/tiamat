@@ -3,6 +3,7 @@
 //
 //   node scripts/run_tia_sample_tests.mjs [--player build/a26_demos/samplay_NTSC.a26]
 //       [--codec-player build/a26_demos/samcodec_NTSC.a26] [--synth-player build/a26_demos/samsynth_NTSC.a26]
+//       [--mix-player build/a26_demos/sammix_NTSC.a26]
 //       [--only GLOB] [--update]
 //
 // 1. Properties: WAV reading and writing, the resampler's passband, stopband and DC, packing, the
@@ -14,7 +15,8 @@
 //    check that the change in the metrics explains itself, and bump TiaSample.VERSION when the
 //    bytes change.
 // 3. The round trip: conversions built into the player ROMs (src/a26_demos/samplay.s, --player, and the
-//    same source built as the codec player, --codec-player, and the synth player, --synth-player) and run in
+//    same source built as the codec player, --codec-player, the synth player, --synth-player, and the mixed player,
+//    --mix-player) and run in
 //    Stellerator's worker headless (stellerator_node.mjs): every kernel and cart must play exactly what
 //    render() predicts. The stress runs use frames of 1 to 3 pairs of lines (with 1, every A line takes
 //    the frame's slow path), so it meets every other slow path of the player (page and bank changes, a
@@ -44,13 +46,15 @@ const args = {
     only: null, update: false,
     player: path.join(ROOT, 'build/a26_demos/samplay_NTSC.a26'),
     codecPlayer: path.join(ROOT, 'build/a26_demos/samcodec_NTSC.a26'),
-    synthPlayer: path.join(ROOT, 'build/a26_demos/samsynth_NTSC.a26')
+    synthPlayer: path.join(ROOT, 'build/a26_demos/samsynth_NTSC.a26'),
+    mixPlayer: path.join(ROOT, 'build/a26_demos/sammix_NTSC.a26')
 };
 for (let i = 2; i < process.argv.length; i++) {
     if (process.argv[i] === '--only') args.only = process.argv[++i];
     else if (process.argv[i] === '--player') args.player = process.argv[++i];
     else if (process.argv[i] === '--codec-player') args.codecPlayer = process.argv[++i];
     else if (process.argv[i] === '--synth-player') args.synthPlayer = process.argv[++i];
+    else if (process.argv[i] === '--mix-player') args.mixPlayer = process.argv[++i];
     else if (process.argv[i] === '--update') args.update = true;
     else { console.error('unknown argument ' + process.argv[i]); process.exit(2); }
 }
@@ -612,6 +616,80 @@ const tune = () => square(31440, 2, (t) => [262, 330, 392, 523][Math.floor(t * 4
     pitchChecks();
     melodyChecks();
     drumChecks();
+    mixChecks();
+}
+
+// ------------------------------------------------------------------ the mixed player's data and converter
+
+// random updates of channel 0 (2 bytes each) and values for channel 1 (units an update): a mixed conversion
+function randomMix(n, units, seed, tv) {
+    const up = new Uint8Array(2 * n), v = new Uint8Array(n * units);
+    let x = seed >>> 0;
+    const next = (m) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return (x >>> 8) % m; };
+    for (let i = 0; i < up.length; i += 2) { up[i] = next(16) | next(16) << 4; up[i + 1] = next(32); }
+    for (let i = 0; i < v.length; i++) v[i] = next(16);
+    return S.mixConversion(S.mixStream(up, v, units), { units, tv });
+}
+
+// The drums and the organ tune, added: { drums, organ, whole }
+function drumsAndOrgan() {
+    const drums = drumLoop(2), organ = organTune(), n = Math.max(drums.data.length, organ.data.length);
+    const whole = { rate: drums.rate, data: new Float32Array(n) };
+    for (let i = 0; i < n; i++) whole.data[i] = (drums.data[i] || 0) + (organ.data[i] || 0);
+    return { drums, organ, whole };
+}
+
+// The stream undoes to what made it, for every units; the model plays channel 1's values as the PCM player
+// would where channel 0 is silent; the values chosen beside a silent channel 0 are plain rounding; drums on one
+// channel keep channel 1 silent; and mix() puts the tones on channel 0 as resynthesize() would, the sample on
+// channel 1 within reach of the channel and at the source's balance, closer to the whole than either part alone.
+function mixChecks() {
+    const bad = [];
+    for (const [n, units] of [[1, 4], [7, 4], [5, 6], [9, 32], [3, 254]]) {
+        const c = randomMix(n, units, n + units), back = S.mixParse(c.bytes, units);
+        const same = S.mixStream(back.updates, back.values, units).every((b, i) => b === c.bytes[i]);
+        if (!same || c.bytes.length !== 3 + n * (units / 2 + 2) || back.count !== n) bad.push(n + '/' + units);
+    }
+    check('mixed: the stream undoes to its updates and values', !bad.length, bad.join(' '));
+    const refused = [5, 2, 256].map((units) => { try { S.mixParams({ units }); return ''; } catch (e) { return e.message; } });
+    check('mixed: refuses odd units, and fewer than 4 or more than 254', refused.every((m) => /every 4 to 254 pairs of lines, an even/.test(m)), refused.join('; '));
+    check('mixed: the mixed player', S.playerFor({ mixed: true, units: 32 }) === 'sammix');
+    // channel 0 silent: each value held for its pair, two samples a line
+    const quiet = randomMix(6, 8, 3);
+    for (let k = 0; k < quiet.count; k++) quiet.updates[2 * k] &= 15;
+    const r = S.render(quiet);
+    check('mixed: with channel 0 silent, channel 1 plays its values a pair each', r.data.length === 4 * 6 * 8 && r.rate === 31440 &&
+        r.data.every((x, i) => x === S.STELLERATOR_LEVELS[quiet.values[i >> 2]]));
+    const y = Float64Array.from({ length: 500 }, (_, i) => 0.33 + 0.33 * Math.sin(i / 7));
+    const q = S.mixQuantize(y, new Uint8Array(2000), 0), plain = S.quantize(y, S.levels(1, 'mix'), 0);
+    check('mixed: beside a silent channel 0, the values are rounded as for one channel', q.values.every((v, i) => v === plain[i]) && q.clipped === 0);
+    const { drums, organ, whole } = drumsAndOrgan();
+    const one = R.resynthesize(drums, { style: 'drums', units: 32, channels: 1 });
+    let ch1 = 0, noise = 0, tone = 0;
+    for (let k = 0; k < one.count; k++) {
+        if (one.bytes[4 * k + 2] >> 4) ch1++;
+        if (one.bytes[4 * k] >> 4) (one.bytes[4 * k] & 15) === 8 ? noise++ : tone++;
+    }
+    check('mixed: drums on one channel: channel 1 silent, channel 0 the kicks\' tones and the rest\'s noise', !ch1 && noise > 20 && tone > 20,
+        ch1 + ' frames on channel 1, ' + noise + ' of noise and ' + tone + ' of tones');
+    const marks = [], c = R.mix(drums, organ, { style: 'drums', units: 32, compress: 2 }, (f) => marks.push(f));
+    const tones = R.resynthesize(drums, { style: 'drums', units: 32, compress: 2, channels: 1, fine: false });
+    let same0 = c.count === tones.count;
+    for (let k = 0; same0 && k < c.count; k++) same0 = c.updates[2 * k] === tones.bytes[4 * k] && c.updates[2 * k + 1] === (tones.bytes[4 * k + 1] & 31);
+    check('mixed: channel 0 plays the tones as resynthesize() does on one channel', same0);
+    check('mixed: progress from 0 to 1, never back', marks[0] === 0 && marks[marks.length - 1] === 1 && marks.every((f, i) => !i || f >= marks[i - 1]));
+    const m = c.metrics;
+    check('mixed: the sample within the channel\'s reach (under 5% clipped), at the balance it could have, heard at 12 dB SNR or more',
+        m.clipped < 0.05 * m.values && m.balance <= 1e-9 && m.sampleSnr > 12, m.clipped + ' of ' + m.values + ' clipped, balance ' +
+        m.balance.toFixed(1) + ' dB, SNR ' + m.sampleSnr.toFixed(1));
+    const tonesOnly = R.compare(tones, whole, { units: 32, style: 'drums' }).lsd;
+    check('mixed: closer to the whole than the tones alone', m.lsd < tonesOnly - 3, m.lsd.toFixed(2) + ' dB against ' + tonesOnly.toFixed(2));
+    const quieter = R.mix(drums, organ, { style: 'drums', units: 32, compress: 2, balance: m.balance - 6 });
+    check('mixed: the balance moves the sample', Math.abs(quieter.metrics.balance - m.balance + 6) < 1e-6 && quieter.metrics.clipped < m.clipped,
+        quieter.metrics.balance.toFixed(1) + ' dB, ' + quieter.metrics.clipped + ' clipped');
+    let threw = '';
+    try { R.mix(drums, organ, { units: 31 }); } catch (e) { threw = e.message; }
+    check('mixed: refuses odd units', /an even number/.test(threw), threw);
 }
 
 // Pitch tracking (YIN) and the choice it steers: steady tones within a few cents, noise aperiodic; a scale
@@ -1244,6 +1322,47 @@ if (synthPlayer) {
     }
 }
 
+const mixPlayer = fs.existsSync(args.mixPlayer) ? new Uint8Array(fs.readFileSync(args.mixPlayer)) : null;
+if (!mixPlayer) console.log('WARN ' + path.relative(ROOT, args.mixPlayer) + ' is missing (make build-a26-demos): skipping the mixed player tests');
+
+if (mixPlayer) {
+    const info = S.parsePlayer(mixPlayer);
+    check('mixed player: header', info.name === 'sammix' && info.perBank === 3328 && info.table === -1, JSON.stringify(info));
+    const conv = randomMix(1400, 6, 2), b = S.buildRom(conv, mixPlayer);
+    check('mixed player: build F6 with the count', b.cart === 'F6' && b.kernel === 'KM' && b.rom[info.fields.kernel] === 9 &&
+        b.rom[info.fields.units] === 6 && b.rom[info.fields.countLo] === (1400 & 255) && b.rom[4096 + info.fields.countHi] === 1400 >> 8 &&
+        b.rom[4096] === conv.bytes[3328], b.cart + ' ' + b.data);
+    let threw = '';
+    try { S.buildRom(conv, synthPlayer || player); } catch (e) { threw = e.message; }
+    check('mixed player: the other players refuse a mixed conversion', /plays in the sammix player/.test(threw), threw);
+}
+
+async function mixTrip(name, conv, options) {
+    if (!mixPlayer || !selected('stellerator: ' + name)) return;
+    const built = S.buildRom(conv, mixPlayer, options);
+    const cap = await captureAudio({ rom: built.rom, samples: S.captureLength(conv, built), cartridgeType: built.cartridgeType,
+        tvMode: conv.params.tv, cpu: (options && options.cpu) || 'cycle' });
+    const r = S.analyzeCapture(cap.samples, conv, built);
+    check('stellerator: ' + name, r.ok, built.cart + ' ' + built.kernel + '\n     ' + r.report.join('\n     '));
+}
+
+if (mixPlayer) {
+    await mixTrip('KM, every 4 pairs, 4K', randomMix(50, 4, 31));
+    await mixTrip('KM, every 32 pairs, F8', randomMix(300, 32, 32));
+    await mixTrip('KM, every 6 pairs, F6 across all banks', randomMix(2300, 6, 33));
+    await mixTrip('KM, about once a frame, PAL', randomMix(20, 130, 34, 'pal'));
+    await mixTrip('KM, instruction CPU', randomMix(300, 10, 35), { cpu: 'instruction' });
+    {
+        // (2.5 s: at 4,400 bytes a second, 4 s is more than an F6 holds)
+        const { drums, organ } = drumsAndOrgan(), cut = (x) => ({ rate: x.rate, data: x.data.subarray(0, Math.round(2.5 * x.rate)) });
+        await mixTrip('KM, drums resynthesized and an organ sampled', R.mix(cut(drums), cut(organ), { style: 'drums', units: 32, compress: 2 }));
+    }
+    // every step's read meets a page or a bank change somewhere in these, and with 1-pair frames the frame's slow path
+    for (const [fu, units, n] of [[1, 4, 2300], [1, 6, 1700], [2, 8, 2000], [3, 12, 1190], [1, 254, 52]]) {
+        await mixTrip('stress mixed, ' + fu + '-pair frames, every ' + units + ' pairs', randomMix(n, units, 40 + fu + units), { cart: 'F6', frameUnits: fu });
+    }
+}
+
 async function roundTrip(name, source, params, options) {
     const template = S.playerFor(params) === 'samcodec' ? codecPlayer : player;
     if (!template || !selected('stellerator: ' + name)) return;
@@ -1308,10 +1427,11 @@ if (codecPlayer) {
 
 for (const [label, template, params] of [['loop', player, { lines: 2 }], ['loop, ADPCM', codecPlayer, { lines: 2, codec: 'adpcm2' }],
     ['loop, delta', codecPlayer, { lines: 2, codec: 'delta1' }],
-    ['loop, synth', synthPlayer, null]]) {
+    ['loop, synth', synthPlayer, null], ['loop, mixed', mixPlayer, 'mixed']]) {
     // looping: the sample comes round again, after its silence
     if (!template) continue;
-    const looped = params ? S.convert(sine(22050, 0.1, 440, 0.8), params) : S.synthConversion(randomUpdates(20, 9), { units: 10 });
+    const looped = params === 'mixed' ? randomMix(20, 10, 9) : params ? S.convert(sine(22050, 0.1, 440, 0.8), params) :
+        S.synthConversion(randomUpdates(20, 9), { units: 10 });
     const lb = S.buildRom(looped, template, { loop: true });
     if (selected('stellerator: ' + label)) {
         const once = S.render(looped).data;
@@ -1363,6 +1483,13 @@ const SYNTH_CASES = [
     { name: 'resynth_drums', source: () => drumLoop(2), params: { style: 'drums', units: 32, compress: 2 } }
 ];
 
+// mixed: [tones, sample] for R.mix
+const MIX_CASES = [
+    { name: 'mix_drums_organ', sources: () => { const d = drumsAndOrgan(); return [d.drums, d.organ]; }, params: { style: 'drums', units: 32, compress: 2 } },
+    { name: 'mix_organ_melody_drums', sources: () => { const d = drumsAndOrgan(); return [d.organ, d.drums]; },
+        params: { style: 'melody', units: 130, dither: 'diffuse', tv: 'ntsc' } }
+];
+
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
 
 function summarize(conv) {
@@ -1398,11 +1525,32 @@ function summarizeSynth(conv) {
     };
 }
 
-for (const c of CASES.concat(SYNTH_CASES)) {
+function summarizeMix(conv) {
+    const m = conv.metrics;
+    return {
+        version: S.VERSION,
+        params: conv.params,
+        updates: conv.count,
+        values: m.values,
+        rate: round(conv.rate),
+        bytes: m.bytes,
+        seconds: round(m.seconds),
+        distance: round(m.lsd),
+        toneDistance: round(m.toneLsd),
+        sampleSnr: round(m.sampleSnr),
+        balance: round(m.balance),
+        clipped: m.clipped,
+        sha256: crypto.createHash('sha256').update(conv.bytes).digest('hex'),
+        head: Buffer.from(conv.bytes.subarray(0, 24)).toString('hex')
+    };
+}
+
+for (const c of CASES.concat(SYNTH_CASES, MIX_CASES)) {
     const name = 'golden: ' + c.name;
     if (!selected(name) && !selected(c.name)) continue;
-    const synth = SYNTH_CASES.indexOf(c) >= 0;
-    const got = synth ? summarizeSynth(R.resynthesize(c.source(), c.params)) : summarize(S.convert(c.source(), c.params));
+    const synth = SYNTH_CASES.indexOf(c) >= 0, mixed = MIX_CASES.indexOf(c) >= 0;
+    const got = mixed ? summarizeMix(R.mix(...c.sources(), c.params)) : synth ? summarizeSynth(R.resynthesize(c.source(), c.params)) :
+        summarize(S.convert(c.source(), c.params));
     const file = path.join(GOLDEN_DIR, c.name + '.json');
     const text = JSON.stringify(got, null, 2) + '\n';
     const want = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;

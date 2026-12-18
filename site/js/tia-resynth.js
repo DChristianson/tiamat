@@ -27,6 +27,9 @@
 //                                  a synth conversion (TiaSample.synthConversion) with .analysis; progress(fraction),
 //                                  if given, is called as it goes (for tia-resynth-worker.js)
 //   compare(conv, source)          { lsd (dB), frames } from the exact render against the source
+//   mix(tones, sample, params[, progress[, whole]])
+//                                  a mixed conversion (TiaSample.mixConversion) for the player sammix: tones
+//                                  resynthesized on channel 0, the sample as PCM on channel 1
 //   leadTrack(x, rate)             the lead tracker's pitch (Hz, 0 for a rest) every 512 samples of x
 
 (function (root, factory) {
@@ -67,7 +70,8 @@
         style: 'sound',         // 'sound': match the spectra (all of the above). 'melody': follow the melody's
                                 // pitch and loudness on one waveform (the settings below). 'drums': hits, the low
                                 // ones on channel 0 and the rest on channel 1 as noise, each sounding from its onset
-                                // while it lasts (section 12, "Drums")
+                                // while it lasts (section 12, "Drums"); on one channel, the low hits where they
+                                // sound and the rest's noise between them
         wave: 'square',         // melody: the waveform, 'square' (AUDC 4, 12), 'pulse' (6, 14) or 'buzz' (1)
         second: 'off',          // melody: channel 1, 'off', 'up' (an octave above) or 'down' (an octave below)
         octave: 0,              // melody: octaves to move the tune by, -1 to 1
@@ -1414,6 +1418,13 @@
                 bytes[4 * k + 2 * chn + 1] = keepF[chn];
             }
         }
+        // one channel (the mixed player's): the low hits where they sound, else the rest's noise
+        if (p.channels === 1) {
+            for (k = 0; k < n; k++) {
+                if (!(bytes[4 * k] >> 4)) { bytes[4 * k] = bytes[4 * k + 2]; bytes[4 * k + 1] = bytes[4 * k + 3]; }
+                bytes[4 * k + 2] &= 15;
+            }
+        }
         var full = 0;
         lib.entries.forEach(function (en) { if (en.total > full) full = en.total; });
         var ref = Math.pow(10, loudest / 10);
@@ -1421,6 +1432,90 @@
         var conv = finish(bytes, p, gain, source, an, { gain: gain, frames: n, pitch: kick, hits: [gates[0].hits, gates[1].hits] }, report);
         conv.metrics.hits = gates[0].hits + gates[1].hits;
         return conv;
+    }
+
+    // ------------------------------------------------------------------ the mixed player
+
+    // A mixed conversion (plan section 12, "The mixed player"), for the player sammix: `tones` resynthesized on
+    // channel 0 alone (any style, as resynthesize() with params, on one channel, without finer pitch), and `sample`
+    // as 4-bit PCM on channel 1, a value every pair of lines. params: those of resynthesize() (units: 4 to 254, even),
+    // and for the sample `balance` (dB: its level against the tones', 0 keeping the two parts' balance in the
+    // source, but never louder than its peak at full scale), `dither` ('none' or 'diffuse', error feedback) and `drive` (dB into a soft clipper). The sample's
+    // values are chosen beside what channel 0 plays (TiaSample.mixQuantize), as the mix compresses one channel
+    // while the other plays loud. `whole` ({ rate, data }, default the two parts added) is what the conversion is
+    // judged against. Returns TiaSample.mixConversion's, with metrics (lsd against the whole, the tones' own
+    // lsd and the sample's snr against its part) and analysis.
+    var MIX = { balance: 0, dither: 'none', drive: 0 };
+
+    function mix(tones, sample, params, progress, whole) {
+        var report = typeof progress === 'function' ? progress : function () {};
+        var q = Object.assign({}, MIX, params || {});
+        var mp = S.mixParams(q);
+        if (q.dither !== 'none' && q.dither !== 'diffuse') throw new Error('the sample\'s error feedback must be none or diffuse');
+        if (!(typeof q.balance === 'number' && isFinite(q.balance))) throw new Error('balance must be a number of dB');
+        if (sample.rate !== tones.rate) sample = { rate: tones.rate, data: S.resampleAt(sample.data, sample.rate, uniform(Math.round(sample.data.length / sample.rate * tones.rate), tones.rate)) };
+        // channel 0: the tones, alone
+        var rs = resynthesize(tones, Object.assign({}, q, { tv: mp.tv, units: mp.units, channels: 1, second: 'off', fine: false }), function (f) { report(0.75 * f); });
+        var n = rs.count, u = mp.units, updates = new Uint8Array(2 * n);
+        for (var k = 0; k < n; k++) { updates[2 * k] = rs.bytes[4 * k] & 0xff; updates[2 * k + 1] = rs.bytes[4 * k + 1] & 31; }
+        // channel 1: the sample's targets, at the tones' output per unit of the source (the parts as loud as in the
+        // source) moved by the balance, but its peak no louder than the channel's full scale (fit)
+        var t = S.pcmTarget(sample, { tv: mp.tv, clock: 'stellerator', lines: 2, channels: 1, drive: Math.max(0, q.drive) });
+        var half = t.half, ks = rs.map.scale > 0 && isFinite(rs.map.scale) ? rs.map.scale : 0;
+        var matched = ks / half, scale = ks ? Math.min(t.scale, matched * Math.pow(10, q.balance / 20)) : t.scale;
+        var y = new Float64Array(n * u);
+        for (var i = 0; i < y.length; i++) y[i] = i < t.y.length ? half + (t.y[i] - t.center) * scale / t.scale : half;
+        report(0.8);
+        var alone = S.mixPlay(updates, null, u, n).zero;
+        var quant = S.mixQuantize(y, alone, q.dither === 'diffuse' ? 1 : 0);
+        var bytes = S.mixStream(updates, quant.values, u);
+        var keep = {};
+        Object.keys(rs.params).forEach(function (key) { keep[key] = rs.params[key]; });
+        delete keep.synth; delete keep.channels; delete keep.second; delete keep.fine;
+        var conv = S.mixConversion(bytes, Object.assign(keep, { balance: q.balance, dither: q.dither, drive: q.drive }, mp));
+        report(0.85);
+        // the preview at the whole's level, as finish() does: the render's RMS over the whole's
+        if (!whole) {
+            var sum = new Float32Array(Math.max(tones.data.length, sample.data.length));
+            for (i = 0; i < sum.length; i++) sum[i] = (tones.data[i] || 0) + (sample.data[i] || 0);
+            whole = { rate: tones.rate, data: sum };
+        }
+        var r = S.render(conv), mean = 0;
+        for (i = 0; i < r.data.length; i++) mean += r.data[i];
+        mean /= r.data.length || 1;
+        var rq = 0, sq = 0, sm = 0;
+        for (i = 0; i < r.data.length; i++) rq += (r.data[i] - mean) * (r.data[i] - mean);
+        for (i = 0; i < whole.data.length; i++) sm += whole.data[i];
+        sm /= whole.data.length || 1;
+        for (i = 0; i < whole.data.length; i++) sq += (whole.data[i] - sm) * (whole.data[i] - sm);
+        conv.map = { center: mean, half: 1, scale: rq > 0 && sq > 0 ? Math.sqrt(rq / r.data.length) / Math.sqrt(sq / whole.data.length) : 1 };
+        // the sample as heard: the render less channel 0's, against its part
+        var L = S.STELLERATOR_LEVELS, heard = new Float32Array(alone.length), hm = 0;
+        for (i = 0; i < alone.length; i++) { heard[i] = r.data[i] - L[alone[i]]; hm += heard[i]; }
+        hm /= heard.length || 1;
+        for (i = 0; i < heard.length; i++) heard[i] -= hm;
+        var sampleSnr = S.compareToSource({ rate: r.rate, data: heard }, sample, { rate: conv.sampleRate }).snr;
+        var seconds = r.data.length / r.rate;
+        conv.metrics = {
+            writes: n, seconds: seconds, rate: conv.rate, bytes: bytes.length, bytesPerSecond: bytes.length / (seconds || 1),
+            clipped: quant.clipped, values: y.length, toneLsd: rs.metrics.lsd, sampleSnr: sampleSnr,
+            // the sample's level against the tones', in dB from the source's balance: the balance asked for, or
+            // less where the sample's peak would pass full scale
+            balance: ks ? 20 * Math.log10(scale / matched) : NaN
+        };
+        if (rs.metrics.hits != null) conv.metrics.hits = rs.metrics.hits;
+        if (rs.metrics.notes != null) conv.metrics.notes = rs.metrics.notes;
+        conv.analysis = rs.analysis;
+        // (the drums style's analysis of the whole: no pitch tracking, which compare() doesn't use)
+        conv.metrics.lsd = compare(conv, whole, { units: u, tv: mp.tv, style: 'drums' }).lsd;
+        report(1);
+        return conv;
+    }
+
+    function uniform(count, rate) {
+        var t = new Float64Array(count);
+        for (var i = 0; i < count; i++) t[i] = i / rate;
+        return t;
     }
 
     // ------------------------------------------------------------------ judging
@@ -1471,6 +1566,7 @@
         library: library,
         analyze: analyze,
         resynthesize: resynthesize,
+        mix: mix,
         compare: compare,
         leadTrack: leadTrack
     };

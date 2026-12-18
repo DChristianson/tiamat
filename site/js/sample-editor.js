@@ -12,7 +12,8 @@
 // selection, or to everything when nothing is selected. Space plays, A and B switch at the same place.
 //
 // The Stellerator panel puts the conversion into the player ROM (src/a26_demos/samplay.s, served as
-// roms/samplay_NTSC.a26, or for the compressed codecs as roms/samcodec_NTSC.a26) with TiaSample.buildRom, runs it in Stellerator (loaded on first use) faster than
+// roms/samplay_NTSC.a26, or for the compressed codecs as roms/samcodec_NTSC.a26, for resynthesis roms/samsynth_NTSC.a26 and
+// for the mixed method roms/sammix_NTSC.a26) with TiaSample.buildRom, runs it in Stellerator (loaded on first use) faster than
 // real time through tia-capture.js, and checks the capture against B sample for sample; the capture is
 // drawn as trace C. Listen plays the ROM looping, with sound.
 (function () {
@@ -35,7 +36,10 @@
         dither: 'none', gainMode: 'fit', gainDb: 0, drive: 0, filter: true, boost: false, codec: 'pcm',
         // resynthesis (tia-resynth.js): an update every `units` pairs of lines
         method: 'sample', units: 131, synthChannels: 2, change: 1,
-        style: 'sound', wave: 'square', second: 'off', octave: 0, compress: 2, voice: 'strongest', tracker: 'notes'
+        style: 'sound', wave: 'square', second: 'off', octave: 0, compress: 2, voice: 'strongest', tracker: 'notes',
+        // mixed (TiaResynth.mix): the clips whose edited sounds go to each channel ('' for this clip), and the sample's
+        // balance (dB) and error feedback
+        mixTones: '', mixSample: '', balance: 0, mixDither: 'none'
     };
     var R = window.TiaResynth;
     var P = window.TiaProjects;
@@ -48,6 +52,8 @@
     // the model's separation keeps its worker, so the runtime and the model load once a visit
     var ML_URL = document.currentScript ? new URL('tia-separate-ml-worker.js', document.currentScript.src).href : 'js/tia-separate-ml-worker.js';
     var mlWorker = null, mlJobs = 0;
+    // the mixed method's parts: another clip's edited sound, by clip id, with the edits and source it was made from
+    var partCache = {};
 
     var canvas = $('se-canvas');
     var store = null;
@@ -246,6 +252,7 @@
                 list.forEach(function (x) { select.appendChild(new Option(x.name, x.id)); });
                 select.value = project ? project.id : '';
                 var clips = r[1].sort(function (a, b) { return a.created - b.created; });
+                mixClipOptions(clips);
                 var cs = $('se-clip');
                 cs.textContent = '';
                 if (!clips.length) cs.appendChild(new Option('—', ''));
@@ -258,6 +265,52 @@
                 $('se-clip-delete').disabled = !project || clips.length < 2;
                 return list;
             });
+    }
+
+    // The mixed method's two pickers: this clip, or another of the project's
+    function mixClipOptions(clips) {
+        ['mixTones', 'mixSample'].forEach(function (k) {
+            var select = document.querySelector('#se-params [data-param="' + k + '"]');
+            var want = clip && clip.params && clip.params[k] || select.value;
+            select.textContent = '';
+            select.appendChild(new Option('This clip', ''));
+            clips.forEach(function (c) { if (!clip || c.id !== clip.id) select.appendChild(new Option(c.name, c.id)); });
+            select.value = clips.some(function (c) { return c.id === want && (!clip || c.id !== clip.id); }) ? want : '';
+        });
+    }
+
+    // For the mixed method, when neither picker is set: the parts of this clip's latest separation that suit each
+    // channel, the hits (drums) on the tones' and what holds (the rest) on the sample's, if there are both
+    function mixDefaults(ui) {
+        if (ui.mixTones || ui.mixSample || !project || !clip) return Promise.resolve(ui);
+        return store.byIndex('clips', 'project', project.id).then(function (clips) {
+            var made = {};
+            clips.forEach(function (c) {
+                var src = P.sourceOf(project, c.source), from = src && src.from;
+                if (from && from.clip === clip.id) made[from.part] = c;
+            });
+            var tones = made.drums || made.hits, sample = made.rest || made.sustained;
+            if (tones && sample) { ui.mixTones = tones.id; ui.mixSample = sample.id; }
+            return ui;
+        });
+    }
+
+    // A part of a mixed conversion: this clip's edited sound, or another clip's (its source with its edits)
+    function partSound(id) {
+        if (!id || (clip && id === clip.id)) return Promise.resolve(edited);
+        return store.get('clips', id).then(function (c) {
+            if (!c) throw new Error('a clip it uses is gone');
+            var src = P.sourceOf(project, c.source);
+            if (!src) throw new Error('the source of the clip ' + c.name + ' is gone');
+            var key = src.pcm + '|' + editsKey(c.edits), hit = partCache[id];
+            if (hit && hit.key === key) return hit.sound;
+            return store.get('blobs', src.pcm).then(function (data) {
+                if (!data) throw new Error('the audio of the clip ' + c.name + ' is gone');
+                var sound = S.applyEdits({ rate: src.rate, data: new Float32Array(data) }, c.edits);
+                partCache[id] = { key: key, sound: sound };
+                return sound;
+            });
+        });
     }
 
     function saveClip() {
@@ -301,7 +354,8 @@
         stop();
         return store.get('clips', id).then(function (c) {
             if (!c) throw new Error('the clip is gone');
-            return Promise.all([store.get('projects', c.project), store.byIndex('conversions', 'clip', id)]).then(function (r) {
+            return Promise.all([store.get('projects', c.project), store.byIndex('conversions', 'clip', id),
+                store.byIndex('clips', 'project', c.project)]).then(function (r) {
                 var p = r[0], src = p && P.sourceOf(p, c.source);
                 if (!src) throw new Error('its project or source is gone');
                 return store.get('blobs', src.pcm).then(function (data) {
@@ -310,6 +364,8 @@
                     clip = c;
                     pcm = { rate: src.rate, data: new Float32Array(data) };
                     kept = r[1].sort(function (a, b) { return a.created - b.created; });
+                    // (the mixed method's pickers need their clips before the settings go in)
+                    mixClipOptions(r[2].sort(function (a, b) { return a.created - b.created; }));
                     writeUi(Object.assign({}, UI_DEFAULTS, clip.params));
                     sel = null;
                     try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* not kept */ }
@@ -697,15 +753,18 @@
         select.value = String(ui.lines);
     }
 
-    // resynthesis: updates once a frame down to every 4 pairs of lines
+    // resynthesis: updates once a frame down to every 4 pairs of lines; the mixed player takes an even number of
+    // pairs, so for it an NTSC frame is 130 (a pair short) and half one 66
     function unitOptions(ui) {
         var select = document.querySelector('#se-params [data-param="units"]');
-        var frame = ui.tv === 'pal' ? 156 : 131, lineRate = S.LINE_RATE[ui.tv].stellerator;
-        var list = [frame, Math.round(frame / 2), 32, 16, 8, 4];
-        var labels = ['Once a frame', 'Twice a frame', 'Every 32 pairs of lines', 'Every 16 pairs', 'Every 8 pairs', 'Every 4 pairs'];
-        // a frame's worth from the other TV
-        if (ui.units === 131 || ui.units === 156) ui.units = frame;
-        if (ui.units === 65 || ui.units === 78) ui.units = Math.round(frame / 2);
+        var even = ui.method === 'mixed', frame = ui.tv === 'pal' ? 156 : even ? 130 : 131, lineRate = S.LINE_RATE[ui.tv].stellerator;
+        var half = even ? 2 * Math.round(frame / 4) : Math.round(frame / 2);
+        var list = [frame, half, 32, 16, 8, 4];
+        var labels = [even && ui.tv !== 'pal' ? 'About once a frame' : 'Once a frame', 'Twice a frame', 'Every 32 pairs of lines', 'Every 16 pairs',
+            'Every 8 pairs', 'Every 4 pairs'];
+        // a frame's worth from the other TV or method
+        if (ui.units === 130 || ui.units === 131 || ui.units === 156) ui.units = frame;
+        if (ui.units === 65 || ui.units === 66 || ui.units === 78) ui.units = half;
         select.textContent = '';
         list.forEach(function (u, i) { select.appendChild(new Option(labels[i] + ': ' + hz(lineRate / (2 * u)), String(u))); });
         select.value = String(list.indexOf(ui.units) >= 0 ? ui.units : frame);
@@ -734,7 +793,7 @@
         document.querySelectorAll('#se-params [data-param]').forEach(function (el) {
             var k = el.getAttribute('data-param');
             if (el.type === 'checkbox') ui[k] = el.checked;
-            else if (['lines', 'channels', 'gainDb', 'drive', 'units', 'synthChannels', 'change', 'octave', 'compress'].indexOf(k) >= 0) {
+            else if (['lines', 'channels', 'gainDb', 'drive', 'units', 'synthChannels', 'change', 'octave', 'compress', 'balance'].indexOf(k) >= 0) {
                 ui[k] = Number(el.value) || 0;
             }
             else ui[k] = el.value;
@@ -764,12 +823,15 @@
     }
 
     function syncUi(ui) {
-        var synth = ui.method === 'synth', style = ui.style || 'sound';
+        var mixed = ui.method === 'mixed', synth = ui.method === 'synth' || mixed, style = ui.style || 'sound';
         document.querySelectorAll('#se-params .se-sample').forEach(function (el) { el.hidden = synth; });
+        document.querySelectorAll('#se-params .se-mix').forEach(function (el) { el.hidden = !mixed; });
         document.querySelectorAll('#se-params .se-synth').forEach(function (el) {
-            // a setting for some styles names them (se-sound, se-melody, se-drums); se-tonal is the pitched styles'
+            // a setting for some styles names them (se-sound, se-melody, se-drums); se-tonal is the pitched styles';
+            // se-two needs both channels, which the mixed method doesn't give the tones
             var cl = el.classList, styled = cl.contains('se-sound') || cl.contains('se-melody') || cl.contains('se-drums');
-            el.hidden = !synth || (cl.contains('se-tonal') && style === 'drums') || (styled && !cl.contains('se-' + style));
+            el.hidden = !synth || (cl.contains('se-tonal') && style === 'drums') || (styled && !cl.contains('se-' + style)) ||
+                (mixed && cl.contains('se-two'));
         });
         var pcmCodec = (S.CODECS[ui.codec] || S.CODECS.pcm).bits === 4;
         // a compressed codec stores its own codes: one channel, no packing choice, no error feedback
@@ -785,6 +847,16 @@
     }
 
     function converterParams(ui) {
+        if (ui.method === 'mixed') {
+            // the tones as resynthesis would make them on one channel, and the sample's settings
+            var t = converterParams(Object.assign({}, ui, { method: 'synth', synthChannels: 1, second: 'off' }));
+            delete t.synth;
+            delete t.channels;
+            delete t.second;
+            if (t.units % 2) t.units--;
+            return Object.assign(t, { mixed: true, balance: ui.balance || 0, dither: ui.mixDither === 'diffuse' ? 'diffuse' : 'none',
+                tones: ui.mixTones || '', sample: ui.mixSample || '' });
+        }
         if (ui.method === 'synth') {
             if (ui.style === 'melody') {
                 return { synth: true, tv: ui.tv, units: ui.units || 131, style: 'melody', wave: ui.wave || 'square',
@@ -809,7 +881,14 @@
             // its limits may move the rate or the channels
             ui = fitCodec(ui);
             writeUi(ui);
-        } else if (param === 'tv' || param === 'clock') {
+        } else if (param === 'method' && ui.method === 'mixed' && !ui.mixTones && !ui.mixSample) {
+            // the parts of a separation, if this clip has them, then again from the top
+            mixDefaults(ui).then(function (u) {
+                if (u.mixTones) { writeUi(u); onParamChange(); }
+            });
+            unitOptions(ui);
+            ui = readUi();
+        } else if (param === 'tv' || param === 'clock' || param === 'method') {
             rateOptions(ui);
             unitOptions(ui);
             ui = readUi();
@@ -940,14 +1019,15 @@
         var seconds = edited.data.length / edited.rate, params;
         try {
             params = converterParams(readUi());
-            if (params.synth && !R) throw new Error('tia-resynth.js did not load');
+            if ((params.synth || params.mixed) && !R) throw new Error('tia-resynth.js did not load');
         } catch (e) {
             renderMetrics();
             toast('Could not convert: ' + e.message);
             return;
         }
-        if (seconds > (params.synth ? AUTO_RESYNTH_SECONDS : AUTO_CONVERT_SECONDS) && !force) { renderMetrics('long'); return; }
-        if (params.synth) { startResynth(params, force); return; }
+        var slow = params.synth || params.mixed;
+        if (seconds > (slow ? AUTO_RESYNTH_SECONDS : AUTO_CONVERT_SECONDS) && !force) { renderMetrics('long'); return; }
+        if (slow) { startResynth(params, force); return; }
         try {
             conv = S.convert(edited, params);
         } catch (e) {
@@ -960,22 +1040,27 @@
 
     // ------------------------------------------------------------------ resynthesis, in the background
 
-    // Starts a resynthesis of `edited` in the worker; the page carries on, and the metrics show its progress
+    // Starts a resynthesis of `edited` in the worker (or, for the mixed method, of its parts: they load first); the
+    // page carries on, and the metrics show its progress
     function startResynth(params, force) {
         var job = resynth.job = { id: ++resynth.next, force: force, progress: 0 };
         renderMetrics('busy');
-        var w = resynthWorker();
-        if (w) {
-            w.postMessage({ id: job.id, source: { rate: edited.rate, data: edited.data }, params: params });
-            return;
-        }
-        // no worker: here, after the page has shown that it is busy
-        setTimeout(function () {
+        var whole = edited;
+        var parts = params.mixed ? Promise.all([partSound(params.tones), partSound(params.sample)]) : Promise.resolve(null);
+        parts.then(function (two) {
             if (resynth.job !== job) return;
-            var c, error = null;
-            try { c = R.resynthesize(edited, params); } catch (e) { error = e.message; }
-            resynthDone(job.id, c, error);
-        }, 50);
+            var msg = { id: job.id, source: { rate: whole.rate, data: whole.data }, params: params };
+            if (two) { msg.tones = two[0]; msg.sample = two[1]; }
+            var w = resynthWorker();
+            if (w) { w.postMessage(msg); return; }
+            // no worker: here, after the page has shown that it is busy
+            setTimeout(function () {
+                if (resynth.job !== job) return;
+                var c, error = null;
+                try { c = two ? R.mix(two[0], two[1], params, null, whole) : R.resynthesize(whole, params); } catch (e) { error = e.message; }
+                resynthDone(job.id, c, error);
+            }, 50);
+        }, function (e) { resynthDone(job.id, null, e.message); });
     }
 
     function resynthWorker() {
@@ -1082,7 +1167,7 @@
             p.className = 'muted';
             p.style.margin = '0';
             p.style.gridColumn = '1 / -1';
-            var synth = readUi().method === 'synth', b;
+            var synth = readUi().method !== 'sample', b;
             if (why === 'long' || why === 'cancelled') {
                 p.textContent = why === 'cancelled' ? 'Cancelled. ' : synth
                     ? 'This is over ' + AUTO_RESYNTH_SECONDS + ' s, so it resynthesizes on request (crop it to keep it quick). '
@@ -1114,6 +1199,27 @@
             return;
         }
         var m = conv.metrics;
+        if (conv.kind === 'mixed') {
+            metricRow(dl, 'Updates', hz(m.rate), false, 'How often the player writes channel 0\'s tone registers; channel 1 plays a value every 2 lines, ' + hz(conv.sampleRate));
+            metricRow(dl, 'Length', sec(m.seconds) + ' s');
+            metricRow(dl, 'Data', bytesText(m.bytes));
+            metricRow(dl, 'Per second', bytesText(Math.round(m.bytesPerSecond)));
+            if (m.hits != null) metricRow(dl, 'Hits', String(m.hits), false, 'The onsets found in the tones\' part');
+            metricRow(dl, 'Spectral distance', dbText(m.lsd), false,
+                'How far what plays (B) is from the edited source (A), as for resynthesis: the mean difference in band levels, frame by ' +
+                'frame, with the volume matched. Lower is closer.');
+            metricRow(dl, 'Tones alone', dbText(m.toneLsd), false, 'Channel 0 against its part, the same way');
+            metricRow(dl, 'Sample', dbText(m.sampleSnr), false,
+                'Channel 1, as heard (what plays less channel 0), against its part, both below ' + (0.4 * conv.sampleRate / 1000).toFixed(1) +
+                ' kHz with the volume matched, as for a sample. Higher is closer.');
+            metricRow(dl, 'Balance', Number.isFinite(m.balance) ? m.balance.toFixed(1) + ' dB' : '—', m.balance < conv.params.balance - 0.05,
+                'The sample\'s level against the tones\', from their balance in the source: the Balance setting, or lower where the ' +
+                'sample\'s peak would pass the channel\'s full scale');
+            metricRow(dl, 'Clipped', m.clipped ? m.clipped + ' values' : 'none', m.clipped > 0.01 * m.values,
+                'Values of the sample out of the channel\'s reach: channel 0 playing loud leaves channel 1 less room, as the TIA\'s mix compresses');
+            romBars(rom, m.bytes);
+            return;
+        }
         if (conv.kind === 'synth') {
             metricRow(dl, 'Updates', hz(m.rate), false, 'How often the player writes the tone registers');
             metricRow(dl, 'Length', sec(m.seconds) + ' s');
@@ -1168,10 +1274,10 @@
         var rec = {
             id: newId(), clip: clip.id, created: Date.now(), version: conv.version,
             params: conv.params, ui: ui, edits: JSON.parse(editsKey(clip.edits)),
-            writes: conv.kind === 'synth' ? conv.count : conv.values.length, rate: conv.rate,
+            writes: conv.kind === 'synth' || conv.kind === 'mixed' ? conv.count : conv.values.length, rate: conv.rate,
             kind: conv.kind || 'sample', map: conv.map,
             metrics: { seconds: conv.metrics.seconds, bytes: conv.metrics.bytes, snr: conv.metrics.snr,
-                bandSnr: conv.metrics.bandSnr, clipped: conv.metrics.clipped, lsd: conv.metrics.lsd },
+                bandSnr: conv.metrics.bandSnr, clipped: conv.metrics.clipped, lsd: conv.metrics.lsd, sampleSnr: conv.metrics.sampleSnr },
             data: conv.bytes.slice().buffer
         };
         store.put('conversions', rec).then(function () {
@@ -1185,6 +1291,11 @@
 
     function cardTitle(c) {
         var p = c.params;
+        if (p.mixed) {
+            var tones = cardTitle({ rate: c.rate, params: Object.assign({}, p, { mixed: false, synth: true, channels: 1, second: 'off' }) });
+            return 'mixed: ' + tones.replace(', one channel', '') + '; a sample' + (p.dither === 'diffuse' ? ' with feedback' : '') +
+                (p.balance ? ', balance ' + (p.balance > 0 ? '+' : '') + p.balance + ' dB' : '');
+        }
         if (p.synth && p.style === 'melody') {
             return hz(c.rate) + ' updates, melody, ' + (p.tracker === 'lead' ? 'lead, ' : p.voice && p.voice !== 'strongest' ? ({ top: 'highest', bottom: 'lowest', smooth: 'smoothest' }[p.voice] || p.voice) + ' voice, ' : '') + p.wave + (p.second === 'up' ? ', octave above' : p.second === 'down' ? ', octave below' : '') +
                 (p.octave ? (p.octave > 0 ? ', higher' : ', lower') : '') + (p.compress !== 1 ? ', range \u00f7' + p.compress : '');
@@ -1206,6 +1317,7 @@
     }
 
     function asConversion(c) {
+        if (c.kind === 'mixed') return S.mixConversion(new Uint8Array(c.data), c.params, c.map);
         if (c.kind === 'synth') {
             var sc = S.synthConversion(new Uint8Array(c.data), c.params, c.map);
             sc.params = c.params;
@@ -1235,7 +1347,7 @@
             var meta = document.createElement('div');
             meta.className = 'meta';
             meta.textContent = sec(c.metrics.seconds) + ' s, ' + bytesText(c.metrics.bytes) +
-                (c.kind === 'synth' ? ', distance ' + dbText(c.metrics.lsd) : ', SNR ' + dbText(c.metrics.snr)) +
+                (c.kind === 'synth' || c.kind === 'mixed' ? ', distance ' + dbText(c.metrics.lsd) : ', SNR ' + dbText(c.metrics.snr)) +
                 (c.metrics.clipped ? ', ' + c.metrics.clipped + ' clipped' : '') + ', ' + new Date(c.created).toLocaleString();
             card.appendChild(title);
             card.appendChild(meta);
@@ -1711,7 +1823,7 @@
         return emu.loading;
     }
 
-    // a player template by name (samplay, samcodec); with no name, the one the conversion needs
+    // a player template by name (samplay, samcodec, samsynth, sammix); with no name, the one the conversion needs
     function loadTemplate(name) {
         name = name || (conv ? S.playerFor(conv.params) : S.PLAYERS.pcm);
         if (emu.templates[name]) return Promise.resolve(emu.templates[name]);
@@ -1799,7 +1911,7 @@
                 var lines = r.report.slice();
                 lines.unshift(built.cart + ' cart, kernel ' + built.kernel + ', ' + built.data + ' data bytes. Captured ' +
                     result.samples.length + ' samples at ' + hz(result.sampleRate) + '.');
-                if (cap && c.kind !== 'synth') {
+                if (cap && c.kind !== 'synth' && c.kind !== 'mixed') {
                     var cmp = S.compareToSource(cap, edited, c);
                     lines.push('Against the edited source (A), both below ' + (cmp.band / 1000).toFixed(1) + ' kHz: ' +
                         dbText(cmp.snr) + ' SNR, level ' + (20 * Math.log10(cmp.gain || 1e-9)).toFixed(1) + ' dB.');

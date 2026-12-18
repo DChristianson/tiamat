@@ -155,11 +155,11 @@ property checks, then synthetic sources converted with several settings against 
 and a hash of the bytes). It takes `--only GLOB` and `--update`. Bump `TiaSample.VERSION` whenever the same source and
 settings give other bytes: kept conversions record it, and the page marks those made by another version. Then it
 builds conversions into the player ROMs (`src/a26_demos/samplay.s`, and the same source built as the codec player,
-`samcodec`, and the synth player, `samsynth`) and runs them in Stellerator headless: every kernel, codec and cart must
-play exactly what `TiaSample.render` predicts; for the synth player that is `TiaSample.ToneChannel`, a port of
+`samcodec`, the synth player, `samsynth`, and the mixed player, `sammix`) and runs them in Stellerator headless: every kernel, codec and cart must
+play exactly what `TiaSample.render` predicts; for the synth and mixed players that is `TiaSample.ToneChannel`, a port of
 6502.ts's tone generator, on random registers in every AUDC mode. Its stress runs set the frame to 1-3 pairs of lines, so the player's slow paths meet on one line. The worst
-lines end at cycle 73, the most allowed (K2N), 71 (K1B) and 71 (KC2's decoding line; KC1's is 66), so a change that adds a cycle to
-K2N, or 3 to the others, fails the tests.
+lines end at cycle 73, the most allowed (K2N), 71 (K1B), 71 (KC2's decoding line; KC1's is 66) and 72 (KM's S2 step), so a change that
+adds a cycle to K2N, 2 to KM, or 3 to the others, fails the tests.
 ## Architecture
 
 ### Compiler/runtime core (`src/c/`)
@@ -208,7 +208,10 @@ K2N, or 3 to the others, fails the tests.
   `SYNTH_PLAYER` it is `samsynth`, the resynthesis player (plan section 12), linked by `a26_samsynth.cfg` (data at
   `$F000-$FBFF`, 768 updates a bank), which writes AUDC, AUDF and AUDV of both channels from 4-byte updates every
   few pairs of lines, at fixed cycles: KS, or for finer pitch KF (every 8 pairs or more), which services each
-  channel every second line as TIunA does, the AUDF byte's top 3 bits a fraction in eighths; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
+  channel every second line as TIunA does, the AUDF byte's top 3 bits a fraction in eighths; built with `MIX_PLAYER` it is `sammix`, the mixed player
+  (plan section 12, "The mixed player"), linked by `a26_samplay.cfg`: kernel KM, channel 0's AUDC, AUDV and AUDF from a 2-byte update
+  every `units` pairs of lines (even), channel 1 a 4-bit sample through AUDV1 every pair, the two interleaved in the order its B
+  lines read them; the Makefile's `<name>_SRC`/`<name>_DEFINES` build
   them from `samplay.s`) are ca65/ld65 builds, some linked with this directory's copies
   of the 7800 audio driver/interrupt. A ROM can name its own linker config with `<name>_CFG`.
 - `src/nes/` — Enkidu, the NES/Famicom port (`plans/enkidu_plan.md`). `enkidu.nes` is the editor, with 5
@@ -302,12 +305,14 @@ sets the period) and the rest, or by a trained network, SCNet, into the drums an
 `site/js/tia-separate-ml.js`, run with onnxruntime-web in `tia-separate-ml-worker.js`): new sources of the project with
 a clip on each, which add back to the clip. The runtime
 and the model are pinned by URL and SHA-256 in `onnx.mk`; `make site` downloads them into `build/downloads/onnx` and
-copies them to `js/onnx/` and `models/`. Its Method setting picks sample or resynthesis, whose Style is Match the sound, Drums (low hits on channel 0 as a falling tone, the rest on channel 1 as noise, gated on onsets) or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest, lowest or smoothest voice; its Pitch setting tracks notes by YIN or, for a synth lead that bends, `TiaResynth.leadTrack`): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
+copies them to `js/onnx/` and `models/`. Its Method setting picks sample, resynthesis or mixed (`TiaResynth.mix`: one clip of the project resynthesized on channel 0, in
+any style, and another sampled on channel 1, played by `sammix`; its pickers default to the hits and what holds of the clip's latest
+separation, and its Balance keeps the parts as loud as in the source, short of clipping the sample). Resynthesis's Style is Match the sound, Drums (low hits on channel 0 as a falling tone, the rest on channel 1 as noise, gated on onsets) or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest, lowest or smoothest voice; its Pitch setting tracks notes by YIN or, for a synth lead that bends, `TiaResynth.leadTrack`): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
 both channels a few hundred times a second at most, keeping tonal frames on the pitch YIN tracks and choosing the rest by spectra against a library rendered with the exact tone model,
 and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
 the player ROM `TiaSample.playerFor` names (`roms/samplay_NTSC.a26`, or `roms/samcodec_NTSC.a26` for a compressed codec,
-copied by `make site`), runs it in Stellerator (loaded on first use, after `TiamatGate.ready`) faster than real time
+`roms/samsynth_NTSC.a26` for resynthesis and `roms/sammix_NTSC.a26` for mixed, copied by `make site`), runs it in Stellerator (loaded on first use, after `TiamatGate.ready`) faster than real time
 through `tia-capture.js` with the cart type named (`cartridgeType`), checks the capture against B sample for
 sample, draws it as trace C, and compares it with the source (`TiaSample.compareToSource`); Listen plays the ROM
 looping, and the ROM downloads.

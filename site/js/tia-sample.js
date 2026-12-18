@@ -537,6 +537,26 @@
     // source: { rate, data } (mono). Returns the conversion: { version, params, rate, lineRate,
     // values (Uint8Array, the level written at each step), bytes (packed), map, metrics }.
     function convert(source, params) {
+        var t = pcmTarget(source, params), p = t.p;
+        var encoded = CODECS[p.codec].encode(t.y, t.table, p);
+
+        var conv = {
+            version: VERSION,
+            params: p,
+            rate: t.rate,
+            lineRate: t.lineRate,
+            values: encoded.values,
+            bytes: encoded.bytes,
+            map: { center: t.center, half: t.half, scale: t.scale }
+        };
+        conv.metrics = metrics(conv, t.y, t.clipped, t.table);
+        return conv;
+    }
+
+    // The converter's targets: the source driven, filtered, resampled to the writes and scaled into the table.
+    // Returns { p (the params, normalized), y (a target a write, in output units), table, center, half, scale,
+    // clipped (targets out of the table), rate (writes a second), lineRate }.
+    function pcmTarget(source, params) {
         var p = normalizeParams(params);
         var data = source.data;
         if (p.drive > 0) {
@@ -567,19 +587,7 @@
             y[k] = k < x.length ? center + half * scale * x[k] : k ? y[k - 1] : center;
             if (y[k] < lo - 1e-12 || y[k] > hi + 1e-12) clipped++;
         }
-        var encoded = CODECS[p.codec].encode(y, table, p);
-
-        var conv = {
-            version: VERSION,
-            params: p,
-            rate: w.rate,
-            lineRate: w.lineRate,
-            values: encoded.values,
-            bytes: encoded.bytes,
-            map: { center: center, half: half, scale: scale }
-        };
-        conv.metrics = metrics(conv, y, clipped, table);
-        return conv;
+        return { p: p, y: y, table: table, center: center, half: half, scale: scale, clipped: clipped, rate: w.rate, lineRate: w.lineRate };
     }
 
     function metrics(conv, y, clipped, table) {
@@ -1031,12 +1039,158 @@
         return { rate: 2 * conv.lineRate, data: out };
     }
 
+    // ------------------------------------------------------------------ the mixed player's data
+    //
+    // A mixed conversion (plan section 12, "The mixed player") plays the tone registers on channel 0 and a
+    // sample, 4-bit PCM, on channel 1: the player sammix. Channel 0 has an update of 2 bytes (AUDV0 << 4 | AUDC0,
+    // AUDF0) every `units` pairs of lines (4 to 254, even), written on the A line of the update's first pair; channel
+    // 1 a value every pair, AUDV1 written at the start of both its lines. Its data interleaves them in the order the
+    // kernel reads them (mixStream). The writes' cycles, all after the tick at clock 9 that steps the divider:
+    var MIX_WRITES = { pcm: 5, audc: 11, audv: 22, audf: 28 };
+
+    function mixParams(p) {
+        var out = { mixed: true, tv: (p && p.tv) || 'ntsc', clock: 'stellerator', units: (p && p.units) || 32 };
+        if (!LINE_RATE[out.tv]) throw new Error('tv must be ntsc or pal');
+        if (!(out.units >= 4 && out.units <= 254 && out.units % 2 === 0)) {
+            throw new Error('a mixed update comes every 4 to 254 pairs of lines, an even number');
+        }
+        return out;
+    }
+
+    // The bytes in the order the player reads them, from channel 0's updates (2 bytes each) and channel 1's values
+    // (units an update): CV0 F0 P(0,0), then for every update k CV(k+1) P(k,1) F(k+1) P(k,2) .. P(k,m-1) P(k+1,0),
+    // where m = units / 2 and P(k,i) holds the update's pairs 2i (low nibble) and 2i + 1; the reads past the last
+    // update are 0.
+    function mixStream(updates, values, units) {
+        var n = updates.length >> 1, m = units >> 1;
+        var pb = function (k, i) {
+            var at = k * units + 2 * i;
+            return k < n ? (values[at] & 15) | (values[at + 1] & 15) << 4 : 0;
+        };
+        var up = function (k, b) { return k < n ? updates[2 * k + b] : 0; };
+        var out = new Uint8Array(3 + n * (m + 2)), o = 0;
+        out[o++] = up(0, 0); out[o++] = up(0, 1); out[o++] = pb(0, 0);
+        for (var k = 0; k < n; k++) {
+            out[o++] = up(k + 1, 0);
+            out[o++] = pb(k, 1);
+            out[o++] = up(k + 1, 1);
+            for (var i = 2; i < m; i++) out[o++] = pb(k, i);
+            out[o++] = pb(k + 1, 0);
+        }
+        return out;
+    }
+
+    // mixStream undone: { updates, values, count }
+    function mixParse(bytes, units) {
+        var m = units >> 1, n = (bytes.length - 3) / (m + 2);
+        if (n !== Math.floor(n) || n < 1) throw new Error('not a mixed stream of ' + units + ' pairs an update');
+        var updates = new Uint8Array(2 * n), values = new Uint8Array(n * units);
+        var put = function (k, i, b) { values[k * units + 2 * i] = b & 15; values[k * units + 2 * i + 1] = b >> 4; };
+        updates[0] = bytes[0]; updates[1] = bytes[1];
+        put(0, 0, bytes[2]);
+        var o = 3;
+        for (var k = 0; k < n; k++) {
+            var cv = bytes[o++];
+            put(k, 1, bytes[o++]);
+            var f = bytes[o++];
+            for (var i = 2; i < m; i++) put(k, i, bytes[o++]);
+            var next = bytes[o++];
+            if (k + 1 < n) { updates[2 * k + 2] = cv; updates[2 * k + 3] = f; put(k + 1, 0, next); }
+        }
+        return { updates: updates, values: values, count: n };
+    }
+
+    // A mixed conversion from its stream. Returns the shape of convert()'s, with kind 'mixed', count (updates),
+    // rate (updates a second), sampleRate (channel 1's values a second), updates and values.
+    function mixConversion(bytes, params, map) {
+        var p = Object.assign({}, params || {}, mixParams(params));
+        var b = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+        var parsed = mixParse(b, p.units);
+        var lineRate = LINE_RATE[p.tv].stellerator;
+        return {
+            version: VERSION,
+            kind: 'mixed',
+            params: p,
+            rate: lineRate / (2 * p.units),
+            sampleRate: lineRate / 2,
+            lineRate: lineRate,
+            count: parsed.count,
+            updates: parsed.updates,
+            values: parsed.values,
+            bytes: b,
+            map: map || { center: 0, half: 1, scale: 1 }
+        };
+    }
+
+    // The channels' outputs, two samples a line from the kernel's first update: channel 0's (0..15) and their sum
+    // (0..30), as Uint8Arrays. values null: channel 1 silent.
+    function mixPlay(updates, values, units, count) {
+        var lines = 2 * count * units, sum = new Uint8Array(2 * lines), zero = new Uint8Array(2 * lines);
+        var ch = settledChannels(), o = 0;
+        var slot = {};
+        Object.keys(MIX_WRITES).forEach(function (k) { slot[k] = tickSlot(MIX_WRITES[k]); });
+        for (var line = 0; line < lines; line++) {
+            var q = line >> 1, j = q % units, k = (q - j) / units;
+            var writes = [[slot.pcm, 1, 'audv', values ? values[q] : 0]];
+            if (!(line & 1) && j === 0) {
+                var cv = updates[2 * k];
+                writes.push([slot.audc, 0, 'audc', cv & 15], [slot.audv, 0, 'audv', cv >> 4], [slot.audf, 0, 'audf', updates[2 * k + 1] & 31]);
+            }
+            for (var s = 0; s <= TICKS.length; s++) {
+                for (var i = 0; i < writes.length; i++) if (writes[i][0] === s) ch[writes[i][1]][writes[i][2]] = writes[i][3];
+                if (s === TICKS.length) break;
+                if (s === 0 || s === 2) { ch[0].phase0(); ch[1].phase0(); }
+                else {
+                    var a = ch[0].phase1();
+                    zero[o] = a;
+                    sum[o++] = a + ch[1].phase1();
+                }
+            }
+        }
+        return { zero: zero, sum: sum };
+    }
+
+    function renderMix(conv) {
+        var s = mixPlay(conv.updates, conv.values, conv.params.units, conv.count).sum;
+        var out = new Float32Array(s.length);
+        for (var i = 0; i < s.length; i++) out[i] = STELLERATOR_LEVELS[s[i]];
+        return { rate: 2 * conv.lineRate, data: out };
+    }
+
+    // Channel 1's values for targets y (one a pair of lines, in the one-channel table's units: what the value
+    // alone would play), beside channel 0's output a (Uint8Array, 4 samples a pair): each value is the one whose
+    // rise over channel 0 alone, L[a + v] - L[a], comes closest to its target over the pair's samples, as the mix
+    // compresses (2v/(30+v)) what channel 1 adds while channel 0 plays loud. order 1 carries each error into the
+    // next target. Returns { values, clipped: targets out of reach }.
+    function mixQuantize(y, a, order) {
+        var n = y.length, values = new Uint8Array(n), L = STELLERATOR_LEVELS, e1 = 0, clipped = 0;
+        var rise = new Float64Array(16);
+        for (var q = 0; q < n; q++) {
+            var t = y[q] - (order ? e1 : 0), best = 0, bestD = Infinity;
+            for (var v = 0; v < 16; v++) {
+                var d = 0, r = 0;
+                for (var s = 4 * q; s < 4 * q + 4; s++) {
+                    var up = L[a[s] + v] - L[a[s]];
+                    r += up;
+                    d += (up - t) * (up - t);
+                }
+                rise[v] = r / 4;
+                if (d < bestD) { bestD = d; best = v; }
+            }
+            if (y[q] > rise[15] + 1e-9 || y[q] < -1e-9) clipped++;
+            values[q] = best;
+            e1 = rise[best] - t;
+        }
+        return { values: values, clipped: clipped };
+    }
+
     // ------------------------------------------------------------------ playback models
 
     // The emulator's output for the conversion: two samples a scanline at its own rate (31,440 Hz NTSC,
     // 31,200 PAL), each write held until the next. options.table 'linear' gives js7800's mix instead.
     function render(conv, options) {
         if (conv.kind === 'synth') return renderSynth(conv);
+        if (conv.kind === 'mixed') return renderMix(conv);
         options = options || {};
         var p = conv.params;
         var perWrite = p.lines * 2;
@@ -1061,6 +1215,8 @@
         options = options || {};
         var p = conv.params, b = conv.bytes;
         var lines = [
+            conv.kind === 'mixed' ? '; TIA mixed: ' + conv.count + ' updates of channel 0 (AUDV0 << 4 | AUDC0, AUDF0) every ' +
+                conv.params.units + ' pairs of lines, and channel 1\'s values two a byte, interleaved as sammix reads them, ' + b.length + ' bytes' :
             conv.kind === 'synth' ? '; TIA resynthesis: ' + conv.count + ' updates (AUDV0 << 4 | AUDC0, AUDF0, AUDV1 << 4 | ' +
                 'AUDC1, AUDF1) at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes' :
             '; TIA sample: ' + conv.values.length + ' writes at ' + conv.rate.toFixed(2) + ' Hz, ' + b.length + ' bytes',
@@ -1086,11 +1242,12 @@
         F8: { banks: 2, hotspot: 0xf8, type: 'bankswitch_8k_F8' },
         F6: { banks: 4, hotspot: 0xf6, type: 'bankswitch_16k_F6' }
     };
-    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6, KS: 7, KF: 8 };
-    // The three players: samplay plays PCM, samcodec the table codecs, samsynth the tone registers (each
-    // serves as roms/<name>_NTSC.a26). A template's kernel byte holds its first kernel's number.
-    var PLAYERS = { pcm: 'samplay', table: 'samcodec', synth: 'samsynth' };
-    var PLAYER_BY_KERNEL = { 0: PLAYERS.pcm, 5: PLAYERS.table, 7: PLAYERS.synth };
+    var KERNELS = { K1B: 0, K1N: 1, KNB: 2, KNN: 3, K2N: 4, KC2: 5, KC1: 6, KS: 7, KF: 8, KM: 9 };
+    // The four players: samplay plays PCM, samcodec the table codecs, samsynth the tone registers, sammix the tone
+    // registers on channel 0 and PCM on channel 1 (each serves as roms/<name>_NTSC.a26). A template's kernel byte
+    // holds its first kernel's number.
+    var PLAYERS = { pcm: 'samplay', table: 'samcodec', synth: 'samsynth', mixed: 'sammix' };
+    var PLAYER_BY_KERNEL = { 0: PLAYERS.pcm, 5: PLAYERS.table, 7: PLAYERS.synth, 9: PLAYERS.mixed };
     var FLAG_MARKER = 1, FLAG_LOOP = 2;
 
     // Finds the header in a 4K template. Returns { at, fields, dataStart, dataEnd, perBank, table, lead, marker,
@@ -1129,6 +1286,8 @@
     // How the player plays a conversion: its kernel, the pairs of lines a write (KNB, KNN), and the lines
     // from the kernel's first line to the first value's.
     function playerMode(p) {
+        // the mixed player's first update plays 2 lines after its first line, which reads
+        if (p.mixed) return { kernel: 'KM', units: p.units, delay: 2, even: false, player: PLAYERS.mixed };
         if (p.synth) return { kernel: p.fine ? 'KF' : 'KS', units: p.units, delay: p.fine ? 0 : 1, even: false, player: PLAYERS.synth };
         var codec = CODECS[p.codec];
         if (codec.bits < 4) {
@@ -1151,7 +1310,7 @@
 
     // The name of the player template a conversion needs: samplay (PCM) or samcodec (the table codecs)
     function playerFor(params) {
-        return playerMode(params && params.synth ? synthParams(params) : normalizeParams(params)).player;
+        return playerMode(params && params.mixed ? mixParams(params) : params && params.synth ? synthParams(params) : normalizeParams(params)).player;
     }
 
     // The conversion in the player (the template playerFor names). options: cart ('auto', '4K', 'F8', 'F6'), marker (default true: a
@@ -1164,9 +1323,10 @@
         var p = conv.params;
         var info = parsePlayer(template);
         var mode = playerMode(p);
-        var codec = p.synth ? { name: 'synth', start: 0, tables: function () { return null; } } : CODECS[p.codec];
+        var regs = p.synth || p.mixed;
+        var codec = regs ? { name: 'synth', start: 0, tables: function () { return null; } } : CODECS[p.codec];
         if (info.name !== mode.player) {
-            throw new Error((p.synth ? 'a synth conversion' : 'the ' + codec.name + ' codec') + ' plays in the ' +
+            throw new Error((p.mixed ? 'a mixed conversion' : p.synth ? 'a synth conversion' : 'the ' + codec.name + ' codec') + ' plays in the ' +
                 mode.player + ' player, not ' + info.name);
         }
         var codecTable = codec.tables(p);
@@ -1209,8 +1369,8 @@
             rom[o + f.endLo] = within & 255;
             rom[o + f.flags] = (options.marker === false ? 0 : FLAG_MARKER) | (options.loop ? FLAG_LOOP : 0);
             rom[o + f.start] = codec.start;
-            rom[o + f.countLo] = p.synth ? conv.count & 255 : 0;
-            rom[o + f.countHi] = p.synth ? conv.count >> 8 : 0;
+            rom[o + f.countLo] = regs ? conv.count & 255 : 0;
+            rom[o + f.countHi] = regs ? conv.count >> 8 : 0;
             if (info.table >= 0) rom.set(codecTable, o + info.table);
         }
         return {
@@ -1275,7 +1435,7 @@
         // the player may pad the data with one silent value (an odd count of nibbles, or of bytes)
         for (var a = 0; a < afterLen; a++) if (capture[r.start + expect.length + a] !== 0) r.after++;
         r.ok = steady && silentBefore === 0 && r.mismatches === 0 && r.after === 0;
-        var synth = conv.kind === 'synth';
+        var synth = conv.kind === 'synth' || conv.kind === 'mixed';
         var perWrite = synth ? conv.params.units * 4 : conv.params.lines * 2;
         r.report = [
             (r.ok ? 'Exact: ' : 'Differs: ') + 'Stellerator played ' + expect.length + ' samples (' +
@@ -1360,6 +1520,13 @@
         ToneChannel: ToneChannel,
         synthParams: synthParams,
         synthConversion: synthConversion,
+        mixParams: mixParams,
+        mixStream: mixStream,
+        mixParse: mixParse,
+        mixConversion: mixConversion,
+        mixPlay: mixPlay,
+        mixQuantize: mixQuantize,
+        pcmTarget: pcmTarget,
         PLAYERS: PLAYERS,
         buildRom: buildRom,
         captureLength: captureLength,
