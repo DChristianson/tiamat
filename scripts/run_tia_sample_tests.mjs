@@ -37,6 +37,7 @@ const C = require(path.join(ROOT, 'site/js/tia-calibrate.js'));
 const R = require(path.join(ROOT, 'site/js/tia-resynth.js'));
 const P = require(path.join(ROOT, 'site/js/sample-projects.js'));
 const T = require(path.join(ROOT, 'site/js/tia-separate.js'));
+const ML = require(path.join(ROOT, 'site/js/tia-separate-ml.js'));
 const GOLDEN_DIR = path.join(ROOT, 'test/tia_sample');
 
 const args = {
@@ -996,6 +997,65 @@ function melodyChecks() {
     let none = '';
     try { T.repet({ rate, data: new Float32Array(rate) }, {}); } catch (e) { none = e.message; }
     check('separate: REPET says so when nothing repeats', /no repeating period/.test(none), none);
+}
+
+// ------------------------------------------------------------------ the model's separation (tia-separate-ml.js)
+
+// Everything around SCNet, with stand-in networks (the model itself runs only in the browser): one that hands its input
+// back as the drums must give the input less its mean through every path (one segment, two, the reflected ends), one
+// that gives nothing must give no drums, and the drums and the rest always add back to the source
+{
+    const K = ML.SCNET;
+    check('separate ML: SCNet.forward\'s padding gives 476 frames for a segment', ML.padLength(K.chunk, K.hop) === 486400 &&
+        1 + ML.padLength(K.chunk, K.hop) / K.hop === K.frames, String(ML.padLength(K.chunk, K.hop)));
+    const identity = (input) => { const out = new Float32Array(16 * K.bins * K.frames); out.set(input, 0); return Promise.resolve(out); };
+    const nothing = () => Promise.resolve(new Float32Array(16 * K.bins * K.frames));
+    const tone = (rate, seconds) => {
+        const d = new Float32Array(Math.round(rate * seconds));
+        let seed = 7;
+        for (let i = 0; i < d.length; i++) { seed = (seed * 1103515245 + 12345) >>> 0; d[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / rate) + 0.1 * (seed / 4294967296 - 0.5) + 0.05; }
+        return { rate, data: d };
+    };
+    const results = [];
+    for (const [rate, seconds] of [[44100, 3], [44100, 13], [44100, 20]]) {
+        const src = tone(rate, seconds);
+        let mean = 0;
+        for (const v of src.data) mean += v;
+        mean /= src.data.length;
+        const r = await ML.demix(src, identity), z = await ML.demix(src, nothing);
+        let e = 0, p = 0, sum = 0, zmax = 0;
+        for (let i = 0; i < src.data.length; i++) {
+            const want = src.data[i] - mean;
+            e += (r.drums.data[i] - want) ** 2;
+            p += want * want;
+            sum += (src.data[i] - r.drums.data[i] - r.rest.data[i]) ** 2;
+            zmax = Math.max(zmax, Math.abs(z.drums.data[i]));
+        }
+        results.push({ seconds, segments: r.segments, db: 10 * Math.log10(e / p), sum: 10 * Math.log10(sum / p + 1e-30), zmax });
+    }
+    check('separate ML: the harness gives a stand-in\'s drums back exactly: one segment, two, the reflected ends',
+        results.every((x) => x.db < -120 && x.sum < -120 && x.zmax === 0) && results.map((x) => x.segments).join() === '1,2,11',
+        results.map((x) => x.seconds + ' s: ' + x.segments + ' segments, ' + x.db.toFixed(0) + ' dB').join('; '));
+    // a stand-in that puts the input on the bass: the bass comes back, the four stems add back
+    const onBass = (input) => { const out = new Float32Array(16 * K.bins * K.frames); out.set(input, 4 * K.bins * K.frames); return Promise.resolve(out); };
+    const src4 = tone(44100, 13), four = await ML.demix(src4, onBass);
+    let mean4 = 0;
+    for (const v of src4.data) mean4 += v;
+    mean4 /= src4.data.length;
+    let e4 = 0, p4 = 0, s4 = 0, dz = 0;
+    for (let i = 0; i < src4.data.length; i++) {
+        const want = src4.data[i] - mean4, st = four.stems;
+        e4 += (st.bass.data[i] - want) ** 2;
+        p4 += want * want;
+        s4 += (src4.data[i] - st.drums.data[i] - st.bass.data[i] - st.vocals.data[i] - st.other.data[i]) ** 2;
+        dz = Math.max(dz, Math.abs(st.drums.data[i]), Math.abs(st.vocals.data[i]));
+    }
+    check('separate ML: four stems: a stand-in\'s bass comes back, the four adding back', 10 * Math.log10(e4 / p4) < -120 &&
+        10 * Math.log10(s4 / p4 + 1e-30) < -120 && dz === 0 && four.stems.drums.data === four.drums.data,
+        (10 * Math.log10(e4 / p4)).toFixed(0) + ' dB');
+    const other = await ML.demix(tone(22050, 2), identity);
+    check('separate ML: another rate comes back at its own rate, the parts adding back', other.drums.rate === 22050 &&
+        other.drums.data.length === 44100 && other.rest.data.every((v, i) => Math.abs(other.drums.data[i] + v - tone(22050, 2).data[i]) < 1e-6));
 }
 
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;

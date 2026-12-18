@@ -642,9 +642,9 @@ comparison draws instantly before any emulator runs.
     and the page's Project and Clip bars; section 13, "Built".
 11. **Separation** (section 13): a Separate edit that turns a clip's sound into two sources of its project,
     by harmonic-percussive separation (HPSS) first, then optionally by repeating pattern (REPET).
-    Machine-learned separation is a later, optional step, whose model would be loaded on demand. HPSS and REPET
-    done: `site/js/tia-separate.js`, run in `tia-separate-worker.js`, and the Separate button with its method;
-    section 13, "Built (step 11)". A model is still to do.
+    Machine-learned separation is a later, optional step, whose model would be loaded on demand. HPSS, REPET
+    and a model (SCNet) done: `site/js/tia-separate.js` and `tia-separate-ml.js`, run in their workers, and the
+    Separate button with its method; section 13, "Built (step 11)".
 
 ## 9. Open questions
 
@@ -653,8 +653,8 @@ with no real console, Stellerator is the reference.
 
 - Settled: 6502.ts's sample points sit where its source suggests, for a ROM that never writes RSYNC
   (section 7).
-- Machine-learned separation (section 13): which model, whether its weights' license allows serving them
-  from the site, how large a download is acceptable, and how long it takes in a browser on a CPU.
+- Settled: the machine-learned separation is SCNet small, int8 (section 13, "Built (step 11): SCNet"). Still
+  open: whether MUSDB18's educational terms reach any weights trained on it (no project has settled it).
 
 ## 10. Decisions
 
@@ -1267,6 +1267,57 @@ a machine-learned model.
   to the rest; found, the period was 1.0 s (two loops), with the same split. HPSS on the same mix keeps 87% of
   the loop, its thumps, with what holds. On the beat-over-synth file it found 3.40 s (two bars of 1.68 s) and
   split it into repeats at -18.5 dB and the rest at -30.2, in 0.3 s; the parts add back to -170 dB.
+
+### Built (step 11): SCNet
+**Choosing the model.** A survey of the ONNX exports of music separation networks (2026-12-17):
+- Demucs (htdemucs and its variants, 84-316 MB) separates well (drums SDR about 10.1 dB), but its weights are not
+  MIT: its maintainer wrote that they are "provided only for scientific purposes" (facebookresearch/demucs#327),
+  whatever community upload pages say. Not for a public site.
+- Spleeter's 2019 networks are much weaker, and Deezer has not said what license its weights carry.
+- **SCNet** (Tong et al., ICASSP 2024): its author confirmed in writing that its weights are MIT and may be
+  redistributed, ONNX exports included, with attribution (starrytong/SCNet#35). audiojs's int8 export of the small
+  network is 12.9 MB (drums SDR 9.44 dB on the MUSDB18 previews; the large one, 45.1 MB, 10.26 dB), made for
+  onnxruntime-web, its STFT outside the graph. The small one was chosen: the best drums per MB by far.
+
+All of these were trained on MUSDB18, which is licensed for educational use; whether that reaches the weights no
+project has settled. A free site with the credits asked for is what the author allowed.
+
+**The pieces**, no one else's web project, only the runtime and the model:
+- **`onnx.mk`** pins onnxruntime-web 1.31.1's WebAssembly build (`ort.wasm.min.js`, `ort-wasm-simd-threaded.mjs` and
+  `.wasm`, 14.9 MB) from jsDelivr and `scnet.int8.onnx` at a revision of audiojs/scnet on Hugging Face, each by
+  SHA-256. `make site` downloads them once into `build/downloads/onnx` (as `emulatorjs.mk` does EmulatorJS) and
+  copies the runtime to `js/onnx/` and the model to `models/`; nothing is committed.
+- **`site/js/tia-separate-ml.js`** (`TiaSeparateML.demix`) is everything around the network, from the model card and
+  @audio/neural-separate's account of Music-Source-Separation-Training's `demix()`: the input at 44.1 kHz, mono as
+  both channels, normalized by its mean and deviation; an input over 16.5 s reflected out at both ends; segments of
+  485,100 samples every quarter of one, weighted by linear fades over a tenth (none at the first's start or the
+  last's end) and divided by the summed weights; a segment past the end reflected out when more than half is input,
+  else zero-padded; per segment `SCNet.forward`'s padding (to an odd number of hops, so 476 frames), the STFT (n
+  4096, hop 1024, no window, scaled by 1/sqrt(4096), centered with reflect padding), the network, the inverse
+  (divided by the frames' overlap). Each stem comes back with both channels averaged, by the deviation; the rest
+  is the source less the drums, so the two add back exactly. Four stems keeps the network's drums, bass and vocals,
+  and "other" is the source less those three (the network's other plus what the four left out), so the four add
+  back exactly too.
+- **`site/js/tia-separate-ml-worker.js`** loads the runtime and the model with the first job (the download's progress
+  on the button) and keeps them; one thread, as GitHub Pages can't send the headers threads need. The page's methods
+  are Drums / rest (model) and Four stems (model), one run of the network either way; the tools page credits SCNet, Music-Source-Separation-Training, audiojs and
+  onnxruntime-web.
+
+**Measured**, in Chrome (headless, this Mac, WebAssembly, one thread) on the 13.1 s beat-over-synth file: 22 s, two
+segments of about 10 s each (four stems: 23 s). Below 150 Hz, where the kick's body is:
+
+| Method | The beat's part | The other part |
+|---|--:|--:|
+| HPSS (hits) | -29.2 dB | -20.7 dB |
+| REPET (repeats, a bar) | -23.3 dB | -25.8 dB |
+| SCNet (drums) | -20.2 dB | -31.4 dB |
+
+and the rest's low band no longer pulses with the beat. **Tested** in node with stand-in networks (one handing its
+input back as the drums gives the input less its mean, within -147 dB, through one segment, two and the reflected
+ends; one giving nothing gives no drums; another rate comes back at its own; the parts add back; one handing its input back as the bass gives it back
+as the bass, and the four stems add back) and in Chrome
+through the page's controls. WebGPU (a 29.5 MB runtime) would be much faster; it is left for when the speed
+matters.
 
 ## Sources
 

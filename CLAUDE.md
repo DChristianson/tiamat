@@ -69,8 +69,8 @@ the CI workflow.
 - `dasm` (`DASM`), 2.20.x.
 - `arm-none-eabi-gcc` with newlib (`ARM_CC`/`ARM_AR`, or `ARM_BIN`), for `build-a26-lib`/`build-a26-elf`.
 - `node` (`NODE`), 20 or newer, for `make test-abc`, `make test-tia` and `make test-tia-sample`. The translator and its tests use no npm packages.
-- `curl`, `unzip`, `shasum` (`CURL`/`UNZIP`/`SHASUM`), for `make site`'s download of the pinned EmulatorJS
-  bundle (`emulatorjs.mk`). Emscripten is not needed here: the fork's CI builds the cores.
+- `curl`, `unzip`, `shasum` (`CURL`/`UNZIP`/`SHASUM`), for `make site`'s downloads of the pinned EmulatorJS
+  bundle (`emulatorjs.mk`) and of onnxruntime-web and the SCNet model (`onnx.mk`). Emscripten is not needed here: the fork's CI builds the cores.
 
 CI (`.github/workflows/build.yml`) builds cc65 and dasm from pinned commits, sets up node with a pinned
 `actions/setup-node`, writes a `local.mk`
@@ -297,8 +297,12 @@ They live in IndexedDB `tiamat-samples`, version 2 (`projects`, `clips` indexed 
 1's workspaces migrate on open, each to a project and clip with its id. The last clip open is in localStorage
 `tiamat-samples-last`; a project exports to and imports from a zip (`project.json`), and a version 1 workspace zip
 still imports. Its Separate button splits a clip's edited sound (`site/js/tia-separate.js`, run in `tia-separate-worker.js`) by
-harmonic-percussive separation into what holds and what hits, or by REPET into what repeats (a loop; a selection
-sets the period) and the rest: two new sources of the project with a clip on each. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest, lowest or smoothest voice): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
+harmonic-percussive separation into what holds and what hits, by REPET into what repeats (a loop; a selection
+sets the period) and the rest, or by a trained network, SCNet, into the drums and the rest or into four stems (drums, bass, vocals, other;
+`site/js/tia-separate-ml.js`, run with onnxruntime-web in `tia-separate-ml-worker.js`): new sources of the project with
+a clip on each, which add back to the clip. The runtime
+and the model are pinned by URL and SHA-256 in `onnx.mk`; `make site` downloads them into `build/downloads/onnx` and
+copies them to `js/onnx/` and `models/`. Its Method setting picks sample or resynthesis, whose Style is Match the sound or Follow the melody (one waveform on the tune's pitch and loudness, following the strongest, highest, lowest or smoothest voice): `TiaResynth.resynthesize`, run in a worker (`site/js/tia-resynth-worker.js`, with progress and Cancel; sources over 10 s on request), chooses AUDC, AUDF and AUDV for
 both channels a few hundred times a second at most, keeping tonal frames on the pitch YIN tracks and choosing the rest by spectra against a library rendered with the exact tone model,
 and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
