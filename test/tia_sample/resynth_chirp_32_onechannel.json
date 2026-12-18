@@ -17,6 +17,7 @@
     "highest": 12000,
     "perOctave": 6,
     "pitch": true,
+    "tracker": "notes",
     "voicing": 0.2,
     "tolerance": 50,
     "presence": 20,

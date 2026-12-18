@@ -771,6 +771,32 @@ function organTune() {
     return notesTune([[57, 0.4], [55, 0.2], [57, 0.6], [55, 0.15], [53, 0.15], [52, 0.15], [50, 0.15], [49, 0.4], [50, 0.8]], true);
 }
 
+// A synth lead that glides between quick notes (80-250 ms, a 40 ms glide, a little vibrato), three saws detuned
+// against each other, over a louder saw bass on E2 and a quiet pad: { rate, data, truth (Hz per sample) }
+function leadMix(seconds, seed) {
+    const rate = 31440, n = Math.round(rate * seconds), data = new Float32Array(n), truth = new Float32Array(n);
+    const notes = [659.3, 784, 987.8, 1046.5, 880, 1318.5, 1568, 1975.5, 2093, 1760];
+    let s = seed;
+    const rnd = () => (s = (s * 1103515245 + 12345) >>> 0) / 4294967296;
+    const seq = [];
+    for (let t = 0; t < seconds; t += 0.08 + 0.17 * rnd()) seq.push({ t, f: notes[Math.floor(rnd() * notes.length)] });
+    const ph = [0, 0, 0], pad = [0, 0];
+    let si = 0, prev = seq[0].f, bass = 0;
+    for (let i = 0; i < n; i++) {
+        const t = i / rate;
+        while (si + 1 < seq.length && seq[si + 1].t <= t) { prev = seq[si].f; si++; }
+        const f = prev * Math.pow(seq[si].f / prev, Math.min(1, (t - seq[si].t) / 0.04)) * (1 + 0.004 * Math.sin(2 * Math.PI * 5.5 * t));
+        truth[i] = f;
+        let v = 0;
+        [-0.007, 0, 0.007].forEach((dt, j) => { ph[j] = (ph[j] + f * (1 + dt) / rate) % 1; v += 0.12 * (2 * ph[j] - 1); });
+        bass = (bass + 82.4 / rate) % 1;
+        v += 0.35 * (2 * bass - 1) * (0.6 + 0.4 * Math.cos(2 * Math.PI * 2 * t) ** 2);
+        [329.6, 415.3].forEach((fp, j) => { pad[j] = (pad[j] + fp / rate) % 1; v += 0.04 * (2 * pad[j] - 1); });
+        data[i] = v;
+    }
+    return { rate, data, truth };
+}
+
 // For each note of a tune, the semitones its played pitch is from the note (median, inside the note), its median
 // AUDV and the modes it used
 function notesPlayed(src, conv) {
@@ -885,6 +911,49 @@ function melodyChecks() {
         const smooth = notesOf('smooth'), top = notesOf('top');
         check('melody: Smoothest follows a tune below a held note, Highest leaves it', smooth.every(Boolean) && !top.every(Boolean),
             'smooth ' + smooth.map((x) => x ? 'y' : 'n').join('') + ', top ' + top.map((x) => x ? 'y' : 'n').join(''));
+    }
+    // the lead tracker, on a gliding, detuned lead over a louder bass: where the lead holds (no change within the
+    // tracker's window) within 50 cents, and an octave off almost never; YIN finds little of it
+    {
+        let held = 0, ok = 0, octave = 0, steps = 0, pitched = 0;
+        for (const seed of [3, 5, 9]) {
+            const mix = leadMix(6, seed), line = R.leadTrack(mix.data, mix.rate);
+            for (let m = 2; m < line.length - 2; m++) {
+                const i = Math.min(mix.truth.length - 1, m * 512), t = mix.truth[i];
+                steps++;
+                if (line[m] > 0) {
+                    const c = 1200 * Math.log2(line[m] / t), r = ((c % 1200) + 1800) % 1200 - 600;
+                    if (Math.abs(c) >= 50 && Math.abs(r) < 50) octave++;
+                }
+                const a = mix.truth[Math.max(0, i - 1024)], b = mix.truth[Math.min(mix.truth.length - 1, i + 1024)];
+                if (Math.abs(1200 * Math.log2(b / a)) > 30) continue;
+                held++;
+                if (line[m] > 0 && Math.abs(1200 * Math.log2(line[m] / t)) < 50) ok++;
+            }
+            const yin = R.resynthesize({ rate: mix.rate, data: mix.data }, { units: 131 });
+            pitched += Array.from(yin.analysis.pitch).filter((f) => f > 0).length / yin.count / 3;
+        }
+        check('lead: the lead tracker follows a gliding, detuned lead over a bass', ok / held > 0.97 && octave / steps < 0.01,
+            (100 * ok / held).toFixed(1) + '% of held steps within 50 cents, ' + (100 * octave / steps).toFixed(1) + '% an octave off; the notes tracker pitched ' + (100 * pitched).toFixed(0) + '%');
+        // both styles play it: the melody's line and the sound's channel 0 on the lead, between notes too (a glide
+        // isn't held as steps)
+        const mix = leadMix(3, 7), src = { rate: mix.rate, data: mix.data };
+        const score = (conv) => {
+            let good = 0, all = 0;
+            for (let k = 0; k < conv.count; k++) {
+                const i = Math.min(mix.truth.length - 1, Math.round((k + 0.5) / conv.rate * mix.rate)), f = conv.analysis.pitch[k];
+                all++;
+                if (f > 0 && Math.abs(1200 * Math.log2(f / mix.truth[i])) < 50) good++;
+            }
+            return good / all;
+        };
+        const mel = score(R.resynthesize(src, { style: 'melody', tracker: 'lead', units: 32 }));
+        const snd = score(R.resynthesize(src, { tracker: 'lead', units: 32 }));
+        check('lead: both styles play the lead, glides and all', mel > 0.85 && snd > 0.85,
+            'melody ' + (100 * mel).toFixed(0) + '%, sound ' + (100 * snd).toFixed(0) + '% of updates within 50 cents');
+        let refused = '';
+        try { R.resynthesize(src, { tracker: 'yin' }); } catch (e) { refused = e.message; }
+        check('lead: refuses an unknown tracker', /tracker must be/.test(refused), refused);
     }
     let threw = '';
     try { R.resynthesize(organ, { style: 'melody', wave: 'saw' }); } catch (e) { threw = e.message; }
@@ -1224,7 +1293,9 @@ const SYNTH_CASES = [
     { name: 'resynth_tune_frame', source: tune, params: { units: 131 } },
     { name: 'resynth_chirp_32_onechannel', source: () => chirp(44100, 1, 100, 4000, 0.8), params: { units: 32, channels: 1, change: 0.5 } },
     { name: 'resynth_melody_organ', source: organTune, params: { style: 'melody', units: 131, second: 'down', compress: 2 } },
-    { name: 'resynth_melody_organ_top', source: organTune, params: { style: 'melody', units: 32, voice: 'top' } }
+    { name: 'resynth_melody_organ_top', source: organTune, params: { style: 'melody', units: 32, voice: 'top' } },
+    { name: 'resynth_lead_sound', source: () => leadMix(2, 11), params: { units: 32, tracker: 'lead' } },
+    { name: 'resynth_lead_melody', source: () => leadMix(2, 11), params: { style: 'melody', units: 32, tracker: 'lead' } }
 ];
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : String(x));
