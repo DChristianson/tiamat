@@ -108,7 +108,8 @@ to KC2's decoding line.
 
 The separation checks (`site/js/tia-separate.js`) split a held tone with clicks into the tone and the clicks
 (HPSS) and a drum loop from a tune over it (REPET, which also finds the loop's period), whose parts add back to
-the mix, and run its worker.
+the mix, and run its worker; and run the model's harness (`site/js/tia-separate-ml.js`) with stand-in networks,
+through one segment, two and the reflected ends, and at another rate.
 
 The projects checks (`site/js/sample-projects.js`) migrate version 1 workspaces and read a project's zip
 metadata both ways, a version 1 workspace's too.

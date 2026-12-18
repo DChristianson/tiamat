@@ -45,6 +45,9 @@
     // separation runs in its own worker (tia-separate-worker.js), or here (tia-separate.js) if workers fail
     var SEPARATE_URL = document.currentScript ? new URL('tia-separate-worker.js', document.currentScript.src).href : 'js/tia-separate-worker.js';
     var separating = false;
+    // the model's separation keeps its worker, so the runtime and the model load once a visit
+    var ML_URL = document.currentScript ? new URL('tia-separate-ml-worker.js', document.currentScript.src).href : 'js/tia-separate-ml-worker.js';
+    var mlWorker = null, mlJobs = 0;
 
     var canvas = $('se-canvas');
     var store = null;
@@ -403,10 +406,13 @@
         btn.textContent = 'Separating…';
         runSeparation({ rate: edited.rate, data: edited.data.slice() }, params, function (f) {
             btn.textContent = 'Separating… ' + Math.round(f * 100) + '%';
+        }, function (f) {
+            btn.textContent = 'Loading the model… ' + Math.round(f * 100) + '%';
         }).then(function (r) {
             return addParts(p, c, edits, r);
         }).then(function (names) {
-            toast('Made two clips: ' + names.join(' and ') + '. The clip picker has them.');
+            toast('Made ' + (names.length === 2 ? 'two' : names.length) + ' clips: ' + names.slice(0, -1).join(', ') +
+                ' and ' + names[names.length - 1] + '. The clip picker has them.');
         }).catch(function (e) {
             toast('Could not separate it: ' + e.message + '.');
         }).then(function () {
@@ -416,7 +422,8 @@
         });
     }
 
-    function runSeparation(source, params, progress) {
+    function runSeparation(source, params, progress, loading) {
+        if (params.method === 'scnet' || params.method === 'scnet4') return runModel(source, params.method === 'scnet4', progress, loading);
         return new Promise(function (resolve, reject) {
             var inline = function () {
                 if (!window.TiaSeparate) { reject(new Error('tia-separate.js did not load')); return; }
@@ -441,6 +448,32 @@
                 inline();
             };
             w.postMessage({ id: 1, source: source, params: params });
+        });
+    }
+
+    // SCNet in its worker (tia-separate-ml-worker.js): the drums and the rest, or the four stems
+    function runModel(source, stems, progress, loading) {
+        return new Promise(function (resolve, reject) {
+            if (typeof Worker === 'undefined') { reject(new Error('this browser has no workers, which the model needs')); return; }
+            if (!mlWorker) {
+                try { mlWorker = new Worker(ML_URL); } catch (e) { reject(new Error('the model\'s worker didn\'t start')); return; }
+            }
+            var id = ++mlJobs, w = mlWorker;
+            w.onmessage = function (ev) {
+                var m = ev.data;
+                if (m.id !== id) return;
+                if (m.loading !== undefined) { loading(m.loading); return; }
+                if (m.progress !== undefined) { progress(m.progress); return; }
+                if (m.error) reject(new Error(m.error));
+                else resolve(m);
+            };
+            w.onerror = function (ev) {
+                if (ev.preventDefault) ev.preventDefault();
+                w.terminate();
+                mlWorker = null;
+                reject(new Error('the model\'s worker failed' + (ev.message ? ': ' + ev.message : '') + ' (the page needs make site\'s build, served over http)'));
+            };
+            w.postMessage({ id: id, source: source, stems: stems });
         });
     }
 

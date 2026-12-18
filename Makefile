@@ -1,9 +1,10 @@
 include tools.mk
 include emulatorjs.mk
+include onnx.mk
 
 .PHONY: all build check-tools test-golden test-scripts test-abc test-tia test-tia-sample \
 	build-host build-host-5ch build-a26-lib build-a78-lib build-nes-lib \
-	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs \
+	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs fetch-onnx \
 	clean
 
 all: build
@@ -128,12 +129,29 @@ $(EMULATORJS_DIR)/.unpacked: $(EMULATORJS_ZIP)
 
 fetch-emulatorjs: $(EMULATORJS_DIR)/.unpacked
 
-site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-nes fetch-emulatorjs
+# onnxruntime-web and the SCNet model for the sample editor's separation, pinned by URL and SHA-256 in onnx.mk,
+# downloaded once into build/downloads/onnx
+ONNX_DL := build/downloads/onnx
+
+$(ONNX_DL)/%:
+	$(call require_tool,$(CURL))
+	$(call require_tool,$(SHASUM))
+	@mkdir -p $(dir $@)
+	$(CURL) -fsSL -o $@.part $(if $(filter $(SCNET_FILE),$*),$(SCNET_URL),$(ORT_URL)/$*)
+	echo "$(SHA256_$*)  $@.part" | $(SHASUM) -a 256 -c -
+	mv $@.part $@
+
+fetch-onnx: $(addprefix $(ONNX_DL)/,$(ORT_FILES) $(SCNET_FILE))
+
+site: build-a26-lib build-a78-lib build-a26-elf build-a78 build-a26-demos build-nes fetch-emulatorjs fetch-onnx
 	rm -rf $(SITE_DIR)
 	mkdir -p $(SITE_DIR)/js $(SITE_DIR)/css $(SITE_DIR)/fonts $(SITE_DIR)/roms $(SITE_DIR)/assets $(SITE_DIR)/examples
 	cp site/*.html $(SITE_DIR)/
 	cp js/*.js js/*.LICENSE.txt site/js/*.js $(SITE_DIR)/js/
 	cp -R $(EMULATORJS_DIR)/emulatorjs $(SITE_DIR)/js/
+	mkdir -p $(SITE_DIR)/js/onnx $(SITE_DIR)/models
+	cp $(addprefix $(ONNX_DL)/,$(ORT_FILES)) $(SITE_DIR)/js/onnx/
+	cp $(ONNX_DL)/$(SCNET_FILE) $(SITE_DIR)/models/
 	cp site/css/*.css $(SITE_DIR)/css/
 	cp site/fonts/*.ttf $(SITE_DIR)/fonts/
 	cp $(SITE_ROMS) $(SITE_DIR)/roms/
