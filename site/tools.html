@@ -358,10 +358,20 @@
                 <section class="se-panel" aria-labelledby="se-conv-h">
                     <h3 id="se-conv-h">CONVERSION <span class="count" id="se-conv-version"></span></h3>
                     <div class="se-params" id="se-params">
-                        <label title="Sample: the levels themselves, written to the volume registers many times a line or every few lines. Resynthesis: the TIA's own tones (AUDC, AUDF, AUDV) for both channels, chosen to match the source's spectrum a few hundred times a second at most: far less data, but only what pulse waves and noise can sound like.">Method
+                        <label title="Sample: the levels themselves, written to the volume registers many times a line or every few lines. Resynthesis: the TIA's own tones (AUDC, AUDF, AUDV) for both channels, chosen to match the source's spectrum a few hundred times a second at most: far less data, but only what pulse waves and noise can sound like. Mixed: one part resynthesized on channel 0 and another sampled on channel 1 (4-bit PCM, every 2 lines), such as the drums as the TIA plays them over the rest as a sample; Separate makes the parts.">Method
                             <select class="select" data-param="method">
                                 <option value="sample">Sample (PCM and codecs)</option>
                                 <option value="synth">Resynthesis (the TIA's tones)</option>
+                                <option value="mixed">Mixed: tones and a sample</option>
+                            </select>
+                        </label>
+                        <label class="se-mix" hidden title="The sound resynthesized on channel 0, with the settings below: this clip's edited sound, or another clip of the project's (a part Separate made, say). It should line up with this clip in time.">Tones from <select class="select" data-param="mixTones"></select></label>
+                        <label class="se-mix" hidden title="The sound sampled on channel 1, as 4-bit PCM every 2 lines (7.86 kHz): this clip's edited sound, or another clip of the project's.">Sample from <select class="select" data-param="mixSample"></select></label>
+                        <label class="se-mix" hidden title="The sample's level against the tones', in dB: 0 keeps the two parts as loud as they are in the source. It never goes louder than the sample's peak at the channel's full scale.">Balance, dB <input class="se-input" data-param="balance" type="number" step="1" value="0"></label>
+                        <label class="se-mix" hidden title="Error feedback for the sample: each value's rounding error carried into the next">Sample feedback
+                            <select class="select" data-param="mixDither">
+                                <option value="none">None: round</option>
+                                <option value="diffuse">1st order</option>
                             </select>
                         </label>
                         <label class="se-sample" title="How the levels are stored. 4-bit PCM stores each one. 2-bit ADPCM stores a move from the level before in half the bits, so at the same bytes a second it plays twice the rate: better for highs, worse for loud low tones and sudden jumps. 1-bit delta stores only up or down, in a quarter of the bits: twice ADPCM's length again, rough on anything loud and fast.">Codec <select class="select" data-param="codec"></select></label>
@@ -404,7 +414,7 @@
                                 <option value="buzz">Buzz</option>
                             </select>
                         </label>
-                        <label class="se-synth se-melody" hidden title="What channel 1 plays beside the tune, 6 dB under it">Channel 1
+                        <label class="se-synth se-melody se-two" hidden title="What channel 1 plays beside the tune, 6 dB under it">Channel 1
                             <select class="select" data-param="second">
                                 <option value="off">Silent</option>
                                 <option value="up">An octave above</option>
@@ -426,7 +436,7 @@
                                 <option value="3">A third</option>
                             </select>
                         </label>
-                        <label class="se-synth se-sound" hidden>Channels
+                        <label class="se-synth se-sound se-two" hidden>Channels
                             <select class="select" data-param="synthChannels">
                                 <option value="2">Two</option>
                                 <option value="1">One</option>

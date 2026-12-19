@@ -96,7 +96,8 @@ regenerated golden's metrics explain the change, and bump `TiaSample.VERSION` wh
 Last, the round trip. It builds conversions into the player ROMs (`--player`, default
 `build/a26_demos/samplay_NTSC.a26`, and for the compressed codecs `--codec-player`, default
 `build/a26_demos/samcodec_NTSC.a26`, and for resynthesis `--synth-player`, default
-`build/a26_demos/samsynth_NTSC.a26`, with its kernels KS and KF, finer pitch) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
+`build/a26_demos/samsynth_NTSC.a26`, with its kernels KS and KF, finer pitch, and for the mixed method `--mix-player`, default
+`build/a26_demos/sammix_NTSC.a26`, kernel KM) and runs them in Stellerator with `stellerator_node.mjs`. Every kernel,
 codec, cart (4K, F8, F6 across all its banks), PAL, the instruction-level CPU and looping must play exactly
 what `render()` predicts. That covers two writes a line (K2N), 2-bit ADPCM (KC2) and 1-bit delta (KC1) as
 well. Before that, the codec checks include each encoder against every path of a short target.

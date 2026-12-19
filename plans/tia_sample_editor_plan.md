@@ -632,6 +632,9 @@ comparison draws instantly before any emulator runs.
       cleanly; section 12, "Finer pitch". Then the volume from loudness: section 12, "Volume".
    7. Drums: the hits as a 2600 plays them, gated on onsets (section 6's method 5). Done: the Drums style;
       section 12, "Drums".
+   8. The mixed player: one part resynthesized on channel 0 and another sampled on channel 1, such as a beat's drums
+      as the TIA plays them over the rest as 4-bit PCM. Done: `sammix` (kernel KM), `TiaResynth.mix` and the Mixed
+      method; section 12, "The mixed player".
 8. **Speech comparison** on dropped speech files: 7.8 kHz PCM against SAM2600-style formants.
 9. **Later: accelerated carts.** Compressed PCM faster than one write every 2 lines, and PWM, need a cart
    that does the work: ELF, DPC+ or CDFJ. Stellerator runs DPC+ and CDF (its cart types include
@@ -1183,6 +1186,69 @@ Measured in spectral distance (dB, lower closer), against Match the sound:
 On the loop, Drums is silent in every gap and each hit starts its channel within a frame. The tests check that,
 the kick's pitch on one mode (within 3 semitones, where it falls fastest the 65 ms window lags), the hats off
 channel 0, noise on channel 1 and the distance against Match the sound, and keep a golden.
+
+### The mixed player
+Separation gives a recording's parts, and each suits one method: drums as the TIA plays them, the rest (a bass, a
+lead, a voice) as a sample. The mixed player, `sammix`, plays one of each: **channel 0 the tones**, from an update
+every `units` pairs of lines, and **channel 1 a sample**, 4-bit PCM through AUDV1 with AUDC1 = AUDF1 = 0, a value
+every pair of lines (7.86 kHz NTSC).
+- **Why channel 1 samples at 2 lines a write.** At one a line, every line would have to write AUDV1 and every other
+  line read a byte, and an update's three register writes and its reads would have to fit around them; at 2 lines
+  a write the B lines read, one byte at most each, and every line has room for the slow paths. The tones' writes
+  can't share a line with a second sample write at all.
+- **The data, 2 bytes an update and a nibble a pair,** interleaved in the order the kernel reads it: CV0 F0 P(0,0),
+  then for each update k CV(k+1) P(k,1) F(k+1) P(k,2) .. P(k,u/2-1) P(k+1,0), where CV is AUDV0 << 4 | AUDC0, F
+  AUDF0 and P(k,i) the byte of update k's pairs 2i and 2i + 1 (low nibble first); what is read past the last update
+  is 0. So `units` is even, 4 to 254 (an NTSC frame is then 130 pairs, a pair short, "about once a frame"). The
+  data is 2 + u/2 bytes an update: 4,420 bytes a second at every 32 pairs, 4,050 at once a frame, against 3,930 for
+  the sample alone. An F6 holds 3 s; 3,328 bytes a bank, the PCM player's layout and linker config.
+- **The kernel, KM.** Every line writes AUDV1 on cycle 5. The A line of an update's first pair writes channel 0
+  from bytes read before, AUDC on cycle 11, AUDV on 22 and AUDF on 28: the same slots between the ticks at 9, 37
+  and 81 as KS's, so the model is KS's. Each B line takes a step through a vector: S0 (the sample's high nibble, the
+  next update's CV), S1 (a byte), S2 (the high nibble, the next F), then SP (a byte) and SH (the high nibble) in
+  turn, and SL (the next update's first byte, then the update or the end). The second pair's A line counts the
+  updates. Each read may change the page or the bank. The slowest line is S2's at 72 cycles, then S0's at 71; a
+  `nop` in either fails the stress runs. The steps share a page, so the player's set-up went to a subroutine to
+  keep the sequence's steps in theirs.
+- **The model,** `TiaSample.mixPlay`, steps both channels line by line; random updates and values play in
+  Stellerator exactly as it predicts on 4K, F8, F6 across every bank, PAL, the instruction CPU, looping and frames
+  of 1 to 3 pairs.
+
+The converter, `TiaResynth.mix(tones, sample, params)`:
+- **The tones** are `resynthesize` on one channel, any style, without finer pitch (KF's every-other-line service
+  can't share the kernel). The drums style on one channel plays the low hits where they sound and the high part's
+  noise between them.
+- **The sample** is the PCM converter's target at 2 lines a write, at the tones' level per unit of the source (the
+  render's RMS over the part's, as the preview measures it), so the parts keep their balance in the source, moved
+  by the Balance setting, but never louder than the sample's peak at full scale: matching the balance, an organ
+  under the drum loop clipped 44% of its values. The page shows the balance it got.
+- **Each value is chosen beside what channel 0 plays.** The mix compresses: a value v over a channel 0 at level a
+  adds L[a + v] - L[a], with L(n) = 2n / (30 + n), so a channel 0 at full volume leaves channel 1 half its range.
+  `TiaSample.mixQuantize` picks the value whose rise over the pair's 4 samples of channel 0 comes closest to the
+  target, with optional first-order error feedback. Beside a silent channel 0 that is plain rounding.
+- **Judged** by the spectral distance of the whole render against the whole (the clip's edited sound), with the
+  tones' own distance, and the sample's SNR as heard: the render less channel 0's, against its part.
+
+On RP_edited.wav (13 s, a beat over a synth), split by SCNet into drums and the rest, every 32 pairs, spectral distance
+in dB (lower closer) and bytes a second:
+
+| Conversion | Distance | Bytes a second |
+|---|--:|--:|
+| PCM, one channel, every 2 lines | 6.86 | 3,930 |
+| PCM, two channels, every line | 4.11 | 15,720 |
+| Resynthesis, Match the sound, two channels | 8.30 | 983 |
+| Mixed: the drums in the Drums style, the rest sampled | 6.90 | 4,421 |
+| Mixed: the drums matched (Match the sound), the rest sampled | 6.42 | 4,421 |
+| Mixed: the rest matched, the drums sampled | 7.22 | 4,421 |
+| Mixed: the rest as a lead (Follow the melody, Lead), the drums sampled | 11.24 | 4,421 |
+
+The sample comes through at 12.8-14.9 dB SNR against its part. So the mixed player sounds as close as the sample
+alone at the same rate, for 12% more data, with the drums played by the TIA. That's a matter of taste the
+distance can't settle: the samples are for listening.
+
+Not done: a sample at one write a line (the kernel would need the tones' writes and reads around a write every
+line), choosing the tones and the sample together (the tones are chosen first, blind to what the sample adds), and
+finer pitch on the tones.
 
 ## 13. Projects, clips and separation (steps 10 and 11)
 

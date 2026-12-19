@@ -101,8 +101,28 @@
 ; The header's count is the number of updates. At the end AUDV0 = AUDV1 = 0, and AUDC and AUDF go back to
 ; 0, so in the gap before the next start the channels' counters settle to the same state every time.
 ;
+; ----------------------------------
+; The mixed player
+;
+; Built with MIX_PLAYER defined (a26_samplay.cfg: data at $F000-$FCFF, as the PCM player's) this is sammix, the
+; player for a mixed conversion (the plan's section 12, "The mixed player"): channel 0 plays the TIA's tones from
+; an update every `units` pairs of lines (4 to 254, even), channel 1 a sample, 4-bit PCM through AUDV1 (AUDC1 =
+; AUDF1 = 0), a value every pair of lines. An update is 2 bytes, AUDV0 << 4 | AUDC0 and AUDF0; the values go two
+; a byte, the first in the low nibble. The data interleaves them in the order the kernel reads them, a byte on
+; each B line that needs one (see KM_S0):
+;
+;       CV0 F0 P(0,0)   then for every update k:   CV(k+1) P(k,1) F(k+1) P(k,2) .. P(k,u/2-1) P(k+1,0)
+;
+; where P(k,i) is the byte of the update's pairs 2i and 2i + 1, and the reads past the last update are 0.
+;
+;   9  KM    every line writes AUDV1 on cycle 5; the A line of an update's first pair writes channel 0's AUDC on
+;            cycle 11, AUDV on 22 and AUDF on 28, from bytes read before (the same ticks as KS's). The B lines
+;            read; the A line of the second pair counts the updates.
+;
+; The header's count is the number of updates. At the end AUDV0 = AUDV1 = 0, and AUDC0 and AUDF0 go back to 0.
+;
 ; Built with ca65/ld65 (a26_samplay.cfg, a26_samcodec.cfg for the codec player, a26_samsynth.cfg for the synth
-; player).
+; player, a26_samplay.cfg again for the mixed player).
 
         .include "atari2600.inc"
 
@@ -126,6 +146,10 @@ KERNEL_FIRST = 5                ; the header's number for the first of this play
 DATA_END_HI = $FC               ; data is $F000-$FBFF, 3,072 bytes a bank: 768 updates (a26_samsynth.cfg)
 TABLE_HI = 0
 KERNEL_FIRST = 7
+.elseif .defined(MIX_PLAYER)
+DATA_END_HI = $FD               ; data is $F000-$FCFF, 3,328 bytes a bank (a26_samplay.cfg)
+TABLE_HI = 0
+KERNEL_FIRST = 9
 .else
 DATA_END_HI = $FD               ; the player's first page: data is $F000-$FCFF, 3,328 bytes a bank
 TABLE_HI = 0                    ; no table
@@ -168,6 +192,11 @@ kf_n:           .res 2
 kf_fr:          .res 2
 bstep:          .res 2          ; KF: the B line's step
 per_byte:       .res 1          ; codecs: codes a byte, the kernel's
+c0:             .res 1          ; KM: the next update's AUDV0 << 4 | AUDC0 and AUDF0
+f0:             .res 1
+more:           .res 1          ; KM: 0 on the last update
+mleft:          .res 1          ; KM: the header's units / 2 - 2, the bytes of an update read by KM_SP
+s2next:         .res 1          ; KM: the step after S2, KM_SP or (with units 4) KM_SL
 
 ; ----------------------------------
 ; the header: the page finds the player by it, and writes the fields marked [page] in every bank
@@ -180,7 +209,7 @@ HdrDataStart:   .byte DATA_START_HI
 HdrDataEnd:     .byte DATA_END_HI
 HdrHotspot:     .byte 0         ; [page] the first hotspot's low byte: $F6 (F6), $F8 (F8), 0 (4K)
 HdrKernel:      .byte KERNEL_FIRST ; [page] 0 K1B, 1 K1N, 2 KNB, 3 KNN, 4 K2N; codec player: 5 KC2, 6 KC1;
-                                ; synth player: 7 KS, 8 KF
+                                ; synth player: 7 KS, 8 KF; mixed player: 9 KM
 HdrUnits:       .byte 1         ; [page] KNB, KNN: pairs of lines a write
 HdrFrameUnits:  .byte 131       ; [page] pairs of lines a frame: 131 (262 lines) or 156 (312)
 HdrEndBank:     .byte 0         ; [page] the end's bank, as its hotspot's low byte (the first's + the bank)
@@ -192,7 +221,7 @@ HdrMarker:      .byte MARKER_UNITS
 HdrGap:         .byte GAP_UNITS
 HdrTable:       .byte TABLE_HI  ; the codec table's page, or 0
 HdrStart:       .byte 0         ; [page] the codec's start state (its level is 0); 0 for PCM
-HdrCountLo:     .byte 0         ; [page] the synth player: updates
+HdrCountLo:     .byte 0         ; [page] the synth and mixed players: updates
 HdrCountHi:     .byte 0         ; [page]
 
 ; ----------------------------------
@@ -318,6 +347,8 @@ Reset:
         sta bstep
         lda #>KF_Idle
         sta bstep+1
+.elseif .defined(MIX_PLAYER)
+        jsr KM_Init             ; (there, so the sequence's steps below share a page)
 .else
         lda FetchLo,x
         sta fetch_vec
@@ -374,7 +405,7 @@ GapStart:
         lda per_byte            ; 43   codes left in the first byte
         sta left                ; 46
 .endif
-.ifdef SYNTH_PLAYER
+.if .defined(SYNTH_PLAYER) .or .defined(MIX_PLAYER)
         lda HdrCountLo          ; 44
         sta cnt_lo              ; 47
         lda HdrCountHi          ; 51
@@ -411,7 +442,7 @@ AfterStart:
         lda per_byte            ; 48
         sta left                ; 51
 .endif
-.ifdef SYNTH_PLAYER
+.if .defined(SYNTH_PLAYER) .or .defined(MIX_PLAYER)
         lda HdrCountLo          ; 49
         sta cnt_lo              ; 52
         lda HdrCountHi          ; 56
@@ -446,6 +477,9 @@ PerByte:  .byte 4, 8            ; codes a byte
 KernelLo: .byte <KS_A, <KF_A
 KernelHi: .byte >KS_A, >KF_A
 UnitsOff: .byte 1, 6            ; pairs of an update that aren't waits
+.elseif .defined(MIX_PLAYER)
+KernelLo: .byte <KM_Start
+KernelHi: .byte >KM_Start
 .else
 KernelLo: .byte <K1B_A, <K1N_A, <KN_A, <KN_A, <K2N_A
 KernelHi: .byte >K1B_A, >K1N_A, >KN_A, >KN_A, >K2N_A
@@ -709,6 +743,211 @@ KF_End4:                        ; 43   channel 0's service has run once more, an
 KF_Last:
 
         .assert >KF_Idle = >KF_Last, error, "KF's steps must share a page (bstep's high byte is set once)"
+
+.elseif .defined(MIX_PLAYER)
+
+; ----------------------------------
+; KM: channel 0 from an update every `units` pairs, channel 1 a value a pair (see "The mixed player"). Every line
+; writes AUDV1 = v1 on cycle 5. The B line of each pair takes a step, through bstep, which reads the byte it needs
+; and sets v1 for the next pair; X holds the sample's byte whose high nibble comes next. An update's u pairs:
+;
+;   pair 0      A: KM_AU writes channel 0 (c0, f0)      B: S0  v1 = X's high nibble; c0 = the next update's CV
+;   pair 1      A: KM_ACount counts the updates          B: S1  a byte: X, v1 = its low nibble
+;   pair 2                                               B: S2  v1 = X's high nibble; f0 = the next update's F
+;   pairs 3, 4 .. u - 2                                  B: SP (a byte) and SH (the high nibble) in turn
+;   pair u - 1                                           B: SL  a byte, the next update's first, then KM_AU or
+;                                                               the end
+;
+; Every read may change the page or the bank (NEXT_PAGE); the slowest line is S2's, at 72.
+
+; the steps, from cycle 11 of a B line; each must leave the next sta WSYNC starting by 73
+KM_S0:
+        txa                     ; 13
+        lsr                     ; 15
+        lsr                     ; 17
+        lsr                     ; 19
+        lsr                     ; 21
+        sta v1                  ; 24
+        lda (ptr),y             ; 29
+        sta c0                  ; 32
+        iny                     ; 34
+        bne :+                  ; 36 (37)
+        NEXT_PAGE               ; 63
+:       lda #<KM_S1             ; 65
+        sta bstep               ; 68
+        jmp KM_ACount           ; 71
+
+KM_S1:
+        lda (ptr),y             ; 16
+        tax                     ; 18
+        and #$0F                ; 20
+        sta v1                  ; 23
+        iny                     ; 25
+        bne :+                  ; 27 (28)
+        NEXT_PAGE               ; 54
+:       lda mleft               ; 57
+        sta left                ; 60
+        lda #<KM_S2             ; 62
+        sta bstep               ; 65
+        jmp KM_A                ; 68
+
+KM_S2:
+        txa                     ; 13
+        lsr                     ; 15
+        lsr                     ; 17
+        lsr                     ; 19
+        lsr                     ; 21
+        sta v1                  ; 24
+        lda (ptr),y             ; 29
+        sta f0                  ; 32
+        iny                     ; 34
+        bne :+                  ; 36 (37)
+        NEXT_PAGE               ; 63
+:       lda s2next              ; 66
+        sta bstep               ; 69
+        jmp KM_A                ; 72
+
+KM_SP:
+        lda (ptr),y             ; 16
+        tax                     ; 18
+        and #$0F                ; 20
+        sta v1                  ; 23
+        iny                     ; 25
+        bne :+                  ; 27 (28)
+        NEXT_PAGE               ; 54
+:       lda #<KM_SH             ; 56
+        sta bstep               ; 59
+        jmp KM_A                ; 62
+
+KM_SH:
+        txa                     ; 13
+        lsr                     ; 15
+        lsr                     ; 17
+        lsr                     ; 19
+        lsr                     ; 21
+        sta v1                  ; 24
+        dec left                ; 29
+        bne :+                  ; 31 (32)
+        lda #<KM_SL             ; 33
+        sta bstep               ; 36
+        jmp KM_A                ; 39
+:       lda #<KM_SP             ; 34
+        sta bstep               ; 37
+        jmp KM_A                ; 40
+
+KM_SL:
+        lda (ptr),y             ; 16
+        tax                     ; 18
+        and #$0F                ; 20
+        sta v1                  ; 23
+        iny                     ; 25
+        bne :+                  ; 27 (28)
+        NEXT_PAGE               ; 54
+:       lda #<KM_S0             ; 56
+        sta bstep               ; 59
+        lda more                ; 62
+        beq :+                  ; 64 (65)
+        jmp KM_AU               ; 67
+:       jmp KM_End              ; 68
+KM_Last:
+
+; on PlayStart's B line, from cycle 58: the first update's CV
+KM_Start:
+        lda (ptr),y             ; 63   Y = 0
+        sta c0                  ; 66
+        iny                     ; 68
+        jmp KM_Start2           ; 71
+; an A line: its F and the sample's first byte, then a B line that writes nothing, and the first update
+KM_Start2:
+        sta WSYNC
+        FRAME                   ; 20
+        lda (ptr),y             ; 25
+        sta f0                  ; 28
+        iny                     ; 30
+        lda (ptr),y             ; 35
+        tax                     ; 37
+        and #$0F                ; 39
+        sta v1                  ; 42
+        iny                     ; 44
+        lda #<KM_S0             ; 46
+        sta bstep               ; 49
+        sta WSYNC
+        jmp KM_AU               ;  3
+
+; an update's first A line: channel 0's registers, in the same slots between ticks as KS's
+KM_AU:
+        sta WSYNC
+        lda v1                  ;  3
+        sta AUDV1               ;  6   write on cycle 5
+        lda c0                  ;  9
+        sta AUDC0               ; 12   write on cycle 11
+        lsr                     ; 14
+        lsr                     ; 16
+        lsr                     ; 18
+        lsr                     ; 20
+        sta AUDV0               ; 23   write on cycle 22
+        lda f0                  ; 26
+        sta AUDF0               ; 29   write on cycle 28
+        FRAME                   ; 49
+        jmp KM_B                ; 52
+
+; the second pair's A line: the updates left after this one, and whether this is the last
+KM_ACount:
+        sta WSYNC
+        lda v1                  ;  3
+        sta AUDV1               ;  6   write on cycle 5
+        FRAME                   ; 26
+        lda cnt_lo              ; 29
+        bne :+                  ; 31 (32)
+        dec cnt_hi              ; 36
+:       dec cnt_lo              ; 41
+        lda cnt_lo              ; 44
+        ora cnt_hi              ; 47
+        sta more                ; 50
+        jmp KM_B                ; 53
+
+KM_A:
+        sta WSYNC
+        lda v1                  ;  3
+        sta AUDV1               ;  6   write on cycle 5
+        FRAME                   ; 26
+KM_B:
+        sta WSYNC
+        lda v1                  ;  3
+        sta AUDV1               ;  6   write on cycle 5
+        jmp (bstep)             ; 11
+
+; the end, an A line: silence before the line's first sample, then the registers to 0 and the hold PlayStart set
+KM_End:
+        sta WSYNC
+        lda #0                  ;  2
+        sta AUDV1               ;  5   write on cycle 4
+        sta AUDV0               ;  8   write on cycle 7
+        sta AUDC0               ; 11   write on cycle 10
+        sta AUDF0               ; 14   write on cycle 13
+        tax                     ; 16   the holds play X and v1: silence
+        sta v1                  ; 19
+        FRAME                   ; 39
+        jmp HoldB               ; 42
+
+; set up at reset: mleft, s2next and bstep's high byte
+KM_Init:
+        lda HdrUnits
+        lsr
+        sec
+        sbc #2
+        sta mleft
+        lda #<KM_SP
+        ldy mleft
+        bne :+
+        lda #<KM_SL
+:       sta s2next
+        lda #>KM_S0
+        sta bstep+1
+        ldy #0
+        rts
+
+        .assert >KM_S0 = >KM_Last, error, "KM's steps must share a page (bstep's high byte is set once)"
 
 .elseif .not .defined(CODEC_PLAYER)
 

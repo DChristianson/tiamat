@@ -13,7 +13,7 @@ include ../../tools.mk
 # ca65 ROMs, linked with the 2600 copies of the a78 audio driver and interrupt handler.
 # These copies diverge from src/a78 on purpose (demo/test variants); don't sync them.
 OBJDIR = $(ROMDIR)/obj
-CA65_ASMS = notetest portamento freqsync calibrate samplay samcodec samsynth
+CA65_ASMS = notetest portamento freqsync calibrate samplay samcodec samsynth sammix
 CA65_ROMS = $(foreach ASM,$(CA65_ASMS),$(foreach SYSTEM,$(SYSTEMS),$(ASM)_$(SYSTEM).a26))
 notetest_OBJS = $(OBJDIR)/audio_driver.o $(OBJDIR)/audio_interrupt.o
 portamento_OBJS = $(OBJDIR)/audio_interrupt.o
@@ -28,6 +28,10 @@ samcodec_CFG = a26_samcodec.cfg
 samsynth_SRC = samplay.s
 samsynth_DEFINES = -D SYNTH_PLAYER
 samsynth_CFG = a26_samsynth.cfg
+# sammix: the mixed player (one channel resynthesized, the other a sample), from samplay.s
+sammix_SRC = samplay.s
+sammix_DEFINES = -D MIX_PLAYER
+sammix_CFG = a26_samplay.cfg
 CA65_SRCS = $(sort $(foreach ASM,$(CA65_ASMS),$(or $($(ASM)_SRC),$(ASM).s)))
 AUDIO_OBJS = $(sort $(foreach ASM,$(CA65_ASMS),$($(ASM)_OBJS)))
 
@@ -49,7 +53,7 @@ $(OBJDIR)/%.o: %.s
 	@mkdir -p $(dir $@)
 	$(CA65) -t atari2600 -o $@ $<
 
-$(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg a26_samplay.cfg a26_samcodec.cfg $(AUDIO_OBJS)
+$(CA65_ROMS): $(CA65_SRCS) a26_ca65.cfg a26_samplay.cfg a26_samcodec.cfg a26_samsynth.cfg $(AUDIO_OBJS)
 	$(eval ASM := $(word 1,$(subst _, ,$(@:.a26=))))
 	$(eval SYSTEM := $(word 2,$(subst _, ,$(@:.a26=))))
 	$(call require_tool,$(CA65))
