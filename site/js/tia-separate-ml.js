@@ -11,7 +11,8 @@
 //   - the input at 44.1 kHz (resampled), mono as both channels, normalized by its mean and deviation
 //   - an input longer than two segments less a step reflected out by that much at each end
 //   - segments of 485,100 samples every quarter of one, each weighted by a window fading in and out linearly over a
-//     tenth of it (not at the first segment's start nor the last's end), the weights summed to divide by; a segment
+//     tenth of it (not at the first segment's start nor the last's end), the weights summed to divide by (faster, and
+//     further from it: every half of one, or back to back with no fades, options.overlap 2 or 1); a segment
 //     past the end reflected out when more than half of it is input, else zero-padded; the segments stop at the first
 //     to reach the end
 //   - per segment, SCNet.forward's padding (to an odd number of hops), its STFT (n 4096, hop 1024, no window, scaled
@@ -24,8 +25,16 @@
 // with stand-in networks.
 //
 //   SCNET                              the network's shapes and names
-//   demix(source, run[, progress])     Promise of { drums: { rate, data }, rest: { rate, data },
-//                                      stems: { drums, bass, other, vocals }, segments }
+//   OVERLAPS                           the overlaps demix takes: 4 (the standard), 2, 1 (none)
+//   demix(source, run[, progress[, options]])
+//                                      Promise of { drums: { rate, data }, rest: { rate, data },
+//                                      stems: { drums, bass, other, vocals }, segments, overlap }; options.overlap: how
+//                                      many segments each moment is in, 4 (the default), 2 or 1, for less work; it runs
+//                                      that or more, whichever takes the fewest segments (more on a tie): a source of
+//                                      11-16.5 s takes as few at the standard, which reflects its ends out only past that
+//   segmentCount(length, rate[, overlap])
+//                                      how many segments demix runs for `length` samples at `rate`
+//   overlapFor(length, rate, overlap)  the overlap demix runs, asked for `overlap`
 
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory(require('./tia-sample.js'));
@@ -129,9 +138,53 @@
         return out;
     }
 
-    function demix(source, run, progress) {
+    var OVERLAPS = [4, 2, 1];
+
+    function overlapOf(options) {
+        var o = options && options.overlap !== undefined ? options.overlap : 4;
+        if (OVERLAPS.indexOf(o) < 0) throw new Error('overlap must be 4, 2 or 1');
+        return o;
+    }
+
+    // The padded length (an input longer than two segments less a step, reflected out by that much at each end) and
+    // the segments' starts, for n samples at 44.1 kHz
+    function segmentPlan(n, overlap) {
+        var C = SCNET.chunk, step = C / overlap, border = C - step;
+        var pad = border && n > 2 * border ? border : 0, L = n + 2 * pad, starts = [];
+        for (var s = 0; ; s += step) {
+            starts.push(s);
+            if (s + C >= L) break;
+        }
+        return { pad: pad, length: L, starts: starts };
+    }
+
+    // the overlap run for n samples at 44.1 kHz, asked for `asked`: that or more, the fewest segments, more on a tie
+    function effectiveOverlap(n, asked) {
+        var best = asked, fewest = segmentPlan(n, asked).starts.length;
+        OVERLAPS.forEach(function (o) {
+            if (o <= asked) return;
+            var k = segmentPlan(n, o).starts.length;
+            if (k <= fewest && (k < fewest || o > best)) { best = o; fewest = k; }
+        });
+        return best;
+    }
+
+    function samplesAt44(length, rate) { return rate === SCNET.rate ? length : Math.round(length / rate * SCNET.rate); }
+
+    function overlapFor(length, rate, overlap) {
+        var n = samplesAt44(length, rate), asked = overlapOf({ overlap: overlap });
+        return n ? effectiveOverlap(n, asked) : asked;
+    }
+
+    function segmentCount(length, rate, overlap) {
+        var n = samplesAt44(length, rate);
+        return n ? segmentPlan(n, effectiveOverlap(n, overlapOf({ overlap: overlap }))).starts.length : 0;
+    }
+
+    function demix(source, run, progress, options) {
         var report = typeof progress === 'function' ? progress : function () {};
-        var C = SCNET.chunk, step = C / 4, border = C - step, fade = Math.floor(C / 10);
+        var overlap = overlapOf(options);
+        var C = SCNET.chunk, fade;
         // at 44.1 kHz
         var x = source.data;
         if (source.rate !== SCNET.rate) {
@@ -166,17 +219,16 @@
         var silent = function () { var z = []; for (var q = 0; q < NS; q++) z.push(new Float32Array(n)); return z; };
         if (!n || !(dev > 0)) {
             report(1);
-            return Promise.resolve(Object.assign(finish(silent()), { segments: 0 }));
+            return Promise.resolve(Object.assign(finish(silent()), { segments: 0, overlap: overlap }));
         }
         // normalized, and reflected out at the ends when long enough
-        var pad = n > 2 * border ? border : 0, xp = new Float32Array(n + 2 * pad);
+        overlap = effectiveOverlap(n, overlap);
+        // back to back, the segments don't fade
+        fade = overlap > 1 ? Math.floor(C / 10) : 0;
+        var plan = segmentPlan(n, overlap), pad = plan.pad, xp = new Float32Array(plan.length);
         for (i = 0; i < xp.length; i++) xp[i] = (reflectAt(x, i - pad) - mean) / dev;
-        var L = xp.length, result = [], counter = new Float64Array(L), starts = [];
+        var L = xp.length, result = [], counter = new Float64Array(L), starts = plan.starts;
         for (i = 0; i < NS; i++) result.push(new Float64Array(L));
-        for (var s = 0; ; s += step) {
-            starts.push(s);
-            if (s + C >= L) break;
-        }
         var segment = function (k) {
             if (k === starts.length) return Promise.resolve();
             var st = starts[k], len = Math.min(C, L - st), part = new Float32Array(C);
@@ -193,8 +245,8 @@
                     var y = sourceSignal(output, q, C), acc = result[q];
                     for (j2 = 0; j2 < len; j2++) {
                         w = 1;
-                        if (!first && j2 < fade) w = j2 / (fade - 1);
-                        if (!last && j2 >= C - fade) w = (C - 1 - j2) / (fade - 1);
+                        if (fade && !first && j2 < fade) w = j2 / (fade - 1);
+                        if (fade && !last && j2 >= C - fade) w = (C - 1 - j2) / (fade - 1);
                         acc[st + j2] += y[j2] * w;
                         if (!q) counter[st + j2] += w;
                     }
@@ -212,9 +264,10 @@
                     at44[q][j] = c > 0 ? result[q][j + pad] / c * dev : 0;
                 }
             }
-            return Object.assign(finish(at44), { segments: starts.length });
+            return Object.assign(finish(at44), { segments: starts.length, overlap: overlap });
         });
     }
 
-    return { SCNET: SCNET, demix: demix, padLength: padLength, segmentSpec: segmentSpec, sourceSignal: sourceSignal };
+    return { SCNET: SCNET, OVERLAPS: OVERLAPS, demix: demix, segmentCount: segmentCount, overlapFor: overlapFor, padLength: padLength,
+        segmentSpec: segmentSpec, sourceSignal: sourceSignal };
 }));

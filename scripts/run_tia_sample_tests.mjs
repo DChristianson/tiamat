@@ -1267,6 +1267,28 @@ function drumChecks() {
     const other = await ML.demix(tone(22050, 2), identity);
     check('separate ML: another rate comes back at its own rate, the parts adding back', other.drums.rate === 22050 &&
         other.drums.data.length === 44100 && other.rest.data.every((v, i) => Math.abs(other.drums.data[i] + v - tone(22050, 2).data[i]) < 1e-6));
+    // less overlap: the stand-in's drums still come back exactly, in half or a quarter of the segments
+    const src6 = tone(44100, 40);
+    let mean6 = 0;
+    for (const v of src6.data) mean6 += v;
+    mean6 /= src6.data.length;
+    const overlaps = [];
+    for (const overlap of [4, 2, 1]) {
+        const r = await ML.demix(src6, identity, null, { overlap });
+        let e = 0, p = 0;
+        for (let i = 0; i < src6.data.length; i++) { const want = src6.data[i] - mean6; e += (r.drums.data[i] - want) ** 2; p += want * want; }
+        overlaps.push({ overlap, used: r.overlap, segments: r.segments, count: ML.segmentCount(src6.data.length, 44100, overlap), db: 10 * Math.log10(e / p) });
+    }
+    let badOverlap = '';
+    try { await ML.demix(src6, identity, null, { overlap: 3 }); } catch (e) { badOverlap = e.message; }
+    check('separate ML: half and no overlap give a stand-in\'s drums back exactly, in half and a quarter of the segments',
+        overlaps.every((x) => x.db < -120 && x.count === x.segments && x.used === x.overlap) && overlaps.map((x) => x.segments).join() === '18,9,4' &&
+        /overlap must be/.test(badOverlap), overlaps.map((x) => x.overlap + ': ' + x.segments + ' segments, ' + x.db.toFixed(0) + ' dB').join('; '));
+    // 11-16.5 s takes as few segments at the standard (its ends aren't reflected out), so it runs that
+    const short = await ML.demix(tone(44100, 13), identity, null, { overlap: 1 });
+    check('separate ML: a source too short for less overlap to save a segment runs the standard',
+        short.overlap === 4 && short.segments === 2 && ML.overlapFor(16 * 44100, 44100, 2) === 4 && ML.overlapFor(16 * 44100, 44100, 1) === 1 &&
+        ML.overlapFor(40 * 44100, 44100, 2) === 2, 'overlap ' + short.overlap + ', ' + short.segments + ' segments');
 }
 
 const synthPlayer = fs.existsSync(args.synthPlayer) ? new Uint8Array(fs.readFileSync(args.synthPlayer)) : null;

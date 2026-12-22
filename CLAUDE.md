@@ -302,7 +302,8 @@ They live in IndexedDB `tiamat-samples`, version 2 (`projects`, `clips` indexed 
 still imports. Its Separate button splits a clip's edited sound (`site/js/tia-separate.js`, run in `tia-separate-worker.js`) by
 harmonic-percussive separation into what holds and what hits, by REPET into what repeats (a loop; a selection
 sets the period) and the rest, or by a trained network, SCNet, into the drums and the rest or into four stems (drums, bass, vocals, other;
-`site/js/tia-separate-ml.js`, run with onnxruntime-web in `tia-separate-ml-worker.js`): new sources of the project with
+`site/js/tia-separate-ml.js`, run with onnxruntime-web in `tia-separate-ml-worker.js`; its Overlap setting, Standard, Half
+or None, runs each moment through it four, two or one times): new sources of the project with
 a clip on each, which add back to the clip. The runtime
 and the model are pinned by URL and SHA-256 in `onnx.mk`; `make site` downloads them into `build/downloads/onnx` and
 copies them to `js/onnx/` and `models/`. Its Method setting picks sample, resynthesis or mixed (`TiaResynth.mix`: one clip of the project resynthesized on channel 0, in

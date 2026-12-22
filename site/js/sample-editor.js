@@ -455,6 +455,7 @@
         if (separating) return;
         var c = clip, p = project, edits = JSON.parse(editsKey(c.edits)), btn = $('se-separate');
         var params = { method: $('se-separate-method').value }, r0 = selection();
+        if (isModel(params.method)) params.overlap = Number($('se-separate-overlap').value) || 4;
         // REPET: a selection is one repeat, its period
         if (params.method === 'repet' && r0 && r0.end - r0.start > 0.2 * edited.rate) params.period = (r0.end - r0.start) / edited.rate;
         separating = true;
@@ -478,8 +479,10 @@
         });
     }
 
+    function isModel(method) { return method === 'scnet' || method === 'scnet4'; }
+
     function runSeparation(source, params, progress, loading) {
-        if (params.method === 'scnet' || params.method === 'scnet4') return runModel(source, params.method === 'scnet4', progress, loading);
+        if (isModel(params.method)) return runModel(source, params.method === 'scnet4', params.overlap, progress, loading);
         return new Promise(function (resolve, reject) {
             var inline = function () {
                 if (!window.TiaSeparate) { reject(new Error('tia-separate.js did not load')); return; }
@@ -508,7 +511,7 @@
     }
 
     // SCNet in its worker (tia-separate-ml-worker.js): the drums and the rest, or the four stems
-    function runModel(source, stems, progress, loading) {
+    function runModel(source, stems, overlap, progress, loading) {
         return new Promise(function (resolve, reject) {
             if (typeof Worker === 'undefined') { reject(new Error('this browser has no workers, which the model needs')); return; }
             if (!mlWorker) {
@@ -529,7 +532,7 @@
                 mlWorker = null;
                 reject(new Error('the model\'s worker failed' + (ev.message ? ': ' + ev.message : '') + ' (the page needs make site\'s build, served over http)'));
             };
-            w.postMessage({ id: id, source: source, stems: stems });
+            w.postMessage({ id: id, source: source, stems: stems, overlap: overlap || 4 });
         });
     }
 
@@ -2034,6 +2037,10 @@
         });
         $('se-undo').addEventListener('click', undo);
         $('se-separate').addEventListener('click', separate);
+        // the overlap is the model's alone
+        var showOverlap = function () { $('se-separate-overlap').hidden = !isModel($('se-separate-method').value); };
+        $('se-separate-method').addEventListener('change', showOverlap);
+        showOverlap();
         $('se-clear-edits').addEventListener('click', clearEdits);
         $('se-dl-source').addEventListener('click', function () {
             if (!edited) { toast('Open some audio first.'); return; }

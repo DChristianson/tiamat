@@ -5,8 +5,9 @@
 // (onnx.mk pins them). Everything around the network is tia-separate-ml.js. The runtime and the model load with the first
 // job and stay for the next.
 //
-// Message in:  { id, source: { rate, data: Float32Array }, stems }: stems true for four parts (drums, bass, vocals,
-//              other: the four add back), else two (drums, rest)
+// Message in:  { id, source: { rate, data: Float32Array }, stems, overlap }: stems true for four parts (drums, bass,
+//              vocals, other: the four add back), else two (drums, rest); overlap 4 (the standard), 2 or 1 (faster:
+//              TiaSeparateML.demix)
 // Messages out: { id, loading: 0..1 } while the model downloads, { id, progress: 0..1 } as the segments go, then
 //               { id, parts: [['drums', { rate, data }], ['rest', ...]] (or the four), params } or { id, error }
 
@@ -57,12 +58,12 @@ self.onmessage = function (event) {
         return TiaSeparateML.demix(job.source, run, function (f) {
             var pct = Math.floor(f * 100);
             if (pct !== last) { last = pct; self.postMessage({ id: job.id, progress: f }); }
-        });
+        }, { overlap: job.overlap || 4 });
     }).then(function (r) {
         var parts = job.stems ? ['drums', 'bass', 'vocals', 'other'].map(function (k) { return [k, r.stems[k]]; })
             : [['drums', r.drums], ['rest', r.rest]];
         self.postMessage({ id: job.id, parts: parts,
-            params: { method: job.stems ? 'scnet4' : 'scnet', model: 'scnet.int8.onnx', segments: r.segments } },
+            params: { method: job.stems ? 'scnet4' : 'scnet', model: 'scnet.int8.onnx', overlap: r.overlap, segments: r.segments } },
             parts.map(function (x) { return x[1].data.buffer; }));
     }).catch(function (e) {
         self.postMessage({ id: job.id, error: e && e.message ? e.message : String(e) });
