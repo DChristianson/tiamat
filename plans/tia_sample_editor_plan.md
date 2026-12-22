@@ -1438,6 +1438,16 @@ project has settled. A free site with the credits asked for is what the author a
   on the button) and keeps them; one thread, as GitHub Pages can't send the headers threads need. The page's methods
   are Drums / rest (model) and Four stems (model), one run of the network either way; the tools page credits SCNet, Music-Source-Separation-Training, audiojs and
   onnxruntime-web.
+- **Overlap**, beside the method when it is the model's: Standard (each moment in four segments, as above), Half
+  overlap (two: a segment every half of one, the same fades) or No overlap (one: back to back, no fades), `demix`'s
+  `options.overlap` 4, 2 or 1. The work is in proportion to the segments, so half and a quarter of the time; the
+  joins every 11 s can show with none. A source of 11-16.5 s takes as few segments at the standard (two or three: its
+  ends are reflected out only past that), and half overlap would take more, so `demix` runs the overlap asked for or
+  more, whichever takes the fewest segments (more on a tie), and says which (`overlap`, kept in the part's params). A
+  3-minute song takes 69, 34 and 17. On the beat-over-synth file three times over (39.4 s, four stems: 18, 9 and 4
+  segments) it took 206, 101 and 47 s. Against the standard, each stem's difference under the whole mix: half overlap
+  drums -31.9 dB, bass -30.9, vocals -54.2, other -29.5; none -28.0, -29.7, -51.8, -25.5 (that file's bass is 29 dB
+  under the mix and its vocals 49, so against themselves they differ far more: 2.6 and 4.9 dB at half overlap).
 
 **Measured**, in Chrome (headless, this Mac, WebAssembly, one thread) on the 13.1 s beat-over-synth file: 22 s, two
 segments of about 10 s each (four stems: 23 s). Below 150 Hz, where the kick's body is:
@@ -1452,8 +1462,25 @@ and the rest's low band no longer pulses with the beat. **Tested** in node with 
 input back as the drums gives the input less its mean, within -147 dB, through one segment, two and the reflected
 ends; one giving nothing gives no drums; another rate comes back at its own; the parts add back; one handing its input back as the bass gives it back
 as the bass, and the four stems add back) and in Chrome
-through the page's controls. WebGPU (a 29.5 MB runtime) would be much faster; it is left for when the speed
-matters.
+through the page's controls; half and no overlap give the stand-in's drums back as exactly, in 9 and 4 segments
+for 40 s where the standard takes 18.
+
+**What didn't make it faster** (measured in Chrome on this Mac; the work is on the local branch
+`separate-parallel-shelved`):
+
+- **WebGPU.** onnxruntime-web's WebGPU build (its own 28.7 MB WebAssembly) put every node on the GPU but separated the
+  13.1 s file in 21.3 s against 22.4 s. SCNet's 12 LSTMs (3 dual-path blocks; 86% of the steps along time or the
+  time-FFT bins, 14% along the 57 bands) run one GPU program a step, 4,974 a segment, and the GPU's time grows with the
+  work: two or four sessions at once took 9.4 s a segment each.
+- **Patching the model.** The batch (1) and the segment (476 frames) are numbers in the graph: the input, about 20
+  Reshape shapes, the LSTMs' initial states and four constant time-FFT matrices. Copies patched to batch 4 (equal to
+  four runs within 6e-6) or to 22 s and 44 s segments were no faster per second of audio on either backend (WebGPU
+  0.86-0.91 s against 0.88), and on WebAssembly batch 4 and 44 s ran out of its 4 GB; the longer segments drifted
+  from the standard result (24.9 dB at 22 s, 21.4 dB at 44 s; SCNet was trained on 11 s).
+- **Workers.** Segments on a pool of workers, each with its own session, were about 3x faster with 4, the output the
+  same to the bit, but each worker's WebAssembly memory grows to 1.23 GB with its first segment (the network's
+  intermediate tensors; 159 MB for the session) and never shrinks: 4.9 GB for four. Threads inside one session would
+  share one copy, but need the cross-origin isolation headers GitHub Pages can't send.
 
 ## Sources
 
