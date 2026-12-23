@@ -155,7 +155,7 @@ changed.
 The envelope presets (`env=`, `src/c/envelope.c`) are checked three ways. `envelope_test` (`src/c/envelope.test.c`)
 plays presets 0 and 1 against the envelope from before presets, frame for frame, and checks the table and the
 release rules. `test/tmt/test_15_envelopes.tmt` logs each preset's level (`tiamat_test` prints `chN level L` once a
-channel plays a preset from 2 up, so older goldens have no level lines). `make test-env` checks the 7800's 6502 copies
+channel plays a preset from 2 up, so older goldens have no level lines). `make test-env` checks the 6502 copies (the 7800's, which Enkidu includes too)
 of the events and the step (`src/a78/envelope_event.inc`, `src/a78/envelope_step.inc`): `envelope_test --envtest
 build/envtest` writes a script of events (a rest at every frame of every preset's attack, then random notes, rests and
 cuts) with the C levels for them and a hash of the C state after each event, from its own copy of `envelope.c` whose
@@ -193,9 +193,10 @@ adds a cycle to K2N, 2 to KM, or 3 to the others, fails the tests.
   the sustain step and the release, then steps of level and length), and the per-channel state that
   `update_channels` sets at each note, rest or drum (`envelope_note`, `envelope_rest`, `envelope_cut`: C on the ELF
   and host; on the 7800, `ENVELOPE_EVENTS_ASM=1` in `src/a78/config.mk` leaves them out for the 6502 in
-  `src/a78/envelope_event.s`/`envelope_event.inc`, about a third the size). The driver steps it once a frame:
-  `envelope_step.c` in C (ELF, host), `src/a78/envelope_step.inc` in 6502 (7800). `ENVELOPE_PRESETS` (`platform.h`) is 0 for Enkidu,
-  whose driver still plays the envelope from before presets (`plans/envelope_presets_plan.md`).
+  `src/a78/envelope_event.s`/`envelope_event.inc`, about a third the size; Enkidu does the same, including
+  `envelope_event.inc` from `src/nes/envelope.s`). The driver steps it once a frame:
+  `envelope_step.c` in C (ELF, host), `src/a78/envelope_step.inc` in 6502 (7800, and Enkidu, once per playback tick).
+  `plans/envelope_presets_plan.md`.
 - `repl.c`/`repl.h` — shared REPL/editor logic (cursor movement, buffer editing, status display) used
   by both cartridge frontends.
 - `platform.h` — central place for cross-target config: `MAX_CHANNELS`, `MAX_PROGRAM_SIZE`,
@@ -262,7 +263,10 @@ adds a cycle to K2N, 2 to KM, or 3 to the others, fails the tests.
   DMC drum samples are generated at build time by `scripts/nes_audio_tables.py`
   (`build/nes/audio_tables.inc`). At boot `detect_region` (`nmi.s`) times a frame to tell NTSC, PAL
   and Dendy apart: `main.c` rescales the period table for the CPU clock and, at 50 Hz, runs 6
-  playback ticks every 5 frames. Driver, samples and startup live in the fixed `$F000` area.
+  playback ticks every 5 frames. The envelope presets (`env=`) are the 7800's 6502: `envelope.s` holds the events,
+  and the driver's `envelope_tick`, called by `main.c` once per playback tick (so their times hold at 50 Hz), steps
+  ch0-ch3 into `env_level`; a rest plays `env_note` until its release ends. Driver, samples, envelope events and
+  startup live in the fixed `$F000` area; the preset table, from `envelope.c`, is in `RODATA`.
   `example_library.c` is the
   7800 library reflowed to 31 columns. `inputtest.s` is an NROM ROM (ca65/ld65, `nrom.cfg`) that
   shows two NES-port Vaus values and the Family BASIC keyboard matrix. The CHR font is the 7800

@@ -6,6 +6,7 @@
 /* audio_driver.s */
 void __fastcall__ audio_init(uint8_t region);  // a REGION_ below
 void update_audio(void);  // once a frame while playing, after update_controls
+void envelope_tick(void); // once per playback tick, after update_channels
 void clear_audio(void);
 
 /* nmi.s: which machine this is, from the length of a frame in CPU cycles */

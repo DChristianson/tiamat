@@ -52,13 +52,8 @@ extern uint8_t randbyte(void);
 #ifndef MAX_CHANNELS
 #define MAX_CHANNELS 2
 #endif
-// envelope presets (env=, envelope.h); Enkidu turns them off until its driver plays them
-// (plans/envelope_presets_plan.md), and keeps the envelope from before them
-#ifndef ENVELOPE_PRESETS
-#define ENVELOPE_PRESETS 1
-#endif
-// 1 where the platform has envelope_note/rest/cut in assembly (the 7800:
-// src/a78/envelope_event.s), so envelope.c leaves out its C copies
+// 1 where the platform has envelope_note/rest/cut (envelope.h) in assembly (the 7800:
+// src/a78/envelope_event.s; Enkidu: src/nes/envelope.s), so envelope.c leaves out its C copies
 #ifndef ENVELOPE_EVENTS_ASM
 #define ENVELOPE_EVENTS_ASM 0
 #endif

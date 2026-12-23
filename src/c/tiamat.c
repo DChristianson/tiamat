@@ -14,11 +14,6 @@
 #include "scales.h"
 #include "envelope.h"
 
-#if ENVELOPE_PRESETS
-#define ENVELOPE_CUT(ch) envelope_cut(ch)
-#else
-#define ENVELOPE_CUT(ch)
-#endif
 
 
 typedef struct __PACKED__ {
@@ -1303,7 +1298,7 @@ void reset_playback_state(void) {
             // a channel with no program rests, rather than holding the last program's note
             channel_note[i] = 0;
         }
-        ENVELOPE_CUT(i);
+        envelope_cut(i);
         channel_playback_cursor[i].row = channel_playback_start_cursor[i].row;
         channel_playback_cursor[i].col = channel_playback_start_cursor[i].col;
         frame->speed = SPEED_1;
@@ -1771,7 +1766,7 @@ int8_t update_channels(void) {
             channel_note[i] = 0;
             channel_ticks[i] = 0;
             channel_bend_source[i] = 0;
-            ENVELOPE_CUT(i);
+            envelope_cut(i);
             continue;
         }
         // transpose 
@@ -1795,7 +1790,6 @@ int8_t update_channels(void) {
                 channel_decay_shift[i] = ENV_MAX_SHIFT;
             }
         }
-#if ENVELOPE_PRESETS
         if (event == 0) {
             envelope_rest(i);
         } else if (event < ILT_SAMPLE_RANGE_START) {
@@ -1803,11 +1797,6 @@ int8_t update_channels(void) {
         } else {
             envelope_cut(i); // drums play their own levels
         }
-#else
-        if (channel_env[i] == ENV_LEGACY_SUSTAIN) {
-            channel_decay_shift[i] = ENV_LEGACY_SUSTAIN_SHIFT;
-        }
-#endif
         channel_timer[i] += time_increment;
         advance_playback_cursor(i);
         TIAMAT_DEBUG("channel %d: event=%d, speed=%d, time_increment=%d, timer=%d, global_clock=%d\n", i, event, speed, time_increment, channel_timer[i], global_clock);

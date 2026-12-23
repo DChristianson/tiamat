@@ -8,13 +8,19 @@
 ;
 ; Drum names on ch0-ch3 play short per-frame sequences (drum_tonal, drum_noise) instead.
 ; Pitches come from the period table for this machine's CPU clock (NTSC, PAL or Dendy), which
-; audio_init picks. Bends interpolate between neighbouring notes in 1/8 semitones, the envelope
-; is the same as the 2600/7800 drivers' (BASIC_ADSR, ADSR_ATTACK_TICKS, channel_decay_shift),
-; and the driver advances channel_ticks, as they do.
+; audio_init picks. Bends interpolate between neighbouring notes in 1/8 semitones, and the
+; driver advances channel_ticks, as the 2600/7800 drivers do.
+;
+; The envelope presets (env=, src/c/envelope.h) are the 7800's 6502: update_channels starts,
+; releases and cuts them (envelope.s), and envelope_tick steps them once per playback tick, so
+; their times are the same at 50 Hz, where some frames run two ticks. A rest plays the last
+; note (env_note) until its release ends.
 
-        .export     _update_audio, _clear_audio, _audio_init
-        .import     _channel_note, _channel_ticks, _channel_decay_shift
+        .export     _update_audio, _clear_audio, _audio_init, _envelope_tick
+        .import     _channel_note, _channel_ticks
         .import     _channel_volume, _channel_bend, _channel_tuning
+        .import     _envelopes, _env_dur
+        .import     _env_row, _env_pos, _env_left, _env_hold, _env_rel, _env_stretch, _env_note
         .include    "nes.inc"
 
 .ifndef MAX_CHANNELS
@@ -39,7 +45,7 @@ DMC_START   = $4012
 DMC_LEN     = $4013
 
 ILT_SAMPLE_RANGE_START = $55
-ADSR_ATTACK_TICKS = 4       ; tiamat.h
+ENV_CHANNELS = 4            ; the DMC (ch4) plays only drums
 
         .zeropage
 apu_on:     .res 1          ; 0 after clear_audio: the next update re-enables the channels
@@ -56,6 +62,7 @@ period_hi:  .res 2
 pulse_hi:   .res 2          ; last $4003/$4007 high bits: rewriting them resets the phase (a click)
 tri_hi:     .res 1
 tri_gate:   .res 1
+env_level:  .res ENV_CHANNELS   ; each channel's envelope level at the last tick, 0..15
 
         .segment "AUDIO"
 
@@ -70,11 +77,6 @@ region_hi_lo:
         .byte <(nes_period_ntsc_hi - 1), <(nes_period_pal_hi - 1), <(nes_period_dendy_hi - 1)
 region_hi_hi:
         .byte >(nes_period_ntsc_hi - 1), >(nes_period_pal_hi - 1), >(nes_period_dendy_hi - 1)
-
-; 2600/7800 envelope: ADSR_ATTACK_TICKS attack steps, then the decay
-adsr:
-        .byte 5, 10, 15, 15, 15, 12, 12, 12, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0
-ADSR_LAST = * - adsr - 1
 
 duty_bits:
         .byte $00, $40, $80, $C0
@@ -133,6 +135,18 @@ drum_frames:
         rts
 .endproc
 
+; void envelope_tick(void): step the envelopes of ch0-ch3, once per playback tick, after
+; update_channels
+.proc _envelope_tick
+        ldx     #ENV_CHANNELS - 1
+@step:
+        jsr     _tm_env_step
+        sta     env_level, x
+        dex
+        bpl     @step
+        rts
+.endproc
+
 ; void update_audio(void): set the APU from each channel's note, once a frame while playing
 .proc _update_audio
         lda     apu_on
@@ -169,7 +183,7 @@ drum_frames:
 .proc pulse
         lda     #0
         sta     kind
-        lda     _channel_note, x
+        jsr     sounding
         beq     silent
         cmp     #ILT_SAMPLE_RANGE_START
         bcs     @drum
@@ -231,7 +245,7 @@ silent:
 .proc triangle
         lda     #0
         sta     kind
-        lda     _channel_note, x
+        jsr     sounding
         beq     @off
         cmp     #ILT_SAMPLE_RANGE_START
         bcs     @drum
@@ -281,7 +295,7 @@ silent:
 .proc noise
         lda     #NES_DRUM_COUNT
         sta     kind
-        lda     _channel_note, x
+        jsr     sounding
         beq     @silent
         cmp     #ILT_SAMPLE_RANGE_START
         bcs     @drum
@@ -437,33 +451,30 @@ silent:
         rts
 .endproc
 
-; X = channel: level = the envelope at this tick, scaled by volume; advances the tick
+; X = channel: A = the note sounding, or 0 (Z set) for silence: channel_note, or on a rest
+; the last note while its release lasts
+.proc sounding
+        lda     _channel_note, x
+        bne     @done
+        lda     _env_pos, x
+        cmp     #ENV_END
+        lda     #0
+        bcs     @done                   ; released, or cut
+        lda     _env_note, x
+@done:
+        rts
+.endproc
+
+; X = channel: level = the envelope at the last tick, scaled by volume; advances the tick
 .proc envelope
-        lda     _channel_ticks, x
-        cmp     #ADSR_ATTACK_TICKS
-        bcc     @index
-        sbc     #ADSR_ATTACK_TICKS      ; carry is set
-        ldy     _channel_decay_shift, x
-        beq     @unshifted
-@shift:
-        lsr
-        dey
-        bne     @shift
-@unshifted:
-        clc
-        adc     #ADSR_ATTACK_TICKS
-        bcs     @last
-        cmp     #ADSR_LAST + 1
-        bcc     @index
-@last:
-        lda     #ADSR_LAST
-@index:
-        tay
-        lda     adsr, y
+        lda     env_level, x
         jsr     scale_volume
         sta     level
         jmp     next_tick
 .endproc
+
+; X = channel: _tm_env_step, the level of an envelope preset this tick (envelope_tick)
+        .include    "../a78/envelope_step.inc"
 
 ; A = a drum code (>= ILT_SAMPLE_RANGE_START), X = channel, kind = table:
 ; carry clear with note and level for this frame, or carry set when the drum is over

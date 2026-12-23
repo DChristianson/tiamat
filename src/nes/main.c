@@ -437,6 +437,8 @@ void main(void)
                     // point doesn't add a silent frame
                     update_channels();
                 }
+                // per tick, not per frame: envelope times stay the same at 50 Hz
+                envelope_tick();
             }
             update_controls();
             update_audio();

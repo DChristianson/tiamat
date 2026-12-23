@@ -1,7 +1,8 @@
 # Envelope presets: `env=`, a data-driven envelope for the ELF and 7800 drivers (plan)
 
 Status (Dec 2026): phases 0 to 4 are done (branch `envelope-presets`): `env=`, the presets in the core, the ELF and
-7800 drivers, `make test-env`, and the documentation. Phase 5, Enkidu, is next, with the user. Where the build differs
+7800 drivers, `make test-env`, and the documentation. Phase 5, Enkidu, is built (branch `enkidu-envelopes`), except
+the listening check. Where the build differs
 from sections 4, 5 and 7, the "As built" section below says so and wins. This plan covers TIAMAT ELF
 (`src/a26_elf/`) and TIAMAT 7800 (`src/a78/`). Enkidu (`src/nes/`) needs the same change and follows them (section 8).
 
@@ -40,10 +41,12 @@ from sections 4, 5 and 7, the "As built" section below says so and wins. This pl
   extra frame at 15. Presets without a sustain step keep their place and only shorten the step to the release rate.
 - **The 7800's ROM** had room after one change: `AUDIO_DATA` now comes before `DATA`'s initial values in
   `tiamat.cfg`, which saved 245 bytes of alignment padding. 129 bytes were left, before the 6502 events (below).
-- **Enkidu builds with `ENVELOPE_PRESETS=0`** (`src/nes/config.mk`, `platform.h`): the core skips the envelope calls
-  and keeps the old `env=1` sustain shift for the NES's old driver, so it plays exactly as before, with only 0 and
-  1. The presets need about 810 bytes of cc65 code and 272 bytes of tables there, and Enkidu's fixed code area has
-  about 490 bytes free: phase 5 has to find room (move the table or code to a free bank, or make the C smaller).
+- **Enkidu plays the presets (phase 5).** `ENVELOPE_PRESETS` is gone: every platform plays them. Enkidu takes the
+  7800's 6502 as is, `ENVELOPE_EVENTS_ASM=1`, with the events in `src/nes/envelope.s` and the step included by its
+  driver, both in the fixed `$F000` area, which had about 860 bytes free (the earlier count below missed it). The
+  table stays in `RODATA`. The driver's `envelope_tick`, called by `main.c` after each `update_channels`, steps
+  ch0-ch3 into `env_level`, so times hold at 50 Hz (section 8); a rest plays `env_note` while `env_pos < ENV_END`.
+  Afterward: about 150 bytes free in the C area ($8000-$EFFF), about 530 in the fixed area, 54 of internal RAM.
 - **The 7800's events are 6502 too** (`src/a78/envelope_event.inc`, with the C entry points in `envelope_event.s`;
   `ENVELOPE_EVENTS_ASM=1` in `src/a78/config.mk` leaves the C copies out of `envelope.c`). cc65 made 756 bytes of
   `envelope_note`, `envelope_rest` and `envelope_cut`; the 6502 is 284 (267, plus 17 of C entry points), which
@@ -368,4 +371,4 @@ Everywhere, document `env=` as the setting and mention `adsr=` once, as an older
 3. Done, except the listening check, which is the user's. 7800 driver: the 6502 walker in `envelope.inc`, the `envtest` ROM and `make test-env` (added to `make test-golden`
    and CI), the cycle count, and the js7800 listening check.
 4. Done, except the examples: the 7800 has 641 bytes of ROM left since its events are 6502 (see "As built"). Documentation (section 11) and the examples.
-5. Enkidu, with the user (section 8).
+5. Done, except the listening check in EmulatorJS. Enkidu (section 8; see "As built").

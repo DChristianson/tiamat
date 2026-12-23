@@ -220,10 +220,6 @@ extern uint8_t channel_ticks[MAX_CHANNELS];
 #define ENV_DECAY_TICKS 12
 // env= values: 0 is the default preset, a decay that fills the note
 #define ENV_DEFAULT 0
-// With ENVELOPE_PRESETS 0 (Enkidu, until its driver plays the presets), the driver
-// plays the envelope from before them, which held env=1 at full level with this decay shift
-#define ENV_LEGACY_SUSTAIN 1
-#define ENV_LEGACY_SUSTAIN_SHIFT 8
 extern uint8_t channel_decay_shift[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
 extern Cursor channel_start_cursor[MAX_CHANNELS];
