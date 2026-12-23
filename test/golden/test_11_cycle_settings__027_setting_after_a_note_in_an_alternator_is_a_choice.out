@@ -12,7 +12,7 @@ Compiled output (35 bytes):
 013: EVENT code: 37 =  c4
 014: IL_DBCNE offset: 22, next_source_pos: 00/10
 019: IL_OP_SET
-020: EVENT code: 116 = ads
+020: EVENT code: 116 = env
 021: EVENT code: 97 = #01
 022: IL_DBCNE offset: 28, next_source_pos: 00/12
 027: EVENT code: 39 =  d4
@@ -26,7 +26,7 @@ Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
 000: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:0780 Sd:2 Sp:00/01
 000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
-060: ch0 adsr 1
+060: ch0 env 1
 060: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:0f00 Sd:2 Sp:00/11
 120: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:1680 Sd:2 Sp:00/01
 180: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:1e00 Sd:2 Sp:00/11

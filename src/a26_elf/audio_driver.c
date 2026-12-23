@@ -3,6 +3,7 @@
 
 #include "vcsLib.h"
 #include "tiamat.h"
+#include "envelope.h"
 #include "audio_driver.h"
 
 /* Converted from _tunings.asm: SCALE_AUDCX_TIUNA */
@@ -371,14 +372,6 @@ const uint8_t SAMPLE_CXVX_TABLE[] = {
 
 #define SAMPLE_COUNT (sizeof(SAMPLE_OFFSET_TABLE) / sizeof(SAMPLE_OFFSET_TABLE[0]))
 
-/* Envelope: the first ADSR_ATTACK_TICKS entries are the attack, the next
- * ADSR_DECAY_TICKS the decay down to 0 (keep in sync with tiamat.h and the
- * 7800 driver). */
-const uint8_t BASIC_ADSR[] = {
-    5, 10, 15, 15, 15, 12, 12, 12, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0
-};
-#define ADSR_LAST (sizeof(BASIC_ADSR) - 1)
-
 /* Shadow TIA state, computed by update_audio() during overblank and written
  * to the TIA by write_audio()/audio_dither() (see audio_driver.h). */
 uint8_t audio_control[MAX_CHANNELS]; // AUDC
@@ -387,17 +380,6 @@ uint8_t audio_freq[MAX_CHANNELS];    // base AUDF value
 uint8_t audio_fraq[MAX_CHANNELS];    // fractional part added each dither step
 uint8_t audio_accum[MAX_CHANNELS];   // fractional accumulator
 uint8_t audio_steps[AUDIO_STEPS][MAX_CHANNELS]; // AUDF value for each dither step
-
-/* Envelope index for a note: the attack steps play one per frame; the decay
- * steps advance once every 2^decay_shift frames so long notes decay over their
- * whole length. Clamped to the last table entry. */
-static uint8_t adsr_index(uint8_t ticks, uint8_t decay_shift) {
-    if (ticks < ADSR_ATTACK_TICKS) {
-        return ticks;
-    }
-    uint16_t index = ADSR_ATTACK_TICKS + ((ticks - ADSR_ATTACK_TICKS) >> decay_shift);
-    return index > ADSR_LAST ? ADSR_LAST : (uint8_t)index;
-}
 
 #define NOTE_LAST (ILT_SAMPLE_RANGE_START - 1)
 
@@ -436,7 +418,10 @@ void update_audio(void) {
         audio_volume[ch] = 0;
 
         if (note == 0) {
-            continue; // rest
+            if (env_pos[ch] >= ENV_END) {
+                continue; // rest
+            }
+            note = env_note[ch]; // the last note's release goes on through the rest
         }
 
         if (note >= ILT_SAMPLE_RANGE_START) {
@@ -470,7 +455,7 @@ void update_audio(void) {
                 audio_freq[ch] = period >> 8;
                 audio_fraq[ch] = period & 0xff;
             }
-            audio_volume[ch] = scale_volume(ch, BASIC_ADSR[adsr_index(channel_ticks[ch], channel_decay_shift[ch])]);
+            audio_volume[ch] = scale_volume(ch, envelope_step(ch)); // envelope.h
             if (channel_ticks[ch] != 255) {
                 channel_ticks[ch]++; // hold at 255 rather than wrap
             }

@@ -7,6 +7,7 @@ Standalone tools: Python 3.10+, and node for the ABC translator tests. Run every
 | [run_tmt_golden_tests.py](#run_tmt_golden_testspy) | Golden regression runner | `make test-golden`, CI | Yes |
 | [run_abc_tests.mjs](#run_abc_testsmjs) | ABC translator tests | `make test-abc`, CI | Is a test |
 | [run_tia_calibrate_tests.mjs](#run_tia_calibrate_testsmjs) | TIA calibration ROM against its model | `make test-tia`, CI | Is a test |
+| [run_env_tests.mjs](#run_env_testsmjs) | The 6502 envelope events and step against the C, in Stellerator | `make test-env`, CI | Is a test |
 | [run_tia_sample_tests.mjs](#run_tia_sample_testsmjs) | TIA sample converter against goldens; its player in Stellerator | `make test-tia-sample`, CI | Is a test |
 | [stellerator_node.mjs](#stellerator_nodemjs) | Runs a 2600 ROM headless in Stellerator, captures its audio | The TIA tests | Through them |
 | [abc_corpus_coverage.mjs](#abc_corpus_coveragemjs) | Chooses ABC test tunes for feature coverage | By hand | None |
@@ -76,6 +77,21 @@ the capture as a 32-bit float WAV.
 
     make test-tia
     node scripts/run_tia_calibrate_tests.mjs --rom build/a26_demos/calibrate_NTSC.a26 --wav /tmp/calibrate.wav
+
+## run_env_tests.mjs
+
+Tests the 7800's 6502 envelope, the events (`src/a78/envelope_event.inc`: note, rest, cut) and the step
+(`src/a78/envelope_step.inc`), against the C. `make test-env` has the host `envelope_test --envtest build/envtest`
+write a script of events (a rest at every frame of every preset's attack, then random notes, rests and cuts, with
+test rows 14 and 15 in the table) with a hash of the C state after each, and the levels the C gives, builds
+`src/a26_demos/envtest.s` around the script, and runs this. The ROM runs the events on channel 1 and plays 15 from
+any event whose state differs from the C's, so a state the levels don't show yet still fails.
+It plays the ROM in Stellerator with `stellerator_node.mjs` on both CPU models, reads one level a frame out of
+the audio (the ROM plays each level as a constant on channel 0, after a ladder of the levels 1-15 that gives
+the frame's length and each level's sample value), and requires every frame to match.
+
+    make test-env
+    node scripts/run_env_tests.mjs --rom build/envtest/envtest.a26 --levels build/envtest/levels.json
 
 ## run_tia_sample_tests.mjs
 

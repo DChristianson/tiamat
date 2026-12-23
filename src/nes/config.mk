@@ -16,6 +16,9 @@
 # __TRACK_ROW_STATUS__ makes repl.c mark the rows it changes (row_status), which the frontend
 # uses to choose the rows the NMI copies to the screen. The 7800 doesn't need it: its display
 # list reads the buffer directly.
+#
+# ENVELOPE_PRESETS=0: the driver still plays the envelope from before the env= presets, and the
+# ROM has no room for them yet (plans/envelope_presets_plan.md, section 8).
 NES_DFLAGS := -D REPL_BUFFER_COLS=32 -D REPL_BUFFER_ROWS=24 -D REPL_VIEWPORT_ROWS=24 \
                  -D MAX_PROGRAM_SIZE=512 -D MAX_CHANNELS=5 \
-                 -D __TRACK_ROW_STATUS__ -D REPL_EXAMPLE_LOADER
+                 -D __TRACK_ROW_STATUS__ -D REPL_EXAMPLE_LOADER -D ENVELOPE_PRESETS=0

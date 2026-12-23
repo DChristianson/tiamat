@@ -3,6 +3,7 @@
 #include <getopt.h>
 
 #include "tiamat.h"
+#include "envelope.h"
 
 static const int CYCLES_PER_SECOND = 60;
 static const int DEFAULT_PLAYBACK_CYCLES = CYCLES_PER_SECOND * 10; // 10 seconds at 60Hz
@@ -114,7 +115,7 @@ const char* _NOTES[] = {
 };
 
 const char* _VARS[] = {
-    "rnd", "  n", "key", "sca", "ads", "tun", " v6", " v7"
+    "rnd", "  n", "key", "sca", "env", "tun", " v6", " v7"
 };
 
 static const char *const _ERROR_CODES[] = {
@@ -203,7 +204,9 @@ struct PlaybackState {
     Cursor source_pos;
     int8_t bend;
     uint8_t volume;
-    uint8_t adsr;
+    uint8_t env;
+    uint8_t env_row;  // the preset playing, * 16
+    uint8_t level;    // the envelope's level this frame
     uint8_t tempo_step;
 };
 
@@ -384,7 +387,9 @@ int main(int argc, char *argv[]) {
             state->source_pos = channel_playback_cursor[ch];
             state->bend = channel_bend[ch];
             state->volume = channel_volume[ch];
-            state->adsr = channel_adsr[ch];
+            state->env = channel_env[ch];
+            state->level = envelope_step(ch);
+            state->env_row = env_row[ch];
             state->tempo_step = global_tempo_step;
             if (channel_ticks[ch] != 0xff) {
                 channel_ticks[ch]++;
@@ -395,7 +400,14 @@ int main(int argc, char *argv[]) {
     // emit detailed playback capture; controls are only logged when they change
     int last_volume[MAX_CHANNELS];
     int last_bend[MAX_CHANNELS] = { 0 };
-    int last_adsr[MAX_CHANNELS] = { 0 };
+    int last_env[MAX_CHANNELS] = { 0 };
+    // levels are logged once a channel plays a preset from 2 up, so the goldens of
+    // programs from before presets (env=0 and 1 only) stay as they were
+    bool log_levels[MAX_CHANNELS] = { false };
+    int last_level[MAX_CHANNELS];
+    for (int ch = 0; ch < MAX_CHANNELS; ch++) {
+        last_level[ch] = -1;
+    }
     for (int ch = 0; ch < MAX_CHANNELS; ch++) {
         last_volume[ch] = VOLUME_MAX;
     }
@@ -418,32 +430,38 @@ int main(int argc, char *argv[]) {
                 last_volume[ch] = state->volume;
                 printf("%03d: ch%d volume %d\n", cycle, ch, last_volume[ch]);
             }
-            if (state->adsr != last_adsr[ch]) {
-                last_adsr[ch] = state->adsr;
-                printf("%03d: ch%d adsr %d\n", cycle, ch, last_adsr[ch]);
+            if (state->env != last_env[ch]) {
+                last_env[ch] = state->env;
+                printf("%03d: ch%d env %d\n", cycle, ch, last_env[ch]);
             }
             if (state->bend != last_bend[ch]) {
                 last_bend[ch] = state->bend;
                 printf("%03d: ch%d bend %+.3f semitones\n", cycle, ch, (double)last_bend[ch] / BEND_STEPS);
             }
-            if (state->ticks != 0) {
-                continue; // only log on first tick of a note for readability
+            if (state->ticks == 0) { // only log on first tick of a note for readability
+                char speed_text[16];
+                format_q8_8(state->speed, speed_text, sizeof(speed_text));
+                printf(
+                    "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d Sp:%02d/%02d\n",
+                    cycle,
+                    ch,
+                    _ALL_NOTES[state->note],
+                    state->count,
+                    speed_text,
+                    state->ticks,
+                    state->timer,
+                    state->stack_depth,
+                    state->source_pos.row,
+                    state->source_pos.col
+                );
             }
-            char speed_text[16];
-            format_q8_8(state->speed, speed_text, sizeof(speed_text));
-            printf(
-                "%03d: Ch%d: %s Co: %03d Sp:%s Ti:%03d Tm:%04x Sd:%d Sp:%02d/%02d\n",
-                cycle,
-                ch,
-                _ALL_NOTES[state->note],
-                state->count,
-                speed_text,
-                state->ticks,
-                state->timer,
-                state->stack_depth,
-                state->source_pos.row,
-                state->source_pos.col
-            );
+            if (state->env_row >= 2 * ENV_ROW_SIZE) {
+                log_levels[ch] = true;
+            }
+            if (log_levels[ch] && state->level != last_level[ch]) {
+                last_level[ch] = state->level;
+                printf("%03d: ch%d level %d\n", cycle, ch, last_level[ch]);
+            }
         }
         if (num_playing == 0) {
             printf("%03d: END\n", cycle);

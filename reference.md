@@ -2,7 +2,7 @@
 
 This is the reference for the language as the compiler in `src/c/tiamat.c` implements it. Every
 example here compiles and plays as described; most come from the golden tests in `test/tmt/` or the
-example programs. [settings.md](settings.md) covers `vol`, `bend`, `freq` and `adsr` in detail, and
+example programs. [settings.md](settings.md) covers `vol`, `bend`, `freq` and `env` in detail, and
 [note_arithmetic.md](note_arithmetic.md) covers scale steps and the arithmetic operators.
 
 Strudel and Tidal Cycles syntax that TIAMAT does not have yet is listed at the end.
@@ -177,14 +177,14 @@ how long each one lasts.
 | `vol=` | 0-15, `p0`, `p1` | Volume. Default 15 |
 | `bend=` | 0-15, `p0`, `p1` | Bend up to 2 semitones either way; 8 is no bend |
 | `freq=` | 0-15, `p0`, `p1` | Bend up to 12 semitones either way; 8 is no bend |
-| `adsr=` | 0, 1 | 0 lets notes decay, 1 sustains them |
+| `env=` | 0-15, `p0`, `p1` | An envelope preset: 0 decays (the default), 1 sustains, 2 organ, 3 piano, 4 harp, 5 bass harp, 6 pluck, 7 mallet, 8 bell, 9 brass, 10 strings, 11 flute, 12 pad, 13 lead. `adsr=` is an older name for it. See [settings.md](settings.md#envelopes) |
 | `n=` | a note | Sets the last note without playing it |
 | `tempo=` | 1-15 | Speed of both channels: a step lasts 60 × 8 / tempo frames. Default 8 (60 frames) |
 
 `p0` and `p1` read the paddles, and stay live while a note plays. `|~` and `||~` bend a single note:
 
 ```
-adsr=1
+env=1
 vol=p1
 [c4||~p0]@8              ; a theremin: paddle 0 bends, paddle 1 sets the volume
 ```
@@ -206,7 +206,7 @@ value      := note | number | 'n' | 'ra' | 'ch0' | 'ch1' | 'p0' | 'p1'
 note       := [a-g] ('#' | 's')? [0-7]?
 number     := 0..15
 drum       := 'kd' | 'bd' | 'sn' | 'sd' | 'hh' | 'cr' | 'rd'
-name       := 'key' | 'scale' | 'tuning' | 'vol' | 'bend' | 'freq' | 'adsr' | 'n' | 'tempo'
+name       := 'key' | 'scale' | 'tuning' | 'vol' | 'bend' | 'freq' | 'env' | 'adsr' | 'n' | 'tempo'
 ```
 
 Items are separated by whitespace. An operator and the value after it take no space between them.
@@ -246,6 +246,6 @@ None of these compile today:
 | Slow down | `x/2` | Use `x@2` |
 | Arithmetic on a pattern | `n.add("<0 3 4 0>")`, `n+<5 -3 0 -5>` | Put the arithmetic inside: `<n+5 n-3 n n-5>` |
 | Named patterns | `let a = [c4 e4]` | |
-| Functions | `.scale("C:minor")`, `.adsr(.1,.1,.5,.2)` | Use the `scale=` and `adsr=` settings |
+| Functions | `.scale("C:minor")`, `.adsr(.1,.1,.5,.2)` | Use the `scale=` setting, and an `env=` preset |
 | Fractions and negative numbers | `-3`, `0.5` | Numbers are whole, 0-15 |
 | Flats | `bb3`, `eb4` | Write `a#3`, `d#4` |

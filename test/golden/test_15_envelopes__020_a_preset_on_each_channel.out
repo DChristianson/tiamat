@@ -1,0 +1,68 @@
+Source code (40 bytes):
+-----------
+ch0: env=4 [c4 e4 g4 e4]
+ch1: env=12 c3
+
+
+Compiled output (21 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 116 = env
+002: EVENT code: 100 = #04
+003: IL_CYCLE speed: 4.000, count: 4, skip: 0
+008: EVENT code: 37 =  c4
+009: EVENT code: 41 =  e4
+010: EVENT code: 44 =  g4
+011: EVENT code: 41 =  e4
+012: IL_BCNE offset: 8
+015: IL_STOP
+016: IL_OP_SET
+017: EVENT code: 116 = env
+018: EVENT code: 108 = #12
+019: EVENT code: 25 =  c3
+020: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 16
+000: ch0 env 4
+000: Ch0:  c4 Co: 003 Sp:4.000 Ti:000 Tm:01e0 Sd:1 Sp:00/12
+000: ch0 level 15
+000: ch1 env 12
+000: Ch1:  c3 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:01/12
+000: ch1 level 1
+001: ch0 level 14
+002: ch0 level 13
+003: ch0 level 12
+004: ch0 level 11
+008: ch1 level 3
+012: ch0 level 9
+015: Ch0:  e4 Co: 002 Sp:4.000 Ti:000 Tm:03c0 Sd:1 Sp:00/15
+015: ch0 level 15
+016: ch0 level 14
+016: ch1 level 5
+017: ch0 level 13
+018: ch0 level 12
+019: ch0 level 11
+024: ch1 level 7
+027: ch0 level 9
+030: Ch0:  g4 Co: 001 Sp:4.000 Ti:000 Tm:05a0 Sd:1 Sp:00/18
+030: ch0 level 15
+031: ch0 level 14
+032: ch0 level 13
+032: ch1 level 9
+033: ch0 level 12
+034: ch0 level 11
+040: ch1 level 11
+042: ch0 level 9
+045: Ch0:  e4 Co: 000 Sp:4.000 Ti:000 Tm:0780 Sd:1 Sp:00/21
+045: ch0 level 15
+046: ch0 level 14
+047: ch0 level 13
+048: ch0 level 12
+048: ch1 level 13
+049: ch0 level 11
+056: ch1 level 15
+057: ch0 level 9
+060: END

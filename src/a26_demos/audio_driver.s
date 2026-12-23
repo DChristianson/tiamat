@@ -30,6 +30,10 @@ _clear_audio:
     lda #0
     sta AUDC0
     sta AUDC1
+    ; AUDC = 0 plays AUDV as a constant level, so zero it too: a leftover AUDV is a
+    ; DC offset that turns the emulator's audio glitches into pops
+    sta AUDV0
+    sta AUDV1
     rts
 
 ; This routine computes the desired channel state for the upcoming frame and stores
@@ -50,7 +54,8 @@ _update_audio:
     bne _tm_flat_tuning_1
     jmp _tm_ring_tuning_1
 _tm_play_rest_1:
-    sty audvx+1
+    lda #0                    ; also the end of a drum, where Y is a table index
+    sta audvx+1
 _tm_update_note_0:
     ldy _channel_note
     beq _tm_play_rest_0
@@ -63,7 +68,8 @@ _tm_update_note_0:
     bne _tm_flat_tuning_0
     jmp _tm_ring_tuning_0
 _tm_play_rest_0:
-    sty audvx
+    lda #0                    ; also the end of a drum, where Y is a table index
+    sta audvx
     rts
 
 _tm_play_sample_1:

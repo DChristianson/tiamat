@@ -31,7 +31,8 @@ make test-scripts     # Python script tests + pitch table check
 make test-abc         # ABC <-> TIAMAT translator tests (node), with tiamat_test as the oracle
 make test-tia         # TIA calibration ROM in Stellerator's worker (node, headless) against its model
 make test-tia-sample  # the sample editor's converter against goldens, and its player ROM in Stellerator (node, headless)
-make test-golden      # host build + unit tests + test-scripts + test-abc + test-tia + test-tia-sample + golden-file regression suites (2 and 5 channels)
+make test-env         # the 6502 envelope events and step against the C, in a 2600 ROM in Stellerator (node, headless)
+make test-golden      # host build + unit tests + test-scripts + test-abc + test-tia + test-tia-sample + test-env + golden-file regression suites (2 and 5 channels)
 make site             # ROM builds + assemble the static web site into build/site/
 make check-tools      # prints the resolved path and version of every external tool
 make clean            # rm -rf build/
@@ -82,12 +83,12 @@ there when the toolchain version changes.
 Unit tests are host-only (`gcc` target). From `src/c`:
 
 ```
-make -C src/c test                       # builds and runs token_parse_notes_test and scales_test
+make -C src/c test                       # builds and runs the unit tests listed below
 ```
 
-`src/c/Makefile`'s `test` target explicitly runs only `token_parse_notes_test` and `scales_test`,
-even though other `*.test.c` files (e.g. `tiamat.test.c`, `repl.test.c`, `gauntlet.test.c`) build into
-their own `_test` binaries in `build/<TARGET>/`. To run a specific one directly:
+`src/c/Makefile`'s `test` target explicitly runs `token_parse_notes_test`, `scales_test`, `envelope_test`,
+`gauntlet_test` and `repl_test` (against `test/repl/repl_test.out`); every `*.test.c` (e.g. `tiamat.test.c`)
+builds into its own `_test` binary in `build/<TARGET>/`. To run a specific one directly:
 
 ```
 make -C src/c build && build/darwin_arm64/tiamat_test -n 2048 test/tmt/example_00_korobeiniki.tmt
@@ -149,6 +150,19 @@ capture must match the model in `site/js/tia-calibrate.js` sample for sample, on
 analysis is also checked on synthetic captures. A mismatch means the ROM, the model or the vendored emulator
 changed.
 
+### Envelope tests
+
+The envelope presets (`env=`, `src/c/envelope.c`) are checked three ways. `envelope_test` (`src/c/envelope.test.c`)
+plays presets 0 and 1 against the envelope from before presets, frame for frame, and checks the table and the
+release rules. `test/tmt/test_15_envelopes.tmt` logs each preset's level (`tiamat_test` prints `chN level L` once a
+channel plays a preset from 2 up, so older goldens have no level lines). `make test-env` checks the 7800's 6502 copies
+of the events and the step (`src/a78/envelope_event.inc`, `src/a78/envelope_step.inc`): `envelope_test --envtest
+build/envtest` writes a script of events (a rest at every frame of every preset's attack, then random notes, rests and
+cuts) with the C levels for them and a hash of the C state after each event, from its own copy of `envelope.c` whose
+rows 14 and 15 are test rows (a sustain with a set release rate, which no preset has yet); `src/a26_demos/envtest.s`
+runs the 6502 on channel 1 for that script, plays the levels as AUDV0, and plays 15 from any event whose state hash
+differs; `scripts/run_env_tests.mjs` runs it in Stellerator headless and compares, on both CPU models.
+
 
 `make test-tia-sample` runs `scripts/run_tia_sample_tests.mjs` on the sample editor's converter, `site/js/tia-sample.js`:
 property checks, then synthetic sources converted with several settings against `test/tia_sample/<case>.json` (metrics
@@ -175,6 +189,13 @@ adds a cycle to K2N, 2 to KM, or 3 to the others, fails the tests.
   implementation of the same compilation scheme, not something the C code depends on).
 - `scales.c`/`scales.h`, `notes.h` — note/pitch tables, scale definitions, and note arithmetic
   (semitone/octave add-sub, mod-N key arithmetic).
+- `envelope.c`/`envelope.h` — the envelope presets (`env=`, or `adsr=`): one 16-byte row each (a header with
+  the sustain step and the release, then steps of level and length), and the per-channel state that
+  `update_channels` sets at each note, rest or drum (`envelope_note`, `envelope_rest`, `envelope_cut`: C on the ELF
+  and host; on the 7800, `ENVELOPE_EVENTS_ASM=1` in `src/a78/config.mk` leaves them out for the 6502 in
+  `src/a78/envelope_event.s`/`envelope_event.inc`, about a third the size). The driver steps it once a frame:
+  `envelope_step.c` in C (ELF, host), `src/a78/envelope_step.inc` in 6502 (7800). `ENVELOPE_PRESETS` (`platform.h`) is 0 for Enkidu,
+  whose driver still plays the envelope from before presets (`plans/envelope_presets_plan.md`).
 - `repl.c`/`repl.h` — shared REPL/editor logic (cursor movement, buffer editing, status display) used
   by both cartridge frontends.
 - `platform.h` — central place for cross-target config: `MAX_CHANNELS`, `MAX_PROGRAM_SIZE`,
@@ -253,7 +274,7 @@ adds a cycle to K2N, 2 to KM, or 3 to the others, fails the tests.
 ### Supporting scripts (`scripts/`)
 
 `scripts/README.md` describes each script. `run_tmt_golden_tests.py`, `run_abc_tests.mjs` (node),
-`run_tia_calibrate_tests.mjs` (node, with `stellerator_node.mjs`) and
+`run_tia_calibrate_tests.mjs` and `run_env_tests.mjs` (node, with `stellerator_node.mjs`) and
 `check_pitch_tables.py` (checks
 the pitch tables pasted into the audio drivers against `assets/tunings.json`) run as part of the test
 targets; `tiamat_compile_pitch_table.py`, `parse_furnace.py` and `spritify.py` are run by hand.

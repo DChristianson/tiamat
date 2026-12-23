@@ -1,0 +1,94 @@
+;
+; env= picks an envelope preset (src/c/envelope.c); adsr= is its older name. 0 is
+; the default decay and 1 holds the note, as before presets; 2..13 are new, 14 and 15
+; play as 0. The level lines ("ch0 level 11") are the envelope's level each time it
+; changes, logged once a channel plays a preset from 2 up. A rest releases some
+; presets instead of cutting them, so their level goes on after the note ends.
+;
+
+;-------------------------------------------------
+; TEST: env and adsr are one setting
+ch0: env=4 c4 ~
+ch1: adsr=4 c4 ~
+
+;-------------------------------------------------
+; TEST: organ holds, then releases in 3 frames
+env=2 c4 ~
+
+;-------------------------------------------------
+; TEST: piano decays, a rest damps it
+env=3 c4 [c4 ~]
+
+;-------------------------------------------------
+; TEST: harp rings past a short note, a rest damps it
+env=4 [c4 e4 g4 c5] c5 ~ ~
+
+;-------------------------------------------------
+; TEST: bass harp rings longer
+env=5 c2 ~ ~
+
+;-------------------------------------------------
+; TEST: pluck
+env=6 [c4 e4] ~
+
+;-------------------------------------------------
+; TEST: mallet rings through a rest
+env=7 [c4 ~] ~
+
+;-------------------------------------------------
+; TEST: bell rings for seconds
+env=8 c5 ~ ~ ~ ~
+
+;-------------------------------------------------
+; TEST: brass swells and settles
+env=9 c4 ~
+
+;-------------------------------------------------
+; TEST: strings rise slowly and hold
+env=10 c4 ~
+
+;-------------------------------------------------
+; TEST: flute
+env=11 c4 ~
+
+;-------------------------------------------------
+; TEST: pad rises for a second, releases for two
+env=12 c4 ~ ~ ~
+
+;-------------------------------------------------
+; TEST: lead
+env=13 c4 ~
+
+;-------------------------------------------------
+; TEST: env 14 and 15 play as 0
+env=14 c4 env=15 c4
+
+;-------------------------------------------------
+; TEST: a rest during the attack releases from the level playing
+env=10 [c4 ~]*4 ~
+
+;-------------------------------------------------
+; TEST: the next note cuts a release short
+env=12 c4 ~ c4 ~
+
+;-------------------------------------------------
+; TEST: the preset is chosen when the note starts
+env=9 c4 env=2 ~
+
+;-------------------------------------------------
+; TEST: a drum cuts the envelope
+env=8 c4 bd ~
+
+;-------------------------------------------------
+; TEST: env 0 at a slow tempo after a preset
+env=2 c4 tempo=2 env=0 c4
+
+;-------------------------------------------------
+; TEST: env from a paddle uses its low 4 bits
+; INPUT: 0 18 0
+env=p0 c4 ~
+
+;-------------------------------------------------
+; TEST: a preset on each channel
+ch0: env=4 [c4 e4 g4 e4]
+ch1: env=12 c3

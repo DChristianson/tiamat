@@ -35,7 +35,7 @@
 #define ILT_LAST_NOTE 0x71
 #define ILT_KEY 0x72
 #define ILT_SCALE 0x73
-#define ILT_ADSR 0x74
+#define ILT_ENV 0x74
 #define ILT_TUNING 0x75
 #define ILT_INPUT_0 0x76 // read: input 0 
 #define ILT_INPUT_1 0x77 // read: input 1
@@ -210,20 +210,20 @@ extern uint8_t channel_note[MAX_CHANNELS];
 extern uint8_t channel_last_note[MAX_CHANNELS];
 extern uint8_t channel_key[MAX_CHANNELS];
 extern uint8_t channel_scale[MAX_CHANNELS];
-extern uint8_t channel_adsr[MAX_CHANNELS];
+extern uint8_t channel_env[MAX_CHANNELS];
 extern uint8_t channel_tuning[MAX_CHANNELS];
 extern uint8_t channel_ticks[MAX_CHANNELS];
-// Envelope stretch for long notes: the driver plays the first ADSR_ATTACK_TICKS
-// envelope steps one per frame, then advances the decay steps once every
-// 2^channel_decay_shift frames, so a long note's decay spans the whole note.
-// ADSR_DECAY_TICKS is the number of decay steps before the envelope reaches 0.
-#define ADSR_ATTACK_TICKS 4
-#define ADSR_DECAY_TICKS 12
-// adsr= values: decay, or hold the first decay step until the note ends
-#define ADSR_DECAY 0
-#define ADSR_SUSTAIN 1
-// decay shift that never advances the decay (ticks stop at 255)
-#define ADSR_SUSTAIN_SHIFT 8
+// Envelope stretch for long notes (envelope.h): preset 0 plays its first
+// ENV_ATTACK_TICKS frames one step a frame, then its ENV_DECAY_TICKS stretched
+// steps once every 2^channel_decay_shift frames, so the decay spans the whole note.
+#define ENV_ATTACK_TICKS 4
+#define ENV_DECAY_TICKS 12
+// env= values: 0 is the default preset, a decay that fills the note
+#define ENV_DEFAULT 0
+// With ENVELOPE_PRESETS 0 (Enkidu, until its driver plays the presets), the driver
+// plays the envelope from before them, which held env=1 at full level with this decay shift
+#define ENV_LEGACY_SUSTAIN 1
+#define ENV_LEGACY_SUSTAIN_SHIFT 8
 extern uint8_t channel_decay_shift[MAX_CHANNELS];
 extern uint16_t channel_timer[MAX_CHANNELS];
 extern Cursor channel_start_cursor[MAX_CHANNELS];
