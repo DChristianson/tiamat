@@ -57,7 +57,9 @@
         { id: 's2', title: 'Five channels', code: 'ch0:\n[e5 [b4 c5] d5 [c5 b4]]\nch1:\n[[e2 e3]*4]\nch2:\n[e3 b2]*4\nch3:\n[hh hh sn hh]*2\nch4:\n[kd ~ ~ kd sn ~ kd ~]', source: 'example' },
         { id: 's3', title: 'Quick arpeggiation', code: '[d4 <fs3 gs3> b3 <fs3 gs3>]*2\n[g4 b3 e4 b3 e4 a3 cs4 a3]', source: 'example' },
         { id: 's4', title: 'Amen break on the DMC', code: '; Amen break on the DMC\nch4:\n[\n <[bd bd]!3 [~ sd bd!2]>\n [sd@3 sd] <[~ sd bd!2]!2 [~ sd bd@2]!2>\n <[sd@3 sd] [sd@3 sd] [~ sd] [~ sd]>\n]\nch3:\n[rd!5 <rd@3 cr> rd!2]', source: 'example' },
-        { id: 's5', title: 'Triangle bass', code: 'ch2:\n[[e2 e3]*4]', source: 'example' }
+        { id: 's5', title: 'Triangle bass', code: 'ch2:\n[[e2 e3]*4]', source: 'example' },
+        { id: 's6', title: 'Harp', code: '; harp: env=4 rings on\nch0: env=4\n[c4 e4 g4 c5]\n[a3 c4 e4 a4]\n[f3 a3 c4 f4]\n[g3 b3 d4 g4]\nch1: env=5\nc2 a1 f1 g1', source: 'example' },
+        { id: 's7', title: 'Strings', code: '; strings: env=10 swells\nch0: env=10\ne4@2 c4@2 a3@2 [b3 d4]@2 ~\nch1: env=10\nc3@2 a2@2 f2@2 g2@2 ~', source: 'example' }
     ];
 
     var $ = function (id) { return document.getElementById(id); };

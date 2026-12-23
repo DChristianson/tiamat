@@ -275,7 +275,7 @@ _help_template:
 _delete_template:
         StatusText "Delete line? Press any key to confirm"
 _load_template:
-        StatusText "Load example: press 0-2"
+        StatusText "Load example: press 0-9"
 
 ; editor mode flags, see repl.h
 MF_ESCAPE = $80

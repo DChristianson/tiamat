@@ -1,0 +1,151 @@
+Source code (98 bytes):
+-----------
+; strings: env=10 swells
+ch0: env=10
+e4@2 c4@2 a3@2 [b3 d4]@2 ~
+ch1: env=10
+c3@2 a2@2 f2@2 g2@2 ~
+
+
+Compiled output (83 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 116 = env
+002: EVENT code: 106 = #10
+003: IL_CYCLE speed: 0.500, count: 1, skip: 0
+008: EVENT code: 41 =  e4
+009: IL_BCNE offset: 8
+012: IL_CYCLE speed: 0.500, count: 1, skip: 0
+017: EVENT code: 37 =  c4
+018: IL_BCNE offset: 17
+021: IL_CYCLE speed: 0.500, count: 1, skip: 0
+026: EVENT code: 34 =  a3
+027: IL_BCNE offset: 26
+030: IL_CYCLE speed: 1.000, count: 2, skip: 0
+035: EVENT code: 36 =  b3
+036: EVENT code: 39 =  d4
+037: IL_BCNE offset: 35
+040: EVENT code: 0 = ---
+041: IL_STOP
+042: IL_OP_SET
+043: EVENT code: 116 = env
+044: EVENT code: 106 = #10
+045: IL_CYCLE speed: 0.500, count: 1, skip: 0
+050: EVENT code: 25 =  c3
+051: IL_BCNE offset: 50
+054: IL_CYCLE speed: 0.500, count: 1, skip: 0
+059: EVENT code: 22 =  a2
+060: IL_BCNE offset: 59
+063: IL_CYCLE speed: 0.500, count: 1, skip: 0
+068: EVENT code: 18 =  f2
+069: IL_BCNE offset: 68
+072: IL_CYCLE speed: 0.500, count: 1, skip: 0
+077: EVENT code: 20 =  g2
+078: IL_BCNE offset: 77
+081: EVENT code: 0 = ---
+082: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: 42
+000: ch0 env 10
+000: Ch0:  e4 Co: 000 Sp:0.500 Ti:000 Tm:0f00 Sd:1 Sp:02/00
+000: ch0 level 3
+000: ch1 env 10
+000: Ch1:  c3 Co: 000 Sp:0.500 Ti:000 Tm:0f00 Sd:1 Sp:04/00
+000: ch1 level 3
+003: ch0 level 6
+003: ch1 level 6
+006: ch0 level 9
+006: ch1 level 9
+009: ch0 level 11
+009: ch1 level 11
+012: ch0 level 13
+012: ch1 level 13
+015: ch0 level 15
+015: ch1 level 15
+021: ch0 level 14
+021: ch1 level 14
+033: ch0 level 13
+033: ch1 level 13
+120: Ch0:  c4 Co: 000 Sp:0.500 Ti:000 Tm:1e00 Sd:1 Sp:02/05
+120: ch0 level 3
+120: Ch1:  a2 Co: 000 Sp:0.500 Ti:000 Tm:1e00 Sd:1 Sp:04/05
+120: ch1 level 3
+123: ch0 level 6
+123: ch1 level 6
+126: ch0 level 9
+126: ch1 level 9
+129: ch0 level 11
+129: ch1 level 11
+132: ch0 level 13
+132: ch1 level 13
+135: ch0 level 15
+135: ch1 level 15
+141: ch0 level 14
+141: ch1 level 14
+153: ch0 level 13
+153: ch1 level 13
+240: Ch0:  a3 Co: 000 Sp:0.500 Ti:000 Tm:2d00 Sd:1 Sp:02/10
+240: ch0 level 3
+240: Ch1:  f2 Co: 000 Sp:0.500 Ti:000 Tm:2d00 Sd:1 Sp:04/10
+240: ch1 level 3
+243: ch0 level 6
+243: ch1 level 6
+246: ch0 level 9
+246: ch1 level 9
+249: ch0 level 11
+249: ch1 level 11
+252: ch0 level 13
+252: ch1 level 13
+255: ch0 level 15
+255: ch1 level 15
+261: ch0 level 14
+261: ch1 level 14
+273: ch0 level 13
+273: ch1 level 13
+360: Ch0:  b3 Co: 001 Sp:1.000 Ti:000 Tm:3480 Sd:1 Sp:02/16
+360: ch0 level 3
+360: Ch1:  g2 Co: 000 Sp:0.500 Ti:000 Tm:3c00 Sd:1 Sp:04/15
+360: ch1 level 3
+363: ch0 level 6
+363: ch1 level 6
+366: ch0 level 9
+366: ch1 level 9
+369: ch0 level 11
+369: ch1 level 11
+372: ch0 level 13
+372: ch1 level 13
+375: ch0 level 15
+375: ch1 level 15
+381: ch0 level 14
+381: ch1 level 14
+393: ch0 level 13
+393: ch1 level 13
+420: Ch0:  d4 Co: 000 Sp:1.000 Ti:000 Tm:3c00 Sd:1 Sp:02/19
+420: ch0 level 3
+423: ch0 level 6
+426: ch0 level 9
+429: ch0 level 11
+432: ch0 level 13
+435: ch0 level 15
+441: ch0 level 14
+453: ch0 level 13
+480: Ch0: --- Co: -06 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:02/25
+480: ch0 level 11
+480: Ch1: --- Co: -06 Sp:1.000 Ti:000 Tm:4380 Sd:0 Sp:04/20
+480: ch1 level 11
+484: ch0 level 9
+484: ch1 level 9
+488: ch0 level 7
+488: ch1 level 7
+492: ch0 level 5
+492: ch1 level 5
+496: ch0 level 3
+496: ch1 level 3
+500: ch0 level 1
+500: ch1 level 1
+504: ch0 level 0
+504: ch1 level 0
+540: END
