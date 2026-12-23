@@ -212,10 +212,21 @@ DONE
    - samples not implemented? for elf driver
    - need minimal ADSR, same freq notes indistinct from each other when played together
    - in .a26 demo frame rate not stable with tones
+ - ecosystem tools
+   - tool to take an ABC file and create a tiamat cycle (abc_translator_plan.md)
+   - tool to take an arbitrary sample sound and create a tia replica sample (tia_sample_editor_plan.md)
+ - envelope presets: env= on the ELF, 7800 and Enkidu (envelope_presets_plan.md)
+   - harp and strings examples
+ - enkidu: NES port, phases 1-4 (enkidu_plan.md)
 MVP
+ - plans in progress
+   - enkidu phase 5: macro tank and RAM samples (enkidu_plan.md, section 7)
+   - enkidu phase 6 leftovers: enkidu.md, lessons panel, upstream FCEUmm PR
+   - kappa: Mega Duck port, research only (kappa_plan.md)
+   - tia sample editor: next steps (tia_sample_editor_plan.md)
  - 7800 glitches
    - library examples could be better
-   - generally need way more examples
+   - generally need way more examples (harp and strings added)
  - a26_elf version 
    - arpeggio example is not working right?
  - standard samples
@@ -243,12 +254,10 @@ MVP
       - Delay
       - Reverb
  - ecosystem tools
-   - tool to take an ABC file and create a tiamat cycle
    - tool to take a strudel or tidal loop and create a tiamat cycle
    - tool to take a furnace file and create a tiamat cycle
    - tool to take a music xml file and create a tiamat cycle
    - tool to take a tiamat pattern and suggest a tiuning
-   - tool to take an arbitrary sample sound and create a tia replica sample
    - tool to take a register dump and create a tiamat cycle
 STRETCH
  - experiments
