@@ -14,7 +14,7 @@ CFLAGS  := -O -t nes -I . -I ../c $(NES_DFLAGS)
 ASFLAGS := -t nes -I . -I ../c -I $(OUTDIR) --bin-include-dir $(OUTDIR) $(NES_DFLAGS)
 
 TIAMAT_C := main.c example_library.c keyboard.c
-TIAMAT_S := crt0.s nmi.s audio_driver.s kbd_scan.s
+TIAMAT_S := crt0.s nmi.s audio_driver.s envelope.s kbd_scan.s
 TIAMAT_OBJS := $(patsubst %.c,$(OUTDIR)/obj/%.o,$(TIAMAT_C)) $(patsubst %.s,$(OUTDIR)/obj/%.o,$(TIAMAT_S))
 LIB := $(LIBDIR)/libtiamat.a
 
@@ -30,7 +30,10 @@ $(OUTDIR)/audio_tables.inc: ../../scripts/nes_audio_tables.py
 	@mkdir -p $(OUTDIR)
 	python3 $< $@
 
-$(OUTDIR)/obj/audio_driver.o: $(OUTDIR)/audio_tables.inc
+$(OUTDIR)/obj/audio_driver.o: $(OUTDIR)/audio_tables.inc ../a78/envelope_step.inc
+
+# the envelope events are the 7800's 6502
+$(OUTDIR)/obj/envelope.o: ../a78/envelope_event.inc
 
 # the example library goes in PRG bank 0 (mmc3.cfg)
 $(OUTDIR)/obj/example_library.o: CFLAGS += --rodata-name EXAMPLES

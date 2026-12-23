@@ -1,6 +1,5 @@
 #include "envelope.h"
 
-#if ENVELOPE_PRESETS
 
 /* The level for this frame, then advance a frame: hold on the sustain step while
    the note is on, and move to the next step when this one's frames run out.
@@ -27,4 +26,3 @@ uint8_t envelope_step(uint8_t ch) {
     return step & 0x0f;
 }
 
-#endif // ENVELOPE_PRESETS

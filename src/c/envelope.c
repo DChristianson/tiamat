@@ -1,7 +1,6 @@
 #include "envelope.h"
 #include "tiamat.h"
 
-#if ENVELOPE_PRESETS
 
 /* Step durations: F<n> lasts n frames, FS stretches to the note (see envelope.h). */
 #define F1   0x00
@@ -177,4 +176,3 @@ void envelope_cut(uint8_t ch) {
 }
 #endif // !ENVELOPE_EVENTS_ASM
 
-#endif // ENVELOPE_PRESETS

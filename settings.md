@@ -74,7 +74,9 @@ envelope it started with. `adsr` is an older name for the same setting.
 - A drum cuts the envelope.
 - Their times are in frames, so they don't change with `tempo`.
 - From a paddle (`env=p0`), the preset is the paddle's value less 16 above 15.
-- Enkidu (the NES) plays only 0 and 1 so far; there the others play as 0.
+- On Enkidu (the NES), the pulses and the noise play the levels as written. The triangle has no volume, so it
+  sounds at full volume while the level is above 0: a preset only sets how long its notes last. The DMC channel
+  plays only drums.
 
 These are tested in `test/tmt/test_15_envelopes.tmt`, where the playback log has the envelope's level each frame
 it changes.
