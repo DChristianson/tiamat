@@ -10,7 +10,7 @@ Compiled output (35 bytes):
 005: IL_ALTER modulus: 3, index: 0
 008: IL_DBCNE offset: 16, next_source_pos: 00/07
 013: IL_OP_SET
-014: EVENT code: 116 = ads
+014: EVENT code: 116 = env
 015: EVENT code: 97 = #01
 016: IL_DBCNE offset: 22, next_source_pos: 00/10
 021: EVENT code: 37 =  c4
@@ -24,7 +24,7 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: ch0 adsr 1
+000: ch0 env 1
 000: Ch0:  c4 Co: -01 Sp:1.000 Ti:000 Tm:0780 Sd:2 Sp:00/08
 000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
 060: Ch0:  d4 Co: -01 Sp:1.000 Ti:000 Tm:0f00 Sd:2 Sp:00/11

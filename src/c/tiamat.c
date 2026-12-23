@@ -12,6 +12,13 @@
 
 #include "tiamat.h"
 #include "scales.h"
+#include "envelope.h"
+
+#if ENVELOPE_PRESETS
+#define ENVELOPE_CUT(ch) envelope_cut(ch)
+#else
+#define ENVELOPE_CUT(ch)
+#endif
 
 
 typedef struct __PACKED__ {
@@ -89,7 +96,7 @@ uint8_t channel_note[MAX_CHANNELS];
 uint8_t channel_last_note[MAX_CHANNELS];
 uint8_t channel_key[MAX_CHANNELS];
 uint8_t channel_scale[MAX_CHANNELS];
-uint8_t channel_adsr[MAX_CHANNELS];
+uint8_t channel_env[MAX_CHANNELS];
 uint8_t channel_tuning[MAX_CHANNELS];
 uint8_t channel_ticks[MAX_CHANNELS];
 uint8_t channel_decay_shift[MAX_CHANNELS];
@@ -337,7 +344,7 @@ void init_context(const uint8_t *src, uint8_t *dst_r, uint8_t *dst_s, uint8_t *d
         channel_last_note[i] = ILT_KEY_DEFAULT;
         channel_key[i] = ILT_KEY_DEFAULT;
         channel_scale[i] = 0;
-        channel_adsr[i] = 0;
+        channel_env[i] = 0;
         channel_tuning[i] = 0;
         channel_playback_start[i] = -1;
     }
@@ -534,8 +541,8 @@ token_code_t parse_token(void) {
         return ILT_RAND_NOTE;
     } else if (c == 'n' && token[1] == '\0') {
         return ILT_LAST_NOTE;
-    } else if (c == 'a' && token[1] == 'd') {
-        return ILT_ADSR;
+    } else if ((c == 'e' && token[1] == 'n') || (c == 'a' && token[1] == 'd')) {
+        return ILT_ENV; // env=, or adsr= (its older name)
     } else if (c == 'k' && token[1] == 'e') {
         return ILT_KEY;
     } else if (c == 't' && token[1] == 'u') {
@@ -1273,7 +1280,7 @@ void swap_code_buffers(void) {
     // a new program starts without the last one's volume, bend or envelope
     reset_controls();
     for (i = 0; i < MAX_CHANNELS; i++) {
-        channel_adsr[i] = ADSR_DECAY;
+        channel_env[i] = ENV_DEFAULT;
     }
 }
 
@@ -1296,6 +1303,7 @@ void reset_playback_state(void) {
             // a channel with no program rests, rather than holding the last program's note
             channel_note[i] = 0;
         }
+        ENVELOPE_CUT(i);
         channel_playback_cursor[i].row = channel_playback_start_cursor[i].row;
         channel_playback_cursor[i].col = channel_playback_start_cursor[i].col;
         frame->speed = SPEED_1;
@@ -1329,8 +1337,8 @@ static uint8_t eval_var(uint8_t channel, uint8_t event) {
     } else if (event == ILT_LAST_NOTE) {
         // copy last note
         event = channel_last_note[channel];
-    } else if (event == ILT_ADSR) {
-        event = channel_adsr[channel];
+    } else if (event == ILT_ENV) {
+        event = channel_env[channel];
     } else if (event == ILT_KEY) {
         event = channel_key[channel];
     } else if (event == ILT_SCALE) {
@@ -1391,10 +1399,10 @@ static const uint16_t SPEED_INCREMENT[SPEED_INCREMENT_SIZE] = {
 };
 
 // Decay shift: the smallest shift that fits the note's last frame within the
-// decay steps, (frames - 1 - ADSR_ATTACK_TICKS) >> shift <= ADSR_DECAY_TICKS.
+// decay steps, (frames - 1 - ENV_ATTACK_TICKS) >> shift <= ENV_DECAY_TICKS.
 // It depends only on the increment (frames * BASE_CYCLE_FRACTION), so compare
 // against the increment where each shift stops fitting: no divide, no loop.
-#define DECAY_LIMIT(shift) ((uint16_t)(ADSR_ATTACK_TICKS + 1 + ((ADSR_DECAY_TICKS + 1) << (shift))) * BASE_CYCLE_FRACTION)
+#define DECAY_LIMIT(shift) ((uint16_t)(ENV_ATTACK_TICKS + 1 + ((ENV_DECAY_TICKS + 1) << (shift))) * BASE_CYCLE_FRACTION)
 
 static uint8_t decay_shift(uint16_t increment) {
     if (increment < DECAY_LIMIT(0)) return 0;
@@ -1623,8 +1631,8 @@ int8_t update_channels(void) {
                             case ILT_LAST_NOTE:
                                 channel_last_note[i] = event;
                                 break;
-                            case ILT_ADSR:
-                                channel_adsr[i] = event;
+                            case ILT_ENV:
+                                channel_env[i] = event;
                                 break;
                             case ILT_KEY:
                                 channel_key[i] = event;
@@ -1763,6 +1771,7 @@ int8_t update_channels(void) {
             channel_note[i] = 0;
             channel_ticks[i] = 0;
             channel_bend_source[i] = 0;
+            ENVELOPE_CUT(i);
             continue;
         }
         // transpose 
@@ -1779,15 +1788,26 @@ int8_t update_channels(void) {
         channel_bend_source[i] = bend_source;
         speed = frame->speed;
         time_increment = speed_increment(i, speed); // also sets channel_decay_shift[i]
-        if (channel_adsr[i] == ADSR_SUSTAIN) {
-            channel_decay_shift[i] = ADSR_SUSTAIN_SHIFT;
-        } else if (global_tempo_step < TEMPO_DEFAULT * TEMPO_CLOCK_STEP) {
+        if (global_tempo_step < TEMPO_DEFAULT * TEMPO_CLOCK_STEP) {
             // a slow tempo makes the note last longer than its increment says
             channel_decay_shift[i] += TEMPO_DECAY_SHIFT[global_tempo_step / TEMPO_CLOCK_STEP];
-            if (channel_decay_shift[i] >= ADSR_SUSTAIN_SHIFT) {
-                channel_decay_shift[i] = ADSR_SUSTAIN_SHIFT - 1;
+            if (channel_decay_shift[i] > ENV_MAX_SHIFT) {
+                channel_decay_shift[i] = ENV_MAX_SHIFT;
             }
         }
+#if ENVELOPE_PRESETS
+        if (event == 0) {
+            envelope_rest(i);
+        } else if (event < ILT_SAMPLE_RANGE_START) {
+            envelope_note(i, event);
+        } else {
+            envelope_cut(i); // drums play their own levels
+        }
+#else
+        if (channel_env[i] == ENV_LEGACY_SUSTAIN) {
+            channel_decay_shift[i] = ENV_LEGACY_SUSTAIN_SHIFT;
+        }
+#endif
         channel_timer[i] += time_increment;
         advance_playback_cursor(i);
         TIAMAT_DEBUG("channel %d: event=%d, speed=%d, time_increment=%d, timer=%d, global_clock=%d\n", i, event, speed, time_increment, channel_timer[i], global_clock);

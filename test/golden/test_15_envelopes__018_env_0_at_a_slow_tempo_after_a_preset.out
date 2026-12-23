@@ -1,0 +1,41 @@
+Source code (27 bytes):
+-----------
+env=2 c4 tempo=2 env=0 c4
+
+
+
+Compiled output (12 bytes):
+---------------
+000: IL_OP_SET
+001: EVENT code: 116 = env
+002: EVENT code: 98 = #02
+003: EVENT code: 37 =  c4
+004: IL_OP_SET
+005: EVENT code: 112 = rnd
+006: EVENT code: 98 = #02
+007: IL_OP_SET
+008: EVENT code: 116 = env
+009: EVENT code: 96 = #00
+010: EVENT code: 37 =  c4
+011: IL_STOP
+
+Test playback (cycles=2048):
+-------------
+Channel 0 queue_offset: 0
+Channel 1 queue_offset: -1
+000: ch0 env 2
+000: Ch0:  c4 Co: -02 Sp:1.000 Ti:000 Tm:0780 Sd:0 Sp:00/06
+000: ch0 level 15
+000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
+060: tempo 2
+060: ch0 env 0
+060: Ch0:  c4 Co: -03 Sp:1.000 Ti:000 Tm:0f00 Sd:0 Sp:00/23
+060: ch0 level 5
+061: ch0 level 10
+062: ch0 level 15
+096: ch0 level 12
+192: ch0 level 8
+224: ch0 level 7
+256: ch0 level 6
+288: ch0 level 5
+300: END

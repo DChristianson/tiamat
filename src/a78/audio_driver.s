@@ -6,7 +6,15 @@
         .import         _channel_note
         .import         _channel_tuning
         .import         _channel_ticks
-        .import         _channel_decay_shift
+        .import         _env_row
+        .import         _env_pos
+        .import         _env_left
+        .import         _env_hold
+        .import         _env_rel
+        .import         _env_stretch
+        .import         _env_note
+        .import         _envelopes
+        .import         _env_dur
         .import         _channel_bend
         .import         _channel_volume
         .import         _audq0
@@ -35,6 +43,11 @@ _clear_audio:
     lda #0
     sta AUDC0
     sta AUDC1
+    ; AUDC = 0 plays AUDV as a constant level, so zero it too: main.c calls this every
+    ; frame while paused, and a leftover AUDV is a DC offset that turns the emulator's
+    ; audio glitches into pops
+    sta AUDV0
+    sta AUDV1
     rts
 
 ; This routine computes the desired channel state for the upcoming frame and stores
@@ -45,8 +58,12 @@ _update_audio:
 ; If the channel is not resting and is not in sample mode, the code chooses a
 ; tuning variant (flat or ring) and prepares the channel state for the NMI flush.
     ldy _channel_note+1
-    beq _tm_play_rest_1
-    cpy #NOTE_SAMPLE
+    bne :+
+    lda _env_pos+1
+    cmp #ENV_END
+    bcs _tm_play_rest_1
+    ldy _env_note+1           ; the last note's release goes on through the rest
+:   cpy #NOTE_SAMPLE
     bmi :+
     jmp _tm_play_sample_1
 :
@@ -61,11 +78,16 @@ _update_audio:
     jmp _tm_flat_tuning_1
 :   jmp _tm_ring_tuning_1
 _tm_play_rest_1:
-    sty audvx+1
+    lda #0                    ; also the end of a drum, where Y is a table index
+    sta audvx+1
 _tm_update_note_0:
     ldy _channel_note
-    beq _tm_play_rest_0
-    cpy #NOTE_SAMPLE
+    bne :+
+    lda _env_pos
+    cmp #ENV_END
+    bcs _tm_play_rest_0
+    ldy _env_note             ; the last note's release goes on through the rest
+:   cpy #NOTE_SAMPLE
     bmi :+
     jmp _tm_play_sample_0
 :
@@ -80,7 +102,8 @@ _tm_update_note_0:
     jmp _tm_flat_tuning_0
 :   jmp _tm_ring_tuning_0
 _tm_play_rest_0:
-    sty audvx
+    lda #0                    ; also the end of a drum, where Y is a table index
+    sta audvx
     rts
 
 _tm_play_sample_1:
@@ -147,7 +170,7 @@ _tm_flat_tuning_1:
     sta _audfq1
     adc SCALE_AUDFX_TIUNA,y
     sta _audf1
-    jmp _tm_adsr_1
+    jmp _tm_level_1
 
 ; Flat tuning is realized by setting an integer frequency
 ; with no _audfq duty cycle
@@ -160,23 +183,21 @@ _tm_flat_tuning_0:
     sta _audfq0
     adc SCALE_AUDFX_TIUNA,y
     sta _audf0
-    jmp _tm_adsr_0
+    jmp _tm_level_0
 
 ; Ring tuning is a fractional-frequency + base-frequency combination. The
 ; fractional part is stored in _audfq1 while the integer frequency remains in
-; _audf1. The ADSR value then establishes the effective output level, which is
+; _audf1. The envelope level then establishes the effective output level, which is
 ; how the TIA's duty-like on/off shape is perceived in the generated tone.
 _tm_ring_tuning_1:
     lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
     sta _audfq1
     lda SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=40
     sta _audf1
-_tm_adsr_1:
-    ; update adsr
-    lda _channel_ticks+1
-    ldx _channel_decay_shift+1
-    jsr _tm_adsr_index
-    lda BASIC_ADSR,y
+_tm_level_1:
+    ; the envelope's level (envelope_step.inc), scaled by the volume
+    ldx #1
+    jsr _tm_env_step
     ldx #1
     jsr _tm_volume
     sta audvx+1
@@ -186,19 +207,17 @@ _tm_adsr_1:
 :   jmp _tm_update_note_0
 
 ; Channel 0 uses the same pattern as channel 1. The tuning code updates the
-; fractional and integer frequency shadow registers, then writes a volume/ADSR
+; fractional and integer frequency shadow registers, then writes a volume/envelope
 ; value so the duty-like signal can be heard with the intended prominence.
 _tm_ring_tuning_0:
     lda SCALE_FRAQ_TIUNA,y     ; OP=$79 CYC=4 SUM=32
     sta _audfq0
     lda SCALE_AUDFX_TIUNA,y    ; OP=$79 CYC=4 SUM=40
     sta _audf0
-_tm_adsr_0:
-    ; update adsr
-    lda _channel_ticks
-    ldx _channel_decay_shift
-    jsr _tm_adsr_index
-    lda BASIC_ADSR,y
+_tm_level_0:
+    ; the envelope's level (envelope_step.inc), scaled by the volume
+    ldx #0
+    jsr _tm_env_step
     ldx #0
     jsr _tm_volume
     sta audvx
@@ -219,7 +238,7 @@ _tm_bend_1:
     sta _audfq1
     lda bend_freq
     sta _audf1
-    jmp _tm_adsr_1
+    jmp _tm_level_1
 @flat:
     asl                       ; carry set if the fraction rounds up
     lda #0
@@ -227,7 +246,7 @@ _tm_bend_1:
     sta _audfq1
     adc bend_freq
     sta _audf1
-    jmp _tm_adsr_1
+    jmp _tm_level_1
 
 ; Bent notes: _tm_bend replaces the table lookups, then this is the same as the flat
 ; and ring tuning above.
@@ -241,7 +260,7 @@ _tm_bend_0:
     sta _audfq0
     lda bend_freq
     sta _audf0
-    jmp _tm_adsr_0
+    jmp _tm_level_0
 @flat:
     asl                       ; carry set if the fraction rounds up
     lda #0
@@ -249,7 +268,7 @@ _tm_bend_0:
     sta _audfq0
     adc bend_freq
     sta _audf0
-    jmp _tm_adsr_0
+    jmp _tm_level_0
 
 ; Bend a note. Y = note, A = bend in 1/8 semitones, signed. Returns the semitone at or
 ; below the target in Y, and its period less 0..7 eighths of a semitone in
@@ -316,30 +335,7 @@ _tm_volume:
     lda VOLUME_TABLE,x
     rts
 
-; Envelope index for a note: A = ticks since the note started, X = decay shift
-; (set per note by update_channels, see ADSR_* in tiamat.h). The attack steps
-; play one per frame; the decay steps advance once every 2^X frames so long
-; notes decay over their whole length. Clamped to the last table entry so a
-; long note never reads past BASIC_ADSR. Returns the index in Y; clobbers A, X.
-_tm_adsr_index:
-    cmp #ADSR_ATTACK_TICKS
-    bcc @done                 ; attack: one step per frame
-    sbc #ADSR_ATTACK_TICKS    ; carry is set
-    cpx #0
-    beq @add
-@shift:
-    lsr
-    dex
-    bne @shift
-@add:
-    clc
-    adc #ADSR_ATTACK_TICKS
-    cmp #ADSR_LAST
-    bcc @done
-    lda #ADSR_LAST
-@done:
-    tay
-    rts
+        .include "envelope_step.inc"
 
         .segment "AUDIO_DATA"
         .align 256
@@ -919,13 +915,6 @@ SAMPLE_TE_CXVX = * - SAMPLE_CXVX_TABLE
     ; https://sampleswap.org/filebrowser-new.php?d=DRUMS%20(FULL%20KITS)/ETHNIC%20and%20WORLD%20PERCUSSION/
     .byte $cf,  $1f,  $ff
 
-
-; first ADSR_ATTACK_TICKS entries are the attack, the next ADSR_DECAY_TICKS the
-; decay down to 0 (keep in sync with tiamat.h)
-ADSR_ATTACK_TICKS = 4
-BASIC_ADSR:
-    .byte 5,10,15,15,15,12,12,12,8,7,6,5,4,3,2,1,0,0,0,0,0,0
-ADSR_LAST = * - BASIC_ADSR - 1
 
 ; period change for one semitone up, for pitch bend (see encode_deltas in
 ; scripts/tiamat_compile_pitch_table.py)

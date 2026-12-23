@@ -1813,7 +1813,7 @@
                     if (opts.staccato === 'half' && e.pitches.length) {
                         e = Object.assign({}, e, { render: { items: [{ p: e.pitches[e.pitches.length - 1], w: 1 }, { p: 0, w: 1 }], times: 1 } });
                     } else {
-                        warnings.add('dropped', 'staccato dropped (notes already decay with adsr=0)', e.src, 'staccato');
+                        warnings.add('dropped', 'staccato dropped (notes already decay with env=0)', e.src, 'staccato');
                     }
                 }
                 if (e.pitches.length > 1 && !e.render) {
@@ -2598,7 +2598,7 @@
         return { items: top.items, channels: channels, comments: comments, errors: errors };
     }
 
-    var SETTING_NAMES = { key: 1, scale: 1, tuning: 1, vol: 1, bend: 1, freq: 1, adsr: 1, n: 1, tempo: 1 };
+    var SETTING_NAMES = { key: 1, scale: 1, tuning: 1, vol: 1, bend: 1, freq: 1, env: 1, adsr: 1, n: 1, tempo: 1 };
 
     function parseWord(word, src, err) {
         var m = /^ch(\d):$/.exec(word);
@@ -2607,7 +2607,7 @@
         if (m && (SETTING_NAMES[m[1]] || m[1].length > 1)) {
             var name = m[1];
             // the compiler matches settings by their first two letters
-            var canon = { ke: 'key', sc: 'scale', tu: 'tuning', vo: 'vol', be: 'bend', fr: 'freq', ad: 'adsr', te: 'tempo', ra: 'tempo' }[name.slice(0, 2)] || (name === 'n' ? 'n' : null);
+            var canon = { ke: 'key', sc: 'scale', tu: 'tuning', vo: 'vol', be: 'bend', fr: 'freq', en: 'env', ad: 'env', te: 'tempo', ra: 'tempo' }[name.slice(0, 2)] || (name === 'n' ? 'n' : null);
             if (!canon) { err('unknown setting ' + name); return null; }
             var val = parseValue(m[2]);
             if (!val) err('bad value ' + m[2]);
@@ -2810,7 +2810,7 @@
         var maxSteps = opts.maxSteps || 4096;
         var nch = Math.max(2, parsed.channels.length);
         var chans = [];
-        var usage = { random: false, paddle: false, bend: false, adsr: false, tuning: false, arith: false };
+        var usage = { random: false, paddle: false, bend: false, env: false, tuning: false, arith: false };
         var altState = new Map();
         // tempo= is global: [{t (steps), tempo}] in time order, from the default at 0
         var tempoMap = [{ t: ZERO, tempo: TEMPO_DEFAULT }];
@@ -2903,7 +2903,7 @@
                     return;
                 case 'bend': case 'freq':
                     usage.bend = true; return;
-                case 'adsr': usage.adsr = true; return;
+                case 'env': usage.env = true; return;
                 case 'tuning': usage.tuning = true; return;
             }
             var val = evalVar(ch, v);
@@ -3155,7 +3155,7 @@
         if (usage.random) warnings.add('approx', 'the program is random: the ABC is one seeded take', null);
         if (usage.paddle) warnings.add('dropped', 'paddle input (p0, p1) has no ABC equivalent', null);
         if (usage.bend) warnings.add('dropped', 'bends (bend=, freq=, |~) have no ABC equivalent', null);
-        if (usage.adsr) warnings.add('dropped', 'adsr= has no ABC equivalent', null);
+        if (usage.env) warnings.add('dropped', 'env= has no ABC equivalent', null);
         if (usage.tuning) warnings.add('dropped', 'tuning= has no ABC equivalent', null);
         if (usage.arith) warnings.add('info', 'note arithmetic evaluated to plain notes', null);
         if (usage.passes > 1) warnings.add('info', 'alternators: the ABC plays the program ' + usage.passes + ' times, until it repeats', null);
@@ -3210,9 +3210,9 @@
         out.push('L:' + rstr(L));
         out.push('Q:' + (field('Q') || qFromTempo(meter, barLen, stepsPerBar, res.tempoMap[0].tempo)));
         if (res.tempoMap.length > 1) warnings.add('dropped', 'tempo changes dropped: Q: is the starting tempo=' + res.tempoMap[0].tempo, null);
-        if (usage.adsr || usage.bend || usage.tuning || usage.paddle) {
+        if (usage.env || usage.bend || usage.tuning || usage.paddle) {
             parsed.items.forEach(function (it) {
-                if (it.k === 'set' && /^(adsr|bend|freq|tuning)$/.test(it.name)) out.push('% tiamat: ' + it.text);
+                if (it.k === 'set' && /^(env|bend|freq|tuning)$/.test(it.name)) out.push('% tiamat: ' + it.text);
             });
         }
         var perc = channels.map(function (ch) {

@@ -2,7 +2,7 @@ include tools.mk
 include emulatorjs.mk
 include onnx.mk
 
-.PHONY: all build check-tools test-golden test-scripts test-abc test-tia test-tia-sample \
+.PHONY: test-env all build check-tools test-golden test-scripts test-abc test-tia test-tia-sample \
 	build-host build-host-5ch build-a26-lib build-a78-lib build-nes-lib \
 	build-a26-elf build-a78 build-a26-demos build-nes build-tests site fetch-emulatorjs fetch-onnx \
 	clean
@@ -85,9 +85,23 @@ test-tia-sample: build-a26-demos
 		--synth-player build/a26_demos/samsynth_NTSC.a26 \
 		--mix-player build/a26_demos/sammix_NTSC.a26
 
+# the 6502 envelope step (src/a78/envelope_step.inc) against the C one (src/c/envelope_step.c): the
+# host envelope_test writes a script of envelope states and the C levels, src/a26_demos/envtest.s plays
+# the 6502 step's levels for it, run in Stellerator's worker (headless, in node)
+ENVTEST_DIR := build/envtest
+test-env: build-tests
+	$(call require_tool,$(CA65))
+	$(call require_tool,$(LD65))
+	$(call require_tool,$(NODE))
+	@mkdir -p $(ENVTEST_DIR)
+	build/$(HOST_TARGET)/envelope_test --envtest $(ENVTEST_DIR)
+	$(CA65) -t atari2600 -I $(ENVTEST_DIR) -I src/a78 -l $(ENVTEST_DIR)/envtest.lst -o $(ENVTEST_DIR)/envtest.o src/a26_demos/envtest.s
+	$(LD65) -C src/a26_demos/a26_ca65.cfg -m $(ENVTEST_DIR)/envtest.map -o $(ENVTEST_DIR)/envtest.a26 $(ENVTEST_DIR)/envtest.o
+	$(NODE) scripts/run_env_tests.mjs --rom $(ENVTEST_DIR)/envtest.a26 --levels $(ENVTEST_DIR)/levels.json
+
 # golden-file regression suite against the host tiamat_test binary (2 channels), then the
 # 5-channel programs against the MAX_CHANNELS=5 build
-test-golden: build-tests build-host-5ch test-scripts test-abc test-tia test-tia-sample
+test-golden: build-tests build-host-5ch test-scripts test-abc test-tia test-tia-sample test-env
 	python3 scripts/run_tmt_golden_tests.py \
 		--binary build/$(HOST_TARGET)/tiamat_test \
 		--input-dir test/tmt --golden-dir test/golden --output-dir test/output

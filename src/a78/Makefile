@@ -36,6 +36,10 @@ $(OUTDIR)/%.o: %.s config.mk
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<
 
+# the 6502 the driver and the envelope events include
+$(OUTDIR)/audio_driver.o: envelope_step.inc
+$(OUTDIR)/envelope_event.o: envelope_event.inc
+
 $(BIN): $(C_OBJS) $(ASM_OBJS) $(LIB) $(CFG)
 	@mkdir -p $(dir $(BIN))
 	$(CC) $(LDFLAGS) -C $(CFG) -m $(MAP) -o $(BIN) $(C_OBJS) $(ASM_OBJS) $(LIB)

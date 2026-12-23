@@ -62,7 +62,7 @@ int main(void) {
         "bd kd hh sn cr sd rd "
         "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 "
         "ch0 ch1 ch2 ch3 ch4 ch5 ch6 ch7 "
-        "rand n key scale adsr tuning vol bend freq p0 p1 "
+        "rand n key scale adsr env tuning vol bend freq p0 p1 "
         "= - + * @ ? < > <? [ ] %+ %- |+ |- |~ ||~ ^ ^+ ^- "
         "n%+5 ch0^2 scale=3 [1]*2"
         ;
@@ -178,7 +178,8 @@ int main(void) {
     expect_next_token_value("n", ILT_LAST_NOTE);
     expect_next_token_value("key", ILT_KEY);
     expect_next_token_value("sca", ILT_SCALE);
-    expect_next_token_value("ads", ILT_ADSR);
+    expect_next_token_value("ads", ILT_ENV);
+    expect_next_token_value("env", ILT_ENV);
     expect_next_token_value("tun", ILT_TUNING);
     expect_next_token_value("vol", ILT_VOLUME);
     expect_next_token_value("ben", ILT_BEND);

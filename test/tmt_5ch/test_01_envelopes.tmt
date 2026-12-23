@@ -1,0 +1,12 @@
+;
+; env= presets on all five channels (see test/tmt/test_15_envelopes.tmt): each channel
+; keeps its own preset and envelope.
+;
+
+;-------------------------------------------------
+; TEST: a preset on each channel
+ch0: env=4 c4 ~
+ch1: env=9 e4 ~
+ch2: env=12 g3 ~
+ch3: env=7 c5 ~
+ch4: env=2 c3 ~

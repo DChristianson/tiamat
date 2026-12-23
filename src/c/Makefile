@@ -74,10 +74,13 @@ TEST_OBJS := $(patsubst %.c,$(OUTDIR)/%.o,$(TEST_SRCS))
 TESTS := $(patsubst %.test.c,$(OUTDIR)/%_test,$(TEST_SRCS))
 # rebuild objects when the platform size configuration (or the -D flags here) changes
 $(OBJS) $(TEST_OBJS): $(CONFIG_MK) Makefile
+# envelope.test.c builds its own copy of these for make test-env
+$(OUTDIR)/envelope.test.o: envelope.c envelope_step.c
 TOKEN_PARSE_NOTES_TEST := $(OUTDIR)/token_parse_notes_test
 SCALES_TEST := $(OUTDIR)/scales_test
 GAUNTLET_TEST := $(OUTDIR)/gauntlet_test
 REPL_TEST := $(OUTDIR)/repl_test
+ENVELOPE_TEST := $(OUTDIR)/envelope_test
 # repl_test prints the editor buffer after each step; its golden depends on the host grid size
 REPL_GOLDEN := ../../test/repl/repl_test.out
 
@@ -102,6 +105,7 @@ tiamat_test: $(OUTDIR)/tiamat_test
 test: $(TESTS)
 	$(TOKEN_PARSE_NOTES_TEST)
 	$(SCALES_TEST)
+	$(ENVELOPE_TEST)
 	@$(GAUNTLET_TEST) > /dev/null || { $(GAUNTLET_TEST) | grep -v "^Running"; false; }
 	@echo "gauntlet.test: PASS"
 	@$(REPL_TEST) | diff -u $(REPL_GOLDEN) - > /dev/null || { $(REPL_TEST) | diff -u $(REPL_GOLDEN) - | head -40; false; }

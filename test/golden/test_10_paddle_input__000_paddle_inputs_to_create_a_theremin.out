@@ -17,7 +17,7 @@ vol=p1
 Compiled output (18 bytes):
 ---------------
 000: IL_OP_SET
-001: EVENT code: 116 = ads
+001: EVENT code: 116 = env
 002: EVENT code: 97 = #01
 003: IL_OP_SET
 004: EVENT code: 127 = vol
@@ -33,7 +33,7 @@ Test playback (cycles=2048):
 -------------
 Channel 0 queue_offset: 0
 Channel 1 queue_offset: -1
-000: ch0 adsr 1
+000: ch0 env 1
 000: Ch0:  c4 Co: 000 Sp:0.125 Ti:000 Tm:3c00 Sd:1 Sp:10/01
 000: Ch1: --- Co: -01 Sp:1.000 Ti:000 Tm:0000 Sd:0 Sp:00/-1
 060: ch0 bend -12.000 semitones

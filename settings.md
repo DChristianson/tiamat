@@ -8,7 +8,7 @@ except `tempo`, which sets the speed of both channels.
 | `vol` | 0..15, `p0`, `p1` | 15 | the enclosing `[...]` closes |
 | `bend` | 0..15, `p0`, `p1`: ±2 semitones, 8 is no bend | 8 | the enclosing `[...]` closes |
 | `freq` | 0..15, `p0`, `p1`: ±12 semitones, 8 is no bend | 8 | the enclosing `[...]` closes |
-| `adsr` | 0 decay, 1 sustain | 0 | changed, or a new program |
+| `env` (or `adsr`) | 0..15, `p0`, `p1`: an envelope preset, see [Envelopes](#envelopes) | 0 | changed, or a new program |
 | `key`, `scale`, `tuning` | | | changed, even by the next program |
 | `tempo` | 1..15: a step lasts 60 × 8 / tempo frames; 0 plays as 1 | 8 | changed, or a new program |
 
@@ -33,12 +33,51 @@ except `tempo`, which sets the speed of both channels.
 
 Settings take no time, and neither does a cycle or alternator with no notes or rests in it.
 
-- At top level they have no effect on timing: in `[] c4` and `[adsr=1] c4`, c4 lasts 60 frames.
+- At top level they have no effect on timing: in `[] c4` and `[env=1] c4`, c4 lasts 60 frames.
 - Inside a cycle, a bare setting is free, but a nested cycle or alternator of settings gets a share of
-  the time and does not use it. `[adsr=1 c4]` lasts 60 frames, `[[adsr=1] c4]` and `[<adsr=0 adsr=1> c4]`
+  the time and does not use it. `[env=1 c4]` lasts 60 frames, `[[env=1] c4]` and `[<env=0 env=1> c4]`
   last 30.
 - In an alternator a setting is a choice of its own, and a turn that takes no time:
-  `<c4 adsr=1 d4>!6` plays c4 d4 c4 d4. To set something for one choice, use `<[adsr=1 c4] d4>`.
+  `<c4 env=1 d4>!6` plays c4 d4 c4 d4. To set something for one choice, use `<[env=1 c4] d4>`.
+
+## Envelopes
+
+`env` picks how loud a note is over time: its envelope. Each channel has its own, and a note keeps the
+envelope it started with. `adsr` is an older name for the same setting.
+
+| `env` | Preset | Sounds like |
+| --- | --- | --- |
+| 0 | decay | the default: a short rise, then a fall that fills the note |
+| 1 | sustain | full volume until the note ends |
+| 2 | organ | full volume, with a release of 3 frames |
+| 3 | piano | a strike that fades over about 4 s |
+| 4 | harp | a pluck that rings for about 2 s |
+| 5 | bass harp | the same, ringing for about 4 s |
+| 6 | pluck | a guitar-like pluck, under a second |
+| 7 | mallet | a marimba-like strike, about half a second |
+| 8 | bell | a strike that rings for several seconds |
+| 9 | brass | a swell that settles a little below full |
+| 10 | strings | a slow rise, then holds |
+| 11 | flute | a quick rise, then holds |
+| 12 | pad | a rise of about a second, a fall of about 2 s |
+| 13 | lead | a sharp start that settles |
+| 14, 15 | | the same as 0 |
+
+- Decay fits its fall to the note's length, at any tempo. The others take the same time whatever the note:
+  organ, brass, strings, flute, pad and lead hold for as long as the note, and the rest fade at their own pace,
+  most of them for longer than a step at the default tempo, so the next note cuts them off, as on the instrument.
+- A rest after a note releases it, as the preset says: organ, brass, strings, flute, pad and lead fade out;
+  piano, harp, bass harp and pluck are damped, a quick fade; mallet and bell ring on as if there were no rest.
+  Decay and sustain stop at once, as before.
+- A slow rise doesn't finish on a short note: on sixteenths (15 frames), strings stop just short of full
+  volume, and pad stays quiet.
+- A drum cuts the envelope.
+- Their times are in frames, so they don't change with `tempo`.
+- From a paddle (`env=p0`), the preset is the paddle's value less 16 above 15.
+- Enkidu (the NES) plays only 0 and 1 so far; there the others play as 0.
+
+These are tested in `test/tmt/test_15_envelopes.tmt`, where the playback log has the envelope's level each frame
+it changes.
 
 ## Tempo
 
