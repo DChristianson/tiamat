@@ -30,7 +30,9 @@
         { id: 's1', title: 'Simple beat', code: '[kd <hh sn>]*4', source: 'example' },
         { id: 's2', title: 'Quick arpeggiation', code: '[d4 <fs3 gs3> b3 <fs3 gs3>]*2\n[g4 b3 e4 b3 e4 a3 cs4 a3]', source: 'example' },
         { id: 's3', title: 'Amen break, two channels', code: '; Amen break\nch0:\n[\n <[bd bd]!3 [~ sd bd!2]>\n [sd@3 sd] <[~ sd bd!2]!2 [~ sd bd@2]!2>\n <[sd@3 sd] [sd@3 sd] [~ sd] [~ sd]>\n]\nch1:\n[rd!5 <rd@3 cr> rd!2]', source: 'example' },
-        { id: 's4', title: 'Ring tone', code: '; "Ring Tone"\n[a3 e3 e3 a3 e3 c4 c4 e3]\n[c4 g3 g3 c4 g3 d3 d3 g3]\n[d3 b3 b3 d3 b3 f3 f3 b3]\n[f3 c3 c3 f3 c3 a3 a3 c3]', source: 'example' }
+        { id: 's4', title: 'Ring tone', code: '; "Ring Tone"\n[a3 e3 e3 a3 e3 c4 c4 e3]\n[c4 g3 g3 c4 g3 d3 d3 g3]\n[d3 b3 b3 d3 b3 f3 f3 b3]\n[f3 c3 c3 f3 c3 a3 a3 c3]', source: 'example' },
+        { id: 's6', title: 'Harp', code: '; harp: env=4 rings on\nch0: env=4\n[c4 e4 g4 c5]\n[a3 c4 e4 a4]\n[f3 a3 c4 f4]\n[g3 b3 d4 g4]\nch1: env=5\nc2 a1 f1 g1', source: 'example' },
+        { id: 's7', title: 'Strings', code: '; strings: env=10 swells\nch0: env=10\ne4@2 c4@2 a3@2 [b3 d4]@2 ~\nch1: env=10\nc3@2 a2@2 f2@2 g2@2 ~', source: 'example' }
     ];
     // Seeds that were shipped and later withdrawn. Saved tanks keep them (someone
     // may still use one), but an unedited copy is labeled RETIRED with the reason.

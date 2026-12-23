@@ -1,8 +1,8 @@
 # Envelope presets: `env=`, a data-driven envelope for the ELF and 7800 drivers (plan)
 
 Status (Dec 2026): phases 0 to 4 are done (branch `envelope-presets`): `env=`, the presets in the core, the ELF and
-7800 drivers, `make test-env`, and the documentation. Phase 5, Enkidu, is built (branch `enkidu-envelopes`), except
-the listening check. Where the build differs
+7800 drivers, `make test-env`, and the documentation. Phase 5, Enkidu, is done (PR #61), and the
+harp and strings examples are in: the plan is complete. Where the build differs
 from sections 4, 5 and 7, the "As built" section below says so and wins. This plan covers TIAMAT ELF
 (`src/a26_elf/`) and TIAMAT 7800 (`src/a78/`). Enkidu (`src/nes/`) needs the same change and follows them (section 8).
 
@@ -370,5 +370,7 @@ Everywhere, document `env=` as the setting and mention `adsr=` once, as an older
 2. Done. ELF driver.
 3. Done, except the listening check, which is the user's. 7800 driver: the 6502 walker in `envelope.inc`, the `envtest` ROM and `make test-env` (added to `make test-golden`
    and CI), the cycle count, and the js7800 listening check.
-4. Done, except the examples: the 7800 has 641 bytes of ROM left since its events are 6502 (see "As built"). Documentation (section 11) and the examples.
-5. Done, except the listening check in EmulatorJS. Enkidu (section 8; see "As built").
+4. Done. Documentation (section 11) and the examples: harp (`env=4`, with `env=5` bass) and strings (`env=10`) replace
+   "four on the floor" and "Ring Tone" in slots 1 and 5 of all three libraries, which hold 10 (Esc L 0-9); they are
+   `test/tmt/example_08_harp.tmt` and `example_09_strings.tmt`.
+5. Done. Enkidu (section 8; see "As built").

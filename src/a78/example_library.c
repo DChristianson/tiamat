@@ -21,9 +21,14 @@ const char *example_library[EXAMPLE_LIBRARY_SIZE] = {
 	"[[g#2 g#3]*2 [e2 e3]*2]\r"
 	"[a2 a3 a2 a3 a2 a3 b1 c2]\r"
 	,
-	"; \"four on the floor\"\r"
-	"; example of multiply operator\r"
-	"kd*4",
+	"; harp: env=4 rings on\r"
+	"ch0: env=4\r"
+	"[c4 e4 g4 c5]\r"
+	"[a3 c4 e4 a4]\r"
+	"[f3 a3 c4 f4]\r"
+	"[g3 b3 d4 g4]\r"
+	"ch1: env=5\r"
+	"c2 a1 f1 g1",
 	"; simple beat\r"
 	"; example of multiple and alternator\r"
 	"[kd <hh sn>]*4",
@@ -41,13 +46,11 @@ const char *example_library[EXAMPLE_LIBRARY_SIZE] = {
 	"~\r"
 	"[fs4 gs4 e4 cs4 ~ ds4 cs4 ~]\r"
 	"[b3 ~ ~ ~]",
-	"; \"Ring Tone\"\r"
-	"; a cycle from 2600 Basic:\r"
-	";   +5 -3 +8 -5\r"
-	"[a3 e3 e3 a3 e3 c4 c4 e3]\r"
-	"[c4 g3 g3 c4 g3 d3 d3 g3]\r"
-	"[d3 b3 b3 d3 b3 f3 f3 b3]\r"
-	"[f3 c3 c3 f3 c3 a3 a3 c3]",
+	"; strings: env=10 swells\r"
+	"ch0: env=10\r"
+	"e4@2 c4@2 a3@2 [b3 d4]@2 ~\r"
+	"ch1: env=10\r"
+	"c3@2 a2@2 f2@2 g2@2 ~",
 	"; \"Ring Tone\" revisited\r"
 	"; example of scale arithmetic\r"
 	"n=c4\r"
