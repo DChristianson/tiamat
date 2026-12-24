@@ -733,7 +733,7 @@ What the code does where it differs from, or adds to, the plan above.
   takes about a second; typing it key by key took 45 for a 23-row tune. Writing the tank's own key
   would have replaced the example snippets when the tank has never been saved.
 - **Examples** are files that `make site` copies into `build/site/examples/`: `lantern_street.abc`
-  (written for the page, and tested in `test/abc/examples/`), Karri's melody, and four `test/tmt`
+  (an original jig Claude composed for the page, tested in `test/abc/examples/`), Karri's melody, and four `test/tmt`
   programs. The O'Neill's tunes join them in phase 4.
 - **TIAMAT → ABC takes no options**, so the options only apply when ABC is the source.
 - **Not done:** click-to-highlight between a TIAMAT bar and its ABC bar (phase 6). A note with a
