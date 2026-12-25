@@ -13,26 +13,38 @@
     <script src="js/theme.js"></script>
     <script src="js/analytics.js"></script>
     <style>
+        /* Three layouts:
+           - up to 900px wide (phones): one column, program picker, screen, controls, description,
+             controllers.
+           - 901px-1599px (laptops): the picker, screen, controls and description on the left, the
+             controllers on the right (300-380px).
+           - 1600px and up (large monitors): the screen and controls on the left, the picker,
+             description and controllers on the right (440-640px), so the screen gets their height.
+           On the two side by side the screen is as big as the height allows: --header-h (js/theme.js)
+           is the header's height and --below the rest of the left column's height; the right column
+           takes what is left up to its most, and anything left over is split at the sides. */
         .workspace {
+            --below: 252px; /* picker 44, controls 44, four lines of description 84, gaps 48, padding 32 */
+            --side-min: 300px;
+            --side-max: 380px;
+            --screen-w: calc((100vh - var(--header-h, 80px) - var(--below)) * 4 / 3);
             width: 100%;
-            max-width: 1680px;
             margin: 0 auto;
             padding: 16px 40px;
             display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            gap: 28px;
+            flex-direction: column;
+            gap: 12px;
         }
 
-        /* left: emulator */
+        /* the emulator */
         .stage {
             position: relative;
-            flex: 999 1 640px;
             min-width: 0;
             display: flex;
             flex-direction: column;
             gap: 12px;
         }
+        .info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
         /* the screen: no bezel, as big as the viewport allows at 4:3 */
         .screen { width: 100%; background: var(--screen); }
@@ -94,17 +106,36 @@
         .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
         @media (min-width: 901px) {
-            /* nothing goes below the fold: 330px is the header, program picker, controls,
-               four lines of description and the gaps */
-            .workspace { justify-content: center; flex-wrap: nowrap; }
-            .stage { flex-basis: 0; max-width: calc((100vh - 330px) * 4 / 3); }
-            .workspace .pad { flex: 0 0 340px; }
+            .workspace {
+                display: grid;
+                grid-template-columns:
+                    min(var(--screen-w), calc(100% - var(--side-min) - 28px))
+                    minmax(var(--side-min), var(--side-max));
+                grid-template-rows: auto auto 1fr;
+                grid-template-areas: "programs pad" "stage pad" "info pad";
+                justify-content: center;
+                align-items: start;
+                column-gap: 28px;
+            }
+            .programs { grid-area: programs; }
+            .stage { grid-area: stage; }
+            .info { grid-area: info; }
+            .workspace .pad { grid-area: pad; max-width: none; }
+        }
+        @media (min-width: 1600px) {
+            .workspace {
+                --below: 100px; /* controls 44, gap 12, padding 32, and a margin */
+                --side-min: 440px;
+                --side-max: 640px;
+                grid-template-areas: "stage programs" "stage info" "stage pad";
+                padding-left: 48px;
+                padding-right: 48px;
+            }
+            .stage { grid-row: 1 / -1; }
         }
 
         /* right: controllers */
         .pad {
-            flex: 1 1 300px;
-            max-width: 380px;
             min-width: 0;
             display: flex;
             flex-direction: column;
@@ -134,13 +165,12 @@
         .fire.down { background: var(--accent); color: var(--accent-ink); }
         .pad table { width: 100%; border-collapse: collapse; font-size: 13px; }
         .pad tr { border-top: 1px solid var(--border); }
-        .pad th { text-align: left; padding: 4px 12px 4px 0; white-space: nowrap; font-weight: 400; }
+        .pad th { width: 1%; text-align: left; padding: 4px 12px 4px 0; white-space: nowrap; font-weight: 400; }
         .pad td { padding: 4px 0; color: var(--muted); }
         .pad .note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
 
         @media (max-width: 900px) {
             .workspace { padding: 16px; }
-            .pad { max-width: none; }
         }
     </style>
 </head>
@@ -165,11 +195,11 @@
 
     <main>
         <div class="workspace">
+            <h1 class="sr">TIAMAT 2600 demos</h1>
+
+            <div class="programs" role="group" aria-label="Program" id="programs"></div>
+
             <section class="stage" id="stage" aria-label="Emulator">
-                <h1 class="sr">TIAMAT 2600 demos</h1>
-
-                <div class="programs" role="group" aria-label="Program" id="programs"></div>
-
                 <div class="screen scan">
                     <canvas id="stellerator-canvas" tabindex="0" aria-label="Atari 2600 screen. Click it to use your keyboard as the joystick."></canvas>
                     <button class="btn-big primary px start" id="start" hidden>Start ▸</button>
@@ -183,11 +213,13 @@
                     <span id="status" role="status">Preparing emulator…</span>
                     <a class="btn link" id="download" href="roms/tiamat_NTSC.a26" download>Download ROM</a>
                 </div>
+            </section>
 
+            <div class="info">
                 <p class="now-what" id="now-what"></p>
                 <pre class="report" id="report" hidden></pre>
                 <button class="btn link" id="save-capture" hidden>Save the measured audio (WAV)</button>
-            </section>
+            </div>
 
             <aside class="pad" id="pad" aria-labelledby="pad-h">
                 <h2 id="pad-h">CONTROLLERS</h2>

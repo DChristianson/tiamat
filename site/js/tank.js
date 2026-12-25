@@ -24,6 +24,8 @@
 // mode-cursor, compile-after, flash-load, export, import, import-file, reset, toast, toast-text,
 // toast-undo, last-keys, handoff, handoff-name, and, where the page has them, flash-clear, compile,
 // play-pause and library. Tabs are the [role=tab] buttons in .tabs, panel ids panel-<name>.
+// Where the page has them: each article[data-code] in #panel-guide gets its code and a Type it
+// button, and the Keys button (keys-toggle) opens and closes its popup (keys-pop, keys-close).
 // It returns { command, typeSnippet, toast, selectTab, onReady, COMPILE, CLEAR }. Call onReady()
 // once the emulator runs: a program from the translator plays then.
 (function () {
@@ -544,7 +546,33 @@
             if (handoff) setTimeout(playHandoff, BOOT_SETTLE_MS);
         }
 
+        function initGuide() {
+            Array.prototype.forEach.call(document.querySelectorAll('#panel-guide article[data-code]'), function (article) {
+                var code = article.getAttribute('data-code');
+                var row = el('div', { class: 'row' }, [
+                    el('button', { class: 'btn primary px', text: 'Type it ▸', onclick: function () { typeSnippet('guide', code); } })
+                ]);
+                article.appendChild(el('pre', { class: 'code', text: code }));
+                article.appendChild(row);
+            });
+        }
+
+        function initKeysPopup() {
+            var pop = $('keys-pop');
+            var toggle = $('keys-toggle');
+            if (!pop || !toggle) return;
+            var set = function (open) {
+                pop.hidden = !open;
+                toggle.setAttribute('aria-expanded', String(open));
+                toggle.classList.toggle('primary', open);
+            };
+            toggle.addEventListener('click', function () { set(pop.hidden); });
+            on('keys-close', 'click', function () { set(false); toggle.focus(); });
+        }
+
         initControls();
+        initGuide();
+        initKeysPopup();
         // a program from the translator is read once the page has set up the tank
         Promise.resolve().then(takeHandoff);
         renderTank();

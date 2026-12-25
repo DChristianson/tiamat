@@ -199,39 +199,5 @@
         showStatus: showStatus
     });
 
-    // ------------------------------------------------------------------ guide and keys
-
-    function initGuide() {
-        Array.prototype.forEach.call(document.querySelectorAll('#panel-guide article[data-code]'), function (article) {
-            var code = article.getAttribute('data-code');
-            var pre = document.createElement('pre');
-            pre.className = 'code';
-            pre.textContent = code;
-            var button = document.createElement('button');
-            button.className = 'btn primary px';
-            button.textContent = 'Type it ▸';
-            button.addEventListener('click', function () { tank.typeSnippet('guide', code); });
-            var row = document.createElement('div');
-            row.className = 'row';
-            row.appendChild(button);
-            article.appendChild(pre);
-            article.appendChild(row);
-        });
-    }
-
-    function initKeysPopup() {
-        var pop = $('keys-pop');
-        var toggle = $('keys-toggle');
-        var set = function (open) {
-            pop.hidden = !open;
-            toggle.setAttribute('aria-expanded', String(open));
-            toggle.classList.toggle('primary', open);
-        };
-        toggle.addEventListener('click', function () { set(pop.hidden); });
-        $('keys-close').addEventListener('click', function () { set(false); toggle.focus(); });
-    }
-
-    initKeysPopup();
-    initGuide();
     loadEmulatorScript().then(initEmulator);
 }());
