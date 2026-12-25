@@ -357,7 +357,12 @@ battery RAM to IndexedDB only every 5 minutes, and its own `beforeunload` handle
 `enkidu.js` saves every 5 seconds, when hidden and on unload, and keeps the event from reaching EmulatorJS. `?rom=inputtest` boots `inputtest.nes` and `?keyboard=subor` starts with the Subor. Its sliders drive the Vaus
 controllers and its buttons the joypad, through `simulateInput`, and it sends synthetic keys.
 `site/js/tiamat78.js` drives the 7800 editor with synthetic KeyPortari keystrokes and reads the editor
-buffer out of emulated RAM. The macro tank is `site/js/tank.js` (styles in `site/css/tank.css`), shared by
+buffer out of emulated RAM. The two editor pages share their layout in `site/css/emulator.css`: stacked up to 900px, side by side above
+(the sidebar 360-480px, or from 1600px 480-860px with the guide in two columns), the screen as big as the height allows
+from `--header-h` (set by `theme.js` from where `<main>` starts) and the page's `--below`; `demos.html` does the same in
+its own styles, moving the program picker and description to the right column from 1600px. Each page has a GUIDE tab
+of patterns and a Keys popup, which `tank.js` wires up (Enkidu's port and keyboard settings are its SETUP tab).
+The macro tank is `site/js/tank.js` (styles in `site/css/tank.css`), shared by
 both pages: each gives it the buffer's read/write and a key presser, and keeps its own snippets
 (`tiamat7800-macro-tank`, `enkidu-macro-tank`); its "Flash to memory" toggle (off by default) writes snippets
 straight into the buffer instead of typing them. `make site` copies the pages, `site/css`, `site/js`, the emulators in

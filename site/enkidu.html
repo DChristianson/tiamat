@@ -11,111 +11,34 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
     <link rel="stylesheet" href="css/site.css">
     <link rel="stylesheet" href="css/tank.css">
+    <link rel="stylesheet" href="css/emulator.css">
     <link rel="stylesheet" href="css/enkidu.css">
     <script src="js/theme.js"></script>
     <script src="js/analytics.js"></script>
     <style>
-        .workspace {
-            flex: 1;
-            width: 100%;
-            max-width: 1680px;
-            margin: 0 auto;
-            padding: 20px 40px 24px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            gap: 28px;
-        }
-
-        /* left: emulator */
-        .stage { position: relative; flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-        .screen-row { display: flex; flex-direction: column; gap: 14px; }
-        .screen { width: 100%; }
+        /* below the screen: the bezel 28, controls 44, status 32, two gaps 28, workspace padding 44, and a margin */
+        .workspace { --below: 184px; }
         /* EmulatorJS fills its container, so the container sets the size: NES pixels are 8:7, about 4:3 overall */
         #game { width: 100%; aspect-ratio: 4 / 3; background: var(--screen); }
-
-        .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
-        .controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-
-        /* paddles: as on the 7800 page, a row of sliders on narrow screens, wheels beside the screen on wide ones */
-        .wheels { display: flex; flex-wrap: wrap; gap: 8px 24px; }
-        .wheel { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
-        .wheel label { font-family: var(--font-code); font-weight: 600; color: var(--ink); }
-        .wheel input { width: 140px; margin: 0; }
-        .wheel output { font-family: var(--font-code); font-size: 13px; min-width: 4ch; text-align: center; }
-        .spring {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 36px;
-            height: 36px;
-            border: 1px solid var(--border);
-            background: transparent;
-            color: var(--muted);
-        }
-        .spring[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-        @media (min-width: 901px) {
-            .workspace { justify-content: center; }
-            .stage { max-width: calc((100vh - 250px) * 4 / 3 + 134px); }
-            .screen-row { flex-direction: row; align-items: stretch; gap: 18px; }
-            .screen { flex: 0 1 auto; min-width: 0; width: min(100%, calc((100vh - 250px) * 4 / 3)); }
-            .wheels { flex: none; flex-wrap: nowrap; gap: 12px; }
-            .wheel { flex-direction: column; gap: 8px; }
-            .wheel input {
-                flex: 1;
-                min-height: 180px;
-                width: 52px;
-                writing-mode: vertical-lr;
-                direction: rtl; /* max at the top */
-                -webkit-appearance: none;
-                appearance: none;
-                background:
-                    linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat,
-                    repeating-linear-gradient(to bottom, var(--raised) 0 3px, transparent 3px 9px),
-                    var(--surface);
-                border: 1px solid var(--border);
-                cursor: ns-resize;
-            }
-            .wheel input::-webkit-slider-thumb {
-                -webkit-appearance: none;
-                appearance: none;
-                width: 52px;
-                height: 22px;
-                background: var(--ink);
-                border: 0;
-                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
-            }
-            .wheel input::-moz-range-thumb {
-                width: 50px;
-                height: 22px;
-                background: var(--ink);
-                border: 0;
-                border-radius: 0;
-                box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
-            }
-            .wheel input::-moz-range-track { background: transparent; }
-        }
+        /* with the joypad's buttons showing, the stage is a row taller */
+        .stage:has(#joypad:not([hidden])) { --below: 240px; }
 
         .pad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .pad .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
         .pad .dpad { min-width: 44px; }
 
-        /* the KEYS panel */
+        .keys-pop th, .notes th { color: var(--code); }
+
+        /* the SETUP panel */
         .notes { padding: 16px; gap: 14px; }
         .notes h2 { margin: 0; font-size: 18px; }
         .notes p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
         .notes table { width: 100%; border-collapse: collapse; font-size: 13px; }
         .notes tr { border-top: 1px solid var(--line); }
-        .notes th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; color: var(--code); vertical-align: top; }
+        .notes th { text-align: left; padding: 8px 12px 8px 0; white-space: nowrap; font-family: var(--font-code); font-weight: 600; vertical-align: top; }
         .notes td { padding: 8px 0; color: var(--muted); }
         .notes td.state { font-family: var(--font-code); white-space: nowrap; padding-left: 12px; color: var(--ink); }
         .notes td .select { width: 100%; }
-
-        @media (max-width: 900px) {
-            .workspace { padding: 16px; }
-        }
     </style>
 </head>
 <body>
@@ -201,6 +124,29 @@
                         <option value="9">9 · Chromatic scale</option>
                     </select>
                 </label>
+                <button class="btn px" id="keys-toggle" aria-expanded="false" aria-controls="keys-pop">
+                    <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 5h2M8 5h2M12 5h2M5 9h8" stroke="currentColor" stroke-width="1.6"/></svg>Keys</button>
+                <div class="keys-pop" id="keys-pop" role="dialog" aria-label="Editor keys" hidden>
+                    <div class="head">
+                        <h2>EDITOR KEYS</h2>
+                        <button class="iconbtn" id="keys-close" aria-label="Close editor keys">
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2"/></svg>
+                        </button>
+                    </div>
+                    <table>
+                        <tbody>
+                            <tr><th scope="row">F1, Esc U</th><td>Update. The new pattern swaps in at the end of the cycle.</td></tr>
+                            <tr><th scope="row">F2, Esc P</th><td>Play or pause.</td></tr>
+                            <tr><th scope="row">Insert, Esc I</th><td>Switch between insert and overwrite.</td></tr>
+                            <tr><th scope="row">Esc D D</th><td>Delete the current line.</td></tr>
+                            <tr><th scope="row">Esc C C</th><td>Clear the whole editor. The music keeps playing.</td></tr>
+                            <tr><th scope="row">F3, Esc L 0–9</th><td>Load a library example.</td></tr>
+                            <tr><th scope="row">Esc R</th><td>Redraw the screen.</td></tr>
+                            <tr><th scope="row">Backspace, Delete</th><td>Delete back, forward.</td></tr>
+                            <tr><th scope="row">Arrows</th><td>Move the cursor.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <div class="keyline">
@@ -213,13 +159,14 @@
             </div>
         </section>
 
-        <aside class="sidebar" aria-label="Macro tank and keys">
+        <aside class="sidebar" aria-label="Guide, macro tank and setup">
             <div class="tabs" role="tablist" aria-label="Sidebar panels">
-                <button role="tab" id="tab-tank" aria-controls="panel-tank" aria-selected="true" title="Save and load your patterns here. Capture editor copies what is on the Enkidu screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates; Flash to memory writes it into the battery RAM at once instead. Snippets are kept in this browser; use Export to back them up.">MACRO TANK <span class="count" id="tank-count"></span></button>
-                <button role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="false" tabindex="-1">KEYS</button>
+                <button role="tab" id="tab-guide" aria-controls="panel-guide" aria-selected="true">GUIDE</button>
+                <button role="tab" id="tab-tank" aria-controls="panel-tank" aria-selected="false" tabindex="-1" title="Save and load your patterns here. Capture editor copies what is on the Enkidu screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates; Flash to memory writes it into the battery RAM at once instead. Snippets are kept in this browser; use Export to back them up.">MACRO TANK <span class="count" id="tank-count"></span></button>
+                <button role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">SETUP</button>
             </div>
 
-            <div class="panel" role="tabpanel" id="panel-tank" aria-labelledby="tab-tank">
+            <div class="panel" role="tabpanel" id="panel-tank" aria-labelledby="tab-tank" hidden>
                 <div class="panel-top">
                     <p class="tank-intro" title="Save and load your patterns here. Capture editor copies what is on the Enkidu screen into a new snippet. The play button types a snippet into the emulator, replacing the editor or at the cursor, then updates; Flash to memory writes it into the battery RAM at once instead. Snippets are kept in this browser; use Export to back them up.">Save and load your patterns here.</p>
                     <div class="pair">
@@ -249,7 +196,36 @@
                 </div>
             </div>
 
-            <div class="panel scroll notes" role="tabpanel" id="panel-keys" aria-labelledby="tab-keys" hidden>
+            <div class="panel scroll guide" role="tabpanel" id="panel-guide" aria-labelledby="tab-guide">
+                <h2>The language, in six patterns</h2>
+                <p>If you know <a href="https://strudel.cc">Strudel</a> or <a href="https://tidalcycles.org">Tidal Cycles</a> the shape will be familiar: square brackets make sequences, angle brackets alternate, star repeats, question mark skips.</p>
+                <article data-code="[c4 e4 g4 ~]">
+                    <h3>Notes and rests</h3>
+                    <p>A note is a letter, an optional sharp (cs or c#) and an octave: c4, fs3, g#2. A tilde is a rest. Drum names such as kd, sn, hh, bd, sd, rd and cr play the drums.</p>
+                </article>
+                <article data-code="[e5 [b4 c5] d5 [c5 b4]]">
+                    <h3>Sequences [ ]</h3>
+                    <p>Square brackets squeeze everything inside into one step. Nest them to subdivide a step further.</p>
+                </article>
+                <article data-code="[kd &lt;hh sn&gt;]*4">
+                    <h3>Alternation &lt; &gt;</h3>
+                    <p>Angle brackets play one item each time round, taking turns: kick, hi-hat, kick, snare.</p>
+                </article>
+                <article data-code="&lt;cr@3 sn&gt;!3&#10;c!8?">
+                    <h3>Repeat, stretch, skip</h3>
+                    <p>* repeats inside one step, ! repeats as new steps, @ stretches a step across several, and ? makes a step skip some of its hits.</p>
+                </article>
+                <article data-code="ch0:&#10;[e5 [b4 c5] d5 [c5 b4]]&#10;ch1:&#10;[[e2 e3]*4]&#10;ch2:&#10;[e3 b2]*2&#10;ch4:&#10;[kd sn]*2">
+                    <h3>Channels</h3>
+                    <p>ch0: to ch4: each start a voice: ch0 and ch1 are the two pulses, ch2 the triangle, ch3 the noise and ch4 the DMC drums. Each channel runs its own pattern against the same clock.</p>
+                </article>
+                <article data-code="ch0:&#10;[p0 p1]">
+                    <h3>Paddles</h3>
+                    <p>p0 and p1 read the two Vaus controllers (the sliders beside the screen) as values. Here paddle 0 and paddle 1 alternate playing notes based on their positions.</p>
+                </article>
+            </div>
+
+            <div class="panel scroll notes" role="tabpanel" id="panel-setup" aria-labelledby="tab-setup" hidden>
                 <h2>Editor</h2>
                 <p>Enkidu is TIAMAT for NES-compatible hardware. This build runs the editor, the compiler
                     and five channels (two pulses, triangle, noise and DMC drums). Click the screen and type:
@@ -261,16 +237,7 @@
                     The status bar shows the
                     buffer, the mode flags (Update/Error, Play/Swap, Insert/Overwrite), memory use, the keyboard
                     (F Family BASIC, S Subor, ? until RETURN says which, . none), and each channel's note.</p>
-                <table>
-                    <tbody>
-                        <tr><th scope="row">F1</th><td>Compile (Esc U)</td></tr>
-                        <tr><th scope="row">F2</th><td>Play/pause (Esc P)</td></tr>
-                        <tr><th scope="row">F3</th><td>Load an example (Esc L, then 0-9)</td></tr>
-                        <tr><th scope="row">Esc</th><td>Then a command: U, P, I(nsert/overwrite), D(elete line), C(lear), L(oad)</td></tr>
-                        <tr><th scope="row">Insert</th><td>Insert/overwrite</td></tr>
-                        <tr><th scope="row">Backspace, Delete</th><td>Delete back, forward</td></tr>
-                    </tbody>
-                </table>
+                <h2>Ports</h2>
                 <table>
                     <tbody>
                         <tr><th scope="row">NES port 1</th><td><select class="select" id="port0-device" aria-label="NES port 1 device">

@@ -167,9 +167,33 @@
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', wireSelects);
-    } else {
+    // --header-h on <html>: how far down the page <main> starts (the header, and the TIA stripe),
+    // which the emulator pages take from the viewport's height to size the screen. A theme can
+    // change the header's height, and so can the fonts arriving or the nav wrapping.
+    function trackHeader() {
+        var main = document.querySelector('main');
+        if (!main) return;
+        var update = function () {
+            var top = Math.round(main.getBoundingClientRect().top + window.scrollY);
+            document.documentElement.style.setProperty('--header-h', top + 'px');
+        };
+        update();
+        window.addEventListener('resize', update);
+        if (window.ResizeObserver) {
+            var header = document.querySelector('.site-header');
+            if (header) new ResizeObserver(update).observe(header);
+        }
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+    }
+
+    function ready() {
         wireSelects();
+        trackHeader();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ready);
+    } else {
+        ready();
     }
 }());
