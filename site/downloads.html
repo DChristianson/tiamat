@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>TIAMAT · downloads</title>
-    <meta name="description" content="Download the TIAMAT ROMs for the Atari 7800 and 2600.">
+    <meta name="description" content="Download the TIAMAT ROMs for the Atari 7800 and 2600, and Enkidu for the NES.">
     <link rel="icon" href="assets/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,7 +49,7 @@
     <main class="page">
         <div class="intro">
             <h1 class="wide">Downloads</h1>
-            <p>Every ROM is rebuilt from main on each merge. Run them in an emulator such as a7800 or Stella, or on a flash cart on real hardware.</p>
+            <p>Every ROM is rebuilt from main on each merge. Run them in an emulator such as a7800, Stella or an NES emulator, or on a flash cart on real hardware.</p>
         </div>
 
         <section class="c7800" aria-labelledby="h7800">
@@ -70,6 +70,14 @@
             </tbody></table></div>
         </section>
 
+        <section aria-labelledby="hnes">
+            <div class="head"><span class="badge plain px">NES</span><h2 id="hnes" class="wide">NES and Famicom</h2></div>
+            <div class="table-wrap"><table><tbody>
+                <tr><th scope="row">enkidu.nes</th><td>Enkidu, the TIAMAT editor and player with five channels (two pulses, triangle, noise and DMC drums). One ROM for both the Family BASIC and Subor keyboards: on first start it asks you to press RETURN to tell which you have, and remembers that in battery RAM (hold RETURN at power-on to ask again). Two Arkanoid Vaus controllers are the paddles. NTSC, PAL and Dendy. A TNROM (MMC3) cart, so it needs a flash cart or emulator with MMC3 and battery RAM.</td>
+                    <td class="get"><a class="btn px" href="roms/enkidu.nes" download>Download</a></td></tr>
+            </tbody></table></div>
+        </section>
+
         <section aria-labelledby="htest">
             <div class="head"><span class="badge plain px">TEST</span><h2 id="htest" class="wide">Test and diagnostic ROMs</h2></div>
             <div class="table-wrap"><table><tbody>
@@ -83,6 +91,8 @@
                     <td class="get"><a class="btn px" href="roms/freqsync_NTSC.a26" download>Download</a></td></tr>
                 <tr><th scope="row">calibrate_NTSC.a26</th><td>Plays every TIA volume level, test tones and a probe of where in the scanline the audio is sampled, as a reference for the sample editor. The Demos page can measure it.</td>
                     <td class="get"><a class="btn px" href="roms/calibrate_NTSC.a26" download>Download</a></td></tr>
+                <tr><th scope="row">inputtest.nes</th><td>Shows the values of two Arkanoid Vaus controllers and the key matrix of the Family BASIC or Subor keyboard, to check the NES inputs Enkidu uses.</td>
+                    <td class="get"><a class="btn px" href="roms/inputtest.nes" download>Download</a></td></tr>
             </tbody></table></div>
         </section>
     </main>
