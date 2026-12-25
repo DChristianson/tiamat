@@ -382,6 +382,8 @@ scripts too.
        answer, for testing.
      - The `localStorage` key is shared with every page on the same origin (on github.io, the whole
        `dchristianson.github.io` domain), hence the `tiamat-` prefix.
+     - *Removed (Dec 2026):* Enkidu is open to everyone. `gate.js` and its styles are gone, every page
+       links to Enkidu, the translator always offers its Enkidu target, and the emulators load at once.
 
 ## Open questions
 

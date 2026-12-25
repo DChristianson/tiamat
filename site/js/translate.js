@@ -437,11 +437,6 @@
             } catch (e) { toast('This browser will not keep the program for the ' + t.name + ' page.'); return; }
             location.href = t.page;
         });
-        // Enkidu stays out of sight until the word has been given on its page (js/gate.js)
-        if (document.documentElement.classList.contains('enkidu-hidden')) {
-            $('target').querySelector('option[value="enkidu"]').remove();
-            if (target === 'enkidu') target = '7800';
-        }
         $('target').value = target;
         $('target').addEventListener('change', function (e) {
             setTarget(e.target.value);

@@ -50,7 +50,6 @@
     // ------------------------------------------------------------------ emulator
 
     var emulatorReady = false;
-    var gateReady = window.TiamatGate ? TiamatGate.ready : Promise.resolve(); // js/gate.js
 
     function showStatus(message) { statusEl.textContent = message; }
 
@@ -126,7 +125,7 @@
         });
     }
 
-    // js7800 loads only once past the gate (js/gate.js)
+    // js7800 is loaded here, not by a <script> tag
     function loadEmulatorScript() {
         return new Promise(function (resolve) {
             var script = document.createElement('script');
@@ -148,7 +147,7 @@
         loadRom();
     }
 
-    gateReady.then(function () { return fetch(LAYOUT_URL); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (l) {
+    fetch(LAYOUT_URL).then(function (r) { return r.ok ? r.json() : null; }).then(function (l) {
         if (l && l.repl_storage) {
             layout = { repl_storage: parseInt(l.repl_storage, 16), cols: l.cols, rows: l.rows };
         }
@@ -234,6 +233,5 @@
 
     initKeysPopup();
     initGuide();
-    // the translator handoff waits for the gate in tank.js
-    gateReady.then(loadEmulatorScript).then(initEmulator);
+    loadEmulatorScript().then(initEmulator);
 }());

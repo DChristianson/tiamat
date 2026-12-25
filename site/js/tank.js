@@ -545,8 +545,8 @@
         }
 
         initControls();
-        // a program from the translator is read once past the challenge gate (js/gate.js)
-        (window.TiamatGate ? window.TiamatGate.ready : Promise.resolve()).then(takeHandoff);
+        // a program from the translator is read once the page has set up the tank
+        Promise.resolve().then(takeHandoff);
         renderTank();
 
         return { command: command, typeSnippet: typeSnippet, toast: toast, selectTab: selectTab, onReady: onReady,

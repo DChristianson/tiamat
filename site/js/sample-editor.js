@@ -1794,7 +1794,7 @@
     function loadEmulator() {
         if (emu.loading) return emu.loading;
         emuStatus('loading…');
-        emu.loading = (window.TiamatGate ? TiamatGate.ready : Promise.resolve()).then(function () {
+        emu.loading = Promise.resolve().then(function () {
             return Promise.all([
                 typeof $6502 !== 'undefined' && $6502.Stellerator ? null : loadScript('js/stellerator-embedded.js'),
                 loadTemplate(conv ? S.playerFor(conv.params) : S.PLAYERS.pcm)
