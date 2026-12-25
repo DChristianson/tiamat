@@ -299,11 +299,8 @@ buttons, bezel and footer, with the two original 8x8 fonts Enkidu Bold and Thin 
 as there is no TIA chip on the NES. `TiamatTheme.enkidu(element)` styles any element that way; `site/js/analytics.js` adds Google Analytics on
 dchristianson.github.io only, with the ad consent settings denied, signals off and the query and hash dropped;
 the privacy notice in `index.html` (`#privacy`) describes it, so change the two together;
-`site/js/gate.js` (in every page's `<head>`, after `theme.js`) hides the Enkidu page behind a challenge dialog (ENKIDU, in an Enkidu
-theme via `TiamatTheme.enkidu` and `css/enkidu.css`) until the visitor gives the word; until then the other pages
-hide their links to `enkidu.html` (`html.enkidu-hidden`) and the translator its Enkidu target. The word is kept in localStorage as `tiamat-hanapai` (`?lock` forgets it); it exposes
-`window.TiamatGate.ready`, which `enkidu.js`, `tiamat78.js` and `demos.js` wait on before they load an emulator
-(js7800 and Stellerator are loaded by those scripts, not by a `<script>` tag) or a ROM;
+`enkidu.js`, `tiamat78.js` and `demos.js` load their emulators (js7800 and Stellerator are loaded by those scripts,
+not by a `<script>` tag);
 `site/js/tiamat-abc.js` is the ABC <-> TIAMAT translator (`plans/abc_translator_plan.md`), one dependency-free
 script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,
 whose target (7800, 40 columns, or Enkidu, 32: the width ABC is wrapped to) picks where "Play on ..." hands the
@@ -338,11 +335,11 @@ both channels a few hundred times a second at most, keeping tonal frames on the 
 and the metrics show its spectral distance (`TiaResynth.compare`) instead of an SNR. Its Codec setting picks a key of `TiaSample.CODECS` (4-bit PCM, or 2-bit ADPCM or 1-bit delta, table
 codecs of the plan's section 11 at 2 lines a write or slower, one channel). Its Stellerator panel builds the conversion into
 the player ROM `TiaSample.playerFor` names (`roms/samplay_NTSC.a26`, or `roms/samcodec_NTSC.a26` for a compressed codec,
-`roms/samsynth_NTSC.a26` for resynthesis and `roms/sammix_NTSC.a26` for mixed, copied by `make site`), runs it in Stellerator (loaded on first use, after `TiamatGate.ready`) faster than real time
+`roms/samsynth_NTSC.a26` for resynthesis and `roms/sammix_NTSC.a26` for mixed, copied by `make site`), runs it in Stellerator (loaded on first use) faster than real time
 through `tia-capture.js` with the cart type named (`cartridgeType`), checks the capture against B sample for
 sample, draws it as trace C, and compares it with the source (`TiaSample.compareToSource`); Listen plays the ROM
 looping, and the ROM downloads.
-`enkidu.html` (not linked from the nav yet) boots the Enkidu editor, `enkidu.nes`, in EmulatorJS 4.3.0-pre with the FCEUmm
+`enkidu.html` boots the Enkidu editor, `enkidu.nes`, in EmulatorJS 4.3.0-pre with the FCEUmm
 core. Those files are not in this repo: they are a release of the fork
 [DChristianson/libretro-fceumm](https://github.com/DChristianson/libretro-fceumm) (branch `enkidu`: the
 Family BASIC and Subor keyboard fixes plus `.github/workflows/emulatorjs.yml`, which builds the cores with pinned

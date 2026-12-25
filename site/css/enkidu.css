@@ -1,6 +1,6 @@
 /* Enkidu's three themes (js/theme.js: Cartridge, Multicart, Manual), from the Enkidu design canvas.
-   Every rule is keyed on data-ek="<theme>", which theme.js sets on <html> on the Enkidu page and the
-   challenge gate (js/gate.js) sets on its dialog on any page, so this file changes nothing else.
+   Every rule is keyed on data-ek="<theme>", which theme.js sets on <html> on the Enkidu page (or
+   TiamatTheme.enkidu on any element), so this file changes nothing else.
    Enkidu Bold and Enkidu Thin are the two original 8x8 fonts drawn for the Enkidu editor. */
 
 @font-face { font-family: "Enkidu Bold"; src: url(../fonts/enkidu-bold.ttf) format("truetype"); font-display: swap; }
@@ -373,29 +373,4 @@ aside.pad) { border: 2px solid #1D1D1B; box-shadow: 6px 6px 0 #1F4E9C; }
 @media (max-width: 640px) {
     [data-ek="manual"] .site-nav a { padding: 8px 10px; }
     [data-ek="manual"] .bezel { --bezel-pad: 12px; border-radius: 14px; }
-}
-
-/* ---- the challenge gate (js/gate.js) in each theme: the sidebar's frame, the page's ground ---- */
-
-[data-ek="cartridge"].gate { box-shadow: none; border: 3px double #7A1E1E; }
-[data-ek="cartridge"].gate::backdrop { background: #F3E6CC; }
-[data-ek="multicart"].gate { box-shadow: 5px 6px 0 rgba(20, 20, 43, .35); border: 4px solid #F2B600; }
-[data-ek="multicart"].gate::backdrop {
-    background-color: #E3E7EA;
-    background-image:
-        linear-gradient(135deg, rgba(255, 255, 255, .95) 25%, transparent 25%),
-        linear-gradient(315deg, rgba(96, 108, 122, .38) 25%, transparent 25%),
-        linear-gradient(45deg, rgba(150, 160, 170, .22) 25%, transparent 25%);
-    background-size: 14px 14px;
-}
-/* the Multicart brand a step smaller, to fit the dialog */
-[data-ek="multicart"].gate .ek-wordmark { font-size: 44px; line-height: 44px; }
-[data-ek="multicart"].gate .ek-brand { column-gap: 28px; }
-[data-ek="multicart"].gate .ek-burst { width: 80px; height: 80px; }
-[data-ek="multicart"].gate .ek-cn { font-size: 18px; }
-[data-ek="manual"].gate { box-shadow: 6px 6px 0 #1F4E9C; border: 2px solid #1D1D1B; }
-[data-ek="manual"].gate::backdrop {
-    background-color: #F2EFE6;
-    background-image: linear-gradient(#DCE4F2 1px, transparent 1px), linear-gradient(90deg, #DCE4F2 1px, transparent 1px);
-    background-size: 24px 24px;
 }

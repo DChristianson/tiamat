@@ -6,8 +6,7 @@
 //   canvas: Cartridge, Multicart and Manual (ENKIDU_THEMES), saved apart from the others. Each sets
 //   the color variables, the role variables (--card, --line, --code, --head, --font-*) and
 //   data-ek="<id>", which css/enkidu.css keys the header, wordmark, background, buttons and bezel
-//   on, and loads its Google Fonts. TiamatTheme.enkidu(element) styles any element that way
-//   (the challenge gate uses it on every page).
+//   on, and loads its Google Fonts. TiamatTheme.enkidu(element) styles any element that way.
 (function () {
     var STORAGE_KEY = 'tiamat-theme';
     var OLD_KEY = 'tiamat7800-theme'; // the 7800 page's key before the site redesign
