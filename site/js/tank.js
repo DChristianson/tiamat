@@ -479,9 +479,9 @@
 
         // -------------------------------------------------------------- translator handoff
 
-        // The translator's "Play on ..." leaves {title, code} under handoffKey. Once the cartridge has
-        // booted, write it into the editor and update, so it plays. Meanwhile ask whether to keep a
-        // copy in the tank.
+        // The translator's "Play on ..." leaves {title, code} under handoffKey, and a song link names
+        // a file (takeSong). Once the cartridge has booted, write it into the editor and update, so
+        // it plays. Meanwhile ask whether to keep a copy in the tank.
 
         // The title, or the title with the lowest number after it that no snippet in the tank has.
         function freeTitle(title) {
@@ -497,11 +497,65 @@
             try {
                 item = JSON.parse(localStorage.getItem(m.handoffKey));
                 localStorage.removeItem(m.handoffKey);
-            } catch (e) { return; }
-            if (!item || typeof item.code !== 'string') return;
-            handoff = { title: String(item.title || 'Translated tune').trim() || 'Translated tune', code: item.code };
+            } catch (e) { /* no handoff */ }
+            if (item && typeof item.code === 'string') {
+                receive({ title: String(item.title || 'Translated tune').trim() || 'Translated tune', code: item.code });
+                return;
+            }
+            var song = null;
+            try { song = new URLSearchParams(location.search).get('song'); } catch (e) { /* old browser */ }
+            if (song) takeSong(song);
+        }
+
+        function receive(item) {
+            handoff = item;
             m.showStatus('Starting the emulator, then loading "' + handoff.title + '"…');
             askToKeep(handoff);
+            if (started) setTimeout(playHandoff, BOOT_SETTLE_MS); // the song arrived after the boot
+        }
+
+        // A song link: the page's URL with ?song=<address> of a TIAMAT program or an ABC tune (a path
+        // relative to the page, such as examples/frost_on_the_windowpane.abc, or another site's
+        // address if it allows the fetch), and &title= to name it. ABC is translated by tiamat-abc.js
+        // with the translator's defaults, wrapped to the editor's width. It plays as a program from
+        // the translator does.
+        var SONG_MAX_BYTES = 65536;
+
+        function isAbc(address, text) {
+            var path = address.split(/[?#]/)[0].toLowerCase();
+            if (/\.abc$/.test(path)) return true;
+            if (/\.tmt$/.test(path)) return false;
+            return /^X:\s*\d/m.test(text) && /^K:/m.test(text);
+        }
+
+        function takeSong(address) {
+            var url;
+            try { url = new URL(address, location.href); } catch (e) { url = null; }
+            if (!url || !/^https?:$/.test(url.protocol)) { toast('The song link is not a web address: ' + address); return; }
+            var name = decodeURIComponent(url.pathname.split('/').pop() || 'song').replace(/\.[^.]*$/, '');
+            m.showStatus('Fetching the song "' + name + '"…');
+            fetch(url.href).then(function (r) {
+                if (!r.ok) throw new Error('the server answered ' + r.status);
+                return r.text();
+            }).then(function (text) {
+                if (text.length > SONG_MAX_BYTES) throw new Error('it is over ' + (SONG_MAX_BYTES >> 10) + ' KB');
+                var title = null;
+                try { title = new URLSearchParams(location.search).get('title'); } catch (e) { /* old browser */ }
+                var code = text;
+                if (isAbc(url.pathname, text)) {
+                    if (typeof TiamatAbc === 'undefined') throw new Error('the ABC translator did not load');
+                    var r = TiamatAbc.abcToTiamat(text, { width: m.layout().cols });
+                    var errors = r.warnings.filter(function (w) { return w.severity === 'error'; });
+                    if (errors.length) throw new Error(errors[0].message);
+                    code = r.tiamat;
+                    var t = /^T:\s*(.+)$/m.exec(text);
+                    if (!title && t) title = t[1].trim();
+                }
+                receive({ title: (title || name).trim() || 'Song', code: code.replace(/\r\n?/g, '\n').replace(/\n+$/, '') });
+            }).catch(function (e) {
+                m.showStatus('Could not load the song.');
+                toast('Could not load the song from ' + url.href + ': ' + e.message);
+            });
         }
 
         function askToKeep(item) {

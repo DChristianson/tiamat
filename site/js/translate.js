@@ -21,6 +21,7 @@
     // Served from build/site/examples/ (`make site` copies them from test/).
     var EXAMPLES = [
         { file: 'lantern_street.abc', title: 'Lantern Street (ABC, a jig)' },
+        { file: 'frost_on_the_windowpane.abc', title: 'Frost on the Windowpane (ABC, a waltz)' },
         { file: 'karri.abc', title: 'Karri\'s melody (ABC, no bar lines)' },
         // O'Neill's Music of Ireland (1903), O'Neill's Project transcriptions, GPLv2 or later
         { file: '1262_green_linnet_to.abc', title: 'The Green Linnet (ABC, reel, O\'Neill\'s 1262)' },

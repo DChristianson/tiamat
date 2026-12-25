@@ -305,7 +305,11 @@ not by a `<script>` tag);
 script for both the browser and node; the translator section of `tools.html` (with `site/js/translate.js`) is its two-pane page,
 whose target (7800, 40 columns, or Enkidu, 32: the width ABC is wrapped to) picks where "Play on ..." hands the
 program, under the localStorage key `tiamat7800-import` or `enkidu-import`; that page writes it straight into the
-emulated editor buffer, sends Esc U, and asks whether to add it to the macro tank.
+emulated editor buffer, sends Esc U, and asks whether to add it to the macro tank. A song link does the same from a
+file: `tiamat78.html?song=<address>` or `enkidu.html?song=<address>` (`&title=` to name it), a TIAMAT program or an ABC
+tune (`.abc`, or an `X:`/`K:` header), fetched by `tank.js` and translated by `tiamat-abc.js` (loaded on both pages)
+with the translator's defaults at the editor's width; an error from the translator stops it with a toast. The files
+in `SITE_EXAMPLES` are served at `examples/`, so `?song=examples/frost_on_the_windowpane.abc` plays the test song.
 `make site` copies the page's examples (listed in `SITE_EXAMPLES`) from `test/` into `examples/`. The page
 draws staff notation with abcjs (`js/abcjs-basic-min.js`, vendored, MIT), which the ABC tests also use as a
 second reader.
