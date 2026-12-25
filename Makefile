@@ -111,8 +111,10 @@ test-golden: build-tests build-host-5ch test-scripts test-abc test-tia test-tia-
 
 # static web site: pages from site/, emulators from js/, ROMs from the build
 SITE_DIR := build/site
-# the examples for the ABC translator on the Tools page (site/js/translate.js lists them)
+# the examples for the ABC translator on the Tools page (site/js/translate.js lists them), which song
+# links on the 7800 and Enkidu pages can also name (?song=examples/<file>)
 SITE_EXAMPLES := test/abc/examples/lantern_street.abc test/abc/examples/karri.abc \
+	test/abc/examples/frost_on_the_windowpane.abc \
 	$(foreach T,1262_green_linnet_to 0625_angels_whisper_jw 1160_up_and_down_again_sf,test/abc/corpus/oneills/$(T).abc) \
 	$(foreach T,00_korobeiniki 07_korobeiniki_2ch 02_entertainer 06_amen_break,test/tmt/example_$(T).tmt)
 SITE_ROMS := build/a78_6502/tiamat.a78 build/a26_elf/tiamat_elf.a26 \
