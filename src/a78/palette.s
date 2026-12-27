@@ -18,5 +18,5 @@ _set_palette:
     lda PAGE_THEME_PALETTE_PANEL,x
     sta BKGRND
     lda PAGE_THEME_PALETTE_TEXT,x
-    sta P0C1
+    sta P0C2
     rts

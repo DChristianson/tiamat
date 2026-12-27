@@ -389,7 +389,7 @@ if __name__ == "__main__":
     parser.add_argument('--reverse', type=bool, default=False)
     parser.add_argument('--mirror', type=bool, default=False)
     parser.add_argument('--debug', type=bool, default=False)
-    parser.add_argument('--bits', type=int, choices=[1] + list(range(8, 8 * 32 * 4 + 1, 8)), default=8)
+    parser.add_argument('--bits', type=int, choices=[1] + list(range(8, 16 * 32 * 4 + 1, 8)), default=8)
     parser.add_argument('--depth', type=int, choices=[1,2,4], default=1)
     parser.add_argument('--tile_y', type=int, default=-1)
     parser.add_argument('--tile_x', type=int, default=-1)

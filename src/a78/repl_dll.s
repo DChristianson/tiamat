@@ -1,4 +1,5 @@
         .include "atari7800.inc"
+        .include "zeropage.inc"
 
 ; must match Cursor in repl.h
 .struct Cursor
@@ -108,39 +109,49 @@ _progRAM1:
         .byte   (4 * REPL_BUFFER_COLS / 2)
         ; Cursor
         .byte   <(_repl_font)
-        .byte   31
-        .byte   >(_repl_font)
-        .byte   row * 4 ;hpos
-        ; Cursor
-        .byte   <(_repl_font)
         .byte   63
         .byte   >(_repl_font)
-        .byte   row * 4 ;hpos
+        .byte   (REPL_BUFFER_COLS << 2) ;hpos
         ; Cursor
         .byte   <(_repl_font)
         .byte   95
         .byte   >(_repl_font)
-        .byte   row * 4 ;hpos
+        .byte   (REPL_BUFFER_COLS << 2) ;hpos
+        ; Cursor
+        .byte   <(_repl_font)
+        .byte   31
+        .byte   >(_repl_font)
+        .byte   (REPL_BUFFER_COLS << 2) ;hpos
 .endmacro
 
 .macro EmitCursor addr, row, col, offset
-        ldy #offset
-        lda #<(_repl_font)
+        ; push prior row's cursor offscreen
+        ldy #offset+3
+        lda #(REPL_BUFFER_COLS << 2)
         sta (addr),y
-        ldy #offset+2
-        lda #>(_repl_font)
-        sta (addr),y
+        ; set new row/col
         ldx row
         lda _zones_lo,x
         sta addr
         lda _zones_hi,x
         sta addr+1
+        ldy #TEXT_ZONE_ADDRESS_A_OFFSET_LO
+        lda (addr),y
+        clc 
+        adc col
+        sta ptr1 
+        ldy #TEXT_ZONE_ADDRESS_A_OFFSET_HI
+        lda (addr),y
+        adc #0
+        sta ptr1+1
+        ldy #0
+        lda (ptr1),y
+        eor #$80
         ldy #offset
-        lda #<(_repl_font+255)
         sta (addr),y
-        ldy #offset+2
-        lda #>(_repl_font+255)
-        sta (addr),y
+        ; ldy #offset+2
+        ; lda #>(_repl_font+char)
+        ; sta (addr),y
         lda col
         asl
         asl
@@ -261,7 +272,7 @@ Bottomscanlines:
         .rodata
 
 _status_template:
-        .asciiz "Tiamat 0.1"
+        .asciiz "TIAMAT 0.1"
 
 ; a full status line of text, padded with spaces to REPL_BUFFER_COLS
 .macro StatusText text
@@ -302,9 +313,9 @@ TEXT_ZONE_ADDRESS_A_OFFSET_HI = 2
 TEXT_ZONE_ADDRESS_B_OFFSET_LO = 5
 TEXT_ZONE_ADDRESS_B_OFFSET_HI = 7
 
-CURSOR_DLL_WIDTH_OFFSET = 10
-PLAYBACK_CURSOR_0_DLL_WIDTH_OFFSET = 14
-PLAYBACK_CURSOR_1_DLL_WIDTH_OFFSET = 18
+PLAYBACK_CURSOR_0_DLL_WIDTH_OFFSET = 10
+PLAYBACK_CURSOR_1_DLL_WIDTH_OFFSET = 14
+CURSOR_DLL_WIDTH_OFFSET = 18
 
 _zones_lo:
         .byte <zone0
@@ -436,9 +447,9 @@ PLAYBACK_CURSOR_COLOR_CH1 = $9c ; light blue
 
         ; playback cursor colors, one palette per channel
         lda #PLAYBACK_CURSOR_COLOR_CH0
-        sta P1C1
+        sta P1C2
         lda #PLAYBACK_CURSOR_COLOR_CH1
-        sta P2C1
+        sta P2C2
 
         lda #<zone0
         sta _cursor_zone_addr
@@ -449,7 +460,7 @@ PLAYBACK_CURSOR_COLOR_CH1 = $9c ; light blue
         sta _playback_cursor_0_zone_addr+1
         sta _playback_cursor_1_zone_addr+1
         
-        lda #$40  ;Enable DMA, single byte characters
+        lda #$47  ;Enable DMA, single byte characters, kangaroo mode
         sta CTRL
         lda #$00  ;Setup ports to read mode
         sta CTLSWA
