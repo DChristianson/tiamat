@@ -74,7 +74,10 @@
     // menu can't override them, and the page sets them again once the game starts.
     var options = {
         fceumm_arkanoid_mode: 'stelladaptor',
-        keyboardInput: 'enabled'
+        keyboardInput: 'enabled',
+        // EmulatorJS's own touch joypad covers most of a phone's screen, and the editor needs a
+        // keyboard, not a joypad: the page's joypad buttons stand in for it. Settings turns it back on.
+        'virtual-gamepad': 'disabled'
     };
     PORTS.forEach(function (p) { options['controller-port-device-p' + (p.port + 1)] = String(p.device); });
 
@@ -87,11 +90,22 @@
     window.EJS_startOnLoaded = true;
     window.EJS_disableLocalStorage = true;
     window.EJS_defaultOptions = options;
+    // Only the buttons that make sense here: the page has its own play/pause, the battery RAM is
+    // the save, and save states would bring back an old editor buffer
+    window.EJS_Buttons = {
+        playPause: false, restart: false, saveState: false, loadState: false, quickSave: false,
+        quickLoad: false, screenRecord: false, screenshot: false, gamepad: false, cheat: false,
+        cacheManager: false, netplay: false, diskButton: false, saveSavFiles: false,
+        loadSavFiles: false, exitEmulation: false, contextMenu: false
+    };
     window.EJS_color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || undefined;
     window.EJS_onGameStart = function () {
         emulator = window.EJS_emulator;
         try {
             var gm = emulator.gameManager;
+            // after a touch on its Start button EmulatorJS shows its touch joypad as the game
+            // starts, whatever the setting says
+            if (emulator.toggleVirtualGamepad) emulator.toggleVirtualGamepad(false);
             gm.setVariable('fceumm_arkanoid_mode', options.fceumm_arkanoid_mode);
             gm.setKeyboardEnabled(true);
             PORTS.forEach(function (p) {
@@ -149,30 +163,9 @@
 
     // ------------------------------------------------------------------ audio
 
-    // The game starts without a click, so the browser may create its audio suspended and keep it
-    // that way until the user does something on the page; EmulatorJS only resumes it for netplay
-    // and mobile, and where it keeps the context depends on the core's audio driver. So note every
-    // AudioContext made on this page and resume them on each click or key press.
-    var audioContexts = [];
-    ['AudioContext', 'webkitAudioContext'].forEach(function (name) {
-        var Native = window[name];
-        if (!Native) return;
-        var Tracked = function (options) {
-            var ctx = new Native(options);
-            audioContexts.push(ctx);
-            return ctx;
-        };
-        Tracked.prototype = Native.prototype;
-        window[name] = Tracked;
-    });
-    function resumeAudio() {
-        audioContexts.forEach(function (ctx) {
-            if (ctx.state === 'suspended') ctx.resume().catch(function () {});
-        });
-    }
-    ['pointerdown', 'keydown'].forEach(function (type) {
-        document.addEventListener(type, resumeAudio, true);
-    });
+    // audio-unlock.js resumes the core's AudioContext on a gesture and shows a sound button
+    // while the browser holds it back (always at first on a phone)
+    TiamatAudio.attach(document.querySelector('.screen'));
 
     // ------------------------------------------------------------------ paddles
 
@@ -483,5 +476,12 @@
     initPort0();
     initKeyboard();
     initJoypad();
+    // the phone's keyboard, on touch screens (soft-keys.js): each character taps the keys that type
+    // it on the plugged-in keyboard, as typing on the player does
+    TiamatSoftKeys.create({
+        screen: document.querySelector('.screen'),
+        button: document.querySelector('.controls'),
+        press: function (keys) { return pressKeys(keys); }
+    });
     loadEmulator();
 })();

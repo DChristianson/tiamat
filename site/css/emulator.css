@@ -31,7 +31,10 @@
 /* left: emulator */
 .stage { position: relative; flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .screen-row { display: flex; flex-direction: column; gap: 14px; }
-.screen { width: 100%; }
+.screen { position: relative; width: 100%; }
+/* audio-unlock.js: shown over the screen while the browser holds the sound back */
+.sound-unlock { position: absolute; z-index: 20; top: 50%; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 18px rgba(0, 0, 0, .5); }
+.sound-unlock[hidden] { display: none; }
 
 .controls { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 .controls #keys-toggle { margin-left: auto; }
@@ -144,3 +147,21 @@
 .guide h3 { margin: 0; font-size: 15px; }
 .guide article p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
 .guide .row { display: flex; gap: 8px; margin-top: auto; }
+
+/* soft-keys.js: the phone's keyboard. The field it types through sits over the top of the screen
+   (so the browser scrolls the screen into view when it takes the focus); 16px keeps iOS from zooming. */
+.soft-keys-field {
+    position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; margin: 0;
+    opacity: 0; resize: none; overflow: hidden; font-size: 16px; caret-color: transparent; pointer-events: none;
+}
+.soft-keys-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* the keys a phone keyboard lacks, on the keyboard's top edge (top set from the visual viewport) */
+.soft-keys-strip {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 1000;
+    display: flex; gap: 4px; padding: 6px; overflow-x: auto;
+    background: var(--surface); border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, .35);
+}
+.soft-keys-strip[hidden] { display: none; }
+/* sized to fit a 360px phone in one row */
+.soft-keys-strip .btn { flex: 1 0 auto; min-width: 34px; min-height: 40px; padding: 0 6px; font-size: 14px; justify-content: center; }

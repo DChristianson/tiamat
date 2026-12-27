@@ -144,6 +144,9 @@
         js7800.Main.init('js7800__target', { debug: false, showControls: false });
         js7800.Events.addListener(new js7800.Events.Listener('showError', function (m) { console.error(m); }));
         initPaddles();
+        // audio-unlock.js resumes js7800's AudioContext on any gesture (js7800 itself waits for a
+        // click or key press, which a phone never sends) and shows a sound button until it plays
+        TiamatAudio.attach(document.querySelector('.screen'));
         loadRom();
     }
 
@@ -197,6 +200,13 @@
         // The ROM does not read keys while it compiles (main.c skips get_key in MF_UPDATE)
         timing: { key: KEY_HOLD_MS + KEY_GAP_MS, enter: ENTER_SETTLE_MS, compileSettle: 1500 },
         showStatus: showStatus
+    });
+
+    // the phone's keyboard, on touch screens (soft-keys.js)
+    TiamatSoftKeys.create({
+        screen: document.querySelector('.screen'),
+        button: document.querySelector('.controls'),
+        press: function (keys) { return emulatorReady ? pressKeys(keys) : Promise.resolve(); }
     });
 
     loadEmulatorScript().then(initEmulator);
